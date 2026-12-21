@@ -127,7 +127,7 @@ def test_delete_annotation__records_delete(
 
     [action] = list_recorder.actions
     assert action.action_type == ActionType.ANNOTATION_DELETE
-    assert action.changed_ids == {EntityType.ANNOTATION: {annotation_id}}
+    assert action.deleted_ids == {EntityType.ANNOTATION: {annotation_id}}
     assert action.created_ids == {}
 
 

@@ -15,7 +15,7 @@ from lightly_studio.write_recorder.entity_type import EntityType
 def delete_annotation(session: Session, annotation_id: UUID) -> None:
     """Delete an annotation by its ID.
 
-    The delete is one recorded action, and the function commits it.
+    The delete is one write block, and the function commits it.
 
     Args:
         session: Database session for executing the operation.
@@ -27,5 +27,5 @@ def delete_annotation(session: Session, annotation_id: UUID) -> None:
     with recorder.record_writes(
         session=session, action_type=ActionType.ANNOTATION_DELETE
     ) as writes:
-        writes.will_change(entity_type=EntityType.ANNOTATION, entity_ids=[annotation_id])
+        writes.will_delete(entity_type=EntityType.ANNOTATION, entity_ids=[annotation_id])
         annotation_resolver.delete_annotation(session=session, annotation_id=annotation_id)
