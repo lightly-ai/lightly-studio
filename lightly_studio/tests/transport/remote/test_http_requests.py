@@ -157,6 +157,13 @@ def test_stream__credentials_rejected__raises() -> None:
         pass
 
 
+def test_stream__redirect__raises() -> None:
+    client = _client(status_code=302, body=b"")
+
+    with pytest.raises(httpx.HTTPStatusError), http_requests.stream(client=client, path="/x"):
+        pass
+
+
 def test_post__connect_error__retries(mock_sleep: MockType) -> None:
     sent: list[httpx.Request] = []
     client = _replay_client(

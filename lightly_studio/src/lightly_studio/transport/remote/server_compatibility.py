@@ -50,7 +50,7 @@ def _get_server_version(client: httpx.Client) -> _ServerVersion:
         raise PermissionError("Authentication failed. The server rejects the credentials.")
     if response.has_redirect_location:
         # Not followed: a proxy can redirect a rejected token to its login page.
-        raise RuntimeError(_redirect_message(response=response))
+        raise RuntimeError(_redirect_message(client=client, response=response))
     if not response.is_success and response.status_code != httpx.codes.NOT_FOUND:
         raise RuntimeError(
             f"Unexpected response from LightlyStudio at {client.base_url} "
@@ -65,14 +65,14 @@ def _get_server_version(client: httpx.Client) -> _ServerVersion:
         ) from None
 
 
-def _redirect_message(response: httpx.Response) -> str:
+def _redirect_message(client: httpx.Client, response: httpx.Response) -> str:
     url = response.request.url
     target = url.join(response.headers["Location"])
     message = f"LightlyStudio at {url} redirects to {target}."
     if "login" in target.path.lower():
         return f"{message} The server rejected the credentials."
     if url.scheme == "http" and target.copy_with(scheme="http") == url:
-        https_url = str(url.copy_with(scheme="https", path="/")).rstrip("/")
+        https_url = str(client.base_url.copy_with(scheme="https")).rstrip("/")
         return f"{message} Use the https URL: {https_url}"
     return f"{message} Verify the URL."
 
