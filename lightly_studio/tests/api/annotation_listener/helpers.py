@@ -50,12 +50,14 @@ class FakeListener:
 def create_box(session: Session) -> tuple[UUID, UUID, UUID]:
     """Creates an image collection with one boxed image. Returns the collection, image, box ids."""
     collection_id = create_collection(session=session).collection_id
-    image_id, annotation_id = add_box(session=session, collection_id=collection_id)
+    image_id, annotation_id = add_box(
+        session=session, collection_id=collection_id, file_path_abs="/a.png", label_name="cat"
+    )
     return collection_id, image_id, annotation_id
 
 
 def add_box(
-    session: Session, collection_id: UUID, file_path_abs: str = "/a.png", label_name: str = "cat"
+    session: Session, collection_id: UUID, file_path_abs: str, label_name: str
 ) -> tuple[UUID, UUID]:
     """Adds an image with one box of a new class. Returns the image and box ids."""
     image = create_image(session=session, collection_id=collection_id, file_path_abs=file_path_abs)
@@ -71,8 +73,8 @@ def add_box(
     return image.sample_id, annotation.sample_id
 
 
-def add_to_new_track(session: Session, collection_id: UUID, annotation_ids: list[UUID]) -> None:
-    """Adds the annotations to a new object track."""
+def add_to_new_track(session: Session, collection_id: UUID, annotation_ids: list[UUID]) -> UUID:
+    """Adds the annotations to a new object track. Returns the track id."""
     collection = collection_resolver.get_by_id(session=session, collection_id=collection_id)
     assert collection is not None
     track_id = object_track_resolver.create_many(
@@ -83,6 +85,7 @@ def add_to_new_track(session: Session, collection_id: UUID, annotation_ids: list
         object_track_resolver.add_annotation_to_object_track(
             session=session, annotation_id=annotation_id, object_track_id=track_id
         )
+    return track_id
 
 
 def track_label_id(session: Session, track_id: UUID) -> UUID:

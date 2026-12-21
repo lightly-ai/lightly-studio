@@ -186,6 +186,39 @@ def test_listener__change_class_put__then_move_to_new_track(
     assert listener.calls == [{image_id, other_image_id}]
 
 
+def test_listener__change_class_put__move_into_track_and_out(
+    client: TestClient, db_session: Session, listener: FakeListener
+) -> None:
+    collection_id, image_id, annotation_id = helpers.create_box(session=db_session)
+    track_image_id, track_annotation_id = helpers.add_box(
+        session=db_session, collection_id=collection_id, file_path_abs="/b.png", label_name="bird"
+    )
+    track_id = helpers.add_to_new_track(
+        session=db_session, collection_id=collection_id, annotation_ids=[track_annotation_id]
+    )
+
+    response = client.put(
+        f"/api/collections/{collection_id}/annotations",
+        json=[
+            {
+                "annotation_id": str(annotation_id),
+                "collection_id": str(collection_id),
+                "label_name": "dog",
+                "object_track_id": str(track_id),
+            },
+            {
+                "annotation_id": str(annotation_id),
+                "collection_id": str(collection_id),
+                "object_track_id": None,
+            },
+        ],
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    # The class change applies to the track that the box entered and left.
+    assert listener.calls == [{image_id, track_image_id}]
+
+
 def test_listener__delete_v1(
     client: TestClient, db_session: Session, listener: FakeListener
 ) -> None:

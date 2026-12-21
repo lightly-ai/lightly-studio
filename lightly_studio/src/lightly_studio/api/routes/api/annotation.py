@@ -328,6 +328,11 @@ def update_annotations(
         listener=listener,
         session=session,
         annotation_ids=[update_input.annotation_id for update_input in annotation_update_inputs],
+        object_track_ids=[
+            update_input.object_track_id
+            for update_input in annotation_update_inputs
+            if update_input.object_track_id is not None
+        ],
     ):
         return annotations_service.update_annotations(
             session=session,

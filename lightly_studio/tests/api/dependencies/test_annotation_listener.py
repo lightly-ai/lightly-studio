@@ -170,33 +170,50 @@ def test_notify_with_object_tracks_on_success__default_listener_reads_no_samples
     get_parent_sample_ids_with_object_tracks = mocker.spy(
         annotation_resolver, "get_parent_sample_ids_with_object_tracks"
     )
+    get_parent_sample_ids_by_object_track_ids = mocker.spy(
+        annotation_resolver, "get_parent_sample_ids_by_object_track_ids"
+    )
 
     with annotation_listener.notify_with_object_tracks_on_success(
         listener=annotation_listener.get_annotation_listener(),
         session=db_session,
         annotation_ids=[uuid4()],
+        object_track_ids=[uuid4()],
     ):
         pass
 
     get_parent_sample_ids_with_object_tracks.assert_not_called()
+    get_parent_sample_ids_by_object_track_ids.assert_not_called()
 
 
 def test_notify_with_object_tracks_on_success(db_session: Session, mocker: MockerFixture) -> None:
     listener = _RecordingListener()
     sample_before_id, sample_after_id, annotation_id = uuid4(), uuid4(), uuid4()
+    track_sample_before_id, track_sample_after_id, track_id = uuid4(), uuid4(), uuid4()
     get_parent_sample_ids_with_object_tracks = mocker.patch.object(
         annotation_resolver,
         "get_parent_sample_ids_with_object_tracks",
         side_effect=[{sample_before_id}, {sample_after_id}],
     )
+    get_parent_sample_ids_by_object_track_ids = mocker.patch.object(
+        annotation_resolver,
+        "get_parent_sample_ids_by_object_track_ids",
+        side_effect=[{track_sample_before_id}, {track_sample_after_id}],
+    )
 
     with annotation_listener.notify_with_object_tracks_on_success(
-        listener=listener, session=db_session, annotation_ids=[annotation_id]
+        listener=listener,
+        session=db_session,
+        annotation_ids=[annotation_id],
+        object_track_ids=[track_id],
     ):
         assert listener.calls == []
 
     assert get_parent_sample_ids_with_object_tracks.call_count == 2
-    assert listener.calls == [{sample_before_id, sample_after_id}]
+    assert get_parent_sample_ids_by_object_track_ids.call_count == 2
+    assert listener.calls == [
+        {sample_before_id, sample_after_id, track_sample_before_id, track_sample_after_id}
+    ]
 
 
 def test_notify_with_object_tracks_on_success__error(db_session: Session) -> None:
@@ -206,7 +223,10 @@ def test_notify_with_object_tracks_on_success__error(db_session: Session) -> Non
     with (
         pytest.raises(ValueError, match="write failed"),
         annotation_listener.notify_with_object_tracks_on_success(
-            listener=listener, session=db_session, annotation_ids=[annotation_id]
+            listener=listener,
+            session=db_session,
+            annotation_ids=[annotation_id],
+            object_track_ids=[],
         ),
     ):
         raise ValueError("write failed")

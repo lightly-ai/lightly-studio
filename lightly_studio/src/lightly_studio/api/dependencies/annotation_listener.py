@@ -125,23 +125,38 @@ def notify_on_success(
 
 @contextmanager
 def notify_with_object_tracks_on_success(
-    listener: AnnotationListener, session: Session, annotation_ids: Collection[UUID]
+    listener: AnnotationListener,
+    session: Session,
+    annotation_ids: Collection[UUID],
+    object_track_ids: Collection[UUID],
 ) -> Iterator[None]:
     """Tell `listener` about a write to `annotation_ids` and their tracks if the block succeeds.
 
-    Reports the samples of all annotations of the tracks of `annotation_ids`, both before and
-    after the block. A block that moves an annotation to another track can still change its
-    previous track, for example with a class change of that track. An exception in the block
-    skips the call.
+    Reports the samples of all annotations of the tracks of `annotation_ids` and of
+    `object_track_ids`, both before and after the block. A block that moves an annotation to
+    another track can still change its previous track, for example with a class change of that
+    track. A block that moves an annotation into a track and out again can change that track,
+    so the caller passes each track that the block moves annotations to as `object_track_ids`.
+    An exception in the block skips the call.
     """
     if not listens(listener=listener):
         yield
         return
-    parent_sample_ids = annotation_resolver.get_parent_sample_ids_with_object_tracks(
-        session=session, annotation_ids=annotation_ids
+    parent_sample_ids = _get_parent_sample_ids_of_tracks(
+        session=session, annotation_ids=annotation_ids, object_track_ids=object_track_ids
     )
     yield
-    parent_sample_ids |= annotation_resolver.get_parent_sample_ids_with_object_tracks(
-        session=session, annotation_ids=annotation_ids
+    parent_sample_ids |= _get_parent_sample_ids_of_tracks(
+        session=session, annotation_ids=annotation_ids, object_track_ids=object_track_ids
     )
     notify(listener=listener, session=session, sample_ids=parent_sample_ids)
+
+
+def _get_parent_sample_ids_of_tracks(
+    session: Session, annotation_ids: Collection[UUID], object_track_ids: Collection[UUID]
+) -> set[UUID]:
+    return annotation_resolver.get_parent_sample_ids_with_object_tracks(
+        session=session, annotation_ids=annotation_ids
+    ) | annotation_resolver.get_parent_sample_ids_by_object_track_ids(
+        session=session, object_track_ids=object_track_ids
+    )
