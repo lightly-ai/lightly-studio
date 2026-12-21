@@ -14,11 +14,10 @@ Admins invite teammates and assign each of them a role on the Users page under
 
 - **Viewer**: explore and export data without changing it.
 - **Labeler**: create tags and edit annotations.
-- **Editor**: everything a labeler can do, plus add samples, create and duplicate
-  collections, edit metadata and annotation classes, run the Few-Shot Classifier, Sampling
-  and Plugins, change settings, and use the Python client with their own API keys.
-- **Admin**: everything an editor can do, plus delete collections and datasets, manage
-  cloud storage credentials, and manage members and their roles.
+- **Editor**: everything a labeler can do, plus add data, create collections, run tools,
+  change settings, and use the Python client.
+- **Admin**: everything an editor can do, plus delete collections and datasets, and manage
+  cloud storage credentials, members, and roles.
 
 ## Permissions
 
@@ -29,7 +28,7 @@ Admins invite teammates and assign each of them a role on the Users page under
 | Create and apply tags | ✗ | ✔ | ✔ | ✔ |
 | Edit annotations and labels | ✗ | ✔ | ✔ | ✔ |
 | Create annotation classes | ✗ | ✗ | ✔ | ✔ |
-| Add samples, edit metadata, and compute embeddings | ✗ | ✗ | ✔ | ✔ |
+| Add samples and embeddings, edit metadata | ✗ | ✗ | ✔ | ✔ |
 | Few-Shot Classifier, Sampling, Plugins, and Settings | ✗ | ✗ | ✔ | ✔ |
 | Write exports back to storage | ✗ | ✗ | ✔ | ✔ |
 | Create and duplicate collections | ✗ | ✗ | ✔ | ✔ |
