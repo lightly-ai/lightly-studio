@@ -23,7 +23,7 @@ The diagrams below show the shared architecture and the enterprise topology.
 
 This shows the shared architecture of OSS and Enterprise.
 
-- A python script indexes data. In OSS, it writes to the datasets database. In Enterprise, it sends the data to the Core App API.
+- A python script adds data. In OSS, the script indexes the data and writes to the datasets database. In Enterprise, the script sends requests to the Core App API, and the server reads and indexes the data.
 - The LightlyStudio Core App provides the API and serves the frontend. It accesses the datasets database to read and write dataset metadata, annotations, tags, captions, and embeddings. It also streams the raw images and videos from your storage to the browser when needed, but never stores them on Lightly servers.
 
 ### Enterprise Deployment Topology
@@ -37,7 +37,7 @@ If you operate your own deployment, see [On-Premise Deployment](on-premise.md) f
 ## Where Computation Happens
 
 - In OSS, data ingestion, indexing, and embedding generation run locally on the machine where the Python script runs, never on a Lightly server. This is usually the same script that later starts the UI with `ls.start_gui()`.
-- In Enterprise, admin Python scripts call `ls.connect()` and send the same Python API calls to the server over its REST API. The server reads the media and computes the embeddings. See [Connect from Python](connect.md) for details.
+- In Enterprise, admin Python scripts call `ls.connect()` and send the same Python API calls to the server over its REST API. The server reads the media and, by default, computes the embeddings. Embeddings that you compute yourself and add with `add_embeddings()` are computed on your machine. See [Connect from Python](connect.md) for details.
 
 
 ## Deployment-Specific Data Sent to or Stored by Lightly
