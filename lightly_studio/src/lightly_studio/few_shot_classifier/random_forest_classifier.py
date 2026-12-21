@@ -189,8 +189,7 @@ class RandomForest(FewShotClassifier):
 
         Raises:
             ValueError: If the classifier is not trained.
-            InvalidClassifierFileError: If the file is not in the load limits. A load
-                of the file would fail.
+            InvalidClassifierFileError: If a load of the file would fail.
         """
         if self._training_embeddings is None or self._training_labels is None:
             raise ValueError(f"Classifier '{self.name}' is not trained yet.")
@@ -208,9 +207,11 @@ class RandomForest(FewShotClassifier):
                 labels=self._training_labels,
             )
         except ValidationError as error:
+            # "from None": the error reporting must not get the input in the ValidationError.
             raise InvalidClassifierFileError(
                 f"The classifier cannot be saved: {_first_error_text(error=error)}"
-            ) from error
+            ) from None
+        _check_consistency(classifier_export=classifier_export)
         export_bytes = classifier_export.model_dump_json().encode()
         if len(export_bytes) > MAX_CLASSIFIER_FILE_BYTES:
             raise InvalidClassifierFileError(
@@ -266,9 +267,10 @@ def load_random_forest_classifier(
     try:
         classifier_export = ClassifierExport.model_validate_json(file_bytes)
     except ValidationError as error:
+        # "from None": the error reporting must not get the input in the ValidationError.
         raise InvalidClassifierFileError(
             f"The classifier file is not valid: {_first_error_text(error=error)}"
-        ) from error
+        ) from None
     _check_consistency(classifier_export=classifier_export)
     with np.errstate(over="ignore"):
         embeddings = np.asarray(classifier_export.embeddings, dtype=np.float32)
@@ -326,8 +328,7 @@ def _check_consistency(classifier_export: ClassifierExport) -> None:
     """Checks the relations between the fields of a classifier file."""
     if classifier_export.file_format_version != FILE_FORMAT_VERSION:
         raise InvalidClassifierFileError(
-            f"Expected file format version '{FILE_FORMAT_VERSION}', "
-            f"got '{classifier_export.file_format_version}'."
+            f"The file format version is not supported. Expected '{FILE_FORMAT_VERSION}'."
         )
     class_names = classifier_export.class_names
     if len(set(class_names)) != len(class_names):

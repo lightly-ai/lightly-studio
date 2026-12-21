@@ -305,7 +305,23 @@ class TestRandomForestClassifier:
             ]
         )
 
-        with pytest.raises(InvalidClassifierFileError, match="cannot be saved: class_names"):
+        with pytest.raises(
+            InvalidClassifierFileError, match="cannot be saved: class_names"
+        ) as exc_info:
+            classifier.export(buffer=io.BytesIO())
+        # The error reporting sends the chained ValidationError, which contains the input.
+        assert exc_info.value.__suppress_context__
+        assert exc_info.value.__cause__ is None
+
+    def test_export__duplicate_classes(self) -> None:
+        classifier = RandomForest(name="name", classes=["cat", "cat"], embedding_model_name="model")
+        classifier.train(
+            annotated_embeddings=[
+                AnnotatedEmbedding(embedding=np.array([0.5], dtype=np.float32), annotation="cat"),
+            ]
+        )
+
+        with pytest.raises(InvalidClassifierFileError, match="not unique"):
             classifier.export(buffer=io.BytesIO())
 
     def test_export__too_large(self, mocker: MockerFixture) -> None:
@@ -408,6 +424,19 @@ def test_load_random_forest_classifier__many_invalid_values() -> None:
     # The message names one error only, not each of the 10 000 values.
     assert len(str(exc_info.value)) < 500
     assert "input_value" not in str(exc_info.value)
+    # The error reporting sends the chained ValidationError, which contains the input.
+    assert exc_info.value.__suppress_context__
+    assert exc_info.value.__cause__ is None
+
+
+def test_load_random_forest_classifier__long_version() -> None:
+    document = _exported_document()
+    document["file_format_version"] = "x" * 10_000
+    buffer = io.BytesIO(json.dumps(document).encode())
+
+    with pytest.raises(InvalidClassifierFileError) as exc_info:
+        load_random_forest_classifier(classifier_path=None, buffer=buffer)
+    assert "x" * 100 not in str(exc_info.value)
 
 
 def test_load_random_forest_classifier__not_json() -> None:
