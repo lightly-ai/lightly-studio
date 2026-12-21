@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import collections
 import itertools
 import logging
 import math
@@ -46,6 +47,7 @@ from lightly_studio.dataset import fsspec_lister, remote_storage
 from lightly_studio.embed import embed_samples
 from lightly_studio.models.annotation.annotation_base import (
     AnnotationCreate,
+    AnnotationView,
 )
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.models.collection import SampleType
@@ -381,9 +383,9 @@ def load_video_annotations_from_labelformat(  # noqa: PLR0913
     """Add videos and their frame annotations from a labelformat input to the dataset.
 
     Writes through the active transport. An error for the annotations of a video keeps the videos
-    and the annotations that are already added. A video that is already in the dataset gets its
-    annotations only if its frames have no annotations in the default annotation source, so
-    a second run completes an interrupted run.
+    and the annotations that are already added. A video that is already in the dataset gets only the
+    annotations that are not in the default annotation source, so a second run completes an
+    interrupted run.
 
     Important: due to the missing file extension for the video file names in YouTube-VIS,
     this method assumes that "full path w/o suffix" of the videos in the dataset are unique!
@@ -480,12 +482,14 @@ def load_video_annotations_from_labelformat(  # noqa: PLR0913
             continue
 
         is_created = video_path in created_video_path_to_id
-        if not is_created and _has_annotations(
-            frame_ids=list(frame_number_to_id.values()),
-            annotation_collection_id=annotation_collection_id,
-        ):
-            logger.info(f"Skipping video '{video_annotation_filename}': it has annotations.")
-            continue
+        existing_annotations = (
+            []
+            if is_created
+            else _get_existing_annotations(
+                frame_ids=list(frame_number_to_id.values()),
+                annotation_collection_id=annotation_collection_id,
+            )
+        )
         if video_annotation.video.number_of_frames != len(frame_number_to_id):
             message = (
                 f"Number of frames in annotation ({video_annotation.video.number_of_frames}) "
@@ -501,21 +505,32 @@ def load_video_annotations_from_labelformat(  # noqa: PLR0913
         object_track_map: dict[int, UUID] = {}
         try:
             object_track_map = _create_object_tracks(
-                transport=transport, video_annotation=video_annotation, dataset_id=dataset_id
+                transport=transport,
+                video_annotation=video_annotation,
+                dataset_id=dataset_id,
+                existing_annotations=existing_annotations,
             )
-            transport.annotations.create(
-                parent_collection_id=frames_collection_id,
+            annotations = _without_existing(
                 annotations=_get_video_annotations_to_create(
                     frame_number_to_id=frame_number_to_id,
                     video_annotation=video_annotation,
                     label_map=label_map,
                     object_track_map=object_track_map,
                 ),
+                existing_annotations=existing_annotations,
+            )
+            if not annotations:
+                logger.info(f"Skipping video '{video_annotation_filename}': it has annotations.")
+                continue
+            transport.annotations.create(
+                parent_collection_id=frames_collection_id,
+                annotations=annotations,
                 collection_name=None,
                 covered_sample_ids=[],
             )
         except BaseException:
             # A second run creates new object tracks, so these tracks would stay empty.
+            # The tracks of existing annotations are not empty, so they stay.
             _try_delete_empty_object_tracks(
                 transport=transport, object_track_ids=list(object_track_map.values())
             )
@@ -740,42 +755,74 @@ def _get_frame_number_to_id(frames_collection_id: UUID, video_path: str) -> dict
     }
 
 
-def _has_annotations(frame_ids: Sequence[UUID], annotation_collection_id: UUID | None) -> bool:
-    """Return True if the annotation source has an annotation on one of the frames."""
+def _get_existing_annotations(
+    frame_ids: Sequence[UUID], annotation_collection_id: UUID | None
+) -> list[AnnotationView]:
+    """Get the annotations of the frames in the annotation source."""
     if annotation_collection_id is None:
-        return False
-    return bool(
-        active_transport.get_transport().annotations.get_by_sample_ids_and_collection(
-            sample_ids=frame_ids, annotation_collection_id=annotation_collection_id
-        )
+        return []
+    return active_transport.get_transport().annotations.get_by_sample_ids_and_collection(
+        sample_ids=frame_ids, annotation_collection_id=annotation_collection_id
     )
+
+
+def _without_existing(
+    annotations: Sequence[AnnotationCreate], existing_annotations: Sequence[AnnotationView]
+) -> list[AnnotationCreate]:
+    """Drop the annotations that an earlier run added.
+
+    An annotation matches an existing one on the same frame and object track. An earlier run
+    adds the annotations of a video in this order and stops at some point, so the first
+    matches of each frame and track are the existing ones.
+    """
+    existing_counts = collections.Counter(
+        (annotation.parent_sample_id, annotation.object_track_id)
+        for annotation in existing_annotations
+    )
+    missing = []
+    for annotation in annotations:
+        key = (annotation.parent_sample_id, annotation.object_track_id)
+        if existing_counts[key] > 0:
+            existing_counts[key] -= 1
+        else:
+            missing.append(annotation)
+    return missing
 
 
 def _create_object_tracks(
     transport: StudioTransport,
     video_annotation: VideoInstanceSegmentationTrack | VideoObjectDetectionTrack,
     dataset_id: UUID,
+    existing_annotations: Sequence[AnnotationView],
 ) -> dict[int, UUID]:
     """Create an object track for each tracked object in the video.
+
+    A track number that an existing annotation of the video uses keeps its object track.
 
     Args:
         transport: The transport that writes the object tracks.
         video_annotation: The labelformat video annotation containing objects.
         dataset_id: UUID of the dataset.
+        existing_annotations: The annotations that an earlier run added to the video.
 
     Returns:
         Mapping from object index (position in video_annotation.objects) to the
-        UUID of the created object track. Objects without track ID in the annotation are not
+        UUID of the object track. Objects without track ID in the annotation are not
         included in the mapping.
     """
     objects = cast(
         Sequence[SingleInstanceSegmentationTrack | SingleObjectDetectionTrack],
         video_annotation.objects,
     )
+    existing_track_ids = {
+        annotation.object_track_number: annotation.object_track_id
+        for annotation in existing_annotations
+        if annotation.object_track_id is not None
+    }
     track_numbers = {
         index: obj.object_track_id
         for index, obj in enumerate(objects)
-        if obj.object_track_id is not None
+        if obj.object_track_id is not None and obj.object_track_id not in existing_track_ids
     }
     track_ids = transport.annotations.create_object_tracks(
         tracks=[
@@ -783,7 +830,11 @@ def _create_object_tracks(
             for number in track_numbers.values()
         ]
     )
-    return dict(zip(track_numbers, track_ids, strict=True))
+    return {
+        index: existing_track_ids[obj.object_track_id]
+        for index, obj in enumerate(objects)
+        if obj.object_track_id in existing_track_ids
+    } | dict(zip(track_numbers, track_ids, strict=True))
 
 
 def _get_video_annotations_to_create(
