@@ -1,18 +1,29 @@
 from __future__ import annotations
 
+import pytest
+from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio.resolvers import sample_resolver
+from lightly_studio.utils import batching
 from tests.helpers_resolvers import create_collection, create_image
 
 
-def test_get_ids_by_collection_ids(db_session: Session) -> None:
+@pytest.mark.parametrize("batch_size", [batching.DEFAULT_BATCH_SIZE, 1])
+def test_get_ids_by_collection_ids(
+    db_session: Session, mocker: MockerFixture, batch_size: int
+) -> None:
     first_id = create_collection(session=db_session).collection_id
     second_id = create_collection(session=db_session).collection_id
     third_id = create_collection(session=db_session).collection_id
     first_image, second_image, _ = (
         create_image(session=db_session, collection_id=collection_id)
         for collection_id in (first_id, second_id, third_id)
+    )
+
+    batched = batching.batched
+    mocker.patch.object(
+        batching, "batched", side_effect=lambda items: batched(items=items, batch_size=batch_size)
     )
 
     sample_ids = sample_resolver.get_ids_by_collection_ids(
