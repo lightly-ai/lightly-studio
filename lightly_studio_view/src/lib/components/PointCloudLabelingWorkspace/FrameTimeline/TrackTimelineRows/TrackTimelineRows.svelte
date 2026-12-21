@@ -162,7 +162,8 @@
         <TrackRowsResizer {rowsHeight} getRenderedHeight={getRowsRenderedHeight} />
     {/if}
     {#if sequenceWorkspace && hasTimelinePanel}
-        <div class="contents" use:observePanels>
+        <!-- A rendered panel starts the rows, so the scroller counts it as rows, not header. -->
+        <div class="w-full" data-timeline-body={hasRenderedPanel || undefined} use:observePanels>
             <ExtensionSlot name="sequence.timeline.panel" props={sequenceWorkspace} />
         </div>
     {/if}

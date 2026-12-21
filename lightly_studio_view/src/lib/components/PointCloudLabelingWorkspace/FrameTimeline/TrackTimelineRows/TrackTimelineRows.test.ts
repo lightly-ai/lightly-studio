@@ -466,6 +466,23 @@ describe('TrackTimelineRows', () => {
             ).toBeTruthy();
         });
 
+        it('starts the rows at the registered panel while it renders', async () => {
+            registry['sequence.timeline.panel'] = [FakeSequenceSlotItem];
+            const props = { ...defaultProps, ...hiddenPanels };
+            const { container, rerender } = render(TrackTimelineRows, {
+                props: { ...props, sequenceWorkspace }
+            });
+
+            const rowsStart = container.querySelector('[data-timeline-body]');
+            expect(rowsStart?.contains(screen.getByTestId('fake-sequence-slot-item'))).toBe(true);
+
+            await rerender({
+                ...props,
+                sequenceWorkspace: { ...sequenceWorkspace, sequenceId: 'hidden' }
+            });
+            expect(container.querySelector('[data-timeline-body]')).toBeNull();
+        });
+
         it('passes onSelectTick to the slot component', async () => {
             registry['sequence.timeline.panel'] = [FakeSequenceSlotItem];
             const onSelectTick = vi.fn();
