@@ -10,15 +10,21 @@ from uuid import UUID
 
 import httpx
 
+from lightly_studio.dataset import media_path
+from lightly_studio.errors import ExportError
+from lightly_studio.export import mcap_scene_update_export
 from lightly_studio.models.export_task import (
     ExportMcapAnnotationsBody,
+    ExportMcapAnnotationsResult,
     ExportSamplesBody,
     ExportTask,
 )
 from lightly_studio.models.sample_query import SampleQueryRequest
-from lightly_studio.transport.remote import http_requests
+from lightly_studio.transport.remote import http_job, http_requests
+from lightly_studio.transport.remote.http_job import JobFailedError
 
 _ZIP_MEDIA_TYPE = "application/zip"
+_EXPORT_ERROR_PREFIX = f"{ExportError.__name__}: "
 # The server writes the full export before it responds, so the read has no time limit.
 _EXPORT_TIMEOUT = httpx.Timeout(timeout=5.0, read=None)
 
@@ -63,8 +69,47 @@ class HttpExportTransport:
     def export_mcap_annotations(
         self, collection_id: UUID, body: ExportMcapAnnotationsBody
     ) -> list[str]:
-        """Raise `NotImplementedError`."""
-        raise NotImplementedError("Exporting MCAP annotations over HTTP is not supported yet.")
+        """Export on the server. A local `output_dir` gets the files from a download.
+
+        Raises:
+            ValueError: If `output_dir` is None, or the job input is not valid.
+            ExportError: If the files cannot be written or uploaded.
+            JobFailedError: If the job fails for a different reason.
+        """
+        if body.output_dir is None:
+            raise ValueError("output_dir must not be None.")
+        if media_path.is_in_cloud(path=body.output_dir):
+            return self._run_mcap_annotation_export(collection_id=collection_id, body=body).uris
+        result = self._run_mcap_annotation_export(
+            collection_id=collection_id, body=body.model_copy(update={"output_dir": None})
+        )
+        with tempfile.TemporaryDirectory() as download_dir:
+            folder = Path(download_dir) / "export"
+            self._download(
+                path=f"/collections/{collection_id}/exports/{result.export_key}",
+                output_path=folder,
+            )
+            return mcap_scene_update_export.upload(
+                local_paths=[folder / file_name for file_name in result.uris],
+                output_dir=body.output_dir,
+            )
+
+    def _run_mcap_annotation_export(
+        self, collection_id: UUID, body: ExportMcapAnnotationsBody
+    ) -> ExportMcapAnnotationsResult:
+        try:
+            result = http_job.run_job(
+                client=self._client,
+                path=f"/collections/{collection_id}/annotations:exportMcap",
+                body=body,
+            )
+        except JobFailedError as error:
+            # The job runner adds the name of the error type to the message.
+            message = str(error)
+            if message.startswith(_EXPORT_ERROR_PREFIX):
+                raise ExportError(message.removeprefix(_EXPORT_ERROR_PREFIX)) from error
+            raise
+        return ExportMcapAnnotationsResult.model_validate(result)
 
     def _download(self, path: str, output_path: Path) -> None:
         """Download a file to the output path, or a zip file of a folder into the output path."""
