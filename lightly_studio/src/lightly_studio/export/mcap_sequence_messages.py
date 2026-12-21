@@ -139,7 +139,9 @@ def build_sequence_messages(
         _tick_message(
             tick=tick,
             views=views_by_sample_id.get(tick.sample_id, []),
-            tag_names=[*tag_names_by_sample_id.get(tick.sample_id, []), *mark.extra_tags],
+            tag_names=list(
+                dict.fromkeys([*tag_names_by_sample_id.get(tick.sample_id, []), *mark.extra_tags])
+            ),
         )
         for tick, mark in zip(ticks, marks)
     ]
