@@ -110,6 +110,7 @@ OPEN_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/api/v1/datasets/{dataset_id}/free_object_track_numbers"),
         ("GET", "/api/v1/datasets/{dataset_id}/mcap_sequences"),
         ("GET", "/api/v1/jobs/{job_id}"),
+        ("GET", "/api/v1/recordings/{recording_id}"),
         ("GET", "/api/v1/samples/{sample_id}/component"),
         ("POST", "/api/v1/samples:batchGet"),
         ("POST", "/api/v1/samples:batchGetMetadata"),

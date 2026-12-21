@@ -1,4 +1,4 @@
-"""v1 routes for the calibrations, transforms, and sequences of MCAP recordings."""
+"""v1 routes for MCAP recordings and their calibrations, transforms, and sequences."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from lightly_studio.models.dynamic_transform import (
     DynamicTransformAddResponse,
 )
 from lightly_studio.models.mcap_group_sequence import McapSequenceRecordingView
+from lightly_studio.models.recording import RecordingView
 from lightly_studio.models.sensor_calibration import (
     SensorCalibrationAddRequest,
     SensorCalibrationAddResponse,
@@ -33,6 +34,7 @@ from lightly_studio.models.static_transform import (
 from lightly_studio.resolvers import (
     dynamic_transform_resolver,
     mcap_group_sequence_resolver,
+    recording_resolver,
     sensor_calibration_resolver,
     sequence_resolver,
     static_transform_resolver,
@@ -153,3 +155,15 @@ def v1_read_sequence_samples(
         session=session, sequence_sample_id=sequence_sample_id
     )
     return [SampleSequenceLinkView.model_validate(link) for link in links]
+
+
+@mcap_recordings_router.get("/recordings/{recording_id}", response_model=RecordingView)
+def v1_read_recording(session: SessionDep, recording_id: UUID) -> RecordingView:
+    """Get an MCAP recording.
+
+    An unknown recording gives status 404.
+    """
+    recording = recording_resolver.get_by_id(session=session, recording_id=recording_id)
+    if recording is None:
+        raise NotFoundError(f"Recording with ID {recording_id} not found.")
+    return RecordingView.model_validate(obj=recording)
