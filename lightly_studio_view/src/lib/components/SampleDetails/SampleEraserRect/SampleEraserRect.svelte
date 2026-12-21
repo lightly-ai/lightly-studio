@@ -55,7 +55,8 @@
     const {
         context: annotationLabelContext,
         setIsDrawing,
-        setAnnotationId
+        setAnnotationId,
+        isAnnotationLocked
     } = useAnnotationLabelContext();
 
     const { deleteAnnotation } = useDeleteAnnotation({ getCollectionId: () => collectionId });
@@ -77,6 +78,8 @@
         annotationId: annotationLabelContext.annotationId ?? '',
         enabled: !!annotationLabelContext.annotationId
     }));
+
+    const LOCKED_MESSAGE = 'This annotation is locked';
 
     let baseMask = $state<Uint8Array | null>(null);
     let selectedAnnotation = $state<AnnotationView | null>(null);
@@ -240,7 +243,18 @@
             setIsDrawing(false);
             return;
         }
+        commitErase(updatedMask);
+    };
 
+    const isSelectionLocked = () => isAnnotationLocked(annotationLabelContext.annotationId);
+
+    // The annotation can get locked during a stroke.
+    const commitErase = (updatedMask: Uint8Array) => {
+        if (isSelectionLocked()) {
+            setIsDrawing(false);
+            toast.error(LOCKED_MESSAGE);
+            return;
+        }
         baseMask = updatedMask;
         const pendingOperation = startFinishErasePending();
         setIsDrawing(false);

@@ -3,7 +3,7 @@
     import { pointer, select } from 'd3-selection';
     import { toast } from 'svelte-sonner';
     import { page } from '$app/state';
-    import type { AnnotationView } from '$lib/api/lightly_studio_local';
+    import { AnnotationType, type AnnotationView } from '$lib/api/lightly_studio_local';
     import { polygonPartToSvgPath } from '$lib/components/SampleAnnotation/utils';
     import {
         useAnnotationLabelContext,
@@ -118,6 +118,7 @@
         trackEvent('annotation_draw_started', {
             collection_id: collectionId,
             tool: 'polygon',
+            annotation_type: AnnotationType.POLYGON,
             parent_sample_type: page.params.collection_type
         });
     };

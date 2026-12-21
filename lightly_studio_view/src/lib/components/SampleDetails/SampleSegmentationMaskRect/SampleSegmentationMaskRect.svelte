@@ -1,6 +1,11 @@
 <script lang="ts">
     import { onDestroy } from 'svelte';
-    import type { AnnotationUpdateInput, AnnotationView } from '$lib/api/lightly_studio_local';
+    import { toast } from 'svelte-sonner';
+    import {
+        AnnotationType,
+        type AnnotationUpdateInput,
+        type AnnotationView
+    } from '$lib/api/lightly_studio_local';
     import {
         decodeRLEToBinaryMask,
         getImageCoordsFromMouse
@@ -22,6 +27,9 @@
     import { page } from '$app/state';
     import { usePostHog } from '$lib/hooks';
     import type { EditRequestOptions } from '$lib/hooks/useReversibleActions';
+    import type { MaskShape } from '$lib/contexts/SampleDetailsToolbar.svelte';
+    import type { PolygonPoint } from '$lib/utils';
+    import { applyPolygonToMask, MaskPolygonDrawer } from '../MaskPolygonDrawer';
     import type { PendingChange } from '../pendingChange';
     import SampleAnnotationRect from '../SampleAnnotationRect/SampleAnnotationRect.svelte';
     import SelectClassDialog from '$lib/components/SelectClassDialog/SelectClassDialog.svelte';
@@ -37,6 +45,10 @@
         sampleId: string;
         collectionId: string;
         brushSize: number;
+        shape: MaskShape;
+        /** The zoom, for the screen distances of the polygon drawer. */
+        scale: number;
+        isPanning: boolean;
         drawerStrokeColor: string;
         previewOpacity: number;
         annotationLabel?: string | null | undefined;
@@ -51,6 +63,9 @@
         sampleId,
         collectionId,
         brushSize,
+        shape,
+        scale,
+        isPanning,
         drawerStrokeColor,
         previewOpacity,
         mousePosition,
@@ -61,7 +76,8 @@
     const {
         context: annotationLabelContext,
         setIsDrawing,
-        setAnnotationId
+        setAnnotationId,
+        isAnnotationLocked
     } = useAnnotationLabelContext();
 
     const { trackEvent } = usePostHog();
@@ -124,6 +140,8 @@
     let isPreviewVisible = $state(false);
     // Set by a pointer down on this layer. Other layers also set the shared isDrawing flag.
     let activeStroke: { annotationId: string | null } | null = null;
+
+    const PREVIEW_FILL_ALPHA = 0.25;
 
     const brushCursor = $derived(
         mousePosition ? getBrushCursor(mousePosition, brushSize, sample) : null
@@ -220,8 +238,15 @@
         selectedAnnotation = ann;
     });
 
+    // Throws on failure, so finishBrush and undo know that nothing was saved.
     const updateAnnotation = async (input: AnnotationUpdateInput, options?: EditRequestOptions) => {
-        await annotationApi.updateAnnotation(input, options);
+        try {
+            await annotationApi.updateAnnotationOrThrow(input, options);
+        } catch (error) {
+            toast.error('Failed to update annotation:' + (error as Error).message);
+            throw error;
+        }
+        toast.success('Annotation updated successfully');
         refetch();
     };
 
@@ -233,13 +258,18 @@
     };
 
     const isLocked = (annotation: ReturnType<typeof resolveSelectedAnnotation>) =>
-        Boolean(annotation && annotationLabelContext.isAnnotationLocked?.(annotation.sample_id));
+        Boolean(annotation && isAnnotationLocked(annotation.sample_id));
+
+    // A stroke drawn during a save builds on its pixels, so a failed save would leak into it.
+    let isSaving = $state(false);
+    const canStartStroke = () => !isSaving && !isLocked(resolveSelectedAnnotation());
 
     const trackDrawStart = () => {
         if (drawStartFired) return;
         trackEvent('annotation_draw_started', {
             collection_id: collectionId,
-            tool: 'brush',
+            tool: shape === 'polygon' ? 'polygon' : 'brush',
+            annotation_type: AnnotationType.SEGMENTATION_MASK,
             parent_sample_type: page.params.collection_type
         });
         drawStartFired = true;
@@ -259,24 +289,31 @@
         drawStartFired = false;
         resetPreviewState({ clearDrawing: false });
 
-        const targetAnnotation = resolveSelectedAnnotation();
-        if (isLocked(targetAnnotation)) {
-            setIsDrawing(false);
-            return;
-        }
-
         const updatedMask = previewApi.toBinaryMaskFromCanvas(sample.width, sample.height);
         if (!updatedMask) {
             setIsDrawing(false);
             return;
         }
-        // Keep local base in sync after committing stroke.
+        commitMask(updatedMask);
+    };
+
+    // Saves the mask to the selected annotation, or to a new one. Needs `isDrawing`.
+    const commitMask = (updatedMask: Uint8Array) => {
+        const targetAnnotation = resolveSelectedAnnotation();
+        if (isLocked(targetAnnotation)) {
+            setIsDrawing(false);
+            return;
+        }
+        // The next stroke builds on this one before the refetch arrives.
+        const previousBaseMask = baseMask;
         baseMask = updatedMask;
 
+        isSaving = true;
         const pendingOperation = startFinishBrushPending();
         void (async () => {
+            let isSaved = false;
             try {
-                await brushApi.finishBrush(
+                isSaved = await brushApi.finishBrush(
                     updatedMask,
                     targetAnnotation,
                     // Wait for the class list, so an existing class does not count as missing.
@@ -287,6 +324,9 @@
             } catch (error) {
                 console.error('Failed to finish brush stroke:', error);
             } finally {
+                // A cancelled class picker saves nothing, so the next stroke must not keep it.
+                if (!isSaved && baseMask === updatedMask) baseMask = previousBaseMask;
+                isSaving = false;
                 endFinishBrushPending(pendingOperation);
             }
         })();
@@ -296,12 +336,66 @@
         releasePointerCapture(e);
         cancelStroke();
     };
+
+    // While drawing, the container hides the saved mask, so the preview shows it.
+    const handlePolygonStart = () => {
+        if (!annotationLabelContext.annotationId && activeAnnotationId) {
+            setAnnotationId(activeAnnotationId);
+        }
+        trackDrawStart();
+        activeStroke = { annotationId: activeAnnotationId };
+        setIsDrawing(true);
+        previewApi.drawMaskToCanvas(baseMask, sample.width, sample.height);
+        previewApi.schedulePreviewCompose({
+            width: sample.width,
+            height: sample.height,
+            color: parsedColor,
+            isDrawing: true
+        });
+    };
+
+    const handlePolygonComplete = (vertices: PolygonPoint[]) => {
+        // A stroke cancelled during the draft, for example by a removed mask, saves nothing.
+        if (!activeStroke) {
+            setIsDrawing(false);
+            return;
+        }
+        activeStroke = null;
+        drawStartFired = false;
+        resetPreviewState({ clearDrawing: false });
+        const mask = baseMask ?? new Uint8Array(sample.width * sample.height);
+        // A refetch during the draft can end the drawing state that the save needs.
+        setIsDrawing(true);
+        commitMask(
+            applyPolygonToMask({
+                mask,
+                vertices,
+                width: sample.width,
+                height: sample.height
+            })
+        );
+    };
 </script>
 
-{#if brushCursor?.type === 'outline'}
+{#if shape === 'polygon'}
+    <MaskPolygonDrawer
+        bind:interactionRect
+        {sample}
+        {sampleId}
+        targetAnnotationId={activeAnnotationId}
+        {scale}
+        {isPanning}
+        strokeColor={drawerStrokeColor}
+        fillColor={withAlpha(drawerStrokeColor, PREVIEW_FILL_ALPHA)}
+        canStart={canStartStroke}
+        onStart={handlePolygonStart}
+        onComplete={handlePolygonComplete}
+        onCancel={cancelStroke}
+    />
+{:else if brushCursor?.type === 'outline'}
     <path
         d={brushCursor.path}
-        fill={withAlpha(drawerStrokeColor, 0.25)}
+        fill={withAlpha(drawerStrokeColor, PREVIEW_FILL_ALPHA)}
         stroke={drawerStrokeColor}
         stroke-width="1"
         vector-effect="non-scaling-stroke"
@@ -312,7 +406,7 @@
         cx={brushCursor.center.x}
         cy={brushCursor.center.y}
         r={brushCursor.radius}
-        fill={withAlpha(drawerStrokeColor, 0.25)}
+        fill={withAlpha(drawerStrokeColor, PREVIEW_FILL_ALPHA)}
         stroke={drawerStrokeColor}
         stroke-width="1"
         vector-effect="non-scaling-stroke"
@@ -320,6 +414,7 @@
     />
 {/if}
 <foreignObject
+    pointer-events="none"
     x="0"
     y="0"
     width={sample.width}
@@ -331,80 +426,77 @@
         bind:this={previewCanvas}
         width={sample.width}
         height={sample.height}
-        style="width: 100%; height: 100%; pointer-events: none;"
+        style="width: 100%; height: 100%;"
     ></canvas>
 </foreignObject>
-<SampleAnnotationRect
-    bind:interactionRect
-    {sample}
-    cursor="crosshair"
-    onpointermove={(e) => {
-        if (!activeStroke) return;
-        const currentAnnotation = resolveSelectedAnnotation();
-        if (
-            currentAnnotation &&
-            annotationLabelContext.isAnnotationLocked?.(currentAnnotation.sample_id)
-        )
-            return;
+{#if shape === 'freehand'}
+    <SampleAnnotationRect
+        bind:interactionRect
+        {sample}
+        cursor="crosshair"
+        onpointermove={(e) => {
+            if (!activeStroke) return;
+            if (isLocked(resolveSelectedAnnotation())) return;
 
-        const point = getImageCoordsFromMouse(e, interactionRect, sample.width, sample.height);
-        if (!point) return;
+            const point = getImageCoordsFromMouse(e, interactionRect, sample.width, sample.height);
+            if (!point) return;
 
-        // Connect sampled points; dot-only strokes leave gaps on fast movement.
-        previewApi.drawBrushLine({
-            from: lastBrushPoint ?? point,
-            to: point,
-            brushSize,
-            width: sample.width,
-            height: sample.height
-        });
+            // Connect sampled points; dot-only strokes leave gaps on fast movement.
+            previewApi.drawBrushLine({
+                from: lastBrushPoint ?? point,
+                to: point,
+                brushSize,
+                width: sample.width,
+                height: sample.height
+            });
 
-        lastBrushPoint = point;
-        previewApi.schedulePreviewCompose({
-            width: sample.width,
-            height: sample.height,
-            color: parsedColor,
-            isDrawing: Boolean(annotationLabelContext.isDrawing)
-        });
-    }}
-    onpointerup={handleStrokeComplete}
-    onpointercancel={handleStrokeCancel}
-    onpointerdown={(e) => {
-        e.currentTarget?.setPointerCapture?.(e.pointerId);
+            lastBrushPoint = point;
+            previewApi.schedulePreviewCompose({
+                width: sample.width,
+                height: sample.height,
+                color: parsedColor,
+                isDrawing: Boolean(annotationLabelContext.isDrawing)
+            });
+        }}
+        onpointerup={handleStrokeComplete}
+        onpointercancel={handleStrokeCancel}
+        onpointerdown={(e) => {
+            e.currentTarget?.setPointerCapture?.(e.pointerId);
 
-        const point = getImageCoordsFromMouse(e, interactionRect, sample.width, sample.height);
-        if (!point) return;
+            const point = getImageCoordsFromMouse(e, interactionRect, sample.width, sample.height);
+            if (!point) return;
 
-        if (!annotationLabelContext.annotationId && activeAnnotationId) {
-            setAnnotationId(activeAnnotationId);
-        }
+            if (!annotationLabelContext.annotationId && activeAnnotationId) {
+                setAnnotationId(activeAnnotationId);
+            }
 
-        if (isLocked(resolveSelectedAnnotation())) {
-            releasePointerCapture(e);
-            return;
-        }
+            if (!canStartStroke()) {
+                releasePointerCapture(e);
+                return;
+            }
 
-        trackDrawStart();
-        activeStroke = { annotationId: activeAnnotationId };
-        setIsDrawing(true);
-        lastBrushPoint = point;
-        isPreviewVisible = false;
-        previewApi.cancelScheduledPreviewCompose();
-        previewApi.drawMaskToCanvas(baseMask, sample.width, sample.height);
-        previewApi.drawBrushDot({
-            point,
-            brushSize,
-            width: sample.width,
-            height: sample.height
-        });
-        previewApi.schedulePreviewCompose({
-            width: sample.width,
-            height: sample.height,
-            color: parsedColor,
-            isDrawing: Boolean(annotationLabelContext.isDrawing)
-        });
-    }}
-/>
+            trackDrawStart();
+            activeStroke = { annotationId: activeAnnotationId };
+            setIsDrawing(true);
+            lastBrushPoint = point;
+            isPreviewVisible = false;
+            previewApi.cancelScheduledPreviewCompose();
+            previewApi.drawMaskToCanvas(baseMask, sample.width, sample.height);
+            previewApi.drawBrushDot({
+                point,
+                brushSize,
+                width: sample.width,
+                height: sample.height
+            });
+            previewApi.schedulePreviewCompose({
+                width: sample.width,
+                height: sample.height,
+                color: parsedColor,
+                isDrawing: Boolean(annotationLabelContext.isDrawing)
+            });
+        }}
+    />
+{/if}
 
 <SelectClassDialog
     bind:open={$selectClassDialogOpen}

@@ -9,6 +9,7 @@
     import Eraser from '@lucide/svelte/icons/eraser';
     import { onDestroy, onMount } from 'svelte';
     import FinishAnnotationButton from '../FinishAnnotationButton/FinishAnnotationButton.svelte';
+    import ToolOptionButton from '../ToolOptionButton/ToolOptionButton.svelte';
     import BrushSizeInput from './BrushSizeInput/BrushSizeInput.svelte';
     import { getWheelStep } from './brushSize';
 
@@ -31,10 +32,6 @@
         updateLastAnnotationBrushDiameter(collectionId, size);
     };
 
-    const activateBrushMode = (mode: 'brush' | 'eraser') => {
-        setBrushMode(mode);
-    };
-
     const { setIsChangingBrushSize } = useAnnotationLabelContext();
 
     const normalizeShortcut = (key: string): string => (key.length === 1 ? key.toLowerCase() : key);
@@ -49,10 +46,10 @@
 
         if (key === brushShortcut) {
             event.preventDefault();
-            activateBrushMode('brush');
+            setBrushMode('brush');
         } else if (key === eraserShortcut) {
             event.preventDefault();
-            activateBrushMode('eraser');
+            setBrushMode('eraser');
         }
     };
 
@@ -114,37 +111,26 @@
         </div>
 
         <div class="px-2">
-            <div class="gap- flex items-center">
+            <div class="flex items-center">
                 <span class="w-16 text-sm text-muted-foreground"> Mode: </span>
 
                 <div class="flex overflow-hidden rounded-lg border border-border">
-                    <button
-                        aria-label="Brush mode"
+                    <ToolOptionButton
+                        label="Brush mode"
                         title={`Shortcut: ${($settingsStore.key_toolbar_brush || 'r').toUpperCase()}`}
-                        class="
-              flex h-9 w-12 items-center justify-center transition
-              {sampleDetailsToolbarContext.brush.mode === 'brush'
-                            ? 'bg-primary/20 text-primary'
-                            : 'text-muted-foreground hover:bg-muted'}
-            "
-                        onclick={() => activateBrushMode('brush')}
+                        isActive={sampleDetailsToolbarContext.brush.mode === 'brush'}
+                        onclick={() => setBrushMode('brush')}
                     >
                         <Brush class="h-4 w-4" />
-                    </button>
-
-                    <button
-                        aria-label="Eraser mode"
+                    </ToolOptionButton>
+                    <ToolOptionButton
+                        label="Eraser mode"
                         title={`Shortcut: ${($settingsStore.key_toolbar_eraser || 'x').toUpperCase()}`}
-                        class="
-              flex h-9 w-12 items-center justify-center transition
-              {sampleDetailsToolbarContext.brush.mode === 'eraser'
-                            ? 'bg-primary/20 text-primary'
-                            : 'text-muted-foreground hover:bg-muted'}
-            "
-                        onclick={() => activateBrushMode('eraser')}
+                        isActive={sampleDetailsToolbarContext.brush.mode === 'eraser'}
+                        onclick={() => setBrushMode('eraser')}
                     >
                         <Eraser class="h-4 w-4" />
-                    </button>
+                    </ToolOptionButton>
                 </div>
             </div>
 

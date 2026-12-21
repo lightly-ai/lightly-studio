@@ -8,7 +8,7 @@
     } from '$lib/contexts/SampleDetailsToolbar.svelte';
     import LassoSelect from '@lucide/svelte/icons/lasso-select';
     import Search from '@lucide/svelte/icons/search';
-    import { onMount } from 'svelte';
+    import { onMount, untrack } from 'svelte';
     import { isOverlayTarget } from '$lib/utils';
     import { useSettings } from '$lib/hooks/useSettings';
     import { Toolbar, type ToolbarItem, type ToolbarTrigger } from '$lib/components/ui/toolbar';
@@ -21,6 +21,11 @@
     import { VectorSquareIcon } from '$lib/components/VectorSquareIcon';
     import { useAssistedLabelingStatus } from '$lib/hooks/useAssistedLabelingStatus';
     import { useLabelingModels } from '$lib/hooks';
+    import {
+        getAllowedPolygonOutputs,
+        getPolygonAnnotationType,
+        getPolygonOutputOnActivate
+    } from './polygonOutput';
 
     import { getSlicEngine } from '@lightly-ai/slic';
 
@@ -43,13 +48,13 @@
         collectionId,
         showSegmentationTool = true,
         isPending = false,
-        isPolygonSelected = false
+        selectedAnnotationType
     }: {
         collectionId: string;
         showSegmentationTool?: boolean;
         isPending?: boolean;
-        /** Whether the selected annotation is a polygon, which the Polygon tool keeps. */
-        isPolygonSelected?: boolean;
+        /** The Polygon tool keeps a selected annotation of the type that it saves. */
+        selectedAnnotationType?: string;
     } = $props();
 
     const { settingsStore } = useSettings();
@@ -68,6 +73,7 @@
     const {
         context: sampleDetailsToolbarContext,
         setBrushMode,
+        setPolygonOutput,
         setStatus
     } = useSampleDetailsToolbarContext();
 
@@ -88,6 +94,12 @@
         annotationLabelContext.isOnAnnotationDetailsView
             ? undefined
             : (annotationLabelContext.annotationSourceBlockedReason ?? undefined)
+    );
+    const allowedPolygonOutputs = $derived(
+        getAllowedPolygonOutputs({
+            isOnAnnotationDetailsView: annotationLabelContext.isOnAnnotationDetailsView ?? false,
+            canSegment: showSegmentationTool
+        })
     );
     const CREATE_TOOLS: ToolbarStatus[] = [
         'bounding-box',
@@ -130,7 +142,8 @@
             icon: Pentagon,
             shortcut: $settingsStore.key_toolbar_polygon,
             action: 'draw',
-            visible: !annotationLabelContext.isOnAnnotationDetailsView,
+            hint: 'Draws a polygon, or a polygon area of a mask.',
+            visible: allowedPolygonOutputs.length > 0,
             disabledReason: createToolDisabledReason
         },
         {
@@ -228,6 +241,19 @@
         setBrushMode('brush');
     };
 
+    const applyPolygonTool = (isPanEnd: boolean) => {
+        const annotationType = getPolygonAnnotationType(sampleDetailsToolbarContext.polygon.output);
+        setAnnotationType(annotationType);
+        // A pan only clears the annotation type. A new polygon can be selected before its refetch.
+        if (isPanEnd) return;
+        setLastCreatedAnnotationId(null);
+        // A mask layer adds to the selected annotation, so it must not be a polygon or a box.
+        const keepsSelection =
+            annotationLabelContext.isOnAnnotationDetailsView ||
+            untrack(() => selectedAnnotationType) === annotationType;
+        if (!keepsSelection) setAnnotationId(null);
+    };
+
     const applyDrawingTool = (status: DrawingToolStatus) => {
         setLastCreatedAnnotationId(null);
         if (status === 'brush') {
@@ -253,17 +279,22 @@
     let previousStatus: ToolbarStatus | undefined;
     let statusBeforeDrag: ToolbarStatus | undefined;
 
+    // A pan between two uses of the same tool keeps the selection.
+    const isPanEndTo = (status: ToolbarStatus) =>
+        previousStatus === 'drag' && statusBeforeDrag === status;
+
     $effect(() => {
         const { status } = sampleDetailsToolbarContext;
-        // A pan between two uses of the selection tool keeps the selection.
-        const isPanEndToCursor = previousStatus === 'drag' && statusBeforeDrag === 'cursor';
+        const isPanEnd = isPanEndTo(status);
         if (status === 'drag' && previousStatus !== 'drag') statusBeforeDrag = previousStatus;
         previousStatus = status;
         if (status === 'cursor') {
-            if (!keepsSelectionOnCursor(isPanEndToCursor)) setAnnotationId(null);
+            if (!keepsSelectionOnCursor(isPanEnd)) setAnnotationId(null);
             applyCursorTool();
         } else if (isDrawingToolStatus(status)) {
             applyDrawingTool(status);
+        } else if (status === 'polygon') {
+            applyPolygonTool(isPanEnd);
         } else if (status === 'drag') {
             setAnnotationType(null);
         } else if (isAssistedLabelingStatus(status)) {
@@ -280,11 +311,16 @@
         setLastCreatedAnnotationId(null);
     };
 
+    // The status effect applies the output, also when the popup changes it.
     const activatePolygon = () => {
+        setPolygonOutput(
+            getPolygonOutputOnActivate({
+                selectedType: selectedAnnotationType,
+                lastOutput: sampleDetailsToolbarContext.polygon.output,
+                allowedOutputs: allowedPolygonOutputs
+            })
+        );
         setStatus('polygon');
-        setAnnotationType(AnnotationType.POLYGON);
-        if (!isPolygonSelected) setAnnotationId(null);
-        setLastCreatedAnnotationId(null);
     };
 
     const activateBrush = () => {

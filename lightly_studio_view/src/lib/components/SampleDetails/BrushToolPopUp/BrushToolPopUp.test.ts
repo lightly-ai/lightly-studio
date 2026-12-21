@@ -2,11 +2,11 @@ import { render, fireEvent, getByLabelText, queryByLabelText } from '@testing-li
 import { writable } from 'svelte/store';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import BrushTool from './BrushToolPopUp.svelte';
-import { BrushMode } from '$lib/contexts/SampleDetailsToolbar.svelte';
+import type { BrushMode } from '$lib/contexts/SampleDetailsToolbar.svelte';
 
 let mockContext: {
     brush: {
-        mode: 'brush' | 'eraser';
+        mode: BrushMode;
         size: number;
     };
 };
