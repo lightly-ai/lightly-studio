@@ -16,7 +16,11 @@
 <script lang="ts">
     import { useMaskEditStore } from '$lib/contexts/maskEditStore';
 
-    const { sample }: { sample: { annotations: AnnotationView[] } } = $props();
+    interface Props {
+        sample: { annotations: AnnotationView[] };
+    }
+
+    const { sample }: Props = $props();
 
     probedStore.current = useMaskEditStore();
     probedStore.annotations = () => sample.annotations;

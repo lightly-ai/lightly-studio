@@ -8,7 +8,11 @@
 </script>
 
 <script lang="ts">
-    const { sample }: { sample: { annotations?: AnnotationView[] } } = $props();
+    interface Props {
+        sample: { annotations?: AnnotationView[] };
+    }
+
+    const { sample }: Props = $props();
 
     probedSidePanel.annotations = () => sample.annotations;
 </script>
