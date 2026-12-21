@@ -1,15 +1,17 @@
 """A pytest plugin that checks that each API request names the objects that it writes.
 
-With the option `--check-recorded-writes`, the plugin reads the annotations and captions before
-and after each request of a `TestClient`. The test fails if the request changes, creates or
-deletes one that no `record_writes` block of the request names. The names of a block that raises
-do not count, because a recorder keeps nothing of that block. The test also fails if a block
-names an object in `will_change` after the request already changed it. The writes of the test
-setup are not requests, so the plugin does not check them. Cuboids are not checked, because the
-writes do not name the cuboids that an interpolation creates. The routes in `EXEMPT_ROUTES` are
-not checked.
+With the option `--check-recorded-writes`, the plugin reads the annotations and captions before and
+after each request of a `TestClient`, except GET, HEAD and OPTIONS requests. The test fails if the
+request changes, creates or deletes one that no `record_writes` block of the request names. The
+names of a block that raises do not count, because a recorder keeps nothing of that block. The test
+also fails if a block names an object in `will_change` or `will_delete` after the request already
+changed it. The writes of the test setup are not requests, so the plugin does not check them.
+Cuboids are not checked, because the writes do not name the cuboids that an interpolation creates.
+The routes in `EXEMPT_ROUTES` are not checked.
 
 The check does not see these writes:
+- Writes that do not come from a `TestClient` request, for example from the Python SDK.
+- Writes of a GET, HEAD or OPTIONS request.
 - Updates and deletes of a route whose tests make no annotations or captions before the request.
 - Writes that the request does not commit before the response.
 - Writes of a background job that run between two requests.
@@ -19,7 +21,7 @@ The check does not see these writes:
 from __future__ import annotations
 
 import contextlib
-from collections.abc import Callable, Collection, Iterator
+from collections.abc import Callable, Collection, Iterator, Sequence
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
@@ -36,11 +38,12 @@ from typing_extensions import override
 from lightly_studio.database.db_manager import DatabaseEngine
 from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable, AnnotationType
 from lightly_studio.models.caption import CaptionTable
+from lightly_studio.utils import batching
 from lightly_studio.write_recorder import recorder
 from lightly_studio.write_recorder.action_type import ActionType
 from lightly_studio.write_recorder.entity_tables import ENTITY_TABLES
 from lightly_studio.write_recorder.entity_type import EntityType
-from lightly_studio.write_recorder.recorder import RecordedWrites, WriteRecorder
+from lightly_studio.write_recorder.recorder import IdLookup, RecordedWrites, WriteRecorder
 from tests.write_recorder import helpers
 
 CHECK_OPTION = "--check-recorded-writes"
@@ -55,10 +58,13 @@ EXEMPT_ROUTES: dict[tuple[str, str], str] = {
     ),
 }
 
+_READ_ONLY_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
 _HOW_TO_FIX = (
     "To fix it, wrap each write in `record_writes`. Name an object with `will_change` before an"
-    " update or a delete, and with `did_create` after a create. If the route must not be"
-    " recorded, add it to `EXEMPT_ROUTES` in tests/write_recorder/coverage_plugin.py."
+    " update, with `will_delete` before a delete, and with `did_create` after a create. If the"
+    " route must not be recorded, add it to `EXEMPT_ROUTES` in"
+    " tests/write_recorder/coverage_plugin.py."
 )
 
 
@@ -98,9 +104,9 @@ class _NamingRecorder(WriteRecorder):
 
     Attributes:
         inner: The recorder that records the blocks.
-        named_ids: The IDs that the blocks named in `will_change` or `did_create`, by type.
-        late_ids: The IDs that a block named in `will_change` after the request changed them,
-            by type.
+        named_ids: The IDs that the blocks named, by type.
+        late_ids: The IDs that a block named in `will_change` or `will_delete` after the request
+            changed them, by type.
     """
 
     def __init__(self, inner: WriteRecorder, before: _Snapshot) -> None:
@@ -140,7 +146,7 @@ class _NamingRecorder(WriteRecorder):
         if existing_ids:
             changed_ids = _find_changed_ids(
                 before=before,
-                after=_read_snapshot(session=session).only(object_ids=existing_ids),
+                after=_read_snapshot(session=session, object_ids=list(existing_ids)),
             )
             late_ids = changed_ids.get(entity_type, set())
             if late_ids:
@@ -161,11 +167,20 @@ class _NamingWrites(RecordedWrites):
     naming_recorder: _NamingRecorder
 
     @override
-    def will_change(self, entity_type: EntityType, entity_ids: Collection[UUID]) -> None:
+    def will_change(self, entity_type: EntityType, entity_ids: Collection[UUID] | IdLookup) -> None:
+        ids = recorder.resolve_ids(entity_ids=entity_ids)
         self.naming_recorder.name_before_write(
-            session=self.session, entity_type=entity_type, entity_ids=entity_ids
+            session=self.session, entity_type=entity_type, entity_ids=ids
         )
-        self.writes.will_change(entity_type=entity_type, entity_ids=entity_ids)
+        self.writes.will_change(entity_type=entity_type, entity_ids=ids)
+
+    @override
+    def will_delete(self, entity_type: EntityType, entity_ids: Collection[UUID] | IdLookup) -> None:
+        ids = recorder.resolve_ids(entity_ids=entity_ids)
+        self.naming_recorder.name_before_write(
+            session=self.session, entity_type=entity_type, entity_ids=ids
+        )
+        self.writes.will_delete(entity_type=entity_type, entity_ids=ids)
 
     @override
     def did_create(self, entity_type: EntityType, entity_ids: Collection[UUID]) -> None:
@@ -218,7 +233,7 @@ def _checked(send: _Send, reader: Engine) -> _Send:
 
     # The name `request` matches `httpx.Client.send`, because callers can pass it by keyword.
     def checked_send(client: TestClient, request: httpx.Request, **kwargs: Any) -> httpx.Response:
-        if _is_exempt(request=request):
+        if request.method in _READ_ONLY_METHODS or _is_exempt(request=request):
             return send(client, request, **kwargs)
         before = _read_committed_snapshot(reader=reader)
         naming_recorder = _NamingRecorder(inner=recorder.get_recorder(), before=before)
@@ -244,13 +259,22 @@ def _read_committed_snapshot(reader: Engine) -> _Snapshot:
         return _read_snapshot(session=session)
 
 
-def _read_snapshot(session: Session) -> _Snapshot:
+def _read_snapshot(session: Session, object_ids: Sequence[UUID] | None = None) -> _Snapshot:
+    """Reads the annotations and captions, or only the rows of the given ones.
+
+    With `object_ids`, the snapshot has no types. Compare it to a snapshot that has them.
+    """
+    if object_ids is not None:
+        return _Snapshot(rows=_read_rows(session=session, object_ids=object_ids), entity_types={})
     return _Snapshot(
-        rows=_read_rows(session=session), entity_types=_read_entity_types(session=session)
+        rows=_read_rows(session=session, object_ids=None),
+        entity_types=_read_entity_types(session=session),
     )
 
 
-def _read_rows(session: Session) -> dict[tuple[str, UUID], tuple[Any, ...]]:
+def _read_rows(
+    session: Session, object_ids: Sequence[UUID] | None
+) -> dict[tuple[str, UUID], tuple[Any, ...]]:
     # Annotations and captions share the temporal span table, so it is read once.
     tables = dict.fromkeys(
         _table_of(table_class=table_class)
@@ -260,8 +284,17 @@ def _read_rows(session: Session) -> dict[tuple[str, UUID], tuple[Any, ...]]:
     rows: dict[tuple[str, UUID], tuple[Any, ...]] = {}
     for table in tables:
         (primary_key,) = table.primary_key.columns
-        for object_id, *values in session.execute(sqlalchemy.select(primary_key, table)):
-            rows[(table.name, object_id)] = tuple(values)
+        queries = (
+            [sqlalchemy.select(primary_key, table)]
+            if object_ids is None
+            else [
+                sqlalchemy.select(primary_key, table).where(primary_key.in_(batch))
+                for batch in batching.batched(items=object_ids)
+            ]
+        )
+        for query in queries:
+            for object_id, *values in session.execute(query):
+                rows[(table.name, object_id)] = tuple(values)
     return rows
 
 
