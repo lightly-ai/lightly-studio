@@ -168,13 +168,15 @@ jobs:
     uses: ./.github/workflows/frontend_checks.yml
 
   test-backend:
-    name: Backend (${{ matrix.python }}, ${{ matrix.database }})
+    name: Backend (${{ matrix.python }}, ${{ matrix.database }}, ${{ matrix.shard }}/3)
     needs: detect
     if: needs.detect.outputs.backend == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
+        # pytest-split gives each shard a third of the tests.
+        shard: [1, 2, 3]
         # PRs cover 3.11/Postgres. Scheduled runs cover all four combinations.
         # The queue, manual runs, and pushes without a diff cover the other three.
         # Filtered pushes keep the wheel build and the migration check.
@@ -221,7 +223,7 @@ jobs:
         run: make install-optional-deps
 
       - name: Check Alembic migrations
-        if: matrix.database == 'Postgres'
+        if: matrix.database == 'Postgres' && matrix.shard == 1
         working-directory: lightly_studio
         env:
           UV_PYTHON: ${{ matrix.python }}
@@ -229,7 +231,7 @@ jobs:
 
       # Catches packaging errors before a release. The wheel is pure Python, so one job is enough.
       - name: Build Python package
-        if: matrix.python == '3.11'
+        if: matrix.python == '3.11' && matrix.shard == 1
         working-directory: lightly_studio
         env:
           UV_PYTHON: ${{ matrix.python }}
@@ -240,14 +242,27 @@ jobs:
         env:
           UV_PYTHON: ${{ matrix.python }}
           # Lists the slowest tests and saves the time of every test.
-          PYTEST_ADDOPTS: --durations=30 --junitxml=pytest-report.xml
-        run: make ${{ matrix.database == 'Postgres' && 'test-postgres-coverage' || 'test' }}
+          PYTEST_ADDOPTS: >-
+            --durations=30 --junitxml=pytest-report.xml
+            --splits=3 --group=${{ matrix.shard }}
+        run: make ${{ matrix.database == 'Postgres' && 'test-postgres-coverage-data' || 'test' }}
+
+      # `coverage combine` reads files named `.coverage.*`.
+      - name: Upload coverage data
+        if: matrix.database == 'Postgres'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Coverage Data (${{ matrix.python }}, ${{ matrix.shard }})
+          path: lightly_studio/.coverage
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Upload test timings
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: Pytest Report (${{ matrix.python }}, ${{ matrix.database }})
+          name: Pytest Report (${{ matrix.python }}, ${{ matrix.database }}, ${{ matrix.shard }})
           path: lightly_studio/pytest-report.xml
           if-no-files-found: ignore
           retention-days: 30
@@ -257,6 +272,74 @@ jobs:
         uses: ./.github/actions/runner-info
         with:
           mode: end
+
+  check-backend-coverage:
+    name: Backend Coverage (${{ matrix.python }})
+    needs: test-backend
+    if: needs.test-backend.result == 'success'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ${{ fromJSON(github.event_name == 'pull_request' && '["3.11"]' || '["3.11", "3.15"]') }}
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Download coverage data
+        uses: actions/download-artifact@v8
+        with:
+          pattern: Coverage Data (${{ matrix.python }}, *)
+          path: coverage-data
+
+      # The test-backend matrix does not run Postgres on every Python version for every event.
+      - name: Find coverage data
+        id: data
+        run: |
+          count=$(find coverage-data -name .coverage 2>/dev/null | wc -l)
+          echo "Found $count coverage data files."
+          if [ "$count" -eq 0 ]; then
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          elif [ "$count" -eq 3 ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Expected 3 coverage data files, one per shard, found $count."
+            exit 1
+          fi
+
+      - name: Set Up uv
+        if: steps.data.outputs.found == 'true'
+        uses: astral-sh/setup-uv@v10.0.1
+        with:
+          version: "0.13.6"
+          python-version: ${{ matrix.python }}
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+          save-cache: false
+          cache-suffix: backend
+
+      - name: Install LightlyStudio dependencies
+        if: steps.data.outputs.found == 'true'
+        working-directory: lightly_studio
+        env:
+          UV_PYTHON: ${{ matrix.python }}
+        run: make install-optional-deps
+
+      - name: Combine and check coverage
+        if: steps.data.outputs.found == 'true'
+        working-directory: lightly_studio
+        env:
+          UV_PYTHON: ${{ matrix.python }}
+        run: |
+          i=0
+          for file in ../coverage-data/*/.coverage; do
+            i=$((i + 1))
+            mv "$file" ".coverage.shard-$i"
+          done
+          uv run coverage combine
+          make check-coverage
 
   test-frontend:
     name: Frontend Tests (${{ matrix.shard }}/4)
@@ -494,6 +577,7 @@ jobs:
       - check-python
       - check-typescript
       - test-backend
+      - check-backend-coverage
       - test-frontend
       - check-docs
       - check-fast-track
@@ -507,6 +591,7 @@ jobs:
           PYTHON_CHECKS: ${{ needs.check-python.result }}
           TYPESCRIPT_CHECKS: ${{ needs.check-typescript.result }}
           BACKEND_TESTS: ${{ needs.test-backend.result }}
+          BACKEND_COVERAGE: ${{ needs.check-backend-coverage.result }}
           FRONTEND_TESTS: ${{ needs.test-frontend.result }}
           DOCS: ${{ needs.check-docs.result }}
           FAST_TRACK: ${{ needs.check-fast-track.result }}
@@ -527,6 +612,7 @@ jobs:
               "Static Checks Python": os.environ["PYTHON_CHECKS"],
               "Static Checks Typescript": os.environ["TYPESCRIPT_CHECKS"],
               "Backend tests": os.environ["BACKEND_TESTS"],
+              "Backend coverage": os.environ["BACKEND_COVERAGE"],
               "Frontend tests": os.environ["FRONTEND_TESTS"],
               "Build Docs": os.environ["DOCS"],
               "Static Checks + Tests Fast Track": os.environ["FAST_TRACK"],
