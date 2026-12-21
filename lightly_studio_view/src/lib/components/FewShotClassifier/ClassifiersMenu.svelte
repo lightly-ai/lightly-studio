@@ -213,7 +213,7 @@
                                 <input
                                     title="Load Classifier"
                                     type="file"
-                                    accept=".pkl"
+                                    accept=".json"
                                     class="hidden"
                                     bind:this={classifierFileInput}
                                     onchange={handleLoadClassifier}
@@ -225,7 +225,7 @@
                                         onclick: () => classifierFileInput?.click()
                                     }}
                                 >
-                                    Load Classifier (.pkl)
+                                    Load Classifier (.json)
                                 </Button>
                             </div>
                         </div>

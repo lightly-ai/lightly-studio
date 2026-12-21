@@ -12,30 +12,34 @@
 
 ## PR Overview
 
-Fourteen stacked PRs. Each branch is based on the one above it. The sizes count added non-test lines, as the Fast Track guardrail does: imports, blank lines and comments count, `tests/` folders don't.
+Eighteen stacked PRs. Each branch is based on the one above it, except 8b, which is based on `main`. The sizes count added non-test lines, as the Fast Track guardrail does: imports, blank lines, comments and Markdown count, `tests/` folders and `*.test.ts` files don't.
 
-| PR | Branch | Tasks | Content | Non-test LOC |
-|----|--------|-------|---------|-------|
-| 1 | `michal-stu-376-mask-edits-design` | — | Spec and this plan only | 0 |
-| 2 | `michal-stu-376-2-mask-stroke-rules` | 2.1 | Types, `applyStroke` | ~160 |
-| 3 | `michal-stu-376-3-mask-save-order` | 3.1–3.2 | `orderMaskChanges`, request queue | ~100 |
-| 4 | `michal-stu-376-4-mask-edit-store` | 4.1 | Store: strokes on existing annotations | ~200 |
-| 5 | `michal-stu-376-5-mask-edit-creates` | 5.1 | Store: creates and joins | ~110 |
-| 6a | `michal-stu-376-6a-mask-edit-store-modules` | 6.0 | Refactor: cached masks and requests move out of the store | ~95 |
-| 6b | `michal-stu-376-6b-mask-edit-undo` | 6.1 | Undo and redo | ~290 |
-| 7a | `michal-stu-376-7a-mask-edit-first-load` | 7.1 | First load, back to the cache; the load state moves into its own module | ~110 |
-| 7b | `michal-stu-376-7b-mask-edit-errors` | 7.2 | Errors and card requests | ~280 |
-| 8 | `michal-stu-376-8-mask-edit-adapters` | 8.1–8.2 | Server API hook, query cache adapter | ~160 |
-| 9 | `michal-stu-376-9-mask-edit-store-panel` | 9.1–9.3 | Context, panel wiring, navigation guard, card deletes and moves through the store, busy | ~210 |
-| 10 | `michal-stu-376-10-brush-slic-store` | 10.1–10.4 | Brush and SLIC go through the store; old brush paths removed | ~220 |
-| 11 | `michal-stu-376-11-eraser-store` | 11.1 | Eraser goes through the store; old eraser path removed; changelog | ~80 |
-| 12 | `michal-stu-376-12-mask-edits-view` | 12.1 | The image view and the cards show the current masks | ~120 |
+| PR | Branch | Tasks | Content | Estimate | Actual |
+|----|--------|-------|---------|-------|-------|
+| 1 | `michal-stu-376-mask-edits-design` | — | Spec and this plan only | 0 | 0 |
+| 2 | `michal-stu-376-2-mask-stroke-rules` | 2.1 | Types, `applyStroke` | ~160 | 176 |
+| 3 | `michal-stu-376-3-mask-save-order` | 3.1–3.2 | `orderMaskChanges`, request queue | ~100 | 82 |
+| 4 | `michal-stu-376-4-mask-edit-store` | 4.1 | Store: strokes on existing annotations | ~200 | 299 |
+| 5 | `michal-stu-376-5-mask-edit-creates` | 5.1 | Store: creates and joins | ~110 | ~156 |
+| 6a | `michal-stu-376-6a-mask-edit-store-modules` | 6.0 | Refactor: cached masks and requests move out of the store | ~95 | 95 |
+| 6b | `michal-stu-376-6b-mask-edit-undo` | 6.1 | Undo and redo | ~290 | 293 |
+| 7a | `michal-stu-376-7a-mask-edit-first-load` | 7.1 | First load, back to the cache; the load state moves into its own module | ~110 | 97 |
+| 7b | `michal-stu-376-7b-mask-edit-errors` | 7.2 | Errors and card requests | ~280 | 444 |
+| 8 | `michal-stu-376-8-mask-edit-adapters` | 8.1–8.2 | Server API hook, query cache adapter | ~160 | 242 |
+| 8b | `michal-stu-376-8b-mask-edits-plan-update` | — | Plan only: actual sizes, new estimates, PR 9 and PR 10 split; based on `main` | ~40 | |
+| 9a | `michal-stu-376-9a-mask-edit-store-panel` | 9.1–9.2 | Context, panel wiring, busy, navigation guard | ~190 | 215 |
+| 9b | `michal-stu-376-9b-mask-edit-card-requests` | 9.3 | Card deletes and moves through the store | ~130 | 207 |
+| 10a | `michal-stu-376-10a-mask-stroke-canvas` | 10.1 | Stroke canvas | ~80 | 79 |
+| 10aa | `michal-stu-376-10a-mask-stroke-commit` | 10.2 | `useCommitMaskStroke` | ~180 | 180 |
+| 10b | `michal-stu-376-10b-brush-slic-store` | 10.3–10.4 | Brush and SLIC go through the store; old brush paths removed | ~110 | 199 |
+| 11 | `michal-stu-376-11-eraser-store` | 11.1 | Eraser goes through the store; old eraser path removed; changelog | ~110 | |
+| 12 | `michal-stu-376-12-mask-edits-view` | 12.1 | The image view and the cards show the current masks | ~170 | |
 
-PR 1 is the current branch. It holds only the spec and this plan.
+PRs 1–8 are merged. Actual sizes ran 1.2 times the estimates overall, and 1.5 times for PRs that wire the store into hooks and components (4, 5, 7b, 8). The open estimates apply that factor. PR 9 and PR 10 were split, since each would have passed the 200-line limit. 10a adds the stroke canvas and 10aa adds `useCommitMaskStroke`, before any tool uses them; 10b switches the tools over, and its removals don't count. 10a and 10aa were one PR at first; at 259 lines it passed the limit, so it was split. 10aa keeps the first branch name, so its PR stays open.
 
-The spec's rollout puts all removals in step 4. This plan removes each old path in the PR that stops using it (10 and 11), so no PR leaves dead code; PR 12 only changes the view.
+The spec's rollout puts all removals in step 4. This plan removes each old path in the PR that stops using it (10b and 11), so no PR leaves dead code; PR 12 only changes the view.
 
-Release PRs 10–12 together. Between them, the eraser and moves behave as today: the eraser saves outside the store until PR 11, and a move copies the cached mask until PR 12.
+Release PRs 10a–12 together. Between them, the eraser and moves behave as today: the eraser saves outside the store until PR 11, and a move copies the cached mask until PR 12.
 
 ## Global Constraints
 
@@ -658,7 +662,7 @@ it('accepts the options of the three sample queries', ...); // readImageOptions,
 
 ---
 
-## PR 9: Panel wiring
+## PR 9a: Panel wiring
 
 ### Task 9.1: Context and panel
 
@@ -689,7 +693,7 @@ it('selects the created annotation when its create returns', ...); // annotation
 ### Task 9.2: Navigation waits for the store
 
 **Files:**
-- Create: `lightly_studio_view/src/lib/components/SampleDetails/useWaitForMaskEdits/useWaitForMaskEdits.svelte.ts`
+- Create: `lightly_studio_view/src/lib/components/SampleDetails/useWaitForMaskEdits/useWaitForMaskEdits.ts`
 - Modify: `SampleDetails/SampleDetailsPanel.svelte`
 - Test: `.../useWaitForMaskEdits/useWaitForMaskEdits.test.ts` (mock `$app/navigation`)
 
@@ -713,6 +717,8 @@ it('shows the busy cursor only while a navigation waits longer than 150 ms', ...
 - [ ] **Step 3: Implement** — register `onNavigate`: when the store is busy, return `store.whenIdle()`. SvelteKit awaits `onNavigate` callbacks after the route loaded and before it swaps the page, so nothing is cancelled or replayed: browser back and `goto` options such as `invalidateAll` work unchanged. SvelteKit doesn't call it for full-page navigations, so closing the tab never waits. The address bar shows the new URL during the wait. While it waits, a 150 ms timer sets `cursor: progress` on `document.body`; the timer and the cursor are cleared when it resolves, also on unmount. This covers the stepping arrows and keys, Escape, links, breadcrumbs and the switch to the annotation details page, since all of them navigate.
 - [ ] **Step 4: Run the tests to see them pass.** Then check by hand, with a slow save (throttle the network): browser back, the stepping arrows with `invalidateAll`, and two quick steps during one save, which must end on the second sample.
 - [ ] **Step 5: Commit** — `fix: wait for mask saves before leaving a sample`
+
+## PR 9b: Card deletes and moves through the store
 
 ### Task 9.3: Card deletes and moves through the store
 
@@ -773,7 +779,7 @@ it('sends the delete through the mask edit store', ...);
 
 ---
 
-## PR 10: Brush and SLIC through the store
+## PR 10a: Stroke canvas
 
 ### Task 10.1: Stroke canvas
 
@@ -794,6 +800,8 @@ it('clears the stroke canvas when a mask is drawn', ...);
 
 - [ ] **Step 2–4:** fail, implement, pass.
 - [ ] **Step 5: Commit** — `feat: keep the stroke apart from the mask in the brush preview`
+
+## PR 10aa: Stroke commit
 
 ### Task 10.2: Commit a stroke from a tool
 
@@ -837,6 +845,8 @@ it('hands a stroke to the store of pointer down, also after the sample changed',
 
 - [ ] **Step 2–4:** fail, implement (class steps as `resolveLabels` today, without the class-exists check, which moved into the create request), pass. For a stroke without a selected annotation, `commit` calls `handle.store.openStroke()` before it awaits the class, keeps the handle in a set, and passes it as `open` to `stroke`; a `finally` closes it and removes it from the set. `onDestroy` closes every handle in the set, so a picker or class list that never settles can't keep the store busy; a hand-over after that finds the handle closed, and the store sends nothing. So a navigation waits until the stroke reaches the store or the user cancels, and never longer than the tool lives.
 - [ ] **Step 5: Commit** — `feat: hand mask strokes to the mask edit store`
+
+## PR 10b: Brush and SLIC through the store
 
 ### Task 10.3: Brush
 

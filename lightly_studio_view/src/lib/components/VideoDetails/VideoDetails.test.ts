@@ -44,7 +44,7 @@ vi.mock('../VideoFrameAnnotationItem/VideoFrameAnnotationItem.svelte', async () 
 // The resolved media URL is irrelevant here; avoid the env dependency it needs.
 vi.mock('#lib/utils/index.ts', async (importOriginal) => ({
     ...(await importOriginal<typeof import('#lib/utils/index.ts')>()),
-    getVideoURLById: () => 'http://mock-url.com/video.mp4'
+    getDetailVideoURLById: () => 'http://mock-url.com/video.mp4'
 }));
 
 vi.mock('#lib/hooks/useVideoFrames/useVideoFrames.ts', () => ({ useVideoFrames: vi.fn() }));

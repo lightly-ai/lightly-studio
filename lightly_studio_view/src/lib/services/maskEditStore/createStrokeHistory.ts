@@ -35,7 +35,7 @@ export interface StrokeHistory {
     removeEntries(entryIds: string[]): void;
 }
 
-const UNDO_GROUP_ID = 'mask-edit';
+export const UNDO_GROUP_ID = 'mask-edit';
 const UNDO_REFUSED_MESSAGE = 'The mask edit store refuses undo and redo now.';
 const DELETED_BY_CARD_MESSAGE = 'A card deletes an annotation that this undo or redo changes.';
 

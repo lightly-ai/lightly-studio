@@ -2,6 +2,9 @@
     import { PUBLIC_VIDEOS_FRAMES_MEDIA_URL } from '$app/env/public';
     import type { PageData } from './$types';
     import { type SampleView } from '#lib/api/lightly_studio_local/index.ts';
+    import { getFrameByIdOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+    import { useQueryClient } from '@tanstack/svelte-query';
+    import { createQueryAnnotationsCache } from '#lib/services/maskEditStore/index.ts';
     import { goto } from '$app/navigation';
     import { routeHelpers } from '#lib/routes.ts';
     import FrameDetailsBreadcrumb from '#lib/components/FrameDetailsBreadcrumb/FrameDetailsBreadcrumb.svelte';
@@ -16,12 +19,21 @@
     import { useTrackSampleInspected } from '#lib/hooks/index.ts';
     import { isVideoFramesRoute } from '#lib/routes.ts';
     import { toFrameDetailsSample } from './toFrameDetailsSample';
+    import { ExtensionSlot } from '#lib/extensions/index.ts';
 
     const { data }: { data: PageData } = $props();
     const { collection_id, sampleId } = $derived(data);
 
     useTrackSampleInspected(() => collection_id, 'video_frame', isVideoFramesRoute);
     const { refetch, videoFrame } = useFrame(() => sampleId);
+    const queryClient = useQueryClient();
+    const annotationsCache = $derived(
+        createQueryAnnotationsCache(
+            queryClient,
+            getFrameByIdOptions({ path: { sample_id: sampleId } }),
+            (frame) => frame.sample.annotations ?? []
+        )
+    );
 
     const sample = $derived(videoFrame.data);
 
@@ -46,11 +58,16 @@
             {sampleId}
             sampleURL={`${PUBLIC_VIDEOS_FRAMES_MEDIA_URL}/${sample.sample_id}`}
             sample={sampleItem}
+            {annotationsCache}
             {refetch}
             {handleEscape}
         >
             {#snippet breadcrumb({ collection: rootCollection })}
                 <FrameDetailsBreadcrumb {rootCollection} {sampleId} collectionId={collection_id} />
+            {/snippet}
+
+            {#snippet sidePanelHeader()}
+                <ExtensionSlot name="sample.details.side-panel" props={{ sampleId }} />
             {/snippet}
 
             {#snippet metadataValue()}

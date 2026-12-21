@@ -6,6 +6,11 @@ import type { AnnotationDetailsWithPayloadView } from '#lib/api/lightly_studio_l
 import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
 import AnnotationDetails from './AnnotationDetails.svelte';
 
+// The annotations cache needs a QueryClient, and the test has no provider.
+vi.mock('@tanstack/svelte-query', async (importOriginal) => {
+    const original = await importOriginal<typeof import('@tanstack/svelte-query')>();
+    return { ...original, useQueryClient: () => new original.QueryClient() };
+});
 vi.mock('$app/state', () => ({ page: { params: { dataset_id: 'dataset-1' } } }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('../SampleDetails/SampleDetailsPanel.svelte', async () => ({

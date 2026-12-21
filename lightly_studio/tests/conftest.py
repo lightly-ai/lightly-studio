@@ -583,6 +583,8 @@ def connect_transport(
         session = db_manager.persistent_session()
         # The app opens its sessions here, because remote mode blocks `db_manager.session`.
         mocker.patch.object(db_manager, "session", return_value=contextlib.nullcontext(session))
+        # `Job.wait` polls the job state each second.
+        mocker.patch.object(time, "sleep")
         active_transport.set_transport(transport=HttpTransport(client=TestClient(app)))
 
     yield connect

@@ -35,6 +35,7 @@ vi.mock('#lib/hooks/index.ts', async () => ({
         await import('#lib/hooks/useDeleteAnnotationWithUndo/useDeleteAnnotationWithUndo.svelte.ts')
     ).useDeleteAnnotationWithUndo
 }));
+vi.mock('#lib/contexts/maskEditStore.ts', () => ({ useMaskEditStore: () => undefined }));
 vi.mock('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts', () => ({
     useAnnotationLabels: () => ({ data: [] })
 }));

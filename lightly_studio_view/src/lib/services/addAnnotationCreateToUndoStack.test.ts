@@ -42,6 +42,21 @@ describe('addAnnotationCreateToUndoStack', () => {
         expect(action.groupId).toBe('annotation-create');
     });
 
+    it('adds the entry to the given undo group', () => {
+        const addReversibleAction = vi.fn();
+
+        addAnnotationCreateToUndoStack({
+            annotation: mockAnnotation,
+            addReversibleAction,
+            deleteAnnotation: vi.fn(),
+            refetch: vi.fn(),
+            groupId: 'annotation-duplicate'
+        });
+
+        const action = addReversibleAction.mock.calls[0][0] as ReversibleAction;
+        expect(action.groupId).toBe('annotation-duplicate');
+    });
+
     it('should call deleteAnnotation and refetch when execute is called', async () => {
         const addReversibleAction = vi.fn();
         const deleteAnnotation = vi.fn().mockResolvedValue(undefined);

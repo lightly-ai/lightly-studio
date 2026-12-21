@@ -67,7 +67,7 @@ describe('QueryEditor', () => {
         render(QueryEditor, { props: { sampleType: 'video', onSave } });
         expect(screen.getByRole('textbox', { name: 'Query' })).toHaveValue('duration_s > 10');
 
-        await simulateUserEdit('created_at = "2025-01-01"');
+        await simulateUserEdit('frame_number = 1');
         await fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
         expect(toast.error).toHaveBeenCalledWith(
             expect.stringContaining('Failed to translate query:')

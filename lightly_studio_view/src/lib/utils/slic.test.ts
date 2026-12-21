@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getSlicComputeOptions, loadSuperpixelsForImage, prepareImageForSlic } from './slic';
 import { createSlicMaskEditor } from '#lib/components/SampleDetails/SampleSlicRect/createSlicMaskEditor.ts';
-import { encodeBinaryMaskToRLE } from '#lib/components/SampleAnnotation/utils.ts';
 
 describe('image preparation', () => {
     afterEach(() => {
@@ -46,21 +45,29 @@ describe('image preparation', () => {
                 parents.set(label, parent.labels[i]);
             });
         }
-        const coarse = createSlicMaskEditor({ segmentation: coarseCells, width, height });
+        const coarse = createSlicMaskEditor({
+            segmentation: coarseCells,
+            width,
+            height,
+            getMask: () => null
+        });
         coarse.beginStroke({ x: 0, y: 0 });
-        const mask = coarse.commitStroke()!;
+        const coarseCell = coarse.commitStroke()!;
+        let mask = coarseCell.slice();
         const fine = createSlicMaskEditor({
             segmentation: fineCells,
             width,
             height,
-            segmentationMask: encodeBinaryMaskToRLE(mask)
+            getMask: () => mask
         });
-        mask.forEach((pixel, i) => {
-            if (!pixel || !fine.getMask()[i]) return;
-            fine.beginStroke({ x: i % width, y: Math.floor(i / width) });
-            fine.commitStroke();
+        coarseCell.forEach((pixel, i) => {
+            if (!pixel || !mask[i]) return;
+            expect(fine.beginStroke({ x: i % width, y: Math.floor(i / width) }).mode).toBe('erase');
+            const erased = fine.commitStroke()!;
+            // Apply the stroke as the mask edit store does.
+            mask = mask.map((value, index) => (erased[index] ? 0 : value));
         });
-        expect(fine.getMask().some(Boolean)).toBe(false);
+        expect(mask.some(Boolean)).toBe(false);
     });
 
     it('bounds the compute resolution and preserves aspect ratio and original scale', async () => {

@@ -49,6 +49,7 @@ vi.mock('#lib/hooks/useSettings.ts', async () => {
         show_sample_filenames: true,
         show_bounding_boxes_for_segmentation: true,
         enforce_coloring_by_class: false,
+        show_annotation_card: true,
         created_at: new Date('1970-01-01T00:00:00.000Z'),
         updated_at: new Date('1970-01-01T00:00:00.000Z'),
         key_toolbar_selection: 's',

@@ -12,6 +12,7 @@ import {
     isMetadataReference,
     isComparisonExpression,
     isFieldReference,
+    isFrameIntFieldName,
     isFunctionCall,
     isSampleEvaluationQuery,
     isImageDateTimeFieldName,
@@ -28,6 +29,7 @@ import {
     isSegmentationMaskFloatFieldName,
     isStringLiteral,
     isTagInExpression,
+    isVideoDateTimeFieldName,
     isVideoIntFieldName,
     isVideoOrdinalFloatFieldName,
     isVideoStringFieldName,
@@ -200,6 +202,14 @@ function visitComparisonExpression(
                         value: right.value
                     };
                 }
+                if (isVideoDateTimeFieldName(fieldName)) {
+                    return {
+                        type: 'datetime_expr',
+                        field: { table, name: fieldName },
+                        operator: toOrdinalComparisonOperator(expr.operator),
+                        value: parseDatetimeLiteral(right.value)
+                    };
+                }
                 break;
             case 'object_detection':
                 if (isObjectDetectionStringFieldName(fieldName)) {
@@ -236,17 +246,15 @@ function visitComparisonExpression(
         switch (table) {
             case 'image':
                 if (isImageIntFieldName(fieldName)) {
-                    return {
-                        type: 'integer_expr',
-                        field: { table, name: fieldName },
-                        operator: toOrdinalComparisonOperator(expr.operator),
-                        value: right.value
-                    };
+                    return integerExpr(table, fieldName, expr.operator, right.value);
                 }
                 break;
             case 'event':
             case 'video_frame':
             case 'video':
+                if (table === 'video_frame' && isFrameIntFieldName(fieldName)) {
+                    return integerExpr(table, fieldName, expr.operator, right.value);
+                }
                 if (table !== 'video' || isVideoOrdinalFloatFieldName(fieldName)) {
                     if (!Number.isFinite(right.value)) {
                         throw new Error(`${fieldName} requires a finite number`);
@@ -259,22 +267,12 @@ function visitComparisonExpression(
                     };
                 }
                 if (isVideoIntFieldName(fieldName)) {
-                    return {
-                        type: 'integer_expr',
-                        field: { table, name: fieldName },
-                        operator: toOrdinalComparisonOperator(expr.operator),
-                        value: right.value
-                    };
+                    return integerExpr(table, fieldName, expr.operator, right.value);
                 }
                 break;
             case 'object_detection':
                 if (isObjectDetectionIntFieldName(fieldName)) {
-                    return {
-                        type: 'integer_expr',
-                        field: { table, name: fieldName },
-                        operator: toOrdinalComparisonOperator(expr.operator),
-                        value: right.value
-                    };
+                    return integerExpr(table, fieldName, expr.operator, right.value);
                 }
                 if (isObjectDetectionFloatFieldName(fieldName)) {
                     return {
@@ -287,12 +285,7 @@ function visitComparisonExpression(
                 break;
             case 'segmentation_mask':
                 if (isSegmentationMaskIntFieldName(fieldName)) {
-                    return {
-                        type: 'integer_expr',
-                        field: { table, name: fieldName },
-                        operator: toOrdinalComparisonOperator(expr.operator),
-                        value: right.value
-                    };
+                    return integerExpr(table, fieldName, expr.operator, right.value);
                 }
                 if (isSegmentationMaskFloatFieldName(fieldName)) {
                     return {
@@ -389,6 +382,23 @@ function toEqualityComparisonOperator(operator: string): EqualityComparisonOpera
     }
 
     throw new Error(`Unsupported equality operator: ${operator}`);
+}
+
+function integerExpr(
+    table: QueryScope,
+    name: string,
+    operator: string,
+    value: number
+): QueryExpr['match_expr'] {
+    if (!Number.isSafeInteger(value)) {
+        throw new Error(`${name} requires an integer`);
+    }
+    return {
+        type: 'integer_expr',
+        field: { table, name },
+        operator: toOrdinalComparisonOperator(operator),
+        value
+    };
 }
 
 function toOrdinalComparisonOperator(operator: string): OrdinalComparisonOperator {

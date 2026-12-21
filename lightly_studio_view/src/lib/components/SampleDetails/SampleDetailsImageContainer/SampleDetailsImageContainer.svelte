@@ -46,6 +46,7 @@
     import { getAnnotationColors, getBoundingBox } from '#lib/components/SampleAnnotation/utils.ts';
     import { onDestroy, onMount } from 'svelte';
     import { usePendingState } from '../usePendingState';
+    import { useMaskEditStore } from '#lib/contexts/maskEditStore.ts';
     import AssistedLabelingPopUps from '#lib/components/SampleDetails/AssistedLabelingPopUps/AssistedLabelingPopUps.svelte';
     import AssistedLabelingOverlays from '#lib/components/SampleDetails/AssistedLabelingOverlays/AssistedLabelingOverlays.svelte';
     import { useAssistedLabelingTools } from '#lib/hooks/useAssistedLabelingTools/index.ts';
@@ -118,6 +119,12 @@
     let polygonDrawLayer: ReturnType<typeof PolygonDrawLayer> | null = $state(null);
     const { draft: polygonDraft, isShiftHeld } = usePolygonDraft();
     const { isPending, handlePendingChange } = usePendingState();
+    const maskEditStore = useMaskEditStore();
+    const isMaskEditStoreBusy = $derived($maskEditStore?.isBusy);
+    // Finish and SLIC wait until the mask edits are saved.
+    $effect(() =>
+        handlePendingChange({ operation: 'mask-edits', isPending: $isMaskEditStoreBusy ?? false })
+    );
 
     let sampleId = $derived(sample.sampleId);
     // Hiding sources down to one brings class colors back; source names follow the same count.
@@ -409,7 +416,7 @@
     {/snippet}
     {#snippet zoomPanelContent()}
         {#if shouldShowBrushToolPopup}
-            <BrushToolPopUp {collectionId} />
+            <BrushToolPopUp {collectionId} isPending={$isPending} />
         {/if}
         {#if shouldShowSlicToolPopup}
             <SlicToolPopUp isPending={$isPending} />
@@ -524,26 +531,20 @@
                 <SampleSegmentationMaskRect
                     bind:interactionRect
                     {mousePosition}
-                    {sampleId}
                     {collectionId}
                     {brushSize}
-                    {refetch}
                     {drawerStrokeColor}
                     previewOpacity={previewMaskOpacity}
                     {sample}
                     annotationType={annotationTypeInCurrentView}
-                    onFinishBrushPendingChange={handlePendingChange}
                 />
             {:else if sampleDetailsToolbarContext.status === 'slic' && shouldShowSlicToolPopup}
                 <SampleSlicRect
                     bind:interactionRect
                     {sample}
-                    {sampleId}
                     {collectionId}
                     {drawerStrokeColor}
                     {imageUrl}
-                    {refetch}
-                    onFinishBrushPendingChange={handlePendingChange}
                 />
             {:else if sampleDetailsToolbarContext.status === 'bounding-box' && !annotationLabelContext.isOnAnnotationDetailsView && annotationTypeInCurrentView == AnnotationType.OBJECT_DETECTION}
                 <SampleObjectDetectionRect

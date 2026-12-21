@@ -5,6 +5,10 @@ class NotFoundError(Exception):
     """Exception signaling that a requested resource has not been found."""
 
 
+class WebappFileNotFoundError(NotFoundError):
+    """No webapp file exists at the requested path."""
+
+
 class TagNameConflictError(Exception):
     """A tag with this name already exists in the collection."""
 
@@ -19,6 +23,13 @@ class EmbeddingModelNotFoundError(ValueError):
 
 class CollectionMismatchError(ValueError):
     """Exception signaling that a request body is for another collection than the path.
+
+    It is a ValueError, so the ValueError handler of the routes gives status 400.
+    """
+
+
+class InvalidClassifierFileError(ValueError):
+    """Exception signaling that a classifier file is not valid.
 
     It is a ValueError, so the ValueError handler of the routes gives status 400.
     """

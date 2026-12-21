@@ -7,7 +7,7 @@ import pytest
 from pytest_mock import MockerFixture
 from sqlmodel import Session, col, select
 
-from lightly_studio.models.annotation.annotation_base import AnnotationType
+from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationType
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.models.annotation.polygon import PolygonAnnotationTable
 from lightly_studio.models.collection import SampleType
@@ -27,8 +27,10 @@ from lightly_studio.models.sample import SampleCreate
 from lightly_studio.models.sensor_calibration import SensorCalibrationTable
 from lightly_studio.models.sequence import SampleSequenceLinkTable, SequenceTable
 from lightly_studio.models.static_transform import StaticTransformTable
+from lightly_studio.models.temporal_span import TemporalSpanTable
 from lightly_studio.resolvers import (
     annotation_label_resolver,
+    annotation_resolver,
     collection_embedding_model_resolver,
     collection_resolver,
     dataset_resolver,
@@ -64,6 +66,7 @@ from tests.resolvers.evaluation_sample_metric_resolver.helpers import (
     TruePositiveMetricStub,
     create_annotation_metrics,
 )
+from tests.resolvers.mcap_group_sequence_resolver import helpers as mcap_helpers
 from tests.resolvers.video.helpers import VideoStub, create_video_with_frames
 
 # Deleting a dataset is enterprise-only and PostgreSQL-backed; skip on the default DuckDB run.
@@ -445,6 +448,36 @@ def test_delete_dataset__with_sequences(db_session: Session) -> None:
         ).all()
         == []
     )
+
+
+def test_delete_dataset__with_mcap_temporal_annotation(db_session: Session) -> None:
+    # Arrange
+    fixture = mcap_helpers.create_mcap_sequence(session=db_session)
+    collection_id = fixture.sequence_collection.collection_id
+    label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+    annotation_ids = annotation_resolver.create_many(
+        session=db_session,
+        parent_collection_id=collection_id,
+        annotations=[
+            AnnotationCreate(
+                parent_sample_id=fixture.sample_id,
+                annotation_label_id=label.annotation_label_id,
+                annotation_type=AnnotationType.CLASSIFICATION,
+                start_time_ns=1_700_000_000_000_000_001,
+                end_time_ns=1_700_000_000_500_000_000,
+            )
+        ],
+    )
+    assert db_session.get(TemporalSpanTable, annotation_ids[0]) is not None
+
+    # Act
+    dataset_resolver.delete_dataset(
+        session=db_session,
+        dataset_id=fixture.sequence_collection.dataset_id,
+    )
+
+    # Assert
+    assert db_session.get(TemporalSpanTable, annotation_ids[0]) is None
 
 
 def test_delete_dataset__with_sensor_calibrations(db_session: Session) -> None:

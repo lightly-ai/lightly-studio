@@ -21,6 +21,7 @@ const DEFAULT_SETTINGS: SettingView = {
     show_sample_filenames: false,
     show_bounding_boxes_for_segmentation: true,
     enforce_coloring_by_class: false,
+    show_annotation_card: true,
     created_at: new Date(),
     updated_at: new Date(),
     key_toolbar_selection: 's',
@@ -63,6 +64,11 @@ const showBoundingBoxesForSegmentationStore = derived(
 const enforceColoringByClassStore = derived(
     settingsStore,
     ($settings) => $settings.enforce_coloring_by_class
+);
+
+const showAnnotationCardStore = derived(
+    settingsStore,
+    ($settings) => $settings.show_annotation_card
 );
 
 const gridViewThumbnailQualityStore = derived(
@@ -168,6 +174,7 @@ export function useSettings() {
         showAnnotationTextLabelsStore,
         showBoundingBoxesForSegmentationStore,
         enforceColoringByClassStore,
+        showAnnotationCardStore,
         gridViewThumbnailQualityStore,
 
         // Functions

@@ -89,6 +89,13 @@ describe('BrushTool component', () => {
         mockAnnotationLabelContext.isOnAnnotationDetailsView = false;
     });
 
+    it('disables Done while the mask edits are saved', () => {
+        mockAnnotationLabelContext.annotationId = 'annotation-1';
+        const { container } = render(BrushTool, { props: { ...defaultProps, isPending: true } });
+
+        expect(getByLabelText(container, 'Done')).toBeDisabled();
+    });
+
     it('switches to eraser mode when eraser button is clicked', async () => {
         const { container } = render(BrushTool, { props: defaultProps });
 

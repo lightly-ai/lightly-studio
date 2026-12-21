@@ -1,7 +1,7 @@
 import { fireEvent, render } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
-import { usePixelCanvases } from '../mockPixelCanvas';
+import { usePixelCanvases } from '#lib/testing/index.ts';
 import SampleEraserRect from './SampleEraserRect.svelte';
 
 const { mockAnnotationContext, finishEraseMock, decodeRLEToBinaryMaskMock, getImageCoordsMock } =

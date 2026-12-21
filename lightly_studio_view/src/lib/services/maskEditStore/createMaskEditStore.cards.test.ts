@@ -408,14 +408,16 @@ describe('createMaskEditStore card requests', () => {
         expect(masksOfB.at(-1)).toEqual(maskFromBits('0001'));
     });
 
-    it('rejects card requests at once after destroy', async () => {
+    it('is destroyed and rejects card requests at once after destroy', async () => {
         const { store } = createTestStore([segmentation('a', '1000')]);
         const send = vi.fn(() => Promise.resolve());
+        expect(store.isDestroyed).toBe(false);
         store.destroy();
 
         const [request] = store.queueRequests([{ send, deletes: 'a' }]);
 
         await expect(request).rejects.toThrow('refuses card requests');
         expect(send).not.toHaveBeenCalled();
+        expect(store.isDestroyed).toBe(true);
     });
 });

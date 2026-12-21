@@ -91,6 +91,8 @@ export interface MaskEditStore {
     queueRequests<T extends unknown[]>(requests: CardRequests<T>): CardResults<T>;
     /** Refuses strokes, undo and card requests. Queued requests still go out. */
     destroy(): void;
+    /** True once `destroy` ran. */
+    readonly isDestroyed: boolean;
 }
 
 interface CreateMaskEditStoreParams {
@@ -370,6 +372,9 @@ export function createMaskEditStore({
         destroy() {
             isDestroyed = true;
             loadState.stop();
+        },
+        get isDestroyed() {
+            return isDestroyed;
         }
     };
 }

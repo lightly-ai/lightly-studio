@@ -64,7 +64,6 @@ export {
 export { useSelectClassDialog } from '#lib/hooks/useSelectClassDialog/useSelectClassDialog.ts';
 export { useTracks } from '#lib/hooks/useTracks/useTracks.svelte.ts';
 export { usePendingOperations } from '#lib/hooks/usePendingOperations/usePendingOperations.ts';
-export { useSegmentationMaskBrush } from '#lib/hooks/useSegmentationMaskBrush.ts';
 
 export { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
 export { useAnnotation } from '#lib/hooks/useAnnotation/useAnnotation.ts';
@@ -167,7 +166,7 @@ export { setAnnotationClasses, useCustomLabelColors } from '#lib/hooks/useCustom
 export { useCanCreateAnnotationClass } from '#lib/hooks/useCanCreateAnnotationClass/useCanCreateAnnotationClass.ts';
 export { useRecentClasses } from '#lib/hooks/useRecentClasses/useRecentClasses.ts';
 export { useQueryHistory } from '#lib/hooks/useQueryHistory/useQueryHistory.ts';
-export { useStickyClass } from '#lib/hooks/useStickyClass/useStickyClass.ts';
+export { resolveStickyClass, useStickyClass } from '#lib/hooks/useStickyClass/useStickyClass.ts';
 export { useStickyClassName } from '#lib/hooks/useStickyClass/useStickyClassName.svelte.ts';
 export { useAnnotationTarget } from '#lib/hooks/useAnnotationTarget/useAnnotationTarget.svelte.ts';
 export { useSetTargetSource } from '#lib/hooks/useAnnotationTarget/useSetTargetSource.ts';

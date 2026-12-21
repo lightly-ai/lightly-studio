@@ -10,6 +10,9 @@
     import SampleDetailsBreadcrumb from './SampleDetailsBreadcrumb/SampleDetailsBreadcrumb.svelte';
     import { page } from '$app/state';
     import type { ImageView } from '#lib/api/lightly_studio_local/index.ts';
+    import { readImageOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+    import { useQueryClient } from '@tanstack/svelte-query';
+    import { createQueryAnnotationsCache } from '#lib/services/maskEditStore/index.ts';
     import SampleDetailsNavigation from './SampleDetailsNavigation/SampleDetailsNavigation.svelte';
     import { ExtensionSlot, type NavigationHrefs } from '#lib/extensions/index.ts';
 
@@ -38,6 +41,14 @@
     };
 
     const { image, refetch } = useImage(() => ({ sampleId }));
+    const queryClient = useQueryClient();
+    const annotationsCache = $derived(
+        createQueryAnnotationsCache(
+            queryClient,
+            readImageOptions({ path: { sample_id: sampleId } }),
+            (imageView) => imageView.annotations
+        )
+    );
 
     const toSampleHref = (targetSampleId: string) =>
         routeHelpers.toSample({
@@ -62,6 +73,7 @@
             height: sampleImage.height,
             annotations: sampleImage.annotations
         }}
+        {annotationsCache}
         {refetch}
         {handleEscape}
     >

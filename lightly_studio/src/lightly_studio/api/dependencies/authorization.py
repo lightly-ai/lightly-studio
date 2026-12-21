@@ -29,20 +29,25 @@ class ActionBase(str, Enum):
 class Action(ActionBase):
     """An action a user can do. The value is the name the API returns.
 
-    Each route that changes data names one action. A route that only reads data names no
-    action and is in `api.open_routes.OPEN_ROUTES`.
+    Each route that changes data, or that costs much compute, names one action. Most routes
+    that only read data name no action and are in `api.open_routes.OPEN_ROUTES`.
     """
 
     ANNOTATION_WRITE = "annotation.write"
     ANNOTATION_LABEL_WRITE = "annotation_label.write"
     CAPTION_WRITE = "caption.write"
+    CLASSIFIER_READ = "classifier.read"
     CLASSIFIER_WRITE = "classifier.write"
     COLLECTION_CREATE = "collection.create"
     COLLECTION_DELETE = "collection.delete"
     COLLECTION_UPDATE = "collection.update"
     DATASET_DELETE = "dataset.delete"
+    EMBEDDING_COMPUTE = "embedding.compute"
+    """Runs a model or a projection on request, which costs much compute."""
     EMBEDDING_WRITE = "embedding.write"
     EVALUATION_WRITE = "evaluation.write"
+    EXPORT_CREATE = "export.create"
+    """Prepares an export on the server for a download."""
     EXPORT_WRITE = "export.write"
     METADATA_WRITE = "metadata.write"
     OPERATOR_RUN = "operator.run"
@@ -81,6 +86,7 @@ PolicyDep = Annotated[Policy, Depends(get_policy)]
 def require(action: ActionBase) -> Callable[[Identity, Policy], None]:
     """Returns a dependency that rejects a user who may not do `action`.
 
+    The dependency has the attribute `action`, so that a test can find the routes of an action.
     Usage: `@router.delete(..., dependencies=[Depends(require(action=Action.DATASET_DELETE))])`.
     """
 
@@ -88,6 +94,8 @@ def require(action: ActionBase) -> Callable[[Identity, Policy], None]:
         if not policy.allows(identity=identity, action=action):
             raise ForbiddenError(f"The action '{action.value}' is not allowed.")
 
+    # mypy rejects `_check_action.action = action`: a callable type has no attribute `action`.
+    vars(_check_action)["action"] = action
     return _check_action
 
 
