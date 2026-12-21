@@ -30,7 +30,11 @@ class LocalCaptionTransport:
         )
 
     def delete(self, caption_ids: Sequence[UUID]) -> None:
-        """Delete captions by ID."""
-        session = db_manager.persistent_session()
-        for caption_id in caption_ids:
-            caption_resolver.delete_caption(session=session, sample_id=caption_id)
+        """Delete captions by ID. Delete none if one does not exist.
+
+        Raises:
+            ValueError: If a caption does not exist.
+        """
+        captions_service.delete_captions(
+            session=db_manager.persistent_session(), caption_ids=caption_ids
+        )

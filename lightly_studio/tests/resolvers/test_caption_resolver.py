@@ -202,6 +202,27 @@ def test_get_by_parent_sample_ids(db_session: Session) -> None:
     assert caption_resolver.get_by_parent_sample_ids(session=db_session, parent_sample_ids=[]) == []
 
 
+def test_get_ids_by_parent_sample_ids(db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image_a = create_image(session=db_session, collection_id=collection_id, file_path_abs="/a.jpg")
+    image_b = create_image(session=db_session, collection_id=collection_id, file_path_abs="/b.jpg")
+    caption_ids = caption_resolver.create_many(
+        session=db_session,
+        parent_collection_id=collection_id,
+        captions=[
+            CaptionCreate(parent_sample_id=image_a.sample_id, text="a1"),
+            CaptionCreate(parent_sample_id=image_a.sample_id, text="a2"),
+            CaptionCreate(parent_sample_id=image_b.sample_id, text="b"),
+        ],
+    )
+
+    ids_of_a = caption_resolver.get_ids_by_parent_sample_ids(
+        session=db_session, parent_sample_ids=[image_a.sample_id]
+    )
+
+    assert set(ids_of_a) == {caption_ids[0], caption_ids[1]}
+
+
 def test_update__text(db_session: Session) -> None:
     collection = create_collection(session=db_session)
 

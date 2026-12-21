@@ -70,8 +70,4 @@ def v1_delete_captions(session: SessionDep, request: CaptionDeleteRequest) -> No
 
     A caption that does not exist gives status 400. Then no caption is deleted.
     """
-    captions = caption_resolver.get_by_ids(session=session, sample_ids=request.caption_ids)
-    existing_ids = {caption.sample_id for caption in captions}
-    if existing_ids != set(request.caption_ids):
-        raise ValueError("A caption does not exist.")
-    caption_resolver.delete_many(session=session, sample_ids=request.caption_ids)
+    captions_service.delete_captions(session=session, caption_ids=request.caption_ids)

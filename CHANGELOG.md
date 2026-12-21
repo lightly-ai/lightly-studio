@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Usage tracking in the GUI now reports failed server requests. A report has the error type and the HTTP status, but not the message, the response body or the request URL.
+- Python SDK: Deleting captions fails and deletes none when one of the captions does not exist. Before, it deleted the captions up to the missing one.
+- The response to deleting a caption that does not exist now has the message in the key `error` instead of `detail`.
 
 ### Deprecated
 
