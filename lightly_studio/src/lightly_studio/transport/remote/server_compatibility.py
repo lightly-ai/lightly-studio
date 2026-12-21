@@ -71,7 +71,7 @@ def _redirect_message(client: httpx.Client, response: httpx.Response) -> str:
     message = f"LightlyStudio at {url} redirects to {target}."
     if "login" in target.path.lower():
         return f"{message} The server rejected the credentials."
-    if url.scheme == "http" and target.copy_with(scheme="http") == url:
+    if (url.scheme, target.scheme) == ("http", "https") and target.copy_with(scheme="http") == url:
         https_url = str(client.base_url.copy_with(scheme="https")).rstrip("/")
         return f"{message} Use the https URL: {https_url}"
     return f"{message} Verify the URL."
