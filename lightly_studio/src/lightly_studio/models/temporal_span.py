@@ -16,6 +16,8 @@ if TYPE_CHECKING:
 else:
     SampleTable = object
 
+MAX_TIME_NS = 2**63 - 1  # The largest value of a signed 64-bit BIGINT column.
+
 
 class TemporalSpanTable(SQLModel, table=True):
     """Database table model for temporal spans."""

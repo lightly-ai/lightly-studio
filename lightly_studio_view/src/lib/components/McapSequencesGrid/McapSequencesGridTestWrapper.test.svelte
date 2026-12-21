@@ -11,6 +11,7 @@
         hasNextPage,
         isFetchingNextPage,
         onLoadMore,
+        onSequenceSelect,
         onSequenceOpen
     }: ComponentProps<typeof McapSequencesGrid> = $props();
 </script>
@@ -24,5 +25,6 @@
     {hasNextPage}
     {isFetchingNextPage}
     {onLoadMore}
+    {onSequenceSelect}
     {onSequenceOpen}
 />

@@ -6,6 +6,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError, ResponseValidationError
 from fastapi.testclient import TestClient
+from pydantic import BaseModel
 from pytest_mock import MockerFixture
 from sqlalchemy.exc import DataError, IntegrityError, OperationalError
 
@@ -22,9 +23,15 @@ from lightly_studio.api.routes.api.status import (
 from lightly_studio.core.mcap.errors import McapAccessError
 from lightly_studio.errors import (
     EvaluationTaskTypeNotSupportedError,
+    MediaFileAccessError,
     NotFoundError,
     UnauthenticatedError,
 )
+
+
+class _RemoteModelRequest(BaseModel):
+    url: str
+    api_key: str
 
 
 @pytest.fixture
@@ -178,6 +185,34 @@ def test_register_exception_handlers__request_validation_error_handler_reports_e
     assert report_error_kwargs["status_code"] == HTTP_STATUS_UNPROCESSABLE_ENTITY
 
 
+def test_register_exception_handlers__request_validation_error_handler_hides_request_values(
+    app_with_exception_handlers: FastAPI,
+    client: TestClient,
+    mocker: MockerFixture,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Test the request validation error handler does not log or report the request values."""
+    secret = "secret-api-key"
+    path = "/test-request-validation-error-secret"
+    mock_report_error = mocker.patch("lightly_studio.api.routes.api.exceptions._report_error")
+
+    @app_with_exception_handlers.post(path)
+    async def test_request_validation_error(request: _RemoteModelRequest) -> None:
+        del request
+
+    # The missing `url` gives an error with the full body as its input.
+    response = client.post(path, json={"api_key": secret})
+
+    assert response.status_code == HTTP_STATUS_UNPROCESSABLE_ENTITY
+    assert response.json()["detail"] == [
+        {"type": "missing", "loc": ["body", "url"], "msg": "Field required"}
+    ]
+    assert "Request validation error" in caplog.text
+    assert secret not in caplog.text
+    reported_exc = mock_report_error.call_args.kwargs["exc"]
+    assert secret not in str(reported_exc)
+
+
 def test_register_exception_handlers__not_found_error_handler_reports_error(
     app_with_exception_handlers: FastAPI, client: TestClient, mocker: MockerFixture
 ) -> None:
@@ -198,6 +233,25 @@ def test_register_exception_handlers__not_found_error_handler_reports_error(
     report_error_kwargs = mock_report_error.call_args.kwargs
     assert isinstance(report_error_kwargs["exc"], NotFoundError)
     assert report_error_kwargs["status_code"] == HTTP_STATUS_NOT_FOUND
+
+
+def test_register_exception_handlers__media_file_access_error_handler(
+    app_with_exception_handlers: FastAPI, client: TestClient, mocker: MockerFixture
+) -> None:
+    """Test that the error is returned but not tracked, because it contains a file path."""
+    msg = "File not found: s3://bucket/video.mp4"
+    path = "/test-media-file-access-error"
+    mock_track = mocker.patch("lightly_studio.analytics.tracking.track_exception")
+
+    @app_with_exception_handlers.get(path)
+    async def test_media_file_access_error() -> None:
+        raise MediaFileAccessError(msg)
+
+    response = client.get(path)
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+    assert response.json() == {"error": msg}
+    mock_track.assert_not_called()
 
 
 def test_register_exception_handlers__mcap_access_error_handler(

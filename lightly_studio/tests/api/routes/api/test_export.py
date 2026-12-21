@@ -5,6 +5,8 @@ from __future__ import annotations
 import csv
 import io
 import json
+import logging
+import shutil
 import tempfile
 import zipfile
 from pathlib import Path
@@ -32,12 +34,15 @@ from lightly_studio.core.mcap.sequence import McapSequence
 from lightly_studio.core.mcap.type_definitions import SceneUpdateLabels
 from lightly_studio.database import db_manager
 from lightly_studio.export import mcap_scene_update_export
+from lightly_studio.export.image_dataset_export import ImageDatasetExport
+from lightly_studio.export.video_dataset_export import VideoDatasetExport
 from lightly_studio.models.annotation.annotation_base import (
     AnnotationCreate,
     AnnotationType,
 )
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.models.collection import SampleType
+from lightly_studio.models.export_format import ExportFormat
 from lightly_studio.models.export_job import ExportJobTable
 from lightly_studio.resolvers import (
     annotation_resolver,
@@ -59,6 +64,36 @@ from tests.helpers_resolvers import (
     create_image,
 )
 from tests.resolvers.video.helpers import VideoStub, create_video, create_video_with_frames
+
+
+def test_export_collection_stats(
+    db_session: Session,
+    test_client: TestClient,
+) -> None:
+    collection = create_collection(session=db_session)
+    image_a = create_image(
+        session=db_session,
+        collection_id=collection.collection_id,
+        file_path_abs="path/a.png",
+    )
+    create_image(
+        session=db_session,
+        collection_id=collection.collection_id,
+        file_path_abs="path/b.png",
+    )
+
+    response = test_client.post(
+        f"/api/collections/{collection.collection_id}/export/stats",
+        json={
+            "collection_filter": {
+                "filter_type": "image",
+                "sample_filter": {"sample_ids": [str(image_a.sample_id)]},
+            }
+        },
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    assert response.json() == 1
 
 
 def test_export_collection_prepare(
@@ -126,6 +161,34 @@ def test_export_collection_prepare__with_collection_filter(
     assert Path(export_job.export_path).read_text() == "path/a.png"
 
 
+@pytest.mark.parametrize(
+    ("endpoint", "body"),
+    [
+        ("export/prepare", {}),
+        ("export/annotations/prepare", {"export_format": "object_detection_coco"}),
+        ("export/captions/prepare", {}),
+    ],
+)
+def test_export_prepare__failure_removes_temp_dir(
+    endpoint: str,
+    body: dict[str, str],
+    db_session: Session,
+    test_client: TestClient,
+    mocker: MockerFixture,
+) -> None:
+    collection = create_collection(session=db_session)
+    temp_dir = Path(tempfile.mkdtemp())
+    mocker.patch.object(tempfile, "mkdtemp", return_value=str(temp_dir))
+    mocker.patch.object(
+        export_job_resolver, "create", side_effect=RuntimeError("Database unavailable")
+    )
+
+    with pytest.raises(RuntimeError, match=r"Database unavailable"):
+        test_client.post(f"/api/collections/{collection.collection_id}/{endpoint}", json=body)
+
+    assert not temp_dir.exists()
+
+
 def test_export_download__not_found_returns_404(
     db_session: Session,
     test_client: TestClient,
@@ -163,6 +226,26 @@ def test_export_download__wrong_collection_returns_404(
     assert response.status_code == HTTP_STATUS_NOT_FOUND
     assert export_job_resolver.get(session=db_session, export_key=job.export_key) is not None
     assert export_path.exists()
+
+
+def test_export_download__missing_file_returns_404(
+    tmp_path: Path,
+    db_session: Session,
+    test_client: TestClient,
+) -> None:
+    collection = create_collection(session=db_session)
+    job = export_job_resolver.create(
+        session=db_session,
+        collection_id=collection.collection_id,
+        export_path=str(tmp_path / "missing.json"),
+    )
+
+    response = test_client.get(
+        f"/api/collections/{collection.collection_id}/export/download/{job.export_key}"
+    )
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+    assert response.json() == {"error": "Export file not found."}
 
 
 def test_export_download__json_file_streams_content_and_deletes_job(
@@ -1465,6 +1548,98 @@ def test_scene_update_write__recording_path_outside_recordings_folder(
     assert response.status_code == HTTP_STATUS_BAD_REQUEST
     assert "'recordings' folder" in response.json()["error"]
     mock_upload.assert_not_called()
+
+
+def test_dataset_annotation_collections__no_group_collection(db_session: Session) -> None:
+    collection = create_collection(session=db_session)
+
+    annotation_collections = export_api._dataset_annotation_collections(
+        session=db_session, sequence_collection=collection
+    )
+
+    assert annotation_collections == []
+
+
+def test_generate_annotations_export__image_only_format_for_videos(
+    tmp_path: Path, mocker: MockerFixture
+) -> None:
+    exporter = mocker.MagicMock(spec=VideoDatasetExport)
+
+    with pytest.raises(
+        ValueError, match=r"Export format 'object_detection_coco' is only supported for images"
+    ):
+        export_api._generate_annotations_export(
+            exporter=exporter,
+            export_format=ExportFormat.OBJECT_DETECTION_COCO,
+            annotation_collection_id=None,
+            temp_dir=tmp_path,
+        )
+
+
+def test_generate_annotations_export__unsupported_format(
+    tmp_path: Path, mocker: MockerFixture
+) -> None:
+    exporter = mocker.MagicMock(spec=ImageDatasetExport)
+
+    with pytest.raises(
+        ValueError, match=r"Export format 'caption_coco' is not supported for this endpoint"
+    ):
+        export_api._generate_annotations_export(
+            exporter=exporter,
+            export_format=ExportFormat.CAPTION_COCO,
+            annotation_collection_id=None,
+            temp_dir=tmp_path,
+        )
+
+
+def test_stream_file_and_cleanup__job_delete_failure_is_logged(
+    tmp_path: Path,
+    db_session: Session,
+    mocker: MockerFixture,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    export_path = tmp_path / "export.txt"
+    export_path.write_text("content")
+    mocker.patch.object(
+        export_job_resolver, "delete", side_effect=RuntimeError("Database unavailable")
+    )
+
+    with caplog.at_level(logging.ERROR):
+        chunks = list(
+            export_api._stream_file_and_cleanup(
+                export_path=export_path, session=db_session, export_key=uuid4()
+            )
+        )
+
+    assert chunks == [b"content"]
+    assert not export_path.exists()
+    assert "Failed to delete export job" in caplog.text
+
+
+def test_stream_dir_and_cleanup__archive_failure(
+    tmp_path: Path,
+    db_session: Session,
+    mocker: MockerFixture,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    export_dir = tmp_path / "my_export"
+    export_dir.mkdir()
+    mocker.patch.object(shutil, "make_archive", side_effect=OSError("Disk full"))
+    delete_job = mocker.patch.object(
+        export_job_resolver, "delete", side_effect=RuntimeError("Database unavailable")
+    )
+    export_key = uuid4()
+
+    with caplog.at_level(logging.ERROR), pytest.raises(OSError, match=r"Disk full"):
+        next(
+            export_api._stream_dir_and_cleanup(
+                dir_path=export_dir, session=db_session, export_key=export_key
+            )
+        )
+
+    assert not export_dir.exists()
+    delete_job.assert_called_once_with(session=db_session, export_key=export_key)
+    assert "Failed to delete export job" in caplog.text
 
 
 def _index_scene_update_recording(tmp_path: Path) -> McapDataset:

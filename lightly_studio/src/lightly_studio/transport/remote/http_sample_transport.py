@@ -9,7 +9,10 @@ from uuid import UUID
 import httpx
 import numpy as np
 
+from lightly_studio.errors import NotFoundError
 from lightly_studio.models.collection import SampleType
+from lightly_studio.models.mcap_group_sequence import McapSequenceRecordingView
+from lightly_studio.models.recording import RecordingView
 from lightly_studio.models.sample_query import (
     GroupSampleRecord,
     ImageSampleRecord,
@@ -18,12 +21,15 @@ from lightly_studio.models.sample_query import (
     SampleFieldsUpdate,
     SampleFieldsUpdateRequest,
     SampleInclude,
+    SampleLookupRequest,
+    SampleLookupResponse,
     SamplePage,
     SampleQueryRequest,
     SampleRecord,
     VideoFrameSampleRecord,
     VideoSampleRecord,
 )
+from lightly_studio.models.sequence import SampleSequenceLinkView
 from lightly_studio.models.tag import MAX_SAMPLE_IDS_PER_REQUEST
 from lightly_studio.transport.remote import http_requests
 from lightly_studio.utils import batching
@@ -88,13 +94,24 @@ class HttpSampleTransport:
         return record_class.model_validate(body["sample"])
 
     def query(self, collection_id: UUID, request: SampleQueryRequest) -> SamplePage:
-        """Get one page of the image samples of a collection that match a request."""
+        """Get one page of the image, video frame or group samples that match a request.
+
+        Raises:
+            ValueError: If the server rejects the request with status 400 or 422.
+            httpx.HTTPStatusError: If the server fails, or the collection does not exist.
+        """
         body = http_requests.post(
             client=self._client,
             path=f"/collections/{collection_id}/samples:query",
             body=request.model_dump(mode="json"),
         )
-        return SamplePage.model_validate(body)
+        # A server of version 1.6.0 or older sends no sample type and only image pages.
+        sample_type = SampleType(body.get("sample_type", SampleType.IMAGE))
+        record_class = _RECORD_CLASSES[sample_type]
+        samples = [record_class.model_validate(sample) for sample in body["samples"]]
+        return SamplePage.model_validate(
+            {"sample_type": sample_type, "samples": samples, "next_cursor": body.get("next_cursor")}
+        )
 
     def iter_sql_records(
         self,
@@ -115,12 +132,60 @@ class HttpSampleTransport:
     def get_image_ids_by_paths(
         self, collection_id: UUID, file_paths: Sequence[str]
     ) -> dict[str, UUID]:
-        """Get the sample IDs of images by path. Not supported over HTTP yet."""
-        raise NotImplementedError("Getting images by path over HTTP is not supported yet.")
+        """Get the sample IDs of the images of a collection by absolute file path.
+
+        Sends one request for each `MAX_SAMPLE_IDS_PER_REQUEST` paths. Paths without an image in
+        the collection are not in the result.
+        """
+        ids_by_path: dict[str, UUID] = {}
+        for batch in batching.batched(items=file_paths, batch_size=MAX_SAMPLE_IDS_PER_REQUEST):
+            body = http_requests.post(
+                client=self._client,
+                path=f"/collections/{collection_id}/samples:lookup",
+                body=SampleLookupRequest(file_paths=batch).model_dump(mode="json"),
+            )
+            ids_by_path.update(SampleLookupResponse.model_validate(body).sample_ids)
+        return ids_by_path
 
     def get_video_ids_by_stems(self, collection_id: UUID) -> dict[str, UUID]:
-        """Get the sample IDs of videos by stem. Not supported over HTTP yet."""
-        raise NotImplementedError("Getting videos by stem over HTTP is not supported yet.")
+        """Get the sample IDs of all videos of a collection by file name stem.
+
+        Raises:
+            ValueError: If two videos of the collection have the same stem.
+        """
+        body = http_requests.get(
+            client=self._client, path=f"/collections/{collection_id}/video_stems"
+        )
+        return SampleLookupResponse.model_validate(body).sample_ids
+
+    def get_mcap_sequences(self, dataset_id: UUID) -> list[McapSequenceRecordingView]:
+        """Get the MCAP sequences of a dataset with their recordings, ordered by creation time.
+
+        Raises:
+            NotFoundError: If the dataset does not exist.
+        """
+        body = http_requests.get(client=self._client, path=f"/datasets/{dataset_id}/mcap_sequences")
+        if body is None:
+            raise NotFoundError(f"Dataset with ID {dataset_id} not found.")
+        return [McapSequenceRecordingView.model_validate(sequence) for sequence in body]
+
+    def get_recording(self, recording_id: UUID) -> RecordingView | None:
+        """Get an MCAP recording by ID, or None if it does not exist."""
+        body = http_requests.get(client=self._client, path=f"/recordings/{recording_id}")
+        return None if body is None else RecordingView.model_validate(obj=body)
+
+    def get_sequence_samples(self, sequence_sample_id: UUID) -> list[SampleSequenceLinkView]:
+        """Get the samples in the slots of a sequence, ordered by `seq_number`.
+
+        Raises:
+            NotFoundError: If the sequence does not exist.
+        """
+        body = http_requests.get(
+            client=self._client, path=f"/sequences/{sequence_sample_id}/samples"
+        )
+        if body is None:
+            raise NotFoundError(f"Sequence with ID {sequence_sample_id} not found.")
+        return [SampleSequenceLinkView.model_validate(link) for link in body]
 
     def update_fields(
         self, sample_type: SampleType, sample_fields: Sequence[tuple[UUID, Mapping[str, Any]]]

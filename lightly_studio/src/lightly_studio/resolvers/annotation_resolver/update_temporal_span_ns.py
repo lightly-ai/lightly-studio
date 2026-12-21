@@ -7,6 +7,7 @@ from uuid import UUID
 from sqlmodel import Session
 
 from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable
+from lightly_studio.models.temporal_span import MAX_TIME_NS
 from lightly_studio.resolvers import annotation_resolver
 
 
@@ -28,9 +29,12 @@ def update_temporal_span_ns(
         The updated annotation with the new temporal span.
 
     Raises:
-        ValueError: If the annotation is not found, has no nanosecond temporal span, or the
-            span is invalid.
+        ValueError: If the annotation is not found, has no nanosecond span, or the span is invalid.
     """
+    if start_time_ns < 0:
+        raise ValueError("start_time_ns must be non-negative.")
+    if end_time_ns > MAX_TIME_NS:
+        raise ValueError(f"end_time_ns must be at most {MAX_TIME_NS}.")
     if start_time_ns >= end_time_ns:
         raise ValueError("start_time_ns must be less than end_time_ns.")
 

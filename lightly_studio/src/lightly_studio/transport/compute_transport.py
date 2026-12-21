@@ -12,11 +12,12 @@ from lightly_studio.models.evaluation_run import EvaluationRunView
 from lightly_studio.models.evaluation_sample_metric import EvaluationSampleMetricView
 from lightly_studio.models.evaluation_task import EvaluationResult, EvaluationTask
 from lightly_studio.models.sample_query import SampleQueryRequest
+from lightly_studio.models.validation_report import ValidationReport
 from lightly_studio.sampling.sampling_config import SamplingConfig
 
 
 class ComputeTransport(Protocol):
-    """Runs metadata computations, sampling and evaluation.
+    """Runs metadata computations, sampling, evaluation and annotation validation.
 
     The server finds the matching samples, so a remote call sends no list of sample IDs.
     """
@@ -111,6 +112,31 @@ class ComputeTransport(Protocol):
             ValueError: If the collection does not exist or is not an image collection, or an
                 annotation source is not valid for the task.
             JobFailedError: If the background job of a remote transport fails.
+        """
+
+    def validate_annotations(
+        self,
+        collection_id: UUID,
+        request: SampleQueryRequest,
+        limit: int | None,
+        annotation_source: str,
+    ) -> ValidationReport:
+        """Check the object-detection annotations of the matching image samples.
+
+        Args:
+            collection_id: The ID of the collection.
+            request: The filter, the sort and the offset of the samples to check. The `cursor`
+                and the `limit` of the request are not used.
+            limit: The maximum number of samples to check. None checks all.
+            annotation_source: The name of the annotation source to check.
+
+        Returns:
+            A report of the flagged annotations.
+
+        Raises:
+            ValueError: If the collection is not an image collection, or the annotation source
+                does not exist or has annotations other than object-detection boxes.
+            QueryExprError: In local mode, if the filter or the sort uses an unknown field.
         """
 
     def list_evaluation_runs(self, collection_id: UUID) -> list[EvaluationRunView]:

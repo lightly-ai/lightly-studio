@@ -23,7 +23,7 @@ from lightly_studio.models.annotation.segmentation import (
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.mcap_group_sequence import McapGroupSequenceTable
 from lightly_studio.models.sample import SampleCreate
-from lightly_studio.models.temporal_span import TemporalSpanTable
+from lightly_studio.models.temporal_span import MAX_TIME_NS, TemporalSpanTable
 from lightly_studio.resolvers import (
     annotation_collection_coverage_resolver,
     collection_resolver,
@@ -252,6 +252,10 @@ def _validate_ns_span(annotation: AnnotationCreate, kind: str) -> TemporalSpanTa
     end_time_ns = annotation.end_time_ns
     if start_time_ns is None or end_time_ns is None:
         raise ValueError(f"Missing start_time_ns or end_time_ns properties for {kind}.")
+    if start_time_ns < 0:
+        raise ValueError(f"start_time_ns must be non-negative for {kind}.")
+    if end_time_ns > MAX_TIME_NS:
+        raise ValueError(f"end_time_ns must be at most {MAX_TIME_NS} for {kind}.")
     if start_time_ns >= end_time_ns:
         raise ValueError(f"start_time_ns must be less than end_time_ns for {kind}.")
 

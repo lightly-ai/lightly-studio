@@ -416,9 +416,9 @@ def test_write_annotation_files__missing_recording_file_fails(
     ("recording_uri", "suffix", "expected"),
     [
         (
-            "s3://gravis-foxglove/recordings/recordingId=rec_1/auto-upload/bag_0/bag_0_0.mcap",
+            "s3://test/recordings/recordingId=rec_1/auto-upload/bag_0/bag_0_0.mcap",
             "",
-            "s3://gravis-foxglove/labels/recordingId=rec_1/auto-upload/bag_0/bag_0_0.mcap",
+            "s3://test/labels/recordingId=rec_1/auto-upload/bag_0/bag_0_0.mcap",
         ),
         ("s3://bucket/recordings/foo.mcap", "_labeled", "s3://bucket/labels/foo_labeled.mcap"),
     ],

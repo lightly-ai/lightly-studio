@@ -93,6 +93,19 @@ describe('useCreateAnnotation', () => {
             parent_sample_type: 'images',
             label_name: 'car'
         });
+        expect(trackEvent.mock.lastCall?.[1]).not.toHaveProperty('tool');
+    });
+
+    it('adds the tool to annotation_created when given', async () => {
+        mockMutateAsync.mockResolvedValue(created);
+
+        const { createAnnotation } = useCreateAnnotation({ getCollectionId: () => 'col-1' });
+        await createAnnotation({} as AnnotationCreateInput, { tool: 'spray-cuboid' });
+
+        expect(trackEvent).toHaveBeenCalledWith(
+            'annotation_created',
+            expect.objectContaining({ tool: 'spray-cuboid' })
+        );
     });
 
     it('calls mutateAsync with only the variables and returns the response', async () => {
@@ -113,6 +126,24 @@ describe('useCreateAnnotation', () => {
         ]);
         expect(invalidateAnnotationGridQueries).toHaveBeenCalledTimes(1);
         expect(trackEvent).toHaveBeenCalledTimes(1);
+    });
+
+    it('creates in the collection given in the options', async () => {
+        mockMutateAsync.mockResolvedValue(created);
+        const inputs = { parent_sample_id: 's1' } as AnnotationCreateInput;
+
+        const { createAnnotation } = useCreateAnnotation({ getCollectionId: () => 'col-1' });
+        await createAnnotation(inputs, { collectionId: 'col-2' });
+
+        expect(mockMutateAsync).toHaveBeenCalledExactlyOnceWith({
+            path: { collection_id: 'col-2' },
+            body: inputs
+        });
+        expect(invalidateAnnotationGridQueries).toHaveBeenCalledWith('col-2');
+        expect(trackEvent).toHaveBeenCalledWith(
+            'annotation_created',
+            expect.objectContaining({ collection_id: 'col-2' })
+        );
     });
 
     it('clears the redo history after a successful create', async () => {

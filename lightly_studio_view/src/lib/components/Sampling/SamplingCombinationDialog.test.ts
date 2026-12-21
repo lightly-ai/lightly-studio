@@ -397,7 +397,6 @@ describe('SamplingCombinationDialog', () => {
             expect(submitMock).toHaveBeenCalledWith(
                 expect.objectContaining({
                     collectionId: 'test-collection-id',
-                    isVideoCollection: false,
                     nSamplesToSelect: 25,
                     selectionResultTagName: 'my-tag',
                     selectionFilter: expect.objectContaining({ filter_type: 'image' }),
@@ -428,7 +427,6 @@ describe('SamplingCombinationDialog', () => {
         await waitFor(() => {
             expect(submitMock).toHaveBeenCalledWith(
                 expect.objectContaining({
-                    isVideoCollection: true,
                     selectionFilter: expect.objectContaining({ filter_type: 'video' })
                 })
             );

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import AsyncGenerator, Sequence
+from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from typing import Annotated
 
@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.routing import APIRoute
 from sqlmodel import Session
 
+from lightly_studio.api.dependencies import action_context
 from lightly_studio.api.dependencies.authorization import ActionBase
 from lightly_studio.api.middleware import RequestTimingMiddleware
 from lightly_studio.api.replaceable import Replaceable
@@ -66,8 +67,12 @@ from lightly_studio.dataset.env import (
     LIGHTLY_STUDIO_REQUEST_TIMING_FAIL_ON_ERROR,
 )
 from lightly_studio.plugins.operator_registry import operator_registry
+from lightly_studio.resolvers import named_filters as named_filters_module
+from lightly_studio.resolvers.named_filters import NamedFilter
 
 SessionDep = Annotated[Session, Depends(db_manager.session)]
+# Each built-in route under `/api` gets these.
+_API_DEPENDENCIES = [Depends(action_context.set_action_context)]
 
 
 @asynccontextmanager
@@ -105,17 +110,28 @@ def create_app(
     routers: Sequence[APIRouter] = (),
     replace: Replaceable | None = None,
     actions: Sequence[type[ActionBase]] = (),
+    named_filters: Mapping[str, NamedFilter] | None = None,
 ) -> FastAPI:
     """Create the FastAPI app.
 
     Args:
         routers: Extra routers. They are served under `/api`, before the webapp catch-all.
+            They get no action context, because it needs a user and another service
+            can call them without one. A route that changes annotations must add
+            `Depends(set_action_context)` from `api.dependencies.action_context`. The source of
+            its changes is `ui`, unless its path starts with `/api/v1/`.
         replace: The replaceable dependencies. Each field that is not its default replaces
             the default in every route of this app. `None` keeps all defaults.
         actions: Extra action enums, for example of another deployment. `GET /api/capabilities`
             lists their allowed members after the ones of `Action`.
+        named_filters: The filters that `SampleFilter.named_filters` can use, by name. All routes
+            of this app get them, also the ones of the extra routers. Code that runs outside a
+            request uses `named_filters.activate` instead. `None` registers no filter.
     """
-    app = FastAPI(lifespan=lifespan)
+    app = FastAPI(
+        lifespan=lifespan,
+        dependencies=[Depends(_create_named_filters_dependency(filters=named_filters or {}))],
+    )
     if replace is not None:
         _set_replacements(app=app, replace=replace)
     app.add_middleware(
@@ -190,9 +206,25 @@ def _set_replacements(app: FastAPI, replace: Replaceable) -> None:
             app.dependency_overrides[default] = replacement
 
 
+def _create_named_filters_dependency(
+    filters: Mapping[str, NamedFilter],
+) -> Callable[[], Awaitable[None]]:
+    """Create the dependency that sets the named filters for each request."""
+
+    # FastAPI runs a sync dependency in a copy of the context, where the filters would be lost.
+    async def _set_named_filters() -> None:
+        named_filters_module.set_active(filters=filters)
+
+    return _set_named_filters
+
+
 def _create_api_router(actions: Sequence[type[ActionBase]]) -> APIRouter:
     """Create a new `/api` router. A new router per call keeps apps independent."""
-    api_router = APIRouter(prefix="/api", tags=["api"])
+    api_router = APIRouter(
+        prefix="/api",
+        tags=["api"],
+        dependencies=_API_DEPENDENCIES,
+    )
     api_router.include_router(collection.collection_router)
     api_router.include_router(collection_tag.tag_router)
     api_router.include_router(export.export_router)

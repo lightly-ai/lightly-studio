@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { untrack } from 'svelte';
     import { PUBLIC_VIDEOS_FRAMES_MEDIA_URL, PUBLIC_VIDEOS_MEDIA_URL } from '$env/static/public';
     import type { FrameView, VideoFrameView, VideoView } from '$lib/api/lightly_studio_local';
     import { getGridFrameURL, getGridThumbnailRequestSize } from '$lib/utils';
@@ -6,6 +7,7 @@
 
     interface VideoProps {
         video: VideoView;
+        src?: string;
         frames: FrameView[];
         update: (frame: FrameView | VideoFrameView | null, index: number | null) => void;
         videoEl: HTMLVideoElement | null;
@@ -19,10 +21,14 @@
         handleMouseLeave?: (event: MouseEvent) => void;
         onplay?: () => void;
         onseeked?: (event: Event) => void;
+        onerror?: () => void;
     }
+
+    type VideoFrameCallback = Parameters<HTMLVideoElement['requestVideoFrameCallback']>[0];
 
     let {
         video,
+        src,
         update,
         videoEl = $bindable(),
         frames = [],
@@ -35,16 +41,18 @@
         handleMouseEnter = () => {},
         handleMouseLeave = () => {},
         onplay = () => {},
-        onseeked = () => {}
+        onseeked = () => {},
+        onerror = () => {}
     }: VideoProps = $props();
 
     let previousIndex: number | null = null;
-    let frameRequestId: number | null = null;
-    let previousVideoSampleId: string | null = null;
+    // The element is kept, because `videoEl` can already be null when the loop stops.
+    let frameCallback: { el: HTMLVideoElement; id: number } | null = null;
+    let previousVideoSrc: string | null = null;
     let sourceLoadError = $state<string | null>(null);
-    // A refetch creates a new `video` object. Depend on the ID only, so the
-    // source is not reset while the sample stays the same.
-    const videoSampleId = $derived(video.sample_id);
+    // A refetch creates a new `video` object. Depend on the URL string only, so
+    // the source is not reset while the sample stays the same.
+    const videoSrc = $derived(src ?? `${PUBLIC_VIDEOS_MEDIA_URL}/${video.sample_id}`);
 
     // HTMLMediaElement.error.code values.
     const MEDIA_ERROR_MESSAGES: Record<number, string> = {
@@ -75,32 +83,45 @@
         });
     });
 
+    function syncCurrentFrame() {
+        if (!videoEl) return;
+        syncFrameAt(videoEl.currentTime);
+    }
+
+    function syncFrameAt(timeS: number) {
+        const { frame, index } = findFrame({ frames, currentTime: timeS });
+
+        if (index !== null && previousIndex !== index) {
+            // The sync effect depends on `frames` only, not on what `update` reads.
+            untrack(() => update(frame, index));
+            previousIndex = index;
+        }
+    }
+
+    // The loop runs only during playback. A paused tile does no work per frame.
     function startFrameLoop() {
         clearFrameLoop();
+        const el = videoEl;
+        if (!el) return;
 
-        function tick() {
-            if (!videoEl) {
-                frameRequestId = null;
-                return;
-            }
-            const { frame, index } = findFrame({ frames, currentTime: videoEl.currentTime });
-
-            if (index !== null && previousIndex !== index) {
-                update(frame, index);
-                previousIndex = index;
-            }
-
-            frameRequestId = requestAnimationFrame(tick);
-        }
-
-        frameRequestId = requestAnimationFrame(tick);
+        // `mediaTime` is the time of the frame on screen. `currentTime` runs ahead between
+        // the frames of a preview clip, which has fewer frames than the source.
+        const onVideoFrame: VideoFrameCallback = (_now, { mediaTime }) => {
+            syncFrameAt(mediaTime);
+            frameCallback = { el, id: el.requestVideoFrameCallback(onVideoFrame) };
+        };
+        frameCallback = { el, id: el.requestVideoFrameCallback(onVideoFrame) };
     }
 
     function clearFrameLoop() {
-        if (frameRequestId !== null) {
-            cancelAnimationFrame(frameRequestId);
-            frameRequestId = null;
-        }
+        frameCallback?.el.cancelVideoFrameCallback(frameCallback.id);
+        frameCallback = null;
+    }
+
+    // `load()` discards a queued `pause` event, so `emptied` must also stop the loop.
+    function stopFrameLoop() {
+        clearFrameLoop();
+        syncCurrentFrame();
     }
 
     function handleVideoError() {
@@ -110,18 +131,29 @@
         sourceLoadError =
             (errorCode != null ? MEDIA_ERROR_MESSAGES[errorCode] : null) ??
             'Failed to load video source.';
+        onerror();
     }
 
     function handleVideoLoadedData() {
         sourceLoadError = null;
     }
 
+    function handleVideoPlay() {
+        startFrameLoop();
+        onplay();
+    }
+
+    function handleVideoSeeked(event: Event) {
+        syncCurrentFrame();
+        onseeked(event);
+    }
+
     $effect(() => {
         if (!videoEl) return;
 
-        const currentVideoSampleId = videoSampleId;
+        const currentVideoSrc = videoSrc;
 
-        if (previousVideoSampleId !== null && previousVideoSampleId !== currentVideoSampleId) {
+        if (previousVideoSrc !== null && previousVideoSrc !== currentVideoSrc) {
             previousIndex = null;
             videoEl.pause();
             videoEl.removeAttribute('src');
@@ -129,13 +161,18 @@
         }
 
         sourceLoadError = null;
-        videoEl.src = `${PUBLIC_VIDEOS_MEDIA_URL}/${currentVideoSampleId}`;
-        previousVideoSampleId = currentVideoSampleId;
-        startFrameLoop();
+        videoEl.src = currentVideoSrc;
+        previousVideoSrc = currentVideoSrc;
 
         return () => {
             clearFrameLoop();
         };
+    });
+
+    // Show the frame at the current time while the video is paused, for example
+    // the first frame before the first play.
+    $effect(() => {
+        syncCurrentFrame();
     });
 
     // Release the streaming connection when the element goes away. Capture the
@@ -162,8 +199,11 @@
         class={className}
         onmouseenter={handleMouseEnter}
         onmouseleave={handleMouseLeave}
-        {onplay}
-        {onseeked}
+        onplay={handleVideoPlay}
+        onpause={stopFrameLoop}
+        onended={stopFrameLoop}
+        onseeked={handleVideoSeeked}
+        onemptied={stopFrameLoop}
         onerror={handleVideoError}
         onloadeddata={handleVideoLoadedData}
         poster={posterUrl}

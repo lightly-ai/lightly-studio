@@ -14,6 +14,7 @@ from lightly_studio.models.image import AddImagesResult, ImageCreate
 from lightly_studio.models.mcap_group_component_definition import (
     McapDataType,
 )
+from lightly_studio.models.recording import RecordingFormat, RecordingView
 from lightly_studio.models.sensor_calibration import SensorCalibrationCreate
 from lightly_studio.models.sequence import SampleSequenceLinkCreate
 from lightly_studio.models.static_transform import StaticTransformCreate
@@ -151,9 +152,18 @@ class IngestionTransport(Protocol):
     def embed_videos(self, collection_id: UUID, sample_ids: Sequence[UUID]) -> None:
         """Compute embeddings for videos with the default video embedding model.
 
+        The videos of the collection without an embedding of the default model get one too.
+
         Args:
             collection_id: The ID of the collection.
             sample_ids: The videos to embed.
+        """
+
+    def embed_annotations(self, collection_id: UUID) -> None:
+        """Compute embeddings for the annotations of an annotation source that have no embedding.
+
+        Args:
+            collection_id: The ID of the collection of the annotation source.
         """
 
     def add_group_samples(
@@ -229,6 +239,34 @@ class IngestionTransport(Protocol):
 
         Raises:
             ValueError: If the collection has no MCAP component definition.
+        """
+
+    def create_recording(
+        self, dataset_id: UUID, uri: str, recording_format: RecordingFormat
+    ) -> RecordingView:
+        """Add an MCAP recording to a dataset. The file is not read.
+
+        Raises:
+            ValueError: If the dataset does not exist, or if `uri` is empty or only whitespace.
+        """
+
+    def create_mcap_sequence(self, collection_id: UUID, recording_id: UUID) -> UUID:
+        """Add an MCAP sequence for a recording to a sequence collection.
+
+        Returns:
+            The sample ID of the new sequence.
+
+        Raises:
+            ValueError: If the collection does not exist or is not a sequence collection, or if
+                the recording does not exist or is in a different dataset.
+        """
+
+    def set_reference_frame_ids(self, recording_id: UUID, frame_ids: Sequence[str]) -> None:
+        """Set the frames the scene of an MCAP recording can be shown in, in menu order.
+
+        Raises:
+            ValueError: Locally, if the recording does not exist.
+            httpx.HTTPStatusError: Over HTTP, if the recording does not exist.
         """
 
     def add_mcaps_from_path(  # noqa: PLR0913

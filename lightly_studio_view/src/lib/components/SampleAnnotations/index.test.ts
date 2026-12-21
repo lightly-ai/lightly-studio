@@ -49,6 +49,7 @@ vi.mock('$lib/hooks/useSettings', async () => {
         show_sample_filenames: true,
         show_bounding_boxes_for_segmentation: true,
         enforce_coloring_by_class: false,
+        show_annotation_card: true,
         created_at: new Date('1970-01-01T00:00:00.000Z'),
         updated_at: new Date('1970-01-01T00:00:00.000Z'),
         key_toolbar_selection: 's',
@@ -60,7 +61,8 @@ vi.mock('$lib/hooks/useSettings', async () => {
         key_previous_camera: '[',
         key_next_camera: ']',
         key_point_cloud_select: 'q',
-        key_point_cloud_create_cuboid: 'c'
+        key_point_cloud_create_cuboid: 'c',
+        key_point_cloud_spray_cuboid: 'b'
     });
     const showBoundingBoxesForSegmentationStore =
         writable<ShowBoundingBoxesForSegmentationValue>(true);

@@ -60,7 +60,9 @@ def test_insert_ignoring_conflicts__skips_conflicting_rows(db_session: Session) 
 
     # Overlaps samples[1] and samples[2] (already linked) and adds samples[3].
     second = [{"sample_id": sample.sample_id, "tag_id": tag.tag_id} for sample in samples[1:]]
-    db_insert.insert_ignoring_conflicts(session=db_session, table=SampleTagLinkTable, rows=second)
+    inserted_count = db_insert.insert_ignoring_conflicts(
+        session=db_session, table=SampleTagLinkTable, rows=second
+    )
     db_session.commit()
 
     links = db_session.exec(
@@ -69,6 +71,7 @@ def test_insert_ignoring_conflicts__skips_conflicting_rows(db_session: Session) 
     # Every sample is linked exactly once; the overlapping rows neither raised nor duplicated.
     assert {link.sample_id for link in links} == {sample.sample_id for sample in samples}
     assert len(links) == len(samples)
+    assert inserted_count == 1
 
 
 def test_insert_ignoring_conflicts__empty_rows_is_noop(db_session: Session) -> None:
@@ -76,10 +79,13 @@ def test_insert_ignoring_conflicts__empty_rows_is_noop(db_session: Session) -> N
     collection_id = create_collection(session=db_session).collection_id
     tag = create_tag(session=db_session, collection_id=collection_id)
 
-    db_insert.insert_ignoring_conflicts(session=db_session, table=SampleTagLinkTable, rows=[])
+    inserted_count = db_insert.insert_ignoring_conflicts(
+        session=db_session, table=SampleTagLinkTable, rows=[]
+    )
     db_session.commit()
 
     assert _linked_sample_ids(session=db_session, tag_id=tag.tag_id) == set()
+    assert inserted_count == 0
 
 
 def test_insert_from_select_ignoring_conflicts__inserts_rows(db_session: Session) -> None:
