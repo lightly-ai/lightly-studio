@@ -351,7 +351,7 @@ class TestClassifierManager:
         classifier_manager: ClassifierManager,
     ) -> None:
         """Test saving a classifier to file and loading it back."""
-        save_path = tmp_path / "classifier.pkl"
+        save_path = tmp_path / "classifier.json"
         classifier_manager.save_classifier_to_file(
             classifier_id=classifier.classifier_id, file_path=save_path
         )
@@ -375,7 +375,7 @@ class TestClassifierManager:
         classifier_manager: ClassifierManager,
     ) -> None:
         """Test saving a classifier to file and loading it back."""
-        save_path = tmp_path / "classifier.pkl"
+        save_path = tmp_path / "classifier.json"
         classifier_manager.save_classifier_to_file(
             classifier_id=classifier.classifier_id, file_path=save_path
         )
@@ -402,7 +402,7 @@ class TestClassifierManager:
         with pytest.raises(ValueError, match=f"Classifier with ID {invalid_id} not found."):
             classifier_manager.save_classifier_to_file(
                 classifier_id=invalid_id,
-                file_path=tmp_path / "test.pkl",
+                file_path=tmp_path / "test.json",
             )
 
     def test_save_classifier_to_file__inactive(
@@ -412,7 +412,7 @@ class TestClassifierManager:
         classifier_manager: ClassifierManager,
     ) -> None:
         classifier.is_active = False
-        save_path = tmp_path / "classifier.pkl"
+        save_path = tmp_path / "classifier.json"
 
         with pytest.raises(ValueError, match=r"is not active and cannot be saved\."):
             classifier_manager.save_classifier_to_file(

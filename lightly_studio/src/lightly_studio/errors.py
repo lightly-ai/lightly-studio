@@ -28,6 +28,13 @@ class CollectionMismatchError(ValueError):
     """
 
 
+class InvalidClassifierFileError(ValueError):
+    """Exception signaling that a classifier file is not valid.
+
+    It is a ValueError, so the ValueError handler of the routes gives status 400.
+    """
+
+
 class EvaluationNotFoundError(NotFoundError, ValueError):
     """Exception signaling that a collection or an evaluation run of an evaluation does not exist.
 
