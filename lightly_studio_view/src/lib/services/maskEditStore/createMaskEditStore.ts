@@ -30,6 +30,7 @@ import { toOrderedEdits, type StrokeTarget } from './strokeEdits';
 import { toStrokeChanges } from './strokeHistoryEntry';
 import { createUnsentCardDeletes } from './unsentCardDeletes';
 import type {
+    AnnotationOrigin,
     AnnotationsCache,
     MaskEdit,
     MaskEditApi,
@@ -171,7 +172,7 @@ export function createMaskEditStore({
         if (request.kind === 'remove') return removeAnnotation(resolveId(request.annotationId));
         const created = await api.create(request.origin, request.mask, HISTORY_REQUEST);
         if (request.kind === 'create') handleCreated(request.annotationId, created);
-        else renameAnnotation(resolveId(request.annotationId), created.sample_id);
+        else handleRecreated(resolveId(request.annotationId), created.sample_id, request.origin);
     }
 
     /** The delete mark moves to the ID that the delete removes, so a later re-create keeps its new ID. */
@@ -204,10 +205,26 @@ export function createMaskEditStore({
         if (!isDestroyed && !isDeleted) onCreated(placeholderId, created);
     }
 
+    /** The server no longer has the previous ID, but the cache keeps it until a load: its mark
+     *  hides the cached annotation. */
+    function handleRecreated(
+        previousId: string,
+        annotationId: string,
+        origin: AnnotationOrigin
+    ): void {
+        replaceId(previousId, annotationId);
+        const renamed = withRenamedKey(get(edits), previousId, annotationId);
+        edits.set(new Map([...renamed, [previousId, { kind: 'deleted', origin }]]));
+    }
+
     function renameAnnotation(previousId: string, annotationId: string): void {
+        replaceId(previousId, annotationId);
+        edits.set(withRenamedKey(get(edits), previousId, annotationId));
+    }
+
+    function replaceId(previousId: string, annotationId: string): void {
         ownIds.replace(previousId, annotationId);
         annotationIds.replace(previousId, annotationId);
-        edits.set(withRenamedKey(get(edits), previousId, annotationId));
     }
 
     /** The queue is empty afterwards, so `onEmpty` follows at once and reloads. */

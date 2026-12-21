@@ -189,6 +189,11 @@ describe('createMaskEditStore undo', () => {
         await undoing;
         expect(store.currentMask('a2')).toEqual(maskFromBits('1100'));
         expect(annotationIds.resolve('a')).toBe('a2');
+        // The cache keeps 'a' until a load; the mark hides it in the view.
+        expect(get(store.edits).get('a')).toEqual({
+            kind: 'deleted',
+            origin: { kind: 'existing', annotation: cached }
+        });
 
         const redoing = redo();
         await api.respond();
@@ -247,7 +252,11 @@ describe('createMaskEditStore undo', () => {
             { kind: 'remove', id: 'real' },
             { kind: 'create', bits: '1100' }
         ]);
-        expect([...get(store.edits).keys()]).toEqual(['real2']);
+        const editKinds = [...get(store.edits)].map(([id, edit]) => [id, edit.kind]);
+        expect(editKinds).toEqual([
+            ['real2', 'mask'],
+            ['real', 'deleted']
+        ]);
         expect(store.currentMask('real2')).toEqual(maskFromBits('1100'));
         // The create returns while the undo shows the mask again, so it still moves the selection
         // to 'real', which the ID maps then lead to 'real2'.

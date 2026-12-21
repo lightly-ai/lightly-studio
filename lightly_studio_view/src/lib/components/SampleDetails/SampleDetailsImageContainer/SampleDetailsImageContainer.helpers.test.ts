@@ -8,6 +8,8 @@ import {
     reuseUnchangedAnnotations
 } from './SampleDetailsImageContainer.helpers';
 import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import type { MaskEdits } from '#lib/services/maskEditStore/index.ts';
+import { applyMaskEdits } from '../applyMaskEdits';
 import type { ToolbarStatus } from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
 
 const params = {
@@ -48,6 +50,30 @@ describe('reuseUnchangedAnnotations', () => {
         expect(next[0]).toBe(previous[0]);
         expect(next[1]).not.toBe(previous[1]);
         expect(next.map((annotation) => annotation.sample_id)).toEqual(['a', 'b', 'c']);
+    });
+
+    it('reuses an edited annotation when the reload returns the same mask', () => {
+        const savedMask = { x: 1, y: 0, width: 2, height: 1, segmentation_mask: [1, 2, 1] };
+        const cached = {
+            sample_id: 'mask-1',
+            created_at: new Date(0),
+            segmentation_details: { x: 0, y: 0, width: 1, height: 1, segmentation_mask: [0, 1, 3] }
+        } as AnnotationView;
+        const edits: MaskEdits = new Map([
+            [
+                'mask-1',
+                {
+                    kind: 'mask',
+                    pixels: new Uint8Array([0, 1, 1, 0]),
+                    encoded: { rle: [1, 2, 1], boundingBox: { x: 1, y: 0, width: 2, height: 1 } },
+                    origin: { kind: 'existing', annotation: cached }
+                }
+            ]
+        ]);
+        const shown = reuseUnchangedAnnotations([], applyMaskEdits([cached], edits));
+        const reloaded = { ...cached, created_at: new Date(0), segmentation_details: savedMask };
+
+        expect(reuseUnchangedAnnotations(shown, [reloaded])[0]).toBe(shown[0]);
     });
 });
 
