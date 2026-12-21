@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from sqlmodel import Session
+from sqlmodel import Session, col, select
 
-from lightly_studio.models.collection import SampleType
+from lightly_studio.models.collection import CollectionTable, SampleType
 from lightly_studio.models.mcap_group_sequence import McapGroupSequenceTable
 from lightly_studio.models.recording import RecordingTable
 from lightly_studio.models.sample import SampleCreate
@@ -27,15 +27,25 @@ def create(session: Session, collection_id: UUID, recording_id: UUID) -> UUID:
 
     Raises:
         ValueError: If the collection does not exist or is not of type SEQUENCE, or if
-            the recording does not exist.
+            the recording does not exist or is in a different dataset.
     """
     collection_resolver.check_collection_type(
         session=session,
         collection_id=collection_id,
         expected_type=SampleType.SEQUENCE,
     )
-    if session.get(RecordingTable, recording_id) is None:
+    recording = session.get(RecordingTable, recording_id)
+    if recording is None:
         raise ValueError(f"Recording with id {recording_id} not found.")
+    collection_dataset_id = session.exec(
+        select(CollectionTable.dataset_id).where(
+            col(CollectionTable.collection_id) == collection_id
+        )
+    ).one()
+    if recording.dataset_id != collection_dataset_id:
+        raise ValueError(
+            f"Recording with id {recording_id} is not in the dataset of collection {collection_id}."
+        )
     sample_id = sample_resolver.create_many(
         session=session,
         samples=[SampleCreate(collection_id=collection_id)],

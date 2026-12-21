@@ -195,6 +195,79 @@ def test_v1_add_sequence_samples__negative_seq_number(
     assert response.json() == {"error": "seq_number must not be negative, got -1."}
 
 
+def test_v1_create_recording(test_client: TestClient, db_session: Session) -> None:
+    collection = create_collection(session=db_session, sample_type=SampleType.SEQUENCE)
+
+    response = test_client.post(
+        f"/api/v1/datasets/{collection.dataset_id}/recordings",
+        json={"uri": " /data/drive.mcap ", "format": "mcap"},
+    )
+
+    assert response.status_code == HTTP_STATUS_CREATED
+    recording_id = UUID(response.json()["recording_id"])
+    assert response.json() == {
+        "recording_id": str(recording_id),
+        "dataset_id": str(collection.dataset_id),
+        "format": "mcap",
+        "uri": "/data/drive.mcap",
+        "reference_frame_ids": [],
+    }
+    assert recording_resolver.get_by_id(session=db_session, recording_id=recording_id) is not None
+
+
+@pytest.mark.parametrize("uri", ["   ", "http://host/drive.mcap", "/data/drive.txt"])
+def test_v1_create_recording__rejected_uri(
+    test_client: TestClient, db_session: Session, uri: str
+) -> None:
+    collection = create_collection(session=db_session, sample_type=SampleType.SEQUENCE)
+
+    response = test_client.post(
+        f"/api/v1/datasets/{collection.dataset_id}/recordings",
+        json={"uri": uri, "format": "mcap"},
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {
+        "error": "The URI is not an MCAP file on the server or in a cloud bucket."
+    }
+
+
+def test_v1_create_mcap_sequence(test_client: TestClient, db_session: Session) -> None:
+    collection = create_collection(session=db_session, sample_type=SampleType.SEQUENCE)
+    recording_id = recording_resolver.create(
+        session=db_session,
+        dataset_id=collection.dataset_id,
+        uri="/data/drive.mcap",
+        format_=RecordingFormat.MCAP,
+    )
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection.collection_id}/mcap_sequences",
+        json={"recording_id": str(recording_id)},
+    )
+
+    assert response.status_code == HTTP_STATUS_CREATED
+    sample_id = UUID(response.json()["sample_id"])
+    sequence = mcap_group_sequence_resolver.get_by_id(session=db_session, sample_id=sample_id)
+    assert sequence is not None
+    assert sequence.recording_id == recording_id
+
+
+def test_v1_create_mcap_sequence__unknown_recording(
+    test_client: TestClient, db_session: Session
+) -> None:
+    collection = create_collection(session=db_session, sample_type=SampleType.SEQUENCE)
+    recording_id = uuid4()
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection.collection_id}/mcap_sequences",
+        json={"recording_id": str(recording_id)},
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {"error": f"Recording with id {recording_id} not found."}
+
+
 def test_v1_read_mcap_sequences(test_client: TestClient, db_session: Session) -> None:
     collection = create_collection(session=db_session, sample_type=SampleType.SEQUENCE)
     recording_id = recording_resolver.create(
@@ -364,10 +437,18 @@ def test_v1_set_reference_frames__forbidden(test_client: TestClient) -> None:
         ("/api/v1/static_transforms:add", {"static_transforms": []}),
         ("/api/v1/dynamic_transforms:add", {"dynamic_transforms": []}),
         (f"/api/v1/sequences/{UNKNOWN_SEQUENCE_ID}/samples:add", {"links": []}),
+        (
+            f"/api/v1/datasets/{UNKNOWN_SEQUENCE_ID}/recordings",
+            {"uri": "/data/drive.mcap", "format": "mcap"},
+        ),
+        (
+            f"/api/v1/collections/{UNKNOWN_SEQUENCE_ID}/mcap_sequences",
+            {"recording_id": str(UNKNOWN_SEQUENCE_ID)},
+        ),
     ],
 )
 def test_v1_mcap_recording_routes__forbidden(
-    test_client: TestClient, path: str, body: dict[str, list[object]]
+    test_client: TestClient, path: str, body: dict[str, object]
 ) -> None:
     app.dependency_overrides[authorization.get_policy] = helpers.get_deny_all_policy
 
