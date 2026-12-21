@@ -109,6 +109,8 @@ class PostHogTracker(Tracker):
                 "$exception_list": [
                     {
                         "type": exception_type,
+                        # Empty on purpose: the message can contain paths or search text.
+                        "value": "",
                         "mechanism": {"type": "generic", "handled": True},
                         "stacktrace": {"type": "raw", "frames": _package_frames(exc=exc)},
                     }

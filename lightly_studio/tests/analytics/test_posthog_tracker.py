@@ -190,6 +190,7 @@ def test_track_exception(mocker: MockerFixture) -> None:
             "$exception_list": [
                 {
                     "type": "ValueError",
+                    "value": "",
                     "mechanism": {"type": "generic", "handled": True},
                     "stacktrace": {
                         "type": "raw",
