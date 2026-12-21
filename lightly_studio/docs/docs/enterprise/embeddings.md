@@ -48,5 +48,7 @@ Each process checks the URL before it connects. If
 HTTPS URL that resolves to public addresses.
 
 - The enterprise server sets it to `False`. In an on-premises installation, set it to `true`
-  in the `.env` file to reach a model server on your network or over plain HTTP.
+  in the `.env` file to reach a model server on your network or over plain HTTP. This turns off
+  the check for each remote model of the server, also the ones that editors register later.
+  Over plain HTTP, the requests and the API key of the model server are not encrypted.
 - The Python client uses the default `True`, which also accepts private addresses.
