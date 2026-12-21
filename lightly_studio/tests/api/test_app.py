@@ -13,7 +13,7 @@ from sqlalchemy import ColumnElement, exists
 from sqlmodel import Session, col
 
 from lightly_studio.api import app as app_module
-from lightly_studio.api.dependencies import action_context, identity
+from lightly_studio.api.dependencies import action_context, export, identity
 from lightly_studio.api.dependencies.identity import Identity, IdentityDep, Role
 from lightly_studio.api.replaceable import Replaceable
 from lightly_studio.api.routes.api.status import (
@@ -29,6 +29,7 @@ from lightly_studio.models.sample import SampleTable
 from lightly_studio.resolvers import image_resolver, tag_resolver
 from lightly_studio.resolvers.image_filter import ImageFilter
 from lightly_studio.resolvers.named_filters import NamedFilter
+from tests.api.dependencies import helpers
 from tests.helpers_resolvers import (
     create_annotation,
     create_annotation_label,
@@ -111,6 +112,16 @@ def test_create_app__replace() -> None:
     response = TestClient(app).get("/api/whoami")
     assert response.json() == {"email": "ada@example.com", "role": "viewer"}
     assert app.dependency_overrides == {identity.get_identity: _get_ada}
+
+
+def test_create_app__replace_scene_update_frame_marker() -> None:
+    app = app_module.create_app(
+        replace=Replaceable(get_scene_update_frame_marker=helpers.get_fake_frame_marker)
+    )
+
+    assert app.dependency_overrides == {
+        export.get_scene_update_frame_marker: helpers.get_fake_frame_marker
+    }
 
 
 def test_create_app__replace_with_default() -> None:

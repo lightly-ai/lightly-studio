@@ -8,7 +8,7 @@ from pathlib import PurePosixPath
 import fsspec
 
 from lightly_studio.core.video import add_videos
-from lightly_studio.dataset import fsspec_lister
+from lightly_studio.dataset import fsspec_lister, remote_storage
 
 # `.ts` is not in the set, because it is also the extension of TypeScript source files.
 VIDEO_EXTENSIONS = add_videos.VIDEO_EXTENSIONS | {".mpeg", ".mpg", ".3gp", ".m4v"}
@@ -42,6 +42,11 @@ def is_on_server_or_in_cloud(path: str) -> bool:
     if _FSSPEC_CHAIN_SEPARATOR in path or _VERSION_QUERY in path.lower():
         return False
     return fsspec.utils.get_protocol(path) in _ALLOWED_PROTOCOLS
+
+
+def is_in_cloud(path: str) -> bool:
+    """Return whether the path is in a cloud bucket. See `is_on_server_or_in_cloud`."""
+    return is_on_server_or_in_cloud(path=path) and remote_storage.is_remote(path=path)
 
 
 def is_media_file(path: str, extensions: Set[str]) -> bool:

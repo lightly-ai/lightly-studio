@@ -473,7 +473,7 @@ class TestMcapDataset:
     ) -> None:
         mcap_ds = _index_labeled_recording(tmp_path=tmp_path)
 
-        with pytest.raises(ValueError, match="ground_truth"):
+        with pytest.raises(ValueError, match=r"^Annotation source 'nope' not found"):
             mcap_ds.export_annotations_to_folder(
                 output_dir=str(tmp_path / "out"), annotation_source="nope"
             )
@@ -551,11 +551,83 @@ class TestMcapDataset:
 
         assert not output_dir.exists()
 
+    @pytest.mark.parametrize("connect_transport", ["remote"], indirect=True)
+    @pytest.mark.usefixtures("patch_collection")
+    def test_export_annotations_to_folder__remote(
+        self, connect_transport: Callable[[], None], tmp_path: Path
+    ) -> None:
+        local_ds = _index_labeled_recording(tmp_path=tmp_path)
+        local_uris = local_ds.export_annotations_to_folder(output_dir=str(tmp_path / "local"))
+        mcap_ds = _connect(connect_transport=connect_transport)
+
+        uris = mcap_ds.export_annotations_to_folder(output_dir=str(tmp_path / "remote"))
+
+        assert uris == [str(tmp_path / "remote" / "recording_labeled.mcap")]
+        assert Path(uris[0]).read_bytes() == Path(local_uris[0]).read_bytes()
+
+    @pytest.mark.parametrize("connect_transport", ["remote"], indirect=True)
+    @pytest.mark.usefixtures("patch_collection")
+    def test_export_annotations_to_folder__remote_cloud(
+        self, connect_transport: Callable[[], None], mocker: MockerFixture, tmp_path: Path
+    ) -> None:
+        _index_labeled_recording(tmp_path=tmp_path)
+        mcap_ds = _connect(connect_transport=connect_transport)
+        uri = "s3://bucket/labels/recording_labeled.mcap"
+        upload = mocker.patch.object(mcap_scene_update_export, "upload", return_value=[uri])
+
+        uris = mcap_ds.export_annotations_to_folder(output_dir="s3://bucket/labels")
+
+        assert uris == [uri]
+        assert upload.call_args.kwargs["output_dir"] == "s3://bucket/labels"
+
+    @pytest.mark.parametrize("connect_transport", ["remote"], indirect=True)
+    @pytest.mark.usefixtures("patch_collection")
+    def test_export_annotations_to_folder__remote_unknown_source(
+        self, connect_transport: Callable[[], None], tmp_path: Path
+    ) -> None:
+        _index_labeled_recording(tmp_path=tmp_path)
+        mcap_ds = _connect(connect_transport=connect_transport)
+
+        with pytest.raises(ValueError, match=r"^Annotation source 'nope' not found"):
+            mcap_ds.export_annotations_to_folder(
+                output_dir=str(tmp_path / "new"), annotation_source="nope"
+            )
+
+    @pytest.mark.parametrize("connect_transport", ["remote"], indirect=True)
+    @pytest.mark.usefixtures("patch_collection")
+    def test_export_annotations_to_folder__remote_existing_file(
+        self, connect_transport: Callable[[], None], tmp_path: Path
+    ) -> None:
+        _index_labeled_recording(tmp_path=tmp_path)
+        mcap_ds = _connect(connect_transport=connect_transport)
+        (tmp_path / "out").mkdir()
+        (tmp_path / "out" / "recording_labeled.mcap").write_bytes(b"old")
+
+        with pytest.raises(ExportError, match=r"^Destination\(s\) already exist"):
+            mcap_ds.export_annotations_to_folder(output_dir=str(tmp_path / "out"))
+
+    @pytest.mark.parametrize("connect_transport", ["remote"], indirect=True)
+    @pytest.mark.usefixtures("patch_collection")
+    def test_export_annotations_to_folder__remote_no_shared_frame(
+        self, connect_transport: Callable[[], None], mocker: MockerFixture, tmp_path: Path
+    ) -> None:
+        _index_labeled_recording(tmp_path=tmp_path)
+        mcap_ds = _connect(connect_transport=connect_transport)
+        mocker.patch.object(mcap_scene_update_export, "export_frame_ids", return_value=[])
+
+        with pytest.raises(ExportError, match=r"^The recordings share no coordinate frame"):
+            mcap_ds.export_annotations_to_folder(output_dir=str(tmp_path / "new"))
+
 
 def _index_labeled_recording(tmp_path: Path) -> McapDataset:
     mcap_ds, _, _ = mcap_helpers.index_recording(tmp_path=tmp_path)
     _write_cuboid_labels(mcap_ds=mcap_ds, frame_id="odom")
     return mcap_ds
+
+
+def _connect(connect_transport: Callable[[], None]) -> McapDataset:
+    connect_transport()
+    return McapDataset.load(name="perception")
 
 
 def _write_cuboid_labels(mcap_ds: McapDataset, frame_id: str) -> None:

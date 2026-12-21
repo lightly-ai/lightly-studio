@@ -9,11 +9,13 @@ from lightly_studio.api.dependencies import (
     action_context,
     annotation_listener,
     authorization,
+    export,
     identity,
 )
 from lightly_studio.api.dependencies.annotation_listener import AnnotationListener
 from lightly_studio.api.dependencies.authorization import Policy
 from lightly_studio.api.dependencies.identity import Identity
+from lightly_studio.export.frame_marker import FrameMarker
 from lightly_studio.jobs import job_runner
 from lightly_studio.jobs.job_runner import JobRunner
 
@@ -36,6 +38,8 @@ class Replaceable:
             the Studio process.
         get_annotation_listener: Hears about each write to annotations. The default does
             nothing.
+        get_scene_update_frame_marker: Returns the frame marker of the SceneUpdate export. The
+            default returns None: no extra frame tags or records.
     """
 
     get_identity: Callable[..., Identity] = identity.get_identity
@@ -43,6 +47,9 @@ class Replaceable:
     get_job_runner: Callable[..., JobRunner] = job_runner.get_job_runner
     get_annotation_listener: Callable[..., AnnotationListener] = (
         annotation_listener.get_annotation_listener
+    )
+    get_scene_update_frame_marker: Callable[..., FrameMarker | None] = (
+        export.get_scene_update_frame_marker
     )
 
 

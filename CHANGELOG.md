@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python SDK: After `ls.connect()`, add images together with their COCO captions with `add_samples_from_coco_caption`.
 - Python SDK: After `ls.connect()`, add images, videos, and MCAP recordings to a dataset. The files must be in a cloud bucket or on a path that the server can read.
 - Python SDK: After `ls.connect()`, add annotations from a folder of annotation MCAPs to an MCAP dataset with `add_labels_from_folder`.
+- Python SDK: After `ls.connect()`, export the cuboid annotations and frame tags of an MCAP dataset to a cloud or local folder with `export_annotations_to_folder`. The server writes to a cloud folder with its own credentials.
 - Python SDK: After `ls.connect()`, register a remote labeling model with `ls.register_remote_labeling_model`. The LightlyStudio server must reach the URL of the labeling server.
 
 - Press Delete or Backspace on the annotation details page to delete the annotation in Edit mode. A confirmation opens first.
@@ -89,6 +90,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Database errors from the server no longer show the SQL statement. The server log still has it.
 - The server log and the error reports no longer show the body and the input values of a request that is not valid, for example an API key. The error response also does not repeat the input values.
+- BREAKING: Loading a classifier file can no longer run code on the server. Classifiers are now saved as `.json` files, and `.pkl` files from older versions do not load. Train the classifier again and save it.
+- The server no longer returns files from outside the web app folder for a request path that starts with `//` or has `..` in it.
 
 ## \[1.6.0\] - 2026-12-09
 

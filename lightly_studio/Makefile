@@ -442,8 +442,7 @@ test-postgres-coverage: mock-webapp-dist
 	  --cov-report=term-missing:skip-covered
 	$(CHECK_COVERAGE) --report coverage.json
 
-# The app does not start without dist_lightly_studio_view_app/index.html. The tests and Alembic
-# need only this mock.
+# The web app route serves dist_lightly_studio_view_app/index.html. The tests need only this mock.
 .PHONY: mock-webapp-dist
 mock-webapp-dist:
 ifeq ($(OS),Windows_NT)
