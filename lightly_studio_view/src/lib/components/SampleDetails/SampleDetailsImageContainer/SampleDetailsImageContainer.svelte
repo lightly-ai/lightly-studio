@@ -520,12 +520,10 @@
                     bind:interactionRect
                     {collectionId}
                     {brushSize}
-                    {refetch}
                     {sample}
                     {mousePosition}
                     {drawerStrokeColor}
                     previewOpacity={previewMaskOpacity}
-                    onFinishErasePendingChange={handlePendingChange}
                 />
             {:else if sampleDetailsToolbarContext.status === 'brush' && isSegmentationType(annotationTypeInCurrentView)}
                 <SampleSegmentationMaskRect

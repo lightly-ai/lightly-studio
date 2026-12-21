@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Segmentation mask edits no longer lose pixels when you draw quickly or switch between the brush, the eraser and SLIC.
+
 ### Security
 
 ## \[1.7.0\] - 2026-12-21
