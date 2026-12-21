@@ -44,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- BREAKING: Python SDK: `ls.connect()` uses only the REST API of the server and no longer connects to its database. There is no transition period: upgrade the server and the `lightly-studio` package in every script environment at the same time. An older client fails at `ls.connect()` with an upgrade message, and a newer client fails at the version check against an older server.
 - BREAKING: DuckDB datasets created with an earlier version stop working. Re-index your data. Enterprise users are not affected.
 - You can set a sampling strategy’s strength to zero. An empty strength field now prevents sampling.
 - Hovering a video in the grid plays a low-resolution preview clip, so it loads less data. The clips use about 500 MB in `~/.cache/lightly-studio/video-previews`; set `LIGHTLY_STUDIO_VIDEO_PREVIEW_CACHE_MAX_MB` to change the size, or `LIGHTLY_STUDIO_VIDEO_PREVIEW_CACHE_DIR` to a folder that only the cache uses.
