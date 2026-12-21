@@ -1,8 +1,7 @@
 <script lang="ts">
     import { SampleAnnotationSegmentationRLE } from '$lib/components';
     import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-    import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+    import { useCustomLabelColors, useGlobalStorage } from '$lib/hooks';
     import { useHideAnnotations } from '$lib/hooks/useHideAnnotations';
     import { getLabelColor } from '$lib/utils';
     import type { PendingMask } from '../applyMaskEdits';
