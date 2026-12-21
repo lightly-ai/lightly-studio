@@ -121,7 +121,7 @@ def _relabel_annotations(
 ) -> BulkRelabelAnnotationsResult:
     """Relabel annotations and return their annotation classes from before the change.
 
-    Tells `listener` about the samples of the relabeled annotations.
+    Tells `listener` about the samples of the relabeled annotations and of their object tracks.
     """
     annotations = annotation_resolver.get_by_ids(session=session, annotation_ids=annotation_ids)
     previous_labels = [
@@ -131,7 +131,6 @@ def _relabel_annotations(
         )
         for annotation in annotations
     ]
-    parent_sample_ids = {annotation.parent_sample_id for annotation in annotations}
     annotations_service.update_annotations(
         session=session,
         annotation_updates=[
@@ -143,5 +142,9 @@ def _relabel_annotations(
             for previous_label in previous_labels
         ],
     )
-    annotation_listener.notify(listener=listener, session=session, sample_ids=parent_sample_ids)
+    annotation_listener.notify_annotations_with_object_tracks(
+        listener=listener,
+        session=session,
+        annotation_ids=[previous_label.annotation_id for previous_label in previous_labels],
+    )
     return BulkRelabelAnnotationsResult(previous_labels=previous_labels)

@@ -25,7 +25,7 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_OK,
 )
 from lightly_studio.database import db_manager
-from lightly_studio.models.annotation.annotation_base import AnnotationType
+from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable, AnnotationType
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.models.sequence import SampleSequenceLinkTable
 from lightly_studio.resolvers import (
@@ -200,6 +200,35 @@ def test_listener__change_class_put(
     assert listener.calls == [{image_id}]
 
 
+def test_listener__change_class_put__track_sibling(
+    client: TestClient, db_session: Session, listener: FakeListener
+) -> None:
+    collection_id, image_id, annotation_id = _create_box(session=db_session)
+    other_image_id, other_annotation_id = _add_box(
+        session=db_session, collection_id=collection_id, file_path_abs="/b.png", label_name="bird"
+    )
+    _add_to_new_track(
+        session=db_session,
+        collection_id=collection_id,
+        annotation_ids=[annotation_id, other_annotation_id],
+    )
+
+    response = client.put(
+        f"/api/collections/{collection_id}/annotations",
+        json=[
+            {
+                "annotation_id": str(annotation_id),
+                "collection_id": str(collection_id),
+                "label_name": "dog",
+            }
+        ],
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    # The class change of the track also changes the box of the other image.
+    assert listener.calls == [{image_id, other_image_id}]
+
+
 def test_listener__delete_v1(
     client: TestClient, db_session: Session, listener: FakeListener
 ) -> None:
@@ -260,6 +289,30 @@ def test_listener__create_cuboid(
     assert listener.calls == [{cuboid.parent_sample_id}]
 
 
+def test_listener__create_cuboid__interpolated_tick(
+    client: TestClient, db_session: Session, listener: FakeListener
+) -> None:
+    setup = sequence_track_helpers.create_track(session=db_session, tick_count=3, covered=[0])
+    tick_ids = _tick_ids(session=db_session, setup=setup)
+    label_id = _track_label_id(session=db_session, track_id=setup.track_id)
+
+    response = client.post(
+        f"/api/collections/{setup.fixture.group_collection.collection_id}/annotations",
+        json={
+            "annotation_label_id": str(label_id),
+            "annotation_type": AnnotationType.CUBOID_3D,
+            "annotation_collection_name": "ground_truth",
+            "parent_sample_id": str(tick_ids[2]),
+            "object_track_id": str(setup.track_id),
+            "cuboid_3d": _CUBOID,
+        },
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    # The new cuboid on tick 2 interpolates a cuboid on tick 1.
+    assert listener.calls == [set(tick_ids)]
+
+
 def test_listener__bulk_relabel_two_samples(
     client: TestClient, db_session: Session, listener: FakeListener
 ) -> None:
@@ -274,6 +327,28 @@ def test_listener__bulk_relabel_two_samples(
             "annotation_ids": [str(annotation_id), str(other_annotation_id)],
             "label_name": "dog",
         },
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    assert listener.calls == [{image_id, other_image_id}]
+
+
+def test_listener__bulk_relabel__track_sibling(
+    client: TestClient, db_session: Session, listener: FakeListener
+) -> None:
+    collection_id, image_id, annotation_id = _create_box(session=db_session)
+    other_image_id, other_annotation_id = _add_box(
+        session=db_session, collection_id=collection_id, file_path_abs="/b.png", label_name="bird"
+    )
+    _add_to_new_track(
+        session=db_session,
+        collection_id=collection_id,
+        annotation_ids=[annotation_id, other_annotation_id],
+    )
+
+    response = client.post(
+        f"/api/collections/{collection_id}/annotations/bulk_relabel",
+        json={"annotation_ids": [str(annotation_id)], "label_name": "dog"},
     )
 
     assert response.status_code == HTTP_STATUS_OK
@@ -347,6 +422,49 @@ def test_listener__set_parent_track(
 
     assert response.status_code == HTTP_STATUS_OK
     assert listener.calls == [{image_id}]
+
+
+def test_listener__set_parent_track__descendant(
+    client: TestClient, db_session: Session, listener: FakeListener
+) -> None:
+    collection_id, image_id, annotation_id = _create_box(session=db_session)
+    child_image_id, child_annotation_id = _add_box(
+        session=db_session, collection_id=collection_id, file_path_abs="/b.png", label_name="bird"
+    )
+    collection = collection_resolver.get_by_id(session=db_session, collection_id=collection_id)
+    assert collection is not None
+    track_id, parent_track_id = object_track_resolver.create_many(
+        session=db_session,
+        tracks=[
+            ObjectTrackCreate(object_track_number=1, dataset_id=collection.dataset_id),
+            ObjectTrackCreate(object_track_number=2, dataset_id=collection.dataset_id),
+        ],
+    )
+    child_track_id = object_track_resolver.create_many(
+        session=db_session,
+        tracks=[
+            ObjectTrackCreate(
+                object_track_number=3,
+                dataset_id=collection.dataset_id,
+                parent_object_track_id=track_id,
+            )
+        ],
+    )[0]
+    object_track_resolver.add_annotation_to_object_track(
+        session=db_session, annotation_id=annotation_id, object_track_id=track_id
+    )
+    object_track_resolver.add_annotation_to_object_track(
+        session=db_session, annotation_id=child_annotation_id, object_track_id=child_track_id
+    )
+
+    response = client.patch(
+        f"/api/datasets/{collection.dataset_id}/tracks/{track_id}",
+        json={"parent_object_track_id": str(parent_track_id)},
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    # The update also moves the box of the child track to a replacement track.
+    assert listener.calls == [{image_id, child_image_id}]
 
 
 def test_listener__start_sequence_track(
@@ -485,6 +603,29 @@ def _add_box(
         annotation_label_id=label.annotation_label_id,
     )
     return image.sample_id, annotation.sample_id
+
+
+def _add_to_new_track(session: Session, collection_id: UUID, annotation_ids: list[UUID]) -> None:
+    """Adds the annotations to a new object track."""
+    collection = collection_resolver.get_by_id(session=session, collection_id=collection_id)
+    assert collection is not None
+    track_id = object_track_resolver.create_many(
+        session=session,
+        tracks=[ObjectTrackCreate(object_track_number=1, dataset_id=collection.dataset_id)],
+    )[0]
+    for annotation_id in annotation_ids:
+        object_track_resolver.add_annotation_to_object_track(
+            session=session, annotation_id=annotation_id, object_track_id=track_id
+        )
+
+
+def _track_label_id(session: Session, track_id: UUID) -> UUID:
+    """Returns the annotation class of the annotations of the track."""
+    return session.exec(
+        select(AnnotationBaseTable.annotation_label_id).where(
+            col(AnnotationBaseTable.object_track_id) == track_id
+        )
+    ).one()
 
 
 def _tick_ids(session: Session, setup: sequence_track_helpers.TrackSetup) -> list[UUID]:

@@ -324,32 +324,33 @@ def update_annotations(
     listener: AnnotationListenerDep,
 ) -> list[AnnotationBaseTable]:
     """Update multiple annotations in the database."""
-    with annotation_listener.notify_on_success(
+    updated_annotations = annotations_service.update_annotations(
+        session=session,
+        annotation_updates=[
+            AnnotationUpdate(
+                annotation_id=annotation_update_input.annotation_id,
+                collection_id=collection_id,
+                label_name=annotation_update_input.label_name,
+                bounding_box=annotation_update_input.bounding_box,
+                segmentation_mask=annotation_update_input.segmentation_mask,
+                polygons=annotation_update_input.polygons,
+                start_time_s=annotation_update_input.start_time_s,
+                end_time_s=annotation_update_input.end_time_s,
+                cuboid_3d=annotation_update_input.cuboid_3d,
+                object_track_id=annotation_update_input.object_track_id,
+                create_new_track=annotation_update_input.create_new_track,
+                update_object_track=annotation_update_input.create_new_track
+                or "object_track_id" in annotation_update_input.model_fields_set,
+            )
+            for annotation_update_input in annotation_update_inputs
+        ],
+    )
+    annotation_listener.notify_annotations_with_object_tracks(
         listener=listener,
         session=session,
         annotation_ids=[update_input.annotation_id for update_input in annotation_update_inputs],
-    ):
-        return annotations_service.update_annotations(
-            session=session,
-            annotation_updates=[
-                AnnotationUpdate(
-                    annotation_id=annotation_update_input.annotation_id,
-                    collection_id=collection_id,
-                    label_name=annotation_update_input.label_name,
-                    bounding_box=annotation_update_input.bounding_box,
-                    segmentation_mask=annotation_update_input.segmentation_mask,
-                    polygons=annotation_update_input.polygons,
-                    start_time_s=annotation_update_input.start_time_s,
-                    end_time_s=annotation_update_input.end_time_s,
-                    cuboid_3d=annotation_update_input.cuboid_3d,
-                    object_track_id=annotation_update_input.object_track_id,
-                    create_new_track=annotation_update_input.create_new_track,
-                    update_object_track=annotation_update_input.create_new_track
-                    or "object_track_id" in annotation_update_input.model_fields_set,
-                )
-                for annotation_update_input in annotation_update_inputs
-            ],
-        )
+    )
+    return updated_annotations
 
 
 @annotations_router.get("/annotations/{annotation_id}", response_model=AnnotationView)

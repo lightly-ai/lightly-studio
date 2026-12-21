@@ -6,6 +6,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Path
+from sqlmodel import Session
 
 from lightly_studio.api.dependencies import annotation_listener, authorization
 from lightly_studio.api.dependencies.annotation_listener import AnnotationListenerDep
@@ -64,13 +65,30 @@ def update_parent_track(
     )
     if track_view is None:
         raise NotFoundError(f"Track {track_id} not found.")
-    # The track has a new ID: the update moves its annotations to a replacement track.
     if annotation_listener.listens(listener=listener):
         annotation_listener.notify(
             listener=listener,
             session=session,
-            sample_ids=annotation_resolver.get_parent_sample_ids_by_object_track_id(
+            sample_ids=_get_subtree_parent_sample_ids(
                 session=session, object_track_id=track.object_track_id
             ),
         )
     return track_view
+
+
+def _get_subtree_parent_sample_ids(session: Session, object_track_id: UUID) -> set[UUID]:
+    """Get the parent samples of the annotations of a track and of its descendant tracks.
+
+    A parent change moves the annotations of the track and of its descendants to replacement
+    tracks, so `object_track_id` is the ID of the replacement track.
+    """
+    track_ids = {object_track_id} | object_track_resolver.get_descendant_ids(
+        session=session, object_track_id=object_track_id
+    )
+    return {
+        parent_sample_id
+        for track_id in track_ids
+        for parent_sample_id in annotation_resolver.get_parent_sample_ids_by_object_track_id(
+            session=session, object_track_id=track_id
+        )
+    }

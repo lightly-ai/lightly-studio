@@ -68,7 +68,7 @@ def create_annotation(
             collection_id=collection_id, **create_annotation_input.model_dump()
         ),
     )
-    annotation_listener.notify(
-        listener=listener, session=session, sample_ids=[annotation.parent_sample_id]
+    annotation_listener.notify_annotations_with_object_tracks(
+        listener=listener, session=session, annotation_ids=[annotation.sample_id]
     )
     return AnnotationView.from_annotation_table(annotation=annotation)

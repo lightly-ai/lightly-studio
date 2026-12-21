@@ -46,6 +46,22 @@ def test_notify_annotations__default_listener_reads_no_samples(
     get_parent_sample_ids.assert_not_called()
 
 
+def test_notify_annotations_with_object_tracks__default_listener_reads_no_samples(
+    db_session: Session, mocker: MockerFixture
+) -> None:
+    get_parent_sample_ids_with_object_tracks = mocker.spy(
+        annotation_resolver, "get_parent_sample_ids_with_object_tracks"
+    )
+
+    annotation_listener.notify_annotations_with_object_tracks(
+        listener=annotation_listener.get_annotation_listener(),
+        session=db_session,
+        annotation_ids=[uuid4()],
+    )
+
+    get_parent_sample_ids_with_object_tracks.assert_not_called()
+
+
 def test_notify_on_success__default_listener_reads_no_samples(
     db_session: Session, mocker: MockerFixture
 ) -> None:
@@ -99,6 +115,17 @@ def test_notify_annotations__unknown_annotations(db_session: Session) -> None:
     )
 
     assert listener.calls == []
+
+
+def test_notify_annotations_with_object_tracks(db_session: Session) -> None:
+    listener = _RecordingListener()
+    image_id, annotation_id = _create_box(session=db_session)
+
+    annotation_listener.notify_annotations_with_object_tracks(
+        listener=listener, session=db_session, annotation_ids=[annotation_id, uuid4()]
+    )
+
+    assert listener.calls == [{image_id}]
 
 
 def test_notify_on_success(db_session: Session) -> None:

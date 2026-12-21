@@ -83,6 +83,27 @@ def notify_annotations(
     )
 
 
+def notify_annotations_with_object_tracks(
+    listener: AnnotationListener, session: Session, annotation_ids: Collection[UUID]
+) -> None:
+    """Tell `listener` about a write to `annotation_ids` that can change their object tracks.
+
+    A route calls it after it creates or changes the annotations, if the write can also
+    change other annotations of their tracks, for example a label change of a track or a
+    cuboid interpolation. It reports the samples of all annotations of these tracks. IDs that
+    do not exist are ignored.
+    """
+    if not listens(listener=listener):
+        return
+    notify(
+        listener=listener,
+        session=session,
+        sample_ids=annotation_resolver.get_parent_sample_ids_with_object_tracks(
+            session=session, annotation_ids=annotation_ids
+        ),
+    )
+
+
 @contextmanager
 def notify_on_success(
     listener: AnnotationListener, session: Session, annotation_ids: Collection[UUID]
