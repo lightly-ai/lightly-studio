@@ -152,9 +152,7 @@
     });
     const displayedAnnotations = $derived(applyEditedPolygons(annotations, $editedPolygons));
     const maskEdits = $derived($maskEditStore?.edits);
-    const pendingMasks = $derived(
-        listPendingMasks(annotations, $maskEdits ?? new Map(), $collectionIdToName)
-    );
+    const pendingMasks = $derived(listPendingMasks(annotations, $maskEdits ?? new Map()));
     // The local hidden set is the single source of truth for visibility on the
     // details page; the grid's annotation source filter only seeds it.
     const actualAnnotationsToShow = $derived.by(() => {
@@ -462,7 +460,7 @@
             <img src={imageUrl} alt="" draggable="false" style="height: 100%; width: 100%;" />
         </foreignObject>
 
-        <PendingMasks {pendingMasks} width={sample.width} {colorBySource} />
+        <PendingMasks {pendingMasks} width={sample.width} />
         <g bind:this={annotationLayer} class:invisible={$isHidden}>
             {#each actualAnnotationsToShow as annotation (annotation.sample_id)}
                 {#if annotation.sample_id !== editablePolygon?.sample_id}

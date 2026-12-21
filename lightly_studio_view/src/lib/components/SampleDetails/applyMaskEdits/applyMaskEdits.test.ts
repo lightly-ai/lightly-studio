@@ -20,13 +20,12 @@ const editedMask = (annotation: AnnotationView): MaskEdit => ({
     origin: { kind: 'existing', annotation }
 });
 
-const createdMask = (labelName: string, annotationSource: string | null): MaskEdit => ({
+const createdMask = (labelName: string, rle: number[]): MaskEdit => ({
     kind: 'mask',
     pixels: new Uint8Array([1, 0, 0, 0]),
-    encoded: { rle: [0, 1, 3], boundingBox: { x: 0, y: 0, width: 1, height: 1 } },
-    origin: { kind: 'new', parentSampleId: 'sample-1', labelName, annotationSource }
+    encoded: { rle, boundingBox: { x: 0, y: 0, width: 1, height: 1 } },
+    origin: { kind: 'new', parentSampleId: 'sample-1', labelName, annotationSource: null }
 });
-const collectionIdToName = { 'source-1': 'Ground truth', 'source-2': 'Predictions' };
 
 describe('applyMaskEdits', () => {
     it('shows the edited mask and its bounding box instead of the cached one', () => {
@@ -50,7 +49,7 @@ describe('applyMaskEdits', () => {
 
     it('never adds an annotation the store created', () => {
         const annotations = [maskAnnotation('mask-1')];
-        const edits: MaskEdits = new Map([['placeholder-1', createdMask('dog', null)]]);
+        const edits: MaskEdits = new Map([['placeholder-1', createdMask('dog', [0, 1, 3])]]);
 
         expect(applyMaskEdits(annotations, edits)).toEqual(annotations);
     });
@@ -66,33 +65,20 @@ describe('applyMaskEdits', () => {
 
 describe('listPendingMasks', () => {
     it('lists an annotation the store created until the cache has it', () => {
-        const edits: MaskEdits = new Map([['mask-new', createdMask('dog', 'Predictions')]]);
+        const edits: MaskEdits = new Map([['mask-new', createdMask('dog', [0, 1, 3])]]);
 
-        expect(listPendingMasks([maskAnnotation('mask-1')], edits, collectionIdToName)).toEqual([
-            { id: 'mask-new', labelName: 'dog', collectionId: 'source-2', rle: [0, 1, 3] }
+        expect(listPendingMasks([maskAnnotation('mask-1')], edits)).toEqual([
+            { id: 'mask-new', labelName: 'dog', rle: [0, 1, 3] }
         ]);
-        expect(listPendingMasks([maskAnnotation('mask-new')], edits, collectionIdToName)).toEqual(
-            []
-        );
+        expect(listPendingMasks([maskAnnotation('mask-new')], edits)).toEqual([]);
     });
 
-    it('has no source for a created annotation whose source is not known', () => {
-        const edits: MaskEdits = new Map([
-            ['mask-default', createdMask('dog', null)],
-            ['mask-unknown', createdMask('dog', 'New source')]
-        ]);
-
-        expect(
-            listPendingMasks([], edits, collectionIdToName).map((mask) => mask.collectionId)
-        ).toEqual([null, null]);
-    });
-
-    it('lists an annotation that an undo re-created with the class and source of the original', () => {
+    it('lists an annotation that an undo re-created with the class of the original', () => {
         const original = maskAnnotation('mask-1');
         const edits: MaskEdits = new Map([['mask-recreated', editedMask(original)]]);
 
-        expect(listPendingMasks([], edits, collectionIdToName)).toEqual([
-            { id: 'mask-recreated', labelName: 'cat', collectionId: 'source-1', rle: [1, 2, 1] }
+        expect(listPendingMasks([], edits)).toEqual([
+            { id: 'mask-recreated', labelName: 'cat', rle: [1, 2, 1] }
         ]);
     });
 
@@ -103,6 +89,6 @@ describe('listPendingMasks', () => {
             ['mask-2', { kind: 'deleted', origin: null }]
         ]);
 
-        expect(listPendingMasks([annotation], edits, collectionIdToName)).toEqual([]);
+        expect(listPendingMasks([annotation], edits)).toEqual([]);
     });
 });
