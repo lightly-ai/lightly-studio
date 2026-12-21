@@ -24,10 +24,11 @@ from typing_extensions import override  # typing.override needs Python 3.12.
 from lightly_studio.write_recorder.action_type import ActionType
 from lightly_studio.write_recorder.entity_type import EntityType
 
-EntityIds: TypeAlias = Collection[UUID] | Callable[[], Collection[UUID]]
-"""The IDs of named objects, or a function that returns them.
+IdLookup: TypeAlias = Callable[[], Collection[UUID]]
+"""A function that returns the IDs of named objects.
 
-Give a function when the IDs cost a query. A recorder that keeps nothing does not call it.
+Give one in place of the IDs when the IDs cost a query. A recorder that keeps nothing does not
+call it.
 """
 
 
@@ -43,7 +44,7 @@ class RecordedWrites(Protocol):
     A recorder may flush the session and lock the named objects in each call. See `record`.
     """
 
-    def will_change(self, entity_type: EntityType, entity_ids: EntityIds) -> None:
+    def will_change(self, entity_type: EntityType, entity_ids: Collection[UUID] | IdLookup) -> None:
         """Names existing objects that the next writes may update.
 
         Call it before the write, because the recorder can read the objects in this call, and
@@ -51,7 +52,7 @@ class RecordedWrites(Protocol):
         exist, gives no change.
         """
 
-    def will_delete(self, entity_type: EntityType, entity_ids: EntityIds) -> None:
+    def will_delete(self, entity_type: EntityType, entity_ids: Collection[UUID] | IdLookup) -> None:
         """Names existing objects that the next writes may delete.
 
         Call it before the write, as `will_change`. A delete can name many objects, so the
@@ -104,11 +105,11 @@ class _UnrecordedWrites(RecordedWrites):
     """Writes that nobody keeps."""
 
     @override
-    def will_change(self, entity_type: EntityType, entity_ids: EntityIds) -> None:
+    def will_change(self, entity_type: EntityType, entity_ids: Collection[UUID] | IdLookup) -> None:
         """Does nothing. It does not call a function in `entity_ids`."""
 
     @override
-    def will_delete(self, entity_type: EntityType, entity_ids: EntityIds) -> None:
+    def will_delete(self, entity_type: EntityType, entity_ids: Collection[UUID] | IdLookup) -> None:
         """Does nothing. It does not call a function in `entity_ids`."""
 
     @override
@@ -143,7 +144,7 @@ def get_recorder() -> WriteRecorder:
     return _process_recorder.recorder
 
 
-def resolve_ids(entity_ids: EntityIds) -> Collection[UUID]:
+def resolve_ids(entity_ids: Collection[UUID] | IdLookup) -> Collection[UUID]:
     """Returns the IDs in `entity_ids`. Calls it first if it is a function."""
     return entity_ids() if callable(entity_ids) else entity_ids
 

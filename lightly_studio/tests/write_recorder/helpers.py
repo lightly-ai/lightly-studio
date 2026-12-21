@@ -14,7 +14,7 @@ from typing_extensions import override
 from lightly_studio.write_recorder import recorder
 from lightly_studio.write_recorder.action_type import ActionType
 from lightly_studio.write_recorder.entity_type import EntityType
-from lightly_studio.write_recorder.recorder import EntityIds, RecordedWrites, WriteRecorder
+from lightly_studio.write_recorder.recorder import IdLookup, RecordedWrites, WriteRecorder
 
 
 @dataclass(frozen=True)
@@ -47,11 +47,11 @@ class ListedAction(RecordedWrites):
     calls: list[NamingCall] = field(default_factory=list)
 
     @override
-    def will_change(self, entity_type: EntityType, entity_ids: EntityIds) -> None:
+    def will_change(self, entity_type: EntityType, entity_ids: Collection[UUID] | IdLookup) -> None:
         self._name(method="will_change", entity_type=entity_type, entity_ids=entity_ids)
 
     @override
-    def will_delete(self, entity_type: EntityType, entity_ids: EntityIds) -> None:
+    def will_delete(self, entity_type: EntityType, entity_ids: Collection[UUID] | IdLookup) -> None:
         self._name(method="will_delete", entity_type=entity_type, entity_ids=entity_ids)
 
     @override
@@ -62,7 +62,7 @@ class ListedAction(RecordedWrites):
         self,
         method: Literal["will_change", "will_delete", "did_create"],
         entity_type: EntityType,
-        entity_ids: EntityIds,
+        entity_ids: Collection[UUID] | IdLookup,
     ) -> None:
         ids = tuple(recorder.resolve_ids(entity_ids=entity_ids))
         self.calls.append(NamingCall(method=method, entity_type=entity_type, entity_ids=ids))
