@@ -1154,6 +1154,7 @@ def test_load_video_annotations_from_labelformat__second_run_completes_partly_ad
     annotations = annotation_resolver.get_all(session=persistent_session).annotations
     assert sorted(track.object_track_number for track in tracks) == [1, 2]
     assert len(annotations) == 4
+    assert len({annotation.parent_sample_id for annotation in annotations}) == 2
     assert {
         (annotation.parent_sample_id, annotation.object_track_id) for annotation in annotations
     } == {

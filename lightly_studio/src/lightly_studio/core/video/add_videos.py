@@ -520,7 +520,7 @@ def load_video_annotations_from_labelformat(  # noqa: PLR0913
                 existing_annotations=existing_annotations,
             )
             if not annotations:
-                logger.info(f"Skipping video '{video_annotation_filename}': it has annotations.")
+                logger.info(f"Skipping video '{video_annotation_filename}': no annotations to add.")
                 continue
             transport.annotations.create(
                 parent_collection_id=frames_collection_id,
