@@ -25,8 +25,9 @@ def delete_captions(session: Session, caption_ids: Sequence[UUID]) -> None:
     Raises:
         ValueError: If a caption does not exist.
     """
-    captions = caption_resolver.get_by_ids(session=session, sample_ids=caption_ids)
-    missing_ids = set(caption_ids) - {caption.sample_id for caption in captions}
+    missing_ids = set(caption_ids) - caption_resolver.get_existing_ids(
+        session=session, sample_ids=caption_ids
+    )
     if missing_ids:
         raise ValueError(f"Captions not found: {sorted(str(id_) for id_ in missing_ids)}")
     with recorder.record_writes(session=session, action_type=ActionType.CAPTION_DELETE) as writes:

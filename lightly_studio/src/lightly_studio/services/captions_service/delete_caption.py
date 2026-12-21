@@ -23,6 +23,6 @@ def delete_caption(session: Session, caption_id: UUID) -> None:
     Raises:
         NotFoundError: If the caption does not exist.
     """
-    if not caption_resolver.get_by_ids(session=session, sample_ids=[caption_id]):
+    if not caption_resolver.get_existing_ids(session=session, sample_ids=[caption_id]):
         raise NotFoundError(f"Caption {caption_id} not found.")
     captions_service.delete_captions(session=session, caption_ids=[caption_id])
