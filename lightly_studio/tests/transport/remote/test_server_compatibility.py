@@ -93,6 +93,22 @@ def test_check_server_compatibility__redirect(location: str, message: str) -> No
         server_compatibility.check_server_compatibility(client=client)
 
 
+def test_check_server_compatibility__redirect_to_https__keeps_base_path() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        location = str(request.url.copy_with(scheme="https"))
+        return httpx.Response(
+            status_code=httpx.codes.MOVED_PERMANENTLY, headers={"Location": location}
+        )
+
+    with (
+        httpx.Client(
+            transport=httpx.MockTransport(handler), base_url="http://host/studio"
+        ) as client,
+        pytest.raises(RuntimeError, match=r"Use the https URL: https://host/studio$"),
+    ):
+        server_compatibility.check_server_compatibility(client=client)
+
+
 def test_check_server_compatibility__unreachable() -> None:
     def refuse(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("Connection refused", request=request)
