@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from pytest_mock import MockerFixture
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from lightly_studio.api import server as server_module
 from lightly_studio.api.app import app
 from lightly_studio.api.routes import webapp
 from lightly_studio.api.routes.api.status import (
@@ -20,7 +21,8 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_NOT_FOUND,
     HTTP_STATUS_OK,
 )
-from lightly_studio.api.server import Server, _allowed_hosts, _is_ipv6_available
+from lightly_studio.api.server import Server, _is_ipv6_available
+from lightly_studio.dataset import env
 
 
 def test_lifespan_calls_startup_all(mocker: MockerFixture) -> None:
@@ -95,12 +97,29 @@ def test_server_create_uvicorn_server__rejects_other_host() -> None:
     assert response.status_code == HTTP_STATUS_BAD_REQUEST
 
 
+def test_server_create_uvicorn_server__accepts_extra_host(mocker: MockerFixture) -> None:
+    mocker.patch.object(env, "LIGHTLY_STUDIO_ALLOWED_HOSTS", ["studio.example.com"])
+    served_app = _served_app(Server(host="127.0.0.1"))
+
+    response = TestClient(served_app).get("/healthz", headers={"Host": "studio.example.com"})
+
+    assert response.status_code == HTTP_STATUS_OK
+
+
 def test__allowed_hosts() -> None:
-    assert _allowed_hosts("0.0.0.0") == ["*"]
-    assert _allowed_hosts("::") == ["*"]
-    assert _allowed_hosts("localhost") == ["localhost", "127.0.0.1", "[::1]", "localhost"]
-    assert _allowed_hosts("my-host") == ["localhost", "127.0.0.1", "[::1]", "my-host"]
-    assert _allowed_hosts("fe80::1") == ["localhost", "127.0.0.1", "[::1]", "[fe80::1]"]
+    loopback = ["localhost", "127.0.0.1", "[::1]"]
+    assert server_module._allowed_hosts(host="0.0.0.0", extra_hosts=["a.com"]) == ["*"]
+    assert server_module._allowed_hosts(host="::", extra_hosts=[]) == ["*"]
+    assert server_module._allowed_hosts(host="localhost", extra_hosts=[]) == [
+        *loopback,
+        "localhost",
+    ]
+    assert server_module._allowed_hosts(host="my-host", extra_hosts=["a.com"]) == [
+        *loopback,
+        "my-host",
+        "a.com",
+    ]
+    assert server_module._allowed_hosts(host="fe80::1", extra_hosts=[]) == [*loopback, "[fe80::1]"]
 
 
 def test_server_static_webapp(mocker: MockerFixture, tmp_path: Path) -> None:

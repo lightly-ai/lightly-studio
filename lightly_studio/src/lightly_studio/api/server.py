@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import random
 import socket
+from collections.abc import Sequence
 from contextlib import suppress
 
 import uvicorn
@@ -60,7 +61,12 @@ class Server:
         config = uvicorn.Config(
             # The Host check stops DNS rebinding: a web page on another domain cannot read the
             # answers. A server on all interfaces is reached by any name, so it has no check.
-            app=TrustedHostMiddleware(app=self.app, allowed_hosts=_allowed_hosts(self.host)),
+            app=TrustedHostMiddleware(
+                app=self.app,
+                allowed_hosts=_allowed_hosts(
+                    host=self.host, extra_hosts=env.LIGHTLY_STUDIO_ALLOWED_HOSTS
+                ),
+            ),
             host=self.host,
             port=self.port,
             http="h11",
@@ -74,12 +80,17 @@ class Server:
         return uvicorn.Server(config=config)
 
 
-def _allowed_hosts(host: str) -> list[str]:
-    """Get the values of the Host header that a server on the given host accepts."""
+def _allowed_hosts(host: str, extra_hosts: Sequence[str]) -> list[str]:
+    """Get the values of the Host header that a server on the given host accepts.
+
+    Args:
+        host: The host that the server listens on.
+        extra_hosts: More values to accept, for example the domain of a port forward.
+    """
     if host in _ALL_INTERFACES:
         return ["*"]
     # The Host header has an IPv6 address in brackets.
-    return [*_LOOPBACK_HOSTS, f"[{host}]" if ":" in host else host]
+    return [*_LOOPBACK_HOSTS, f"[{host}]" if ":" in host else host, *extra_hosts]
 
 
 def _is_ipv6_available() -> bool:
