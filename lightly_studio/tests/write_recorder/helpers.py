@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 from collections.abc import Collection, Iterator
 from dataclasses import dataclass, field
+from typing import Literal
 from uuid import UUID
 
 from sqlmodel import Session
@@ -13,7 +14,16 @@ from typing_extensions import override
 from lightly_studio.write_recorder import recorder
 from lightly_studio.write_recorder.action_type import ActionType
 from lightly_studio.write_recorder.entity_type import EntityType
-from lightly_studio.write_recorder.recorder import RecordedWrites, WriteRecorder
+from lightly_studio.write_recorder.recorder import EntityIds, RecordedWrites, WriteRecorder
+
+
+@dataclass(frozen=True)
+class NamingCall:
+    """One call of `will_change`, `will_delete` or `did_create`, with the IDs that it named."""
+
+    method: Literal["will_change", "will_delete", "did_create"]
+    entity_type: EntityType
+    entity_ids: tuple[UUID, ...]
 
 
 @dataclass
@@ -24,23 +34,46 @@ class ListedAction(RecordedWrites):
         session: The session of the writes.
         action_type: The kind of the write block.
         changed_ids: The IDs that the block named in `will_change`, by type.
+        deleted_ids: The IDs that the block named in `will_delete`, by type.
         created_ids: The IDs that the block named in `did_create`, by type.
+        calls: Each naming call of the block, in order.
     """
 
     session: Session
     action_type: ActionType
     changed_ids: dict[EntityType, set[UUID]] = field(default_factory=dict)
+    deleted_ids: dict[EntityType, set[UUID]] = field(default_factory=dict)
     created_ids: dict[EntityType, set[UUID]] = field(default_factory=dict)
+    calls: list[NamingCall] = field(default_factory=list)
 
     @override
-    def will_change(self, entity_type: EntityType, entity_ids: Collection[UUID]) -> None:
-        if entity_ids:
-            self.changed_ids.setdefault(entity_type, set()).update(entity_ids)
+    def will_change(self, entity_type: EntityType, entity_ids: EntityIds) -> None:
+        self._name(method="will_change", entity_type=entity_type, entity_ids=entity_ids)
+
+    @override
+    def will_delete(self, entity_type: EntityType, entity_ids: EntityIds) -> None:
+        self._name(method="will_delete", entity_type=entity_type, entity_ids=entity_ids)
 
     @override
     def did_create(self, entity_type: EntityType, entity_ids: Collection[UUID]) -> None:
-        if entity_ids:
-            self.created_ids.setdefault(entity_type, set()).update(entity_ids)
+        self._name(method="did_create", entity_type=entity_type, entity_ids=entity_ids)
+
+    def _name(
+        self,
+        method: Literal["will_change", "will_delete", "did_create"],
+        entity_type: EntityType,
+        entity_ids: EntityIds,
+    ) -> None:
+        ids = tuple(recorder.resolve_ids(entity_ids=entity_ids))
+        self.calls.append(NamingCall(method=method, entity_type=entity_type, entity_ids=ids))
+        if not ids:
+            return
+        named_ids = {
+            "will_change": self.changed_ids,
+            "will_delete": self.deleted_ids,
+            "did_create": self.created_ids,
+        }[method]
+        named_ids.setdefault(entity_type, set()).update(ids)
 
 
 class ListRecorder(WriteRecorder):

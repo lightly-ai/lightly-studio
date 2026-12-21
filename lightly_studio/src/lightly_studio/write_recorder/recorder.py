@@ -3,16 +3,19 @@
 A write runs in a write block of the recorder. A recorder can keep the changes of the block, for
 example by comparing the named objects before and after it. The default recorder runs the block
 and does nothing else. A request can run more than one write block.
+
+A route also tells the annotation listener (`api.dependencies.annotation_listener`) which samples
+its write changed. The two hooks are separate, so a new annotation write calls both.
 """
 
 from __future__ import annotations
 
 import contextlib
-from collections.abc import Collection, Iterator
+from collections.abc import Callable, Collection, Iterator
 from contextlib import AbstractContextManager
 from contextvars import ContextVar
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Protocol, TypeAlias
 from uuid import UUID
 
 from sqlmodel import Session
@@ -20,6 +23,12 @@ from typing_extensions import override  # typing.override needs Python 3.12.
 
 from lightly_studio.write_recorder.action_type import ActionType
 from lightly_studio.write_recorder.entity_type import EntityType
+
+EntityIds: TypeAlias = Collection[UUID] | Callable[[], Collection[UUID]]
+"""The IDs of named objects, or a function that returns them.
+
+Give a function when the IDs cost a query. A recorder that keeps nothing does not call it.
+"""
 
 
 class RecordedWrites(Protocol):
@@ -34,12 +43,20 @@ class RecordedWrites(Protocol):
     A recorder may flush the session and lock the named objects in each call. See `record`.
     """
 
-    def will_change(self, entity_type: EntityType, entity_ids: Collection[UUID]) -> None:
-        """Names existing objects that the next writes may update or delete.
+    def will_change(self, entity_type: EntityType, entity_ids: EntityIds) -> None:
+        """Names existing objects that the next writes may update.
 
         Call it before the write, because the recorder can read the objects in this call, and
         it can lock them until the transaction ends. An object that does not change, or does not
         exist, gives no change.
+        """
+
+    def will_delete(self, entity_type: EntityType, entity_ids: EntityIds) -> None:
+        """Names existing objects that the next writes may delete.
+
+        Call it before the write, as `will_change`. A delete can name many objects, so the
+        recorder can read them in batches. An object that stays, or does not exist, gives no
+        change.
         """
 
     def did_create(self, entity_type: EntityType, entity_ids: Collection[UUID]) -> None:
@@ -87,8 +104,12 @@ class _UnrecordedWrites(RecordedWrites):
     """Writes that nobody keeps."""
 
     @override
-    def will_change(self, entity_type: EntityType, entity_ids: Collection[UUID]) -> None:
-        """Does nothing."""
+    def will_change(self, entity_type: EntityType, entity_ids: EntityIds) -> None:
+        """Does nothing. It does not call a function in `entity_ids`."""
+
+    @override
+    def will_delete(self, entity_type: EntityType, entity_ids: EntityIds) -> None:
+        """Does nothing. It does not call a function in `entity_ids`."""
 
     @override
     def did_create(self, entity_type: EntityType, entity_ids: Collection[UUID]) -> None:
@@ -122,15 +143,25 @@ def get_recorder() -> WriteRecorder:
     return _process_recorder.recorder
 
 
+def resolve_ids(entity_ids: EntityIds) -> Collection[UUID]:
+    """Returns the IDs in `entity_ids`. Calls it first if it is a function."""
+    return entity_ids() if callable(entity_ids) else entity_ids
+
+
 @contextlib.contextmanager
 def record_writes(session: Session, action_type: ActionType) -> Iterator[RecordedWrites]:
     """Reports the writes of the block to the recorder, then commits the session.
+
+    A block inside another block with the same session does not commit. See below.
 
     The block names the objects that it touches on the yielded writes:
 
         with record_writes(session=session, action_type=...) as writes:
             writes.will_change(entity_type=EntityType.ANNOTATION, entity_ids=annotation_ids)
-            ...  # Update or delete the annotations.
+            ...  # Update the annotations.
+
+    Name the objects of a delete with `will_delete`. Give a function, for example a `lambda`,
+    when the IDs cost a query.
 
     A service function, or other code that combines services, opens the block. Resolvers do not,
     because they also make changes that are not reported. A block inside another block with the

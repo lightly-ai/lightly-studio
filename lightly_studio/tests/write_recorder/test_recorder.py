@@ -20,6 +20,7 @@ from tests.write_recorder.helpers import ListRecorder
 _UPDATED_ID = UUID("00000000-0000-0000-0000-000000000001")
 _CREATED_ID = UUID("00000000-0000-0000-0000-000000000002")
 _INNER_ID = UUID("00000000-0000-0000-0000-000000000003")
+_DELETED_ID = UUID("00000000-0000-0000-0000-000000000004")
 
 
 class TestNoRecorder:
@@ -31,9 +32,21 @@ class TestNoRecorder:
             session=session, action_type=ActionType.ANNOTATION_UPDATE_GEOMETRY
         ) as writes:
             writes.will_change(entity_type=EntityType.ANNOTATION, entity_ids=[_UPDATED_ID])
+            writes.will_delete(entity_type=EntityType.ANNOTATION, entity_ids=[_UPDATED_ID])
             writes.did_create(entity_type=EntityType.ANNOTATION, entity_ids=[_UPDATED_ID])
 
         assert session.mock_calls == []
+
+    def test_record__does_not_call_the_ids_function(self, mocker: MockerFixture) -> None:
+        get_ids = mocker.MagicMock(return_value=[_UPDATED_ID])
+
+        with NoRecorder().record(
+            session=mocker.MagicMock(spec=Session), action_type=ActionType.ANNOTATION_DELETE
+        ) as writes:
+            writes.will_change(entity_type=EntityType.ANNOTATION, entity_ids=get_ids)
+            writes.will_delete(entity_type=EntityType.ANNOTATION, entity_ids=get_ids)
+
+        get_ids.assert_not_called()
 
 
 def test_get_recorder(list_recorder: ListRecorder) -> None:
@@ -44,18 +57,29 @@ def test_get_recorder__default() -> None:
     assert isinstance(recorder.get_recorder(), NoRecorder)
 
 
+def test_resolve_ids() -> None:
+    assert recorder.resolve_ids(entity_ids=[_UPDATED_ID]) == [_UPDATED_ID]
+
+
+def test_resolve_ids__calls_the_function() -> None:
+    assert recorder.resolve_ids(entity_ids=lambda: [_UPDATED_ID]) == [_UPDATED_ID]
+
+
 def test_record_writes(db_session: Session, list_recorder: ListRecorder) -> None:
     with recorder.record_writes(
         session=db_session, action_type=ActionType.ANNOTATION_UPDATE
     ) as writes:
         writes.will_change(entity_type=EntityType.ANNOTATION, entity_ids=[_UPDATED_ID])
+        writes.will_delete(entity_type=EntityType.ANNOTATION, entity_ids=lambda: [_DELETED_ID])
         writes.did_create(entity_type=EntityType.ANNOTATION, entity_ids=[_CREATED_ID])
 
     [recorded] = list_recorder.actions
     assert recorded.session is db_session
     assert recorded.action_type == ActionType.ANNOTATION_UPDATE
     assert recorded.changed_ids == {EntityType.ANNOTATION: {_UPDATED_ID}}
+    assert recorded.deleted_ids == {EntityType.ANNOTATION: {_DELETED_ID}}
     assert recorded.created_ids == {EntityType.ANNOTATION: {_CREATED_ID}}
+    assert [call.method for call in recorded.calls] == ["will_change", "will_delete", "did_create"]
 
 
 def test_record_writes__commits_what_the_recorder_adds(db_session: Session) -> None:
