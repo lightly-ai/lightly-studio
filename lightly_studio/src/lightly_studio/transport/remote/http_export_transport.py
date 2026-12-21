@@ -10,7 +10,11 @@ from uuid import UUID
 
 import httpx
 
-from lightly_studio.models.export_task import ExportSamplesBody, ExportTask
+from lightly_studio.models.export_task import (
+    ExportMcapAnnotationsBody,
+    ExportSamplesBody,
+    ExportTask,
+)
 from lightly_studio.models.sample_query import SampleQueryRequest
 from lightly_studio.transport.remote import http_requests
 
@@ -55,6 +59,12 @@ class HttpExportTransport:
             timeout=_EXPORT_TIMEOUT,
         )
         self._download(path=f"{path}/{created['export_key']}", output_path=task.output_path)
+
+    def export_mcap_annotations(
+        self, collection_id: UUID, body: ExportMcapAnnotationsBody
+    ) -> list[str]:
+        """Raise `NotImplementedError`."""
+        raise NotImplementedError("Exporting MCAP annotations over HTTP is not supported yet.")
 
     def _download(self, path: str, output_path: Path) -> None:
         """Download a file to the output path, or a zip file of a folder into the output path."""
