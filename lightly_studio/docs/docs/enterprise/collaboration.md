@@ -30,7 +30,7 @@ Admins invite teammates and assign each of them a role on the Users page under
 | Create annotation classes | ✗ | ✗ | ✔ | ✔ |
 | Add samples and embeddings, edit metadata | ✗ | ✗ | ✔ | ✔ |
 | Few-Shot Classifier, Sampling, Plugins, and Settings | ✗ | ✗ | ✔ | ✔ |
-| Write MCAP annotation exports to S3 or next to the recordings | ✗ | ✗ | ✔ | ✔ |
+| Write MCAP annotation exports to S3 (a chosen path or `labels/` in the recordings' bucket) | ✗ | ✗ | ✔ | ✔ |
 | Create and duplicate collections | ✗ | ✗ | ✔ | ✔ |
 | Delete collections and datasets | ✗ | ✗ | ✗ | ✔ |
 | Use the Python client (`ls.connect()`) | ✗ | ✗ | ✔ | ✔ |
