@@ -73,6 +73,8 @@ from lightly_studio.resolvers.named_filters import NamedFilter
 SessionDep = Annotated[Session, Depends(db_manager.session)]
 # Each built-in route under `/api` gets these.
 _API_DEPENDENCIES = [Depends(action_context.set_action_context)]
+# The frontend dev server (`npm run dev`) calls the API from this origin.
+DEV_FRONTEND_ORIGINS = ("http://localhost:5173", "http://127.0.0.1:5173")
 
 
 @asynccontextmanager
@@ -111,6 +113,7 @@ def create_app(
     replace: Replaceable | None = None,
     actions: Sequence[type[ActionBase]] = (),
     named_filters: Mapping[str, NamedFilter] | None = None,
+    allowed_origins: Sequence[str] = DEV_FRONTEND_ORIGINS,
 ) -> FastAPI:
     """Create the FastAPI app.
 
@@ -127,6 +130,8 @@ def create_app(
         named_filters: The filters that `SampleFilter.named_filters` can use, by name. All routes
             of this app get them, also the ones of the extra routers. Code that runs outside a
             request uses `named_filters.activate` instead. `None` registers no filter.
+        allowed_origins: The other origins that browsers let call this app and read the
+            answers. The app's own origin always works. The default is the frontend dev server.
     """
     app = FastAPI(
         lifespan=lifespan,
@@ -134,13 +139,14 @@ def create_app(
     )
     if replace is not None:
         _set_replacements(app=app, replace=replace)
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=["*"],
-        allow_credentials=False,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+    if allowed_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=list(allowed_origins),
+            allow_credentials=False,
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
 
     app.add_middleware(
         BrotliMiddleware,

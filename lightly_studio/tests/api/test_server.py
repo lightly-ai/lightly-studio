@@ -11,14 +11,16 @@ from brotli_asgi import BrotliMiddleware
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pytest_mock import MockerFixture
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from lightly_studio.api.app import app
 from lightly_studio.api.routes import webapp
 from lightly_studio.api.routes.api.status import (
+    HTTP_STATUS_BAD_REQUEST,
     HTTP_STATUS_NOT_FOUND,
     HTTP_STATUS_OK,
 )
-from lightly_studio.api.server import Server, _is_ipv6_available
+from lightly_studio.api.server import Server, _allowed_hosts, _is_ipv6_available
 
 
 def test_lifespan_calls_startup_all(mocker: MockerFixture) -> None:
@@ -71,9 +73,34 @@ def test_server_create_uvicorn_server__given_app() -> None:
     """Test that the uvicorn server of a Server runs the given app."""
     custom_app = FastAPI()
 
-    uvicorn_server = Server(app=custom_app).create_uvicorn_server()
+    served_app = _served_app(Server(app=custom_app))
 
-    assert uvicorn_server.config.app is custom_app
+    assert served_app.app is custom_app
+
+
+@pytest.mark.parametrize("host", ["localhost:8001", "127.0.0.1:8001", "[::1]:8001"])
+def test_server_create_uvicorn_server__accepts_local_host(host: str) -> None:
+    served_app = _served_app(Server(host="127.0.0.1"))
+
+    response = TestClient(served_app).get("/healthz", headers={"Host": host})
+
+    assert response.status_code == HTTP_STATUS_OK
+
+
+def test_server_create_uvicorn_server__rejects_other_host() -> None:
+    served_app = _served_app(Server(host="127.0.0.1"))
+
+    response = TestClient(served_app).get("/healthz", headers={"Host": "attacker.example.com:8001"})
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+
+
+def test__allowed_hosts() -> None:
+    assert _allowed_hosts("0.0.0.0") == ["*"]
+    assert _allowed_hosts("::") == ["*"]
+    assert _allowed_hosts("localhost") == ["localhost", "127.0.0.1", "[::1]", "localhost"]
+    assert _allowed_hosts("my-host") == ["localhost", "127.0.0.1", "[::1]", "my-host"]
+    assert _allowed_hosts("fe80::1") == ["localhost", "127.0.0.1", "[::1]", "[fe80::1]"]
 
 
 def test_server_static_webapp(mocker: MockerFixture, tmp_path: Path) -> None:
@@ -182,11 +209,28 @@ def test_app_has_brotli_middleware() -> None:
     assert BrotliMiddleware in middleware_classes  # type: ignore[comparison-overlap]
 
 
-def test_app_allows_local_vite_origin() -> None:
-    response = TestClient(app).get("/healthz", headers={"Origin": "http://localhost:5173"})
+@pytest.mark.parametrize("origin", ["http://localhost:5173", "http://127.0.0.1:5173"])
+def test_app_allows_local_vite_origin(origin: str) -> None:
+    response = TestClient(app).get("/healthz", headers={"Origin": origin})
 
-    assert response.headers["access-control-allow-origin"] == "*"
+    assert response.headers["access-control-allow-origin"] == origin
     assert "access-control-allow-credentials" not in response.headers
+
+
+def test_app_does_not_allow_other_origin() -> None:
+    client = TestClient(app)
+
+    response = client.get("/healthz", headers={"Origin": "https://attacker.example.com"})
+    preflight = client.options(
+        "/api/collections",
+        headers={
+            "Origin": "https://attacker.example.com",
+            "Access-Control-Request-Method": "DELETE",
+        },
+    )
+
+    assert "access-control-allow-origin" not in response.headers
+    assert "access-control-allow-origin" not in preflight.headers
 
 
 def test__get_available_port__preferred_port_in_use() -> None:
@@ -214,3 +258,10 @@ def test__is_ipv6_available(mocker: MockerFixture) -> None:
     # Test False
     mock_socket.return_value.__enter__.return_value.bind.side_effect = OSError
     assert _is_ipv6_available() is False
+
+
+def _served_app(server: Server) -> TrustedHostMiddleware:
+    """Get the app that the uvicorn server of the given server runs."""
+    served_app = server.create_uvicorn_server().config.app
+    assert isinstance(served_app, TrustedHostMiddleware)
+    return served_app
