@@ -39,6 +39,13 @@ describe('toVideoEvents', () => {
         expect(events.map((event) => event.id)).toEqual(['with-span']);
     });
 
+    it('skips spans without seconds', () => {
+        const annotation = makeAnnotation({
+            temporal_span_details: { start_time_ns: '100', end_time_ns: '200' }
+        });
+        expect(toVideoEvents([annotation])).toEqual([]);
+    });
+
     it('maps span times and label onto the event', () => {
         const [event] = toVideoEvents([
             makeAnnotation({

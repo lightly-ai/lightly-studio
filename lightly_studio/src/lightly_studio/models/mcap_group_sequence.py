@@ -115,6 +115,20 @@ class McapSequenceRecordingView(BaseModel):
     uri: str
 
 
+class McapSequenceCreateRequest(BaseModel):
+    """Request body to add an MCAP sequence for a recording."""
+
+    recording_id: UUID
+    """The ID of the recording the groups of the sequence are indexed from."""
+
+
+class McapSequenceCreateResponse(BaseModel):
+    """Response with the ID of the added MCAP sequence."""
+
+    sample_id: UUID
+    """The ID of the sequence sample."""
+
+
 class McapSequenceViewsWithCount(BaseModel):
     """Result of listing MCAP sequences for a collection."""
 

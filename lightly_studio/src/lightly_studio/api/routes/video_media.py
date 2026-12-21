@@ -7,9 +7,9 @@ import errno
 import logging
 import os
 from collections.abc import AsyncGenerator
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
-from typing import BinaryIO
+from typing import BinaryIO, Literal
 from uuid import UUID
 
 import fsspec
@@ -17,6 +17,7 @@ from fastapi import APIRouter, Header
 from fastapi.responses import FileResponse, RedirectResponse, Response, StreamingResponse
 from fsspec.implementations.local import LocalFileSystem
 
+from lightly_studio.api.routes import video_bucket_response
 from lightly_studio.core.video import preview_cache
 from lightly_studio.database import db_manager
 from lightly_studio.errors import (
@@ -35,6 +36,9 @@ STREAM_CHUNK_BYTES = 1024 * 1024
 # A browser that stops early, for example at the end of a hover, then wastes at most this
 # many bucket bytes. Continuous playback asks for the next range.
 MAX_OPEN_RANGE_BYTES = 8 * STREAM_CHUNK_BYTES
+# The details view plays the full video. A larger range needs fewer bucket requests. Only S3 and
+# GCS use it, because they read each range with one bucket request.
+MAX_DETAIL_OPEN_RANGE_BYTES = 32 * STREAM_CHUNK_BYTES
 # The workers wait for storage, not for the CPU, so the pool is larger than the CPU count.
 STREAM_WORKER_COUNT = 32
 CACHE_CONTROL = "public, max-age=3600"
@@ -60,6 +64,7 @@ class _CloudFile:
 async def serve_video_by_sample_id(
     sample_id: str,
     range_header: str | None = Header(None, alias="range"),
+    playback: Literal["grid", "detail"] = "grid",
 ) -> Response:
     """Serve a video by sample ID with HTTP Range request support.
 
@@ -70,6 +75,7 @@ async def serve_video_by_sample_id(
     Args:
         sample_id: The ID of the video sample.
         range_header: The HTTP Range header value.
+        playback: Where the video plays. "detail" sends larger ranges from S3 and GCS.
 
     Returns:
         A `FileResponse` for a local file, or a `StreamingResponse` for a cloud file.
@@ -81,8 +87,20 @@ async def serve_video_by_sample_id(
         RangeNotSatisfiableError: If the range of a cloud file starts at or after its end.
     """
     file_path = _get_video_file_path(sample_id=sample_id)
-    video_file = await _resolve_video_file(file_path=file_path)
     media_type = _get_content_type(file_path=file_path)
+    max_bucket_open_range_bytes = (
+        MAX_DETAIL_OPEN_RANGE_BYTES if playback == "detail" else MAX_OPEN_RANGE_BYTES
+    )
+    bucket_response = await video_bucket_response.create_response(
+        file_path=file_path,
+        media_type=media_type,
+        range_header=range_header,
+        max_open_range_bytes=max_bucket_open_range_bytes,
+        cache_control=CACHE_CONTROL,
+    )
+    if bucket_response is not None:
+        return bucket_response
+    video_file = await _resolve_video_file(file_path=file_path)
 
     if isinstance(video_file, _LocalFile):
         return FileResponse(
@@ -351,19 +369,28 @@ async def _read_byte_range(
         OSError: If a read fails, for example because the S3 object changed after
             `cloud_file` was opened.
     """
-    loop = asyncio.get_running_loop()
+    read: Future[bytes] | None = None
     try:
         cloud_file.reader.seek(start)
         position = start
         while position <= end:
             max_length = min(STREAM_CHUNK_BYTES, end + 1 - position)
-            chunk = await loop.run_in_executor(
-                _get_stream_executor(), _read_chunk, cloud_file, position, max_length
-            )
+            read = _get_stream_executor().submit(_read_chunk, cloud_file, position, max_length)
+            chunk = await asyncio.wrap_future(read)
             yield chunk
             position += len(chunk)
     finally:
-        cloud_file.reader.close()
+        _close_after_read(reader=cloud_file.reader, read=read)
+
+
+def _close_after_read(reader: BinaryIO, read: Future[bytes] | None) -> None:
+    """Cancel `read` if it did not start. Close the reader when no read uses it."""
+    if read is None:
+        reader.close()
+        return
+    read.cancel()
+    # A thread cannot be stopped, and the reader must stay open while the thread uses it.
+    read.add_done_callback(lambda _: reader.close())
 
 
 def _read_chunk(cloud_file: _CloudFile, position: int, max_length: int) -> bytes:

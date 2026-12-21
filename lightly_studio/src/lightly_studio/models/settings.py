@@ -63,6 +63,10 @@ class SettingBase(SQLModel):
         description="Controls whether annotations are always colored by class",
     )
 
+    show_annotation_card: bool = Field(
+        description="Controls whether the editor opens next to the selected annotation",
+    )
+
     # Toolbar shortcuts
     key_toolbar_selection: str = Field(
         description="Key to activate the selection tool in the toolbar",
@@ -135,6 +139,9 @@ class SettingDefaults(SettingBase):
     )
     enforce_coloring_by_class: bool = Field(
         default=False,
+    )
+    show_annotation_card: bool = Field(
+        default=True,
     )
     key_toolbar_selection: str = Field(
         default="s",

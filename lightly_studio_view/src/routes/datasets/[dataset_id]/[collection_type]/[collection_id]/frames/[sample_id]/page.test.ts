@@ -1,8 +1,11 @@
-import { render } from '@testing-library/svelte';
+import { render, screen } from '@testing-library/svelte';
 import { QueryClient } from '@tanstack/svelte-query';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnnotationView, VideoFrameView } from '$lib/api/lightly_studio_local';
 import { getFrameByIdOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import type { SlotRegistry } from '$lib/extensions';
+import { registry } from '$lib/extensions/registry';
+import FakeSlotItem from '$lib/extensions/ExtensionSlot/FakeSlotItem.test.svelte';
 import type { PageData } from './$types';
 
 const { queryClient } = vi.hoisted(() => ({ queryClient: { current: undefined as unknown } }));
@@ -11,6 +14,7 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@tanstack/svelte-query')>()),
     useQueryClient: () => queryClient.current
 }));
+vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
 vi.mock('$env/static/public', () => ({ PUBLIC_VIDEOS_FRAMES_MEDIA_URL: '/frames' }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$app/state', () => ({
@@ -39,11 +43,15 @@ vi.mock('$lib/components/SampleDetails/SampleDetailsPanel.svelte', async () => (
 import FramePage from './+page.svelte';
 import { probedCache } from './SampleDetailsPanelProbe.test.svelte';
 
+// The page reads only these two fields of the load data.
+const pageData = { collection_id: 'collection-1', sampleId: 'frame-1' } as PageData;
+const annotations = [{ sample_id: 'annotation-1' }] as AnnotationView[];
+
 describe('frame details page', () => {
-    it('gives the panel the annotations cache of the frame query', () => {
+    beforeEach(() => {
+        delete registry['sample.details.side-panel'];
         const client = new QueryClient();
         queryClient.current = client;
-        const annotations = [{ sample_id: 'annotation-1' }] as AnnotationView[];
         const frame = {
             sample: { sample_id: 'frame-1', annotations },
             width: 10,
@@ -54,11 +62,24 @@ describe('frame details page', () => {
             getFrameByIdOptions({ path: { sample_id: 'frame-1' } }).queryKey,
             frame
         );
+    });
 
-        render(FramePage, {
-            props: { data: { collection_id: 'collection-1', sampleId: 'frame-1' } as PageData }
-        });
+    it('gives the panel the annotations cache of the frame query', () => {
+        render(FramePage, { props: { data: pageData } });
 
         expect(probedCache.current?.annotations()).toEqual(annotations);
+    });
+
+    it('renders the side panel slot with the frame id', () => {
+        registry['sample.details.side-panel'] = [FakeSlotItem];
+        render(FramePage, { props: { data: pageData } });
+
+        expect(screen.getByTestId('fake-slot-item')).toHaveTextContent('frame-1');
+    });
+
+    it('renders nothing extra without a registered component', () => {
+        render(FramePage, { props: { data: pageData } });
+
+        expect(screen.queryByTestId('fake-slot-item')).not.toBeInTheDocument();
     });
 });
