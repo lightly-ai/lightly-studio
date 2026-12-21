@@ -33,11 +33,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     - Press Delete or Backspace on the annotation details page to delete the annotation in Edit mode. A confirmation opens first.
     - Turn off the editor that opens next to the selected annotation in **Settings > Annotations**.
 
-- Point clouds
-    - Label 3D point clouds with the new Spray cuboid tool (`B`). Paint over an object's points to fit a cuboid, then press Enter to save it.
-    - The details of the selected cuboid show its point count, the number of points inside the cuboid.
-    - Give each annotation source a solid or dashed line style and an opacity with the new button on its group in the annotation list. This makes ground truth and prediction cuboids easier to tell apart.
-
 - Videos
     - In the video query editor, filter frames by `frame_number`, `frame_timestamp_pts`, `rotation_deg` and frame tags inside `frame(...)`, and filter videos by `created_at`.
     - Set the volume of a video with the slider next to the speaker icon in the video player. Your browser remembers the volume and the mute state for the next videos.
@@ -48,19 +43,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     - Python SDK: Find object-detection boxes with a zero or negative width or height, or outside the image, with `dataset.validate_annotations()`.
 
 - Python SDK with a remote server
-    - Python SDK: After `ls.connect()`, create and load image and video datasets with `ImageDataset.create`, `VideoDataset.create` and `load_or_create`.
-    - Python SDK: After `ls.connect()`, add images, videos and MCAP recordings from a cloud bucket or a path the server can read. Add images with their annotations from labelformat, COCO, YOLO, Lightly and Pascal VOC files, images with COCO captions with `add_samples_from_coco_caption`, and videos with YouTube-VIS annotations with `add_videos_from_youtube_vis`.
-    - Python SDK: After `ls.connect()`, add annotations to existing images from labelformat, COCO, YOLO and Pascal VOC files, and ActivityNet annotations to existing videos with `add_annotations_from_activitynet`.
-    - Python SDK: After `ls.connect()`, read and change samples: their tags with `sample.tags`, their metadata with `sample.metadata`, their fields such as `sample.width`, and the bounding box, mask or polygons of their annotations with `sample.annotations`.
-    - Python SDK: After `ls.connect()`, loop over the frames of a video dataset with `VideoDataset.frames()`, and save the frames of a video frame query as image files with `to_image_files`. Saving to an S3 folder is not supported yet.
-    - Python SDK: After `ls.connect()`, split the samples of a query into new tags with `query.split(...)`, and delete an annotation source with `dataset.delete_annotation_source`.
-    - Python SDK: After `ls.connect()`, download the embeddings of a group query with `query.to_embeddings()`, and the metadata of a video, video frame or group query with `query.to_metadata()`.
-    - Python SDK: After `ls.connect()`, connect a remote embedding server with `register_remote_embedder` and a remote labeling model with `ls.register_remote_labeling_model`. The LightlyStudio server must be able to reach them.
-
-- Group and MCAP datasets
-    - Python SDK: After `ls.connect()`, create or load group datasets with `GroupDataset.load_or_create`, add group samples with `add_group_sample`, get the component samples of a group sample with `group_sample["key"]`, and loop over the group samples of a group or MCAP dataset, filtered by tag.
-    - Python SDK: After `ls.connect()`, create or load MCAP datasets with `McapDataset.load` and `McapDataset.load_or_create`. Get their recordings and sequences with `get_recording` and `get_sequences`, add them with `create_recording`, `create_sequence` and `McapSequence.add_samples`, set the reference frames of a recording with `set_reference_frame_ids`, and read the data type, channel and frame of a component with `get_component`.
-    - Python SDK: After `ls.connect()`, add annotations from a folder of annotation MCAPs with `add_labels_from_folder`, and export the cuboid annotations and frame tags of an MCAP dataset to a cloud or local folder with `export_annotations_to_folder`. The server writes to a cloud folder with its own credentials.
+    - Python SDK: After `ls.connect()`, create image and video datasets and add images and videos with their annotations and captions, as you do locally. The files must be in a cloud bucket or on a path the server can read.
+    - Python SDK: After `ls.connect()`, read and change the tags, metadata, fields and annotations of samples, split a query into tags, and loop over video frames.
+    - Python SDK: After `ls.connect()`, connect a remote embedding server with `register_remote_embedder` and a remote labeling model with `ls.register_remote_labeling_model`.
 
 - Other
     - Click a point in the embedding plot to open its details page.
@@ -82,7 +67,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Other
     - You can set a sampling strategy’s strength to zero. An empty strength field now prevents sampling.
-    - When you export MCAP annotations to S3 next to the recordings, the labels go to `labels/<dataset name>/` by default. Untick **Add dataset name after labels/** to keep the old path.
     - Python SDK: `VideoDataset.add_videos_from_path` and `CreateVideo` use hardware decoding when available. Pass `use_hardware_decoder=False` to either to use the CPU.
 
 ### Removed
@@ -109,18 +93,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     - Semantic segmentation evaluation no longer fails on a sample with nothing to score. The sample gets no mIoU.
     - Evaluation with an IoU threshold of 0 no longer counts a prediction and a ground truth that do not overlap as a match.
     - Polygons with a self-crossing part are filled as evaluation scores them.
-    - Exporting MCAP cuboids no longer fails when a recording's dynamic transforms start a little after the sensors.
 
 - Python SDK
     - Python SDK: Run `add_samples_from_*`, `add_videos_from_path` or `add_videos_from_youtube_vis` again after an interrupted ingestion to add what is missing: annotations, captions, split and directory tags, and embeddings. A second run adds nothing twice.
     - Python SDK: Running `add_samples_from_*` again after a complete ingestion no longer marks the evaluation runs as stale. A run that adds images or annotations still marks them as stale.
     - Python SDK: `add_samples_from_labelformat`, `add_samples_from_coco_caption` and `add_videos_from_youtube_vis` accept a cloud bucket path for the images, the captions file and the videos.
     - Python SDK: `add_samples_from_coco` keeps the directory tags from `tag_depth` when the embedding fails.
-    - Python SDK: Indexing MCAP recordings skips a recording when a file with the same name is already in the dataset, even under another path.
 
 - Other
     - The sampling menu now tells you when example tags or annotation sources are loading or could not load.
-    - MCAP sequences show their camera thumbnail in the grid when the camera is faster than the sync topic, instead of a placeholder.
 
 ### Security
 
