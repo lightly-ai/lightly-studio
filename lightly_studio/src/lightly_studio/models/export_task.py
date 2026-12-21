@@ -47,14 +47,22 @@ class ExportSamplesBody(BaseModel):
 
 
 class ExportMcapAnnotationsBody(BaseModel):
-    """The arguments of `McapDataset.export_annotations_to_folder` to export cuboids."""
+    """The arguments of `McapDataset.export_annotations_to_folder` to export cuboids.
+
+    Attributes:
+        sequence_ids: The sequences to export. The files are in this order.
+        annotation_source: The name of the annotation source of the cuboids.
+        target_frame_id: The coordinate frame of the cuboids. None selects a shared frame.
+        topic: The MCAP topic of the SceneUpdate messages.
+        suffix: The suffix of the file names.
+        output_dir: The folder for the files. None keeps the files on the server for a download.
+    """
 
     sequence_ids: list[UUID]
     annotation_source: str
     target_frame_id: str | None = None
     topic: str
     suffix: str
-    # None keeps the files on the server for a download.
     output_dir: str | None = None
 
 
