@@ -436,7 +436,7 @@ def test_load_random_forest_classifier__long_version() -> None:
 
     with pytest.raises(InvalidClassifierFileError) as exc_info:
         load_random_forest_classifier(classifier_path=None, buffer=buffer)
-    assert "x" * 100 not in str(exc_info.value)
+    assert str(exc_info.value) == "The file format version is not supported. Expected '2.0.0'."
 
 
 def test_load_random_forest_classifier__not_json() -> None:
