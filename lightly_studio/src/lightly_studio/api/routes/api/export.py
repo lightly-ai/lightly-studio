@@ -19,6 +19,7 @@ from sqlmodel import Field, Session
 
 from lightly_studio.api.dependencies import authorization
 from lightly_studio.api.dependencies.authorization import Action
+from lightly_studio.api.dependencies.export import SceneUpdateFrameMarkerDep
 from lightly_studio.api.routes.api import collection as collection_api
 from lightly_studio.core.image.image_sample import ImageSample
 from lightly_studio.core.mcap import annotation_mcap
@@ -335,6 +336,7 @@ def export_collection_scene_update_prepare(
     ],
     session: SessionDep,
     body: ExportSceneUpdatePrepareBody,
+    frame_marker: SceneUpdateFrameMarkerDep,
 ) -> ExportKeyResponse:
     """Write the SceneUpdate annotation files for download and persist their path."""
     sequence_ids = _scope_sequence_ids(session=session, collection=collection, body=body)
@@ -355,6 +357,7 @@ def export_collection_scene_update_prepare(
             local_dir=annotation_dir,
             topic=body.topic,
             suffix=body.suffix,
+            frame_marker=frame_marker,
         )
         # A single file downloads as is, several files download as a zip of the directory.
         export_path = paths[0] if len(paths) == 1 else annotation_dir
@@ -380,6 +383,7 @@ def export_collection_scene_update_write(
     ],
     session: SessionDep,
     body: ExportSceneUpdateWriteBody,
+    frame_marker: SceneUpdateFrameMarkerDep,
 ) -> ExportSceneUpdateWriteResponse:
     """Write the SceneUpdate annotation files to an `s3://` prefix or to the recordings' paths."""
     if body.output_uri is not None and _S3_URI_PATTERN.match(body.output_uri) is None:
@@ -421,6 +425,7 @@ def export_collection_scene_update_write(
             local_dir=temp_dir,
             topic=body.topic,
             suffix=body.suffix,
+            frame_marker=frame_marker,
         )
         if body.output_uri is None:
             mcap_scene_update_export.upload_to_destinations(
