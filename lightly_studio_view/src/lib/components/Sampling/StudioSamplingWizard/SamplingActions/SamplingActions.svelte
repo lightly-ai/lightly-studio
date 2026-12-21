@@ -83,7 +83,7 @@
     {#if submitted && skipped}
         <p>{skipped} {quantityFor(skipped)} skipped because of missing embeddings.</p>
     {/if}
-    <label class="space-y-1 text-sm font-medium">
+    <label class="flex flex-col gap-2 text-sm font-medium">
         Result tag
         <Input bind:value={name} disabled={isSaveLocked()} placeholder="New tag name" />
     </label>
