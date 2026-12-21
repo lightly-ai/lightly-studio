@@ -43,8 +43,8 @@ mostly that the notes read as user-facing release notes.
   what gets published.
 - Run the [prepare-release-changelog](../.agents/skills/prepare-release-changelog/SKILL.md) agent
   skill on the release branch, and commit and push its changes before you merge. It removes
-  internal entries, adds missing ones, merges duplicates and groups the notes. It also asks which
-  merged features stay hidden from the notes.
+  internal entries, adds missing ones, merges duplicates and groups the notes. When it asks which
+  merged features to leave out, name the ones that are still hidden or only for one customer.
 
 Merging is the decision to release.
 
