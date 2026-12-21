@@ -795,7 +795,7 @@ def _create_object_tracks(
     dataset_id: UUID,
     existing_annotations: Sequence[AnnotationView],
 ) -> dict[int, UUID]:
-    """Create an object track for each tracked object in the video.
+    """Create an object track for each tracked object in the video that has annotations.
 
     A track number that an existing annotation of the video uses keeps its object track.
 
@@ -807,7 +807,7 @@ def _create_object_tracks(
 
     Returns:
         Mapping from object index (position in video_annotation.objects) to the
-        UUID of the object track. Objects without track ID in the annotation are not
+        UUID of the object track. Objects without track ID or without annotations are not
         included in the mapping.
     """
     objects = cast(
@@ -819,22 +819,32 @@ def _create_object_tracks(
         for annotation in existing_annotations
         if annotation.object_track_id is not None
     }
-    track_numbers = {
-        index: obj.object_track_id
-        for index, obj in enumerate(objects)
-        if obj.object_track_id is not None and obj.object_track_id not in existing_track_ids
-    }
-    track_ids = transport.annotations.create_object_tracks(
-        tracks=[
-            ObjectTrackCreate(object_track_number=number, dataset_id=dataset_id)
-            for number in track_numbers.values()
-        ]
-    )
-    return {
+    reused_tracks = {
         index: existing_track_ids[obj.object_track_id]
         for index, obj in enumerate(objects)
         if obj.object_track_id in existing_track_ids
-    } | dict(zip(track_numbers, track_ids, strict=True))
+    }
+    # An object without annotations would get an empty track on each run.
+    new_track_numbers = {
+        index: obj.object_track_id
+        for index, obj in enumerate(objects)
+        if obj.object_track_id is not None
+        and obj.object_track_id not in existing_track_ids
+        and _has_annotations(obj)
+    }
+    new_track_ids = transport.annotations.create_object_tracks(
+        tracks=[
+            ObjectTrackCreate(object_track_number=number, dataset_id=dataset_id)
+            for number in new_track_numbers.values()
+        ]
+    )
+    return reused_tracks | dict(zip(new_track_numbers, new_track_ids, strict=True))
+
+
+def _has_annotations(obj: SingleInstanceSegmentationTrack | SingleObjectDetectionTrack) -> bool:
+    """Return True if the object has a box or segmentation on a frame."""
+    shapes = obj.boxes if isinstance(obj, SingleObjectDetectionTrack) else obj.segmentations
+    return any(shape is not None for shape in shapes)
 
 
 def _get_video_annotations_to_create(

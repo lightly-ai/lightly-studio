@@ -1090,7 +1090,7 @@ def test_load_video_annotations_from_labelformat__second_run_leaves_no_empty_obj
 def test_load_video_annotations_from_labelformat__second_run_completes_partly_added_video(
     persistent_session: Session, tmp_path: Path, mocker: MockerFixture
 ) -> None:
-    # Arrange: 2 tracked objects with a box on each of the 2 frames.
+    # Arrange: 2 tracked objects with a box on each of the 2 frames, 1 without boxes.
     create_video_file(
         output_path=tmp_path / "video.mp4", width=640, height=480, num_frames=2, fps=2
     )
@@ -1106,6 +1106,11 @@ def test_load_video_annotations_from_labelformat__second_run_completes_partly_ad
                         category=category, boxes=[box, box], object_track_id=track_number
                     )
                     for track_number, category in enumerate(categories, start=1)
+                ]
+                + [
+                    SingleObjectDetectionTrack(
+                        category=categories[0], boxes=[None, None], object_track_id=3
+                    )
                 ],
             )
         ],
