@@ -50,9 +50,12 @@ describe('ClassifiersMenu', () => {
         const input = screen.getByTitle('Load Classifier') as HTMLInputElement;
         expect(input.accept).toBe('.json');
 
-        await fireEvent.change(input);
+        const file = new File(['{}'], 'classifier.json', { type: 'application/json' });
+        await fireEvent.change(input, { target: { files: [file] } });
 
         expect(mocks.loadClassifier).toHaveBeenCalledWith(expect.any(Event), COLLECTION_ID);
+        const event: Event = mocks.loadClassifier.mock.calls[0][0];
+        expect((event.target as HTMLInputElement).files?.[0]).toBe(file);
         expect(get(useClassifiersMenu().activeTab)).toBe('manage');
     });
 });
