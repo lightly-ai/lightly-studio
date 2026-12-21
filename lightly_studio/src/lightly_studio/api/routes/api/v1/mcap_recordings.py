@@ -1,4 +1,4 @@
-"""v1 routes for the calibrations, transforms, and sequences of MCAP recordings."""
+"""v1 routes for MCAP recordings and their calibrations, transforms, and sequences."""
 
 from __future__ import annotations
 
@@ -10,13 +10,24 @@ from lightly_studio.api.dependencies import authorization
 from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.routes.api.status import HTTP_STATUS_CREATED, HTTP_STATUS_NO_CONTENT
 from lightly_studio.api.routes.api.v1 import datasets
+from lightly_studio.core.mcap import add_mcaps, reference_frames
 from lightly_studio.database.db_manager import SessionDep
+from lightly_studio.dataset import media_path
 from lightly_studio.errors import NotFoundError
 from lightly_studio.models.dynamic_transform import (
     DynamicTransformAddRequest,
     DynamicTransformAddResponse,
 )
-from lightly_studio.models.mcap_group_sequence import McapSequenceRecordingView
+from lightly_studio.models.mcap_group_sequence import (
+    McapSequenceCreateRequest,
+    McapSequenceCreateResponse,
+    McapSequenceRecordingView,
+)
+from lightly_studio.models.recording import (
+    RecordingCreateRequest,
+    RecordingView,
+    ReferenceFramesSetRequest,
+)
 from lightly_studio.models.sensor_calibration import (
     SensorCalibrationAddRequest,
     SensorCalibrationAddResponse,
@@ -33,10 +44,12 @@ from lightly_studio.models.static_transform import (
 from lightly_studio.resolvers import (
     dynamic_transform_resolver,
     mcap_group_sequence_resolver,
+    recording_resolver,
     sensor_calibration_resolver,
     sequence_resolver,
     static_transform_resolver,
 )
+from lightly_studio.transport.local.local_ingestion_transport import LocalIngestionTransport
 
 mcap_recordings_router = APIRouter()
 
@@ -120,13 +133,55 @@ def v1_add_sequence_samples(
     )
 
 
+@mcap_recordings_router.post(
+    "/datasets/{dataset_id}/recordings",
+    status_code=HTTP_STATUS_CREATED,
+    response_model=RecordingView,
+    dependencies=[Depends(authorization.require(action=Action.SAMPLE_CREATE))],
+)
+def v1_create_recording(
+    session: SessionDep, dataset_id: UUID, request: RecordingCreateRequest
+) -> RecordingView:
+    """Add an MCAP recording to a dataset. The server does not read the file.
+
+    An unknown dataset, or a URI that is not an MCAP file on the server or in a cloud bucket,
+    gives status 400.
+    """
+    if not media_path.is_media_file(path=request.uri.strip(), extensions=add_mcaps.MCAP_EXTENSIONS):
+        # The logs and the analytics get the errors. A URI can contain credentials.
+        raise ValueError("The URI is not an MCAP file on the server or in a cloud bucket.")
+    return LocalIngestionTransport(session=session).create_recording(
+        dataset_id=dataset_id, uri=request.uri, recording_format=request.format
+    )
+
+
+@mcap_recordings_router.post(
+    "/collections/{collection_id}/mcap_sequences",
+    status_code=HTTP_STATUS_CREATED,
+    response_model=McapSequenceCreateResponse,
+    dependencies=[Depends(authorization.require(action=Action.SAMPLE_CREATE))],
+)
+def v1_create_mcap_sequence(
+    session: SessionDep, collection_id: UUID, request: McapSequenceCreateRequest
+) -> McapSequenceCreateResponse:
+    """Add an MCAP sequence for a recording to a sequence collection.
+
+    A collection that does not exist or is not a sequence collection, or a recording that does
+    not exist or is in a different dataset, gives status 400.
+    """
+    sample_id = mcap_group_sequence_resolver.create(
+        session=session, collection_id=collection_id, recording_id=request.recording_id
+    )
+    return McapSequenceCreateResponse(sample_id=sample_id)
+
+
 @mcap_recordings_router.get(
     "/datasets/{dataset_id}/mcap_sequences", response_model=list[McapSequenceRecordingView]
 )
 def v1_read_mcap_sequences(
     session: SessionDep, dataset_id: UUID
 ) -> list[McapSequenceRecordingView]:
-    """Get the MCAP sequences of a dataset with their recordings. The order is not defined.
+    """Get the MCAP sequences of a dataset with their recordings, ordered by creation time.
 
     An unknown dataset gives status 404.
     """
@@ -153,3 +208,35 @@ def v1_read_sequence_samples(
         session=session, sequence_sample_id=sequence_sample_id
     )
     return [SampleSequenceLinkView.model_validate(link) for link in links]
+
+
+@mcap_recordings_router.get("/recordings/{recording_id}", response_model=RecordingView)
+def v1_read_recording(session: SessionDep, recording_id: UUID) -> RecordingView:
+    """Get an MCAP recording.
+
+    An unknown recording gives status 404.
+    """
+    recording = recording_resolver.get_by_id(session=session, recording_id=recording_id)
+    if recording is None:
+        raise NotFoundError(f"Recording with ID {recording_id} not found.")
+    return RecordingView.model_validate(obj=recording)
+
+
+@mcap_recordings_router.post(
+    "/recordings/{recording_id}:setReferenceFrames",
+    status_code=HTTP_STATUS_NO_CONTENT,
+    dependencies=[Depends(authorization.require(action=Action.COLLECTION_UPDATE))],
+)
+def v1_set_reference_frames(
+    session: SessionDep, recording_id: UUID, request: ReferenceFramesSetRequest
+) -> None:
+    """Set the frames the scene of an MCAP recording can be shown in, in menu order.
+
+    An unknown recording gives status 404. An empty or repeated frame id gives status 400.
+    """
+    if recording_resolver.get_by_id(session=session, recording_id=recording_id) is None:
+        raise NotFoundError(f"Recording with ID {recording_id} not found.")
+    reference_frames.check_reference_frame_ids(frame_ids=request.reference_frame_ids)
+    recording_resolver.set_reference_frame_ids(
+        session=session, recording_id=recording_id, frame_ids=request.reference_frame_ids
+    )

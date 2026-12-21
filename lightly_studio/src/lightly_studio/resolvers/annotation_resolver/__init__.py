@@ -85,6 +85,9 @@ from lightly_studio.resolvers.annotation_resolver.update_segmentation_mask impor
 from lightly_studio.resolvers.annotation_resolver.update_temporal_span import (
     update_temporal_span,
 )
+from lightly_studio.resolvers.annotation_resolver.update_temporal_span_ns import (
+    update_temporal_span_ns,
+)
 
 __all__ = [
     "AnnotationCrop",
@@ -121,4 +124,5 @@ __all__ = [
     "update_polygons",
     "update_segmentation_mask",
     "update_temporal_span",
+    "update_temporal_span_ns",
 ]

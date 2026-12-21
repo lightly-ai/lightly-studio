@@ -26,6 +26,7 @@ def test_get_settings_creates_default_settings(
     assert settings.show_sample_filenames is False
     assert settings.show_bounding_boxes_for_segmentation is True
     assert settings.enforce_coloring_by_class is False
+    assert settings.show_annotation_card is True
     assert settings.key_toolbar_slic == "a"
     assert settings.key_toolbar_polygon == "p"
     assert settings.key_toolbar_brush == "r"
@@ -59,6 +60,7 @@ def test_set_settings_updates_grid_view_rendering(
         show_sample_filenames=False,
         show_bounding_boxes_for_segmentation=False,
         enforce_coloring_by_class=True,
+        show_annotation_card=current_settings.show_annotation_card,
         key_toolbar_selection="d",
         key_toolbar_drag="s",
         key_toolbar_bounding_box="m",
@@ -129,6 +131,21 @@ def test_set_settings_updates_camera_shortcuts(
     settings = settings_resolver.get_settings(session=db_session)
     assert settings.key_previous_camera == "q"
     assert settings.key_next_camera == "r"
+
+
+def test_set_settings_updates_show_annotation_card(
+    db_session: Session,
+) -> None:
+    """Test that set_settings persists the setting for the selected annotation editor."""
+    current_settings = settings_resolver.get_settings(session=db_session)
+
+    updated_settings = settings_resolver.set_settings(
+        session=db_session,
+        settings=current_settings.model_copy(update={"show_annotation_card": False}),
+    )
+
+    assert updated_settings.show_annotation_card is False
+    assert settings_resolver.get_settings(session=db_session).show_annotation_card is False
 
 
 def test_set_settings_updates_point_cloud_tool_shortcuts(

@@ -110,7 +110,12 @@ def test_create_caption__with_temporal_span(db_session: Session, test_client: Te
     response = test_client.post(f"/api/collections/{collection_id!s}/captions", json=input_data)
 
     assert response.status_code == HTTP_STATUS_OK
-    assert response.json()["temporal_span_details"] == {"start_time_s": 1.0, "end_time_s": 2.5}
+    assert response.json()["temporal_span_details"] == {
+        "start_time_s": 1.0,
+        "end_time_s": 2.5,
+        "start_time_ns": None,
+        "end_time_ns": None,
+    }
 
 
 def test_update_caption__text_and_temporal_span(
@@ -130,7 +135,12 @@ def test_update_caption__text_and_temporal_span(
     assert response.status_code == HTTP_STATUS_OK
     result = response.json()
     assert result["text"] == "new text"
-    assert result["temporal_span_details"] == {"start_time_s": 1.0, "end_time_s": 2.0}
+    assert result["temporal_span_details"] == {
+        "start_time_s": 1.0,
+        "end_time_s": 2.0,
+        "start_time_ns": None,
+        "end_time_ns": None,
+    }
 
 
 def test_delete_caption(db_session: Session, test_client: TestClient) -> None:
