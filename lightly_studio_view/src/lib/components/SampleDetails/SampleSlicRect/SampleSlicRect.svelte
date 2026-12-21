@@ -6,21 +6,15 @@
     let {
         interactionRect = $bindable<SVGRectElement>(),
         sample,
-        sampleId,
         collectionId,
         drawerStrokeColor,
-        imageUrl,
-        refetch,
-        onFinishBrushPendingChange
+        imageUrl
     }: ReturnType<Parameters<typeof useSlicInteraction>[0]> = $props();
     const interaction = useSlicInteraction(() => ({
         sample,
-        sampleId,
         collectionId,
         drawerStrokeColor,
         imageUrl,
-        refetch,
-        onFinishBrushPendingChange,
         interactionRect
     }));
     const { selectClassDialogOpen } = interaction;
