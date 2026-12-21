@@ -44,3 +44,14 @@ class ExportSamplesBody(BaseModel):
     export_format: ExportFormat
     annotation_collection_id: UUID | None = None
     image_extension: str = ".png"
+
+
+class ExportMcapAnnotationsBody(BaseModel):
+    """The arguments of `McapDataset.export_annotations_to_folder` to export cuboids."""
+
+    sequence_ids: list[UUID]
+    annotation_source: str
+    target_frame_id: str | None = None
+    topic: str
+    suffix: str
+    output_dir: str

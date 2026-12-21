@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Protocol
 from uuid import UUID
 
-from lightly_studio.models.export_task import ExportTask
+from lightly_studio.models.export_task import ExportMcapAnnotationsBody, ExportTask
 from lightly_studio.models.sample_query import SampleQueryRequest
 
 
@@ -24,3 +24,8 @@ class ExportTransport(Protocol):
             limit: The maximum number of samples to export. None exports all.
             task: The export to write.
         """
+
+    def export_mcap_annotations(
+        self, collection_id: UUID, body: ExportMcapAnnotationsBody
+    ) -> list[str]:
+        """Export the MCAP cuboids of a GROUP collection. Return the URIs in sequence order."""
