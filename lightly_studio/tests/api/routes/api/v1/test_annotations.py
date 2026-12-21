@@ -32,6 +32,7 @@ from tests.helpers_resolvers import (
     create_collection,
     create_image,
 )
+from tests.resolvers.mcap_group_sequence_resolver import helpers as mcap_helpers
 from tests.resolvers.sequence_resolver import helpers as sequence_helpers
 
 MISSING_ID = UUID("00000000-0000-0000-0000-000000000001")
@@ -216,6 +217,37 @@ def test_v1_create_annotations(test_client: TestClient, db_session: Session) -> 
         session=db_session, annotation_collection_id=predictions_id
     )
     assert set(covered_sample_ids) == {image.sample_id, covered.sample_id}
+
+
+def test_v1_create_annotations__ns_span_as_strings(
+    test_client: TestClient, db_session: Session
+) -> None:
+    # A JSON number above 2**53 loses precision in a JavaScript client, so the client sends a
+    # string.
+    fixture = mcap_helpers.create_mcap_sequence(session=db_session)
+    collection_id = fixture.sequence_collection.collection_id
+    label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+    annotation = {
+        "annotation_label_id": str(label.annotation_label_id),
+        "annotation_type": "classification",
+        "parent_sample_id": str(fixture.sample_id),
+        "start_time_ns": "1700000000000000001",
+        "end_time_ns": "1700000000500000000",
+    }
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection_id}/annotations:create",
+        json={"annotations": [annotation]},
+    )
+
+    assert response.status_code == HTTP_STATUS_CREATED
+    (annotation_id,) = response.json()["annotation_ids"]
+    (created,) = annotation_resolver.get_by_ids(
+        session=db_session, annotation_ids=[UUID(annotation_id)]
+    )
+    assert created.temporal_span_details is not None
+    assert created.temporal_span_details.start_time_ns == 1_700_000_000_000_000_001
+    assert created.temporal_span_details.end_time_ns == 1_700_000_000_500_000_000
 
 
 @pytest.mark.parametrize(

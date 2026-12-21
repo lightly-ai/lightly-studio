@@ -19,6 +19,7 @@ from tests.helpers_resolvers import (
     create_collection,
     create_image,
 )
+from tests.resolvers.mcap_group_sequence_resolver import helpers as mcap_helpers
 from tests.resolvers.video.helpers import VideoStub, create_video
 
 
@@ -111,6 +112,41 @@ def test_update_temporal_span__annotation_without_span(db_session: Session) -> N
             start_time_s=1.0,
             end_time_s=2.0,
         )
+
+
+def test_update_temporal_span__rejects_ns_span(db_session: Session) -> None:
+    fixture = mcap_helpers.create_mcap_sequence(session=db_session)
+    collection_id = fixture.sequence_collection.collection_id
+    label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+    annotation_id = annotation_resolver.create_many(
+        session=db_session,
+        parent_collection_id=collection_id,
+        annotations=[
+            AnnotationCreate(
+                parent_sample_id=fixture.sample_id,
+                annotation_label_id=label.annotation_label_id,
+                annotation_type=AnnotationType.CLASSIFICATION,
+                start_time_ns=1_000,
+                end_time_ns=2_000,
+            )
+        ],
+    )[0]
+
+    with pytest.raises(ValueError, match=r"does not have a temporal span in seconds"):
+        annotation_resolver.update_temporal_span(
+            session=db_session,
+            annotation_id=annotation_id,
+            start_time_s=1.0,
+            end_time_s=2.0,
+        )
+
+    annotation = annotation_resolver.get_by_id(session=db_session, annotation_id=annotation_id)
+    assert annotation is not None
+    assert annotation.temporal_span_details is not None
+    assert annotation.temporal_span_details.start_time_s is None
+    assert annotation.temporal_span_details.end_time_s is None
+    assert annotation.temporal_span_details.start_time_ns == 1_000
+    assert annotation.temporal_span_details.end_time_ns == 2_000
 
 
 def test_update_temporal_span__commit_failure_keeps_old(

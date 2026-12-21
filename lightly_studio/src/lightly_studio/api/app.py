@@ -116,7 +116,7 @@ def create_app(
 
     Args:
         routers: Extra routers. They are served under `/api`, before the webapp catch-all.
-            They get no change log action context, because it needs a user and another service
+            They get no action context, because it needs a user and another service
             can call them without one. A route that changes annotations must add
             `Depends(set_action_context)` from `api.dependencies.action_context`. The source of
             its changes is `ui`, unless its path starts with `/api/v1/`.
