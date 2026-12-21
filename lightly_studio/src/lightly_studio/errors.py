@@ -5,6 +5,10 @@ class NotFoundError(Exception):
     """Exception signaling that a requested resource has not been found."""
 
 
+class WebappFileNotFoundError(NotFoundError):
+    """No webapp file exists at the requested path."""
+
+
 class TagNameConflictError(Exception):
     """A tag with this name already exists in the collection."""
 

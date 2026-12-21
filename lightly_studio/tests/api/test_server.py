@@ -94,6 +94,7 @@ def test_server_static_webapp(mocker: MockerFixture, tmp_path: Path) -> None:
     static_webapp = client.get("/index.html")
     assert static_webapp.status_code == HTTP_STATUS_OK
     assert static_webapp.headers["content-type"] == "text/html; charset=utf-8"
+    assert static_webapp.headers["cache-control"] == "no-cache, no-store, must-revalidate"
 
     static_webapp = client.get("/deeper/path/")
     assert static_webapp.status_code == HTTP_STATUS_OK
@@ -103,6 +104,7 @@ def test_server_static_webapp(mocker: MockerFixture, tmp_path: Path) -> None:
     static_file = client.get("/favicon.png")
     assert static_file.status_code == HTTP_STATUS_OK
     assert static_file.headers["content-type"] == "image/png"
+    assert static_file.headers["cache-control"] == "public, max-age=604800, immutable"
 
     static_file = client.get("/_app/version.json")
     assert static_file.status_code == HTTP_STATUS_OK
@@ -110,6 +112,7 @@ def test_server_static_webapp(mocker: MockerFixture, tmp_path: Path) -> None:
 
     static_file = client.get("/non-existing-file.png")
     assert static_file.status_code == HTTP_STATUS_NOT_FOUND
+    assert static_file.json() == {"error": "File 'non-existing-file.png' not found."}
 
 
 def test_server_static_webapp__absolute_path(mocker: MockerFixture, tmp_path: Path) -> None:
@@ -139,6 +142,30 @@ def test_server_static_webapp__parent_path(mocker: MockerFixture, tmp_path: Path
 
     assert response.status_code == HTTP_STATUS_NOT_FOUND
     assert "secret content" not in response.text
+
+
+def test_server_static_webapp__parent_path_without_suffix(
+    mocker: MockerFixture, tmp_path: Path
+) -> None:
+    webapp_dir = tmp_path / "webapp"
+    webapp_dir.mkdir()
+    (webapp_dir / "index.html").write_text("<html></html>")
+    mocker.patch.object(webapp, "webapp_dir", webapp_dir)
+    mocker.patch.object(webapp, "index_file", webapp_dir / "index.html")
+    client = TestClient(app)
+
+    response = client.get("/%2e%2e/secret")
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+
+
+def test_server_static_webapp__null_byte(mocker: MockerFixture, tmp_path: Path) -> None:
+    mocker.patch.object(webapp, "webapp_dir", tmp_path)
+    client = TestClient(app)
+
+    response = client.get("/file%00.png")
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
 
 
 def test_server_static_webapp__no_index_file(mocker: MockerFixture, tmp_path: Path) -> None:

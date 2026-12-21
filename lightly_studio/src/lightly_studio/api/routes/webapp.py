@@ -2,10 +2,10 @@
 
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from fastapi.responses import FileResponse
 
-from .api.status import HTTP_STATUS_NOT_FOUND
+from lightly_studio.errors import WebappFileNotFoundError
 
 app_router = APIRouter()
 
@@ -21,6 +21,9 @@ NO_CACHE_HEADERS = {
     "Pragma": "no-cache",
     "Expires": "0",
 }
+
+# The browser must get the current version of these files after an upgrade
+NO_CACHE_FILE_NAMES = {"index.html", "version.json"}
 
 # Static assets have content hashes in their names, so they are immutable
 IMMUTABLE_CACHE_HEADERS = {
@@ -38,20 +41,31 @@ async def serve_static_webapp_files_or_default_index_file(
     If no file extension, return the main webapp index.html.
     A path outside the webapp folder gives 404.
     """
-    if not Path(path).suffix:
+    file_path = _resolve_inside_webapp_dir(path=path)
+    if not file_path.suffix:
         return FileResponse(_get_index_file(), headers=NO_CACHE_HEADERS)
+    if not file_path.is_file():
+        raise WebappFileNotFoundError(f"File '{path}' not found.")
 
-    file_path = (webapp_dir / path).resolve()
-    is_inside_webapp_dir = file_path.is_relative_to(webapp_dir)
-    if not is_inside_webapp_dir or not file_path.is_file():
-        raise HTTPException(
-            status_code=HTTP_STATUS_NOT_FOUND,
-            detail=f"File '{path}' not found",
-        )
-
-    if file_path.name == "version.json":
+    if file_path.name in NO_CACHE_FILE_NAMES:
         return FileResponse(file_path, headers=NO_CACHE_HEADERS)
     return FileResponse(file_path, headers=IMMUTABLE_CACHE_HEADERS)
+
+
+def _resolve_inside_webapp_dir(path: str) -> Path:
+    """Resolve the request path in the webapp folder.
+
+    Raises:
+        WebappFileNotFoundError: The path is outside the webapp folder or is not a valid path.
+    """
+    try:
+        file_path = (webapp_dir / path).resolve()
+    except ValueError as error:
+        # A null byte in the path
+        raise WebappFileNotFoundError(f"File '{path}' not found.") from error
+    if not file_path.is_relative_to(webapp_dir):
+        raise WebappFileNotFoundError(f"File '{path}' not found.")
+    return file_path
 
 
 def _get_index_file() -> Path:
