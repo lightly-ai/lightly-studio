@@ -44,6 +44,7 @@ from lightly_studio.errors import (
     TagNameConflictError,
     UnauthenticatedError,
     UnknownImageSizeError,
+    WebappFileNotFoundError,
 )
 
 # Set up logger for error handling
@@ -180,6 +181,13 @@ def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901, PLR0915
             status_code=HTTP_STATUS_NOT_FOUND,
             content={"error": str(_exc) or "Resource not found."},
         )
+
+    @app.exception_handler(WebappFileNotFoundError)
+    async def _webapp_file_not_found_error_handler(
+        _request: Request, _exc: WebappFileNotFoundError
+    ) -> JSONResponse:
+        """Handle a missing webapp file. No report: browsers and scanners request many of them."""
+        return JSONResponse(status_code=HTTP_STATUS_NOT_FOUND, content={"error": str(_exc)})
 
     @app.exception_handler(AnnotationSourceInUseError)
     async def _annotation_source_in_use_error_handler(
