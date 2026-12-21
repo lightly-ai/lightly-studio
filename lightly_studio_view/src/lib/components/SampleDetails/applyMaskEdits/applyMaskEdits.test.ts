@@ -40,6 +40,26 @@ describe('applyMaskEdits', () => {
         });
     });
 
+    it('keeps the cached bounding box for an emptied mask', () => {
+        const annotation = maskAnnotation('mask-1');
+        const emptied: MaskEdit = {
+            kind: 'mask',
+            pixels: new Uint8Array(4),
+            encoded: { rle: [4], boundingBox: null },
+            origin: { kind: 'existing', annotation }
+        };
+
+        const [edited] = applyMaskEdits([annotation], new Map([['mask-1', emptied]]));
+
+        expect(edited.segmentation_details).toEqual({
+            x: 0,
+            y: 0,
+            width: 1,
+            height: 1,
+            segmentation_mask: [4]
+        });
+    });
+
     it('hides an annotation the store deleted', () => {
         const annotations = [maskAnnotation('mask-1'), maskAnnotation('mask-2')];
         const edits: MaskEdits = new Map([['mask-1', { kind: 'deleted', origin: null }]]);

@@ -1,15 +1,11 @@
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import type { AnnotationOrigin, EncodedMask, MaskEdits } from '$lib/services/maskEditStore';
-import type { BoundingBox } from '$lib/types';
 
 export interface PendingMask {
     id: string;
     labelName: string;
     rle: number[];
 }
-
-// A mask edit is never empty, so it always has a bounding box; this keeps the type total.
-const NO_BOUNDING_BOX: BoundingBox = { x: 0, y: 0, width: 0, height: 0 };
 
 /** Cached annotations with the store's masks; deleted ones left out. Never adds an annotation. */
 export function applyMaskEdits(annotations: AnnotationView[], edits: MaskEdits): AnnotationView[] {
@@ -33,13 +29,14 @@ export function listPendingMasks(annotations: AnnotationView[], edits: MaskEdits
 
 /** Writes the mask where the reload puts it, so an equal reload keeps the same object. */
 function withMask(annotation: AnnotationView, { rle, boundingBox }: EncodedMask): AnnotationView {
+    // An emptied mask has no box; the server keeps the old one.
+    const box = boundingBox ?? annotation.segmentation_details;
+    // The store edits only annotations whose cached mask has details, so a box is always found.
+    if (!box) return annotation;
+    const { x, y, width, height } = box;
     return {
         ...annotation,
-        segmentation_details: {
-            ...annotation.segmentation_details,
-            ...(boundingBox ?? NO_BOUNDING_BOX),
-            segmentation_mask: rle
-        }
+        segmentation_details: { x, y, width, height, segmentation_mask: rle }
     };
 }
 
