@@ -7,6 +7,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from itertools import islice
 from uuid import UUID
 
+from sqlmodel import Session
+
 from lightly_studio.core.create_sample import CreateSample
 from lightly_studio.core.image import add_images
 from lightly_studio.core.mcap import add_mcaps, annotation_mcap
@@ -35,13 +37,22 @@ from lightly_studio.resolvers import (
     sensor_calibration_resolver,
     sequence_resolver,
     static_transform_resolver,
+    video_resolver,
 )
 
 logger = logging.getLogger(__name__)
 
 
 class LocalIngestionTransport:
-    """Implements `IngestionTransport` with the persistent database session."""
+    """Implements `IngestionTransport` in the same process."""
+
+    def __init__(self, session: Session | None = None) -> None:
+        """Create the transport.
+
+        Args:
+            session: The database session to write through. None uses the persistent session.
+        """
+        self._session = session
 
     def add_images_from_path(  # noqa: PLR0913
         self,
@@ -68,7 +79,7 @@ class LocalIngestionTransport:
         )
         logger.info(f"Found {len(image_paths)} images in {path}.")
 
-        session = db_manager.persistent_session()
+        session = self._get_session()
         path_to_sample_id = add_images.load_into_dataset_from_paths(
             session=session, root_collection_id=collection_id, image_paths=image_paths
         )
@@ -87,7 +98,7 @@ class LocalIngestionTransport:
     def add_images(self, collection_id: UUID, images: Sequence[ImageCreate]) -> AddImagesResult:
         """Add images with known dimensions to a collection."""
         return add_images.create_images(
-            session=db_manager.persistent_session(), collection_id=collection_id, images=images
+            session=self._get_session(), collection_id=collection_id, images=images
         )
 
     def add_directory_tags(
@@ -95,7 +106,7 @@ class LocalIngestionTransport:
     ) -> None:
         """Tag images with the names of the folders between `path` and the image file."""
         add_images.tag_samples_by_directory(
-            session=db_manager.persistent_session(),
+            session=self._get_session(),
             collection_id=collection_id,
             input_path=path,
             sample_ids=list(sample_ids),
@@ -108,8 +119,8 @@ class LocalIngestionTransport:
         The images of the collection without an embedding of the default model get one too,
         so a rerun completes an embedding that failed before.
         """
-        session = db_manager.persistent_session()
-        ids_to_embed = list(sample_ids)
+        session = self._get_session()
+        ids_to_embed = list(dict.fromkeys(sample_ids))
         default_model_id = collection_embedding_model_resolver.get_default_by_collection_id(
             session=session, collection_id=collection_id
         )
@@ -146,7 +157,7 @@ class LocalIngestionTransport:
         logger.info(f"Found {len(video_paths)} videos in {path}.")
 
         video_path_to_id, _ = add_videos.load_into_collection_from_paths(
-            session=db_manager.persistent_session(),
+            session=self._get_session(),
             collection_id=collection_id,
             video_paths=video_paths,
             num_decode_threads=num_decode_threads,
@@ -168,7 +179,7 @@ class LocalIngestionTransport:
     ) -> dict[str, UUID]:
         """Add videos from a list of file paths to a collection."""
         video_path_to_id, _ = add_videos.load_into_collection_from_paths(
-            session=db_manager.persistent_session(),
+            session=self._get_session(),
             collection_id=collection_id,
             video_paths=paths,
             target_fps=target_fps,
@@ -177,20 +188,36 @@ class LocalIngestionTransport:
         return video_path_to_id
 
     def embed_videos(self, collection_id: UUID, sample_ids: Sequence[UUID]) -> None:
-        """Compute embeddings for videos with the default video embedding model."""
-        if not sample_ids:
+        """Compute embeddings for videos with the default video embedding model.
+
+        The videos of the collection without an embedding of the default model get one too,
+        so a rerun completes an embedding that failed or did not run before.
+        """
+        session = self._get_session()
+        default_model_id = collection_embedding_model_resolver.get_default_by_collection_id(
+            session=session, collection_id=collection_id
+        )
+        unembedded_sample_ids = video_resolver.get_unembedded_sample_ids(
+            session=session, collection_id=collection_id, embedding_model_id=default_model_id
+        )
+        ids_to_embed = list(dict.fromkeys([*sample_ids, *unembedded_sample_ids]))
+        if not ids_to_embed:
             return
         embed_samples.embed_video_samples(
-            session=db_manager.persistent_session(),
-            collection_id=collection_id,
-            sample_ids=list(sample_ids),
+            session=session, collection_id=collection_id, sample_ids=ids_to_embed
+        )
+
+    def embed_annotations(self, collection_id: UUID) -> None:
+        """Compute embeddings for the annotations of an annotation source without one."""
+        embed_samples.embed_annotation_collection(
+            session=self._get_session(), annotation_collection_id=collection_id
         )
 
     def add_group_samples(
         self, collection_id: UUID, groups: Sequence[Mapping[str, CreateSample]]
     ) -> list[UUID]:
         """Add group samples and their component samples to a group collection."""
-        session = db_manager.persistent_session()
+        session = self._get_session()
         comp_collections = collection_resolver.get_group_components(
             session=session, parent_collection_id=collection_id
         )
@@ -211,28 +238,22 @@ class LocalIngestionTransport:
 
     def add_sensor_calibrations(self, rows: Sequence[SensorCalibrationCreate]) -> list[UUID]:
         """Add camera calibrations to MCAP recordings."""
-        return sensor_calibration_resolver.create_many(
-            session=db_manager.persistent_session(), rows=rows
-        )
+        return sensor_calibration_resolver.create_many(session=self._get_session(), rows=rows)
 
     def add_static_transforms(self, rows: Sequence[StaticTransformCreate]) -> list[UUID]:
         """Add static transforms between the coordinate frames of MCAP recordings."""
-        return static_transform_resolver.create_many(
-            session=db_manager.persistent_session(), rows=rows
-        )
+        return static_transform_resolver.create_many(session=self._get_session(), rows=rows)
 
     def add_dynamic_transforms(self, rows: Sequence[DynamicTransformCreate]) -> list[UUID]:
         """Add dynamic transforms between the coordinate frames of MCAP recordings."""
-        return dynamic_transform_resolver.create_many(
-            session=db_manager.persistent_session(), rows=rows
-        )
+        return dynamic_transform_resolver.create_many(session=self._get_session(), rows=rows)
 
     def create_mcap_components(
         self, group_collection_id: UUID, components: Sequence[tuple[str, McapDataType]]
     ) -> None:
         """Create the MCAP component collections of a group collection, with their definitions."""
         mcap_group_component_definition_resolver.create_components(
-            session=db_manager.persistent_session(),
+            session=self._get_session(),
             group_collection_id=group_collection_id,
             components=components,
         )
@@ -242,7 +263,7 @@ class LocalIngestionTransport:
     ) -> None:
         """Fill the channel and the frame of an MCAP component, first write wins."""
         mcap_group_component_definition_resolver.update(
-            session=db_manager.persistent_session(),
+            session=self._get_session(),
             collection_id=collection_id,
             channel_id=channel_id,
             frame_id=frame_id,
@@ -269,7 +290,7 @@ class LocalIngestionTransport:
         mcap_paths = _recording_paths(discovered_paths=discovered_paths, limit=limit)
         logger.info("Found %d MCAP recordings to index in %s.", len(mcap_paths), path)
 
-        session = db_manager.persistent_session()
+        session = self._get_session()
         sequence_sample_ids = add_mcaps.index_recordings(
             session=session,
             collection_id=collection_id,
@@ -291,10 +312,13 @@ class LocalIngestionTransport:
     ) -> None:
         """Put groups in the slots of an MCAP sequence, in a single commit."""
         sequence_resolver.add_samples(
-            session=db_manager.persistent_session(),
+            session=self._get_session(),
             sequence_sample_id=sequence_sample_id,
             links=links,
         )
+
+    def _get_session(self) -> Session:
+        return self._session if self._session is not None else db_manager.persistent_session()
 
 
 def _validate_components(

@@ -186,12 +186,23 @@ def test_create_many__video_rejects_ns_span(db_session: Session) -> None:
         )
 
 
-def test_create_many__ns_span_start_not_before_end(db_session: Session) -> None:
+@pytest.mark.parametrize(
+    ("start_time_ns", "end_time_ns", "error_match"),
+    [
+        (5_000, 5_000, "start_time_ns must be less than end_time_ns"),
+        (5_000, 4_000, "start_time_ns must be less than end_time_ns"),
+        (-1, 4_000, "start_time_ns must be non-negative"),
+        (5_000, 2**63, "end_time_ns must be at most 9223372036854775807"),
+    ],
+)
+def test_create_many__invalid_ns_span(
+    db_session: Session, start_time_ns: int, end_time_ns: int, error_match: str
+) -> None:
     fixture = mcap_helpers.create_mcap_sequence(session=db_session)
     collection_id = fixture.sequence_collection.collection_id
     label = create_annotation_label(session=db_session, root_collection_id=collection_id)
 
-    with pytest.raises(ValueError, match="start_time_ns must be less than end_time_ns"):
+    with pytest.raises(ValueError, match=error_match):
         annotation_resolver.create_many(
             session=db_session,
             parent_collection_id=collection_id,
@@ -200,8 +211,8 @@ def test_create_many__ns_span_start_not_before_end(db_session: Session) -> None:
                     parent_sample_id=fixture.sample_id,
                     annotation_label_id=label.annotation_label_id,
                     annotation_type=AnnotationType.CLASSIFICATION,
-                    start_time_ns=START_TIME_NS,
-                    end_time_ns=START_TIME_NS,
+                    start_time_ns=start_time_ns,
+                    end_time_ns=end_time_ns,
                 )
             ],
         )

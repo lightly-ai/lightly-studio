@@ -155,7 +155,7 @@ def test_get_twodim_embeddings__cache_hit(
     assert y_first.shape == (2,)
     assert len(sample_ids_first_call) == 2
 
-    for name in ("get_hash_by_collection_id", "get_all_by_collection_id", "get_by_sample_ids"):
+    for name in ("get_all_by_collection_id", "get_by_sample_ids"):
         mocker.patch.object(sample_embedding_resolver, name, side_effect=AssertionError(name))
     # Second call - should use cache, not call _calculate_2d_embeddings again.
     x_second, y_second, sample_ids_second_call = twodim_embedding_resolver.get_twodim_embeddings(

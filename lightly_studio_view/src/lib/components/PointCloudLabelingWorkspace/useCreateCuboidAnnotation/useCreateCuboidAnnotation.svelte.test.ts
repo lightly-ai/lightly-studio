@@ -57,6 +57,7 @@ vi.mock('svelte-sonner', () => ({
 
 describe('useCreateCuboidAnnotation', () => {
     const lastAnnotationLabel = writable<Record<string, string>>({});
+    const isEditingMode = writable(true);
     const labels = {
         data: [] as { annotation_label_name: string; annotation_label_id: string }[],
         refetch: vi.fn()
@@ -79,6 +80,7 @@ describe('useCreateCuboidAnnotation', () => {
         vi.clearAllMocks();
         target = { targetSource: 'labels', blockedReason: null, needsPick: false };
         lastAnnotationLabel.set({});
+        isEditingMode.set(true);
         labels.data = [];
         labels.refetch = vi.fn().mockResolvedValue({ data: [] });
         createLabel.mockResolvedValue({ annotation_label_id: 'new-label' });
@@ -87,7 +89,11 @@ describe('useCreateCuboidAnnotation', () => {
         useAnnotationLabels.mockReturnValue(labels);
         useCreateAnnotation.mockReturnValue({ createAnnotation });
         useCreateLabel.mockReturnValue({ createLabel });
-        useGlobalStorage.mockReturnValue({ lastAnnotationLabel, updateLastAnnotationLabel });
+        useGlobalStorage.mockReturnValue({
+            lastAnnotationLabel,
+            updateLastAnnotationLabel,
+            isEditingMode
+        });
     });
 
     it('skips the class dialog when the last annotation label is remembered', async () => {
@@ -123,10 +129,38 @@ describe('useCreateCuboidAnnotation', () => {
                     sy: 5,
                     sz: 6
                 })
-            })
+            }),
+            expect.anything()
         );
         expect(onCreated).toHaveBeenCalledWith('annotation-1');
         expect(toast.success).toHaveBeenCalledWith('Cuboid added to labels');
+    });
+
+    it('reports the create cuboid tool by default', async () => {
+        lastAnnotationLabel.set({ 'collection-1': 'car' });
+        labels.data = [{ annotation_label_name: 'car', annotation_label_id: 'label-1' }];
+
+        await useCreateCuboidAnnotation(params).handleCreateCuboid(box, vi.fn());
+
+        expect(createAnnotation).toHaveBeenCalledWith(expect.anything(), {
+            tool: 'create-cuboid'
+        });
+    });
+
+    it('reports the given tool', async () => {
+        lastAnnotationLabel.set({ 'collection-1': 'car' });
+        labels.data = [{ annotation_label_name: 'car', annotation_label_id: 'label-1' }];
+
+        await useCreateCuboidAnnotation(params).handleCreateCuboid(
+            box,
+            vi.fn(),
+            false,
+            'spray-cuboid'
+        );
+
+        expect(createAnnotation).toHaveBeenCalledWith(expect.anything(), {
+            tool: 'spray-cuboid'
+        });
     });
 
     it('stops with the reason while the annotation sources load', async () => {
@@ -158,7 +192,8 @@ describe('useCreateCuboidAnnotation', () => {
         expect(toast.error).not.toHaveBeenCalled();
         expect(requestLabel).toHaveBeenCalledOnce();
         expect(createAnnotation).toHaveBeenCalledWith(
-            expect.objectContaining({ annotation_collection_name: 'preds' })
+            expect.objectContaining({ annotation_collection_name: 'preds' }),
+            expect.anything()
         );
     });
 
@@ -185,7 +220,8 @@ describe('useCreateCuboidAnnotation', () => {
         await useCreateCuboidAnnotation(params).handleCreateCuboid(box, vi.fn(), true);
         expect(requestLabel).toHaveBeenCalledOnce();
         expect(createAnnotation).toHaveBeenCalledWith(
-            expect.objectContaining({ annotation_label_id: 'label-car' })
+            expect.objectContaining({ annotation_label_id: 'label-car' }),
+            expect.anything()
         );
     });
 
@@ -209,7 +245,8 @@ describe('useCreateCuboidAnnotation', () => {
         });
         expect(updateLastAnnotationLabel).toHaveBeenCalledWith('collection-1', 'car');
         expect(createAnnotation).toHaveBeenCalledWith(
-            expect.objectContaining({ annotation_label_id: 'new-label' })
+            expect.objectContaining({ annotation_label_id: 'new-label' }),
+            expect.anything()
         );
         expect(onCreated).toHaveBeenCalledWith('annotation-1');
     });
@@ -223,7 +260,8 @@ describe('useCreateCuboidAnnotation', () => {
         await useCreateCuboidAnnotation(params).handleCreateCuboid(box, vi.fn());
 
         expect(createAnnotation).toHaveBeenCalledWith(
-            expect.objectContaining({ object_track_id: undefined, create_new_track: true })
+            expect.objectContaining({ object_track_id: undefined, create_new_track: true }),
+            expect.anything()
         );
     });
 
@@ -263,6 +301,55 @@ describe('useCreateCuboidAnnotation', () => {
             ...params,
             getTickSampleId: () => sampleId
         }).handleCreateCuboid(box, vi.fn());
+
+        expect(createAnnotation).not.toHaveBeenCalled();
+    });
+
+    it('cancels creation when editing ends while the class dialog is open', async () => {
+        requestLabel.mockImplementation(async () => {
+            isEditingMode.set(false);
+            return { label: 'car' };
+        });
+
+        await useCreateCuboidAnnotation(params).handleCreateCuboid(box, vi.fn());
+
+        expect(createLabel).not.toHaveBeenCalled();
+        expect(createAnnotation).not.toHaveBeenCalled();
+    });
+
+    it('creates no class when editing ends while the labels load', async () => {
+        labels.data = undefined as unknown as typeof labels.data;
+        labels.refetch = vi.fn().mockImplementation(async () => {
+            isEditingMode.set(false);
+            return { data: [] };
+        });
+
+        await useCreateCuboidAnnotation(params).handleCreateCuboid(box, vi.fn());
+
+        expect(createLabel).not.toHaveBeenCalled();
+        expect(createAnnotation).not.toHaveBeenCalled();
+    });
+
+    it('cancels creation when editing ends and starts again while the class dialog is open', async () => {
+        requestLabel.mockImplementation(async () => {
+            isEditingMode.set(false);
+            isEditingMode.set(true);
+            return { label: 'car' };
+        });
+
+        await useCreateCuboidAnnotation(params).handleCreateCuboid(box, vi.fn());
+
+        expect(createLabel).not.toHaveBeenCalled();
+        expect(createAnnotation).not.toHaveBeenCalled();
+    });
+
+    it('cancels creation when editing ends during label lookup', async () => {
+        createLabel.mockImplementation(async () => {
+            isEditingMode.set(false);
+            return { annotation_label_id: 'new-label' };
+        });
+
+        await useCreateCuboidAnnotation(params).handleCreateCuboid(box, vi.fn());
 
         expect(createAnnotation).not.toHaveBeenCalled();
     });
@@ -311,7 +398,8 @@ describe('useCreateCuboidAnnotation', () => {
         expect(labels.refetch).toHaveBeenCalledOnce();
         expect(createLabel).not.toHaveBeenCalled();
         expect(createAnnotation).toHaveBeenCalledWith(
-            expect.objectContaining({ annotation_label_id: 'existing-label' })
+            expect.objectContaining({ annotation_label_id: 'existing-label' }),
+            expect.anything()
         );
     });
 

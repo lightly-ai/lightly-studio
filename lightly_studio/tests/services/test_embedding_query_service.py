@@ -233,10 +233,10 @@ def test_stream_embeddings__video_frames(db_session: Session) -> None:
 @pytest.mark.usefixtures("session_events")
 def test_stream_embeddings__unsupported_sample_type(db_session: Session) -> None:
     collection_id = create_collection(
-        session=db_session, sample_type=SampleType.GROUP
+        session=db_session, sample_type=SampleType.ANNOTATION
     ).collection_id
     with pytest.raises(
-        ValueError, match=r"^The sample query does not support samples of type group\.$"
+        ValueError, match=r"^The sample query does not support samples of type annotation\.$"
     ):
         embedding_query_service.stream_embeddings(
             collection_id=collection_id, query=EmbeddingQueryBody(request=SampleQueryRequest())

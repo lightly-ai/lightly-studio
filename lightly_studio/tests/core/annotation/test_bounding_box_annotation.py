@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import pytest
 from pytest_mock import MockerFixture
+from sqlmodel import Session
 
 from lightly_studio.core.annotation.object_detection import ObjectDetectionAnnotation
 from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.annotation.object_detection import ObjectDetectionAnnotationView
+from lightly_studio.resolvers import annotation_resolver
 from lightly_studio.resolvers.annotation_resolver.update_bounding_box import BoundingBoxCoordinates
 from tests.core.annotation import helpers
 
@@ -39,6 +41,25 @@ class TestBoundingBoxAnnotation:
         )
         coordinates = (annotation.x, annotation.y, annotation.width, annotation.height)
         assert coordinates == (expected.x, expected.y, expected.width, expected.height)
+
+    @pytest.mark.usefixtures("both_transports")
+    def test_x__set__stored(self, db_session: Session) -> None:
+        annotation = helpers.load_stored_annotation(
+            session=db_session,
+            annotation_type=AnnotationType.OBJECT_DETECTION,
+            annotation_data={"x": 1, "y": 2, "width": 3, "height": 4},
+        )
+        assert isinstance(annotation, ObjectDetectionAnnotation)
+
+        annotation.x = 10
+
+        stored = annotation_resolver.get_by_id(
+            session=db_session, annotation_id=annotation.annotation_id
+        )
+        assert stored is not None
+        details = stored.object_detection_details
+        assert details is not None
+        assert (details.x, details.y, details.width, details.height) == (10, 2, 3, 4)
 
 
 def _object_detection(x: float, y: float, width: float, height: float) -> ObjectDetectionAnnotation:

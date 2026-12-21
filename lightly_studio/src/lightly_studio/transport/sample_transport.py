@@ -7,12 +7,14 @@ from typing import TYPE_CHECKING, Any, Protocol
 from uuid import UUID
 
 from lightly_studio.models.collection import SampleType
+from lightly_studio.models.mcap_group_sequence import McapSequenceRecordingView
 from lightly_studio.models.sample_query import (
     SampleInclude,
     SamplePage,
     SampleQueryRequest,
     SampleRecord,
 )
+from lightly_studio.models.sequence import SampleSequenceLinkView
 
 if TYPE_CHECKING:
     from lightly_studio.services.sample_services.dataset_query_service import SqlSampleQuery
@@ -45,10 +47,13 @@ class SampleTransport(Protocol):
         """
 
     def query(self, collection_id: UUID, request: SampleQueryRequest) -> SamplePage:
-        """Get one page of the image samples of a collection that match a request.
+        """Get one page of the image, video frame or group samples that match a request.
 
         Raises:
-            ValueError: If the cursor is not valid or an include value is not supported.
+            ValueError: If the samples of the collection are not images, video frames or groups,
+                the cursor is not valid, or an include value is not supported. The local
+                transport also raises it if the collection does not exist.
+            httpx.HTTPStatusError: In remote mode, if the collection does not exist.
             QueryExprError: If the query uses an unknown field.
         """
 
@@ -98,6 +103,18 @@ class SampleTransport(Protocol):
 
         Raises:
             ValueError: If two videos of the collection have the same stem.
+        """
+
+    def get_mcap_sequences(self, dataset_id: UUID) -> list[McapSequenceRecordingView]:
+        """Get the MCAP sequences of a dataset with their recordings. The order is not defined.
+
+        An unknown dataset gives an empty list locally, and a `NotFoundError` over HTTP.
+        """
+
+    def get_sequence_samples(self, sequence_sample_id: UUID) -> list[SampleSequenceLinkView]:
+        """Get the samples in the slots of a sequence, ordered by `seq_number`.
+
+        An unknown sequence gives an empty list locally, and a `NotFoundError` over HTTP.
         """
 
     def update_fields(

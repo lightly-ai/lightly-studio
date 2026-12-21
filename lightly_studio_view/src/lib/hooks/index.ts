@@ -3,6 +3,8 @@ export { useDimensions } from '$lib/hooks/useDimensions/useDimensions';
 export { useVideoBounds } from '$lib/hooks/useVideosBounds/useVideosBounds';
 export { useVideoFrameAnnotations } from '$lib/hooks/useVideoFrameAnnotations/useVideoFrameAnnotations';
 export { useSamplesInfinite } from '$lib/hooks/useSamplesInfinite/useSamplesInfinite.svelte';
+export { holdEditLock } from '$lib/hooks/holdEditLock/holdEditLock.svelte';
+export { useEditLock, type EditLock } from '$lib/hooks/useEditLock/useEditLock';
 export { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
 export { useHasEmbeddings } from '$lib/hooks/useHasEmbeddings/useHasEmbeddings';
 export {
@@ -74,6 +76,7 @@ export { useCreateAnnotation } from '$lib/hooks/useCreateAnnotation/useCreateAnn
 export { useUpdateAnnotationsMutation } from '$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation';
 export {
     HISTORY_REQUEST,
+    useReversibleActions,
     type EditRequestOptions,
     type ReversibleAction
 } from '$lib/hooks/useReversibleActions';
@@ -116,6 +119,7 @@ export {
 export { useOperatorsDialog } from '$lib/hooks/useOperatorsDialog/useOperatorsDialog';
 export { useDeleteAnnotation } from '$lib/hooks/useDeleteAnnotation/useDeleteAnnotation';
 export { useDeleteAnnotationWithUndo } from '$lib/hooks/useDeleteAnnotationWithUndo/useDeleteAnnotationWithUndo.svelte';
+export { useMaskEditApi } from '$lib/hooks/useMaskEditApi/useMaskEditApi';
 export { useExportDialog } from '$lib/hooks/useExportDialog/useExportDialog';
 export { useSettings } from '$lib/hooks/useSettings';
 export { useTrackSampleInspected } from '$lib/hooks/useTrackSampleInspected';
@@ -132,6 +136,7 @@ export {
     useImageAnnotationCountsQueryKey
 } from '$lib/hooks/useImageAnnotationCounts/useImageAnnotationCounts';
 export { useImageFilters } from '$lib/hooks/useImageFilters/useImageFilters';
+export { useNamedFilters } from '$lib/hooks/useNamedFilters/useNamedFilters';
 export { buildVideoFilter, useVideoFilters } from '$lib/hooks/useVideoFilters/useVideoFilters';
 export { useVideoAnnotationCounts } from '$lib/hooks/useVideoAnnotationsCount/useVideoAnnotationsCount';
 export { useMcapSequenceAnnotationCounts } from '$lib/hooks/useMcapSequenceAnnotationCounts/useMcapSequenceAnnotationCounts';
@@ -173,12 +178,14 @@ export {
     EMPTY_PLOT_SELECTION,
     type PlotSelection
 } from '$lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection';
+export { useAnnotationPlotSelection } from '$lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations';
 export { default as useAuth } from '$lib/hooks/useAuth/useAuth';
 export { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
 export { usePendingBoxClass } from '$lib/hooks/usePendingBoxClass/usePendingBoxClass';
 export { usePendingShapes } from '$lib/hooks/usePendingShapes/usePendingShapes';
 export { useInvalidateAnnotationSourceQueries } from '$lib/hooks/useInvalidateAnnotationSourceQueries';
 export { useLingeringValue } from '$lib/hooks/useLingeringValue/useLingeringValue.svelte';
+export { useLocalStorage } from '$lib/hooks/useLocalStorage/useLocalStorage';
 export { useTileFields } from '$lib/hooks/useTileFields/useTileFields';
 export type { ArrowData } from '$lib/hooks/useEmbeddings/parseEmbeddingsArrow';
 export type { ImageSortExpr } from '$lib/hooks/useImagesInfinite/types';

@@ -28,7 +28,7 @@ def update_temporal_span(
         The updated annotation with the new temporal span.
 
     Raises:
-        ValueError: If the annotation is not found, has no temporal span, or the
+        ValueError: If the annotation is not found, has no temporal span in seconds, or the
             span is invalid.
     """
     if start_time_s < 0:
@@ -39,14 +39,15 @@ def update_temporal_span(
     annotation = annotation_resolver.get_by_id(session=session, annotation_id=annotation_id)
     if not annotation:
         raise ValueError(f"Annotation with ID {annotation_id} not found.")
-    span = annotation.temporal_span_details
-    if span is None or span.start_time_ns is not None:
+    if annotation.temporal_span_details is None:
+        raise ValueError("Annotation does not have a temporal span to update.")
+    if annotation.temporal_span_details.start_time_ns is not None:
         raise ValueError("Annotation does not have a temporal span in seconds to update.")
 
     try:
-        span.start_time_s = start_time_s
-        span.end_time_s = end_time_s
-        session.add(span)
+        annotation.temporal_span_details.start_time_s = start_time_s
+        annotation.temporal_span_details.end_time_s = end_time_s
+        session.add(annotation.temporal_span_details)
         session.commit()
         session.refresh(annotation)
         return annotation

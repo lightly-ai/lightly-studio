@@ -55,7 +55,12 @@ describe('buildSampleFilter', () => {
 
     it('drops null values', () => {
         expect(
-            buildSampleFilter({ embedding_region: null, confusion_cell: null, query_expr: null })
+            buildSampleFilter({
+                embedding_region: null,
+                confusion_cell: null,
+                named_filters: null,
+                query_expr: null
+            })
         ).toBeUndefined();
     });
 
@@ -71,6 +76,7 @@ describe('buildSampleFilter', () => {
                 embedding_region: region,
                 confusion_cell: cell,
                 metadata_filters,
+                named_filters: { parity: ['even'] },
                 query_expr
             })
         ).toEqual({
@@ -84,6 +90,7 @@ describe('buildSampleFilter', () => {
             embedding_region: region,
             confusion_cell: cell,
             metadata_filters,
+            named_filters: { parity: ['even'] },
             query_expr
         });
     });

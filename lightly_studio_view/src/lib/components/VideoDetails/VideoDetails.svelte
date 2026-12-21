@@ -16,7 +16,7 @@
         type VideoView
     } from '$lib/api/lightly_studio_local';
     import {
-        getVideoURLById,
+        getDetailVideoURLById,
         isWholeVideoClassificationAnnotation,
         toVideoEvents,
         type VideoEvent
@@ -276,7 +276,7 @@
                 >
                     <VideoDetailsNavigation />
                     <VideoPlayer
-                        src={getVideoURLById(video.sample_id)}
+                        src={getDetailVideoURLById(video.sample_id)}
                         bind:videoEl
                         {startTimeS}
                         events={videoEvents}

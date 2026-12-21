@@ -104,6 +104,25 @@ describe('useImageFilters', () => {
         });
     });
 
+    it('sets, replaces and removes the values of a named filter', () => {
+        const { imageFilter, updateFilterParams, updateNamedFilter } = useImageFilters();
+        const namedFilters = () => get(imageFilter)?.sample_filter?.named_filters;
+        updateNamedFilter('parity', ['even']);
+        expect(get(imageFilter)).toBeNull();
+
+        updateFilterParams(normalFilterParams);
+        updateNamedFilter('parity', ['even']);
+        updateNamedFilter('size', ['small']);
+        expect(namedFilters()).toEqual({ parity: ['even'], size: ['small'] });
+
+        updateNamedFilter('parity', ['even', 'odd']);
+        updateNamedFilter('size', []);
+        expect(namedFilters()).toEqual({ parity: ['even', 'odd'] });
+
+        updateNamedFilter('parity', []);
+        expect(namedFilters()).toBeUndefined();
+    });
+
     describe('imageFilter output', () => {
         const embeddingRegion = {
             polygon: [

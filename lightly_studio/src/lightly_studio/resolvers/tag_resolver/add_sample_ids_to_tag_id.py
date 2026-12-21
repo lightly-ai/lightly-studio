@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from uuid import UUID
 
 from sqlmodel import Session, col, func, select
@@ -16,7 +17,7 @@ from lightly_studio.resolvers import tag_resolver
 def add_sample_ids_to_tag_id(
     session: Session,
     tag_id: UUID,
-    sample_ids: list[UUID],
+    sample_ids: Sequence[UUID],
 ) -> TagTable | None:
     """Add a list of sample_ids to a tag.
 
@@ -50,7 +51,7 @@ def add_sample_ids_to_tag_id(
 def _check_samples_in_collection(
     session: Session,
     tag: TagTable,
-    sample_ids: list[UUID],
+    sample_ids: Sequence[UUID],
     query: SelectOfScalar[UUID],
 ) -> None:
     """Raise if the query does not return every sample id, ignoring duplicates."""

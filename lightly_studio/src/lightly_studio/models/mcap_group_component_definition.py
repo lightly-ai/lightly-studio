@@ -44,6 +44,15 @@ class McapComponentsCreateRequest(SQLModel):
     """The name and the MCAP data type of each component, in order."""
 
 
+class McapDefinitionUpdateRequest(SQLModel):
+    """Request body to fill the channel and the frame of an MCAP component, first write wins."""
+
+    channel_id: int | None = None
+    """The numeric MCAP channel. `None` leaves the stored value unchanged."""
+    frame_id: str | None = None
+    """The coordinate frame. `None` or a blank value leaves the stored value unchanged."""
+
+
 class McapGroupComponentDefinitionTable(McapGroupComponentDefinitionBase, table=True):
     """MCAP-specific metadata for a group component definition.
 

@@ -32,6 +32,8 @@
 
 <Story name="Default" />
 
+<Story name="With point count" args={{ pointCount: 12345 }} />
+
 <Story
     name="Without track number"
     args={{
