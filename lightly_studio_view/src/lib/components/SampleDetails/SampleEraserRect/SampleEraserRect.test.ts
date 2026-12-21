@@ -210,11 +210,18 @@ describe('SampleEraserRect', () => {
 
     it('erases a created annotation that is not in the cache yet', async () => {
         usePixelCanvases();
-        const { eraserRect } = renderEraser('created-1', []);
+        mockAnnotationContext.lastCreatedAnnotationId = 'created-1';
+        const { eraserRect, rerender, props } = renderEraser('created-1', []);
 
-        await eraseOnce(eraserRect);
+        await fireEvent.pointerDown(eraserRect, { pointerId: 1 });
+        // A reload mid-stroke whose data still lacks the created annotation.
+        await rerender({ ...props, sample: { ...props.sample, annotations: [] } });
+        getImageCoordsMock.mockReturnValueOnce(MOVED_POINT);
+        await fireEvent.pointerMove(eraserRect, { pointerId: 1 });
+        await fireEvent.pointerUp(eraserRect, { pointerId: 1 });
 
-        expect(handedStrokes()).toMatchObject([{ targetId: 'created-1' }]);
+        expect(handedStrokes()).toHaveLength(1);
+        expect(handedStrokes()[0].targetId).toBe('created-1');
         expect(toastMock.error).not.toHaveBeenCalled();
     });
 

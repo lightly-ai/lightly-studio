@@ -129,8 +129,11 @@
 
     const leaveDeletedAnnotation = () => {
         toast.success('Annotation deleted successfully');
-        if (annotationLabelContext.isOnAnnotationDetailsView) return gotoNextAnnotation();
-        setAnnotationId(null);
+        if (annotationLabelContext.isOnAnnotationDetailsView) {
+            gotoNextAnnotation();
+        } else {
+            setAnnotationId(null);
+        }
     };
 
     // The store shows the toasts of an invalid or failed stroke.
@@ -168,10 +171,16 @@
 
     const handleStrokeStart = (e: PointerEvent) => {
         const annotationId = annotationLabelContext.annotationId;
-        if (!annotationId) return toast.error('No annotation selected for erasing');
+        if (!annotationId) {
+            toast.error('No annotation selected for erasing');
+            return;
+        }
 
         const mask = commitStroke.currentMask(annotationId);
-        if (!mask) return toast.error('No segmentation mask to erase');
+        if (!mask) {
+            toast.error('No segmentation mask to erase');
+            return;
+        }
 
         const point = getImageCoordsFromMouse(e, interactionRect, sample.width, sample.height);
         if (!point) return;
