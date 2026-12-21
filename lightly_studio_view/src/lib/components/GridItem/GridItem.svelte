@@ -3,6 +3,7 @@
     import GridItemTag from './GridItemTag.svelte';
     import { DRAG_PREVIEW_OFFSET_PX, type GridItemDragData } from './GridItem.constants';
     import { useGridItemDrag } from '$lib/hooks/useGridItemDrag/useGridItemDrag.svelte';
+    import { getGridFocusContext } from '$lib/components/Grid';
 
     let {
         children,
@@ -38,6 +39,17 @@
         onSelect?: (event: MouseEvent | KeyboardEvent) => void;
         ondblclick?: (event: MouseEvent) => void;
     } = $props();
+
+    const gridFocus = getGridFocusContext();
+    let tileElement: HTMLDivElement | undefined = $state();
+    const isTabStop = $derived(dataIndex === undefined || gridFocus.isTabStop(dataIndex));
+
+    $effect(() => {
+        if (dataIndex === undefined || !gridFocus.isFocusRequested(dataIndex)) return;
+        // The grid scrolls the tile into view.
+        tileElement?.focus({ preventScroll: true });
+        gridFocus.clearFocusRequest();
+    });
 
     const drag = useGridItemDrag(
         () => dragData,
@@ -77,6 +89,7 @@
 
 <div class="select-none" {style}>
     <div
+        bind:this={tileElement}
         class="relative overflow-hidden rounded-lg dark:[color-scheme:dark]"
         class:grid-item-selected={isSelected}
         style="width: {formatSize(width)}; height: {formatSize(height)};"
@@ -97,7 +110,7 @@
         onkeydown={handleKeyDown}
         aria-label={ariaLabel}
         role="button"
-        tabindex="0"
+        tabindex={isTabStop ? 0 : -1}
     >
         {#if tag}
             <GridItemTag {isSelected} />
