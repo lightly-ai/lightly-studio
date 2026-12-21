@@ -5,6 +5,8 @@ import type { BoundingBox } from '$lib/types';
 export interface PendingMask {
     id: string;
     labelName: string;
+    /** The annotation source, or null when its ID is not known yet. */
+    collectionId: string | null;
     rle: number[];
 }
 
@@ -22,12 +24,20 @@ export function applyMaskEdits(annotations: AnnotationView[], edits: MaskEdits):
     });
 }
 
-/** The masks of annotations the store created that the cache doesn't have yet. */
-export function listPendingMasks(annotations: AnnotationView[], edits: MaskEdits): PendingMask[] {
+/**
+ * The masks of annotations the store created that the cache doesn't have yet.
+ * `collectionIdToName` names the annotation sources, to find the source of a new annotation.
+ */
+export function listPendingMasks(
+    annotations: AnnotationView[],
+    edits: MaskEdits,
+    collectionIdToName: Record<string, string>
+): PendingMask[] {
     const cachedIds = new Set(annotations.map((annotation) => annotation.sample_id));
     return [...edits].flatMap(([id, edit]) => {
         if (edit.kind === 'deleted' || cachedIds.has(id)) return [];
-        return [{ id, labelName: labelNameOf(edit.origin), rle: edit.encoded.rle }];
+        const { labelName, collectionId } = describeOrigin(edit.origin, collectionIdToName);
+        return [{ id, labelName, collectionId, rle: edit.encoded.rle }];
     });
 }
 
@@ -43,7 +53,19 @@ function withMask(annotation: AnnotationView, { rle, boundingBox }: EncodedMask)
     };
 }
 
-function labelNameOf(origin: AnnotationOrigin): string {
-    if (origin.kind === 'new') return origin.labelName;
-    return origin.annotation.annotation_label.annotation_label_name;
+function describeOrigin(
+    origin: AnnotationOrigin,
+    collectionIdToName: Record<string, string>
+): Pick<PendingMask, 'labelName' | 'collectionId'> {
+    if (origin.kind === 'existing') {
+        return {
+            labelName: origin.annotation.annotation_label.annotation_label_name,
+            collectionId: origin.annotation.annotation_collection_id
+        };
+    }
+    // Without a source name the server picks the default source.
+    const collectionId = Object.keys(collectionIdToName).find(
+        (id) => collectionIdToName[id] === origin.annotationSource
+    );
+    return { labelName: origin.labelName, collectionId: collectionId ?? null };
 }

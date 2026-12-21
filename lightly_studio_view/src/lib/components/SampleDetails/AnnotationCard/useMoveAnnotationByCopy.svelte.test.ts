@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import { HISTORY_REQUEST, type ReversibleAction } from '$lib/hooks/useReversibleActions';
 import { annotationIds } from '$lib/services/annotationIdMap';
-import type { CardRequest, MaskEditStore } from '$lib/services/maskEditStore';
+import type { CardRequest, MaskEditStore, MaskEdits } from '$lib/services/maskEditStore';
+import { applyMaskEdits } from '../applyMaskEdits';
 import { useMoveAnnotationByCopy } from './useMoveAnnotationByCopy.svelte';
 
 const mocks = vi.hoisted(() => ({
@@ -214,6 +215,43 @@ describe('useMoveAnnotationByCopy', () => {
                 annotation_type: 'segmentation_mask',
                 ...bounds,
                 segmentation_mask: [0, 2, 3]
+            }),
+            { collectionId: 'images' }
+        );
+    });
+
+    it('moves an annotation with its current mask', async () => {
+        provideStore();
+        mocks.create.mockResolvedValue({ sample_id: 'copy' });
+        const cached: AnnotationView = {
+            ...box,
+            annotation_type: 'segmentation_mask',
+            object_detection_details: undefined,
+            segmentation_details: { ...bounds, segmentation_mask: [0, 2, 3] }
+        };
+        // A stroke still queued in the store.
+        const edits: MaskEdits = new Map([
+            [
+                'original',
+                {
+                    kind: 'mask',
+                    pixels: new Uint8Array(5),
+                    encoded: { rle: [1, 3, 1], boundingBox: { x: 2, y: 2, width: 3, height: 1 } },
+                    origin: { kind: 'existing', annotation: cached }
+                }
+            ]
+        ]);
+        const [shown] = applyMaskEdits([cached], edits);
+
+        await createMovesWithStore().moveByCopy(shown, 'gt', refetch);
+
+        expect(mocks.create).toHaveBeenCalledWith(
+            expect.objectContaining({
+                x: 2,
+                y: 2,
+                width: 3,
+                height: 1,
+                segmentation_mask: [1, 3, 1]
             }),
             { collectionId: 'images' }
         );

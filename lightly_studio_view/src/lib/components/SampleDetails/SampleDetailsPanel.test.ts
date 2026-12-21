@@ -11,7 +11,6 @@ import type {
     MaskEditStore,
     MaskEdits
 } from '$lib/services/maskEditStore';
-import { buildAnnotationShapeInput } from '$lib/services/buildAnnotationShapeInput';
 
 type CreateMaskEditStoreParams = Parameters<
     typeof import('$lib/services/maskEditStore').createMaskEditStore
@@ -773,14 +772,6 @@ describe('SampleDetailsPanel mask edits', () => {
         expect(findMask(probedStore.annotations())).toEqual(editedMask);
         expect(findMask(probedSidePanel.annotations())).toEqual(editedMask);
         expect(probedStore.annotations()).toContain(otherMask);
-    });
-
-    it('moves an annotation with its current mask', () => {
-        renderWithStroke();
-
-        expect(buildAnnotationShapeInput(findMask(probedStore.annotations())!)).toMatchObject({
-            ...editedMask.segmentation_details
-        });
     });
 
     it('deletes by key with the current mask in its undo entry', async () => {
