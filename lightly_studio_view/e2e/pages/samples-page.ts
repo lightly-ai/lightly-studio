@@ -220,17 +220,6 @@ export class SamplesPage {
         await expect(this.getTagsMenuItem(tagName)).toBeVisible();
     }
 
-    async getTagNames(): Promise<string[]> {
-        const tagLabels = this.page.getByTestId('tags-menu-name');
-        const tagLabelsText: string[] = [];
-        const labelCount = await tagLabels.count();
-        for (let i = 0; i < labelCount; i++) {
-            const labelText = await tagLabels.nth(i).textContent();
-            if (labelText) tagLabelsText.push(labelText);
-        }
-        return tagLabelsText;
-    }
-
     async getTagIdByName(tagName: string): Promise<string | null> {
         return this.page
             .getByTestId('tags-menu-item')

@@ -2222,8 +2222,8 @@ wheels = [
 
 [[package]]
 name = "labelformat"
-version = "0.1.18"
-source = { git = "https://github.com/lightly-ai/labelformat.git?rev=95ba62e#95ba62e0a8ca69dad73b4263e161d2c5dd58a354" }
+version = "0.1.19"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "fsspec" },
     { name = "numpy", version = "2.4.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -2233,6 +2233,10 @@ dependencies = [
     { name = "pydantic-xml" },
     { name = "pyyaml" },
     { name = "tqdm" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/33/da/807ce4cba92fb5f9b62f56a3bc22f7a7338ec4605612cb8f948b1ad3f4e7/labelformat-0.1.19.tar.gz", hash = "sha256:9dd75a9854f96eb7db9c2f6859484828b76a4f3600f8ab373dfc2459a37fcc42", size = 44971, upload-time = "2026-12-21T12:16:03.782Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/bf/22/fe3560c5915ae8ac9351fc8bbb9d4d869a559d47a155eedeb9d7d9f3de9b/labelformat-0.1.19-py3-none-any.whl", hash = "sha256:f00c3f002c0ab094fb5ca28e735d365a53eacb48817809d11a2593218bac28d6", size = 64095, upload-time = "2026-12-21T12:16:02.559Z" },
 ]
 
 [[package]]
@@ -2361,7 +2365,7 @@ wheels = [
 
 [[package]]
 name = "lightly-studio"
-version = "1.6.0"
+version = "1.7.0"
 source = { editable = "lightly_studio" }
 default-groups = ["cpu", "dev"]
 dependencies = [
@@ -2485,7 +2489,7 @@ requires-dist = [
     { name = "gcsfs", marker = "extra == 'cloud-storage'", specifier = ">=2023.1.0" },
     { name = "httpx", specifier = ">=0.27.2" },
     { name = "jinja2", specifier = ">=3.1.0" },
-    { name = "labelformat", git = "https://github.com/lightly-ai/labelformat.git?rev=95ba62e" },
+    { name = "labelformat", specifier = ">=0.1.19" },
     { name = "lightly-mundig", specifier = "==0.1.17" },
     { name = "lightly-studio-serve", editable = "lightly_studio_serve" },
     { name = "mcap", specifier = ">=1.6.0,<2.0" },
@@ -2511,7 +2515,7 @@ requires-dist = [
     { name = "scipy", marker = "python_full_version >= '3.15'", specifier = ">=1.18.1" },
     { name = "sqlalchemy-utils", specifier = ">=0.41.0" },
     { name = "sqlmodel", specifier = ">=0.0.22" },
-    { name = "starlette", specifier = ">=1.3.1" },
+    { name = "starlette", specifier = ">=1.7.0" },
     { name = "torch", specifier = "==2.15.0" },
     { name = "torchvision", specifier = "==0.29.2" },
     { name = "tqdm", specifier = ">=4.65.0" },

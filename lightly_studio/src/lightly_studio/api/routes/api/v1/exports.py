@@ -1,4 +1,4 @@
-"""v1 routes to export the samples of a collection and to download the export."""
+"""v1 routes to export the samples or MCAP annotations of a collection, and to download them."""
 
 from __future__ import annotations
 
@@ -10,16 +10,27 @@ from collections.abc import Iterator
 from pathlib import Path
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Session
 
+from lightly_studio.api.dependencies import authorization, jobs
+from lightly_studio.api.dependencies.authorization import Action
+from lightly_studio.api.dependencies.jobs import JobRunnerDep
 from lightly_studio.api.routes.api.export import ExportKeyResponse
+from lightly_studio.api.routes.api.status import HTTP_STATUS_ACCEPTED
 from lightly_studio.database import db_manager
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.errors import NotFoundError
-from lightly_studio.models.export_task import ExportSamplesBody, ExportTask
+from lightly_studio.export import mcap_dataset_annotation_export
+from lightly_studio.jobs import export_jobs
+from lightly_studio.models.export_task import (
+    ExportMcapAnnotationsBody,
+    ExportSamplesBody,
+    ExportTask,
+)
+from lightly_studio.models.job import JobStartedView
 from lightly_studio.resolvers import export_job_resolver
 from lightly_studio.services import export_service
 
@@ -29,7 +40,10 @@ logger = logging.getLogger(__name__)
 exports_router = APIRouter()
 
 
-@exports_router.post("/collections/{collection_id}/exports")
+@exports_router.post(
+    "/collections/{collection_id}/exports",
+    dependencies=[Depends(authorization.require(action=Action.EXPORT_CREATE))],
+)
 def v1_create_export(
     session: SessionDep, collection_id: UUID, body: ExportSamplesBody
 ) -> ExportKeyResponse:
@@ -57,6 +71,34 @@ def v1_create_export(
         shutil.rmtree(export_dir, ignore_errors=True)
         raise
     return ExportKeyResponse(export_key=export_job.export_key)
+
+
+@exports_router.post(
+    "/collections/{collection_id}/annotations:exportMcap",
+    status_code=HTTP_STATUS_ACCEPTED,
+    dependencies=[Depends(jobs.require_job_action(job_name=export_jobs.EXPORT_MCAP_ANNOTATIONS))],
+)
+def v1_export_mcap_annotations(
+    session: SessionDep, collection_id: UUID, body: ExportMcapAnnotationsBody, runner: JobRunnerDep
+) -> JobStartedView:
+    """Start a job that exports cuboids of an MCAP dataset as SceneUpdate annotation MCAPs.
+
+    The collection is the GROUP collection of the dataset. The job result is the JSON of
+    `ExportMcapAnnotationsResult`, with an export key if `output_dir` is None. An `output_dir`
+    must be in a cloud bucket. An unknown annotation source gives status 400.
+    """
+    # Raises before the job starts, so that the client gets the same error as in local mode.
+    mcap_dataset_annotation_export.get_annotation_collection(
+        session=session, group_collection_id=collection_id, annotation_source=body.annotation_source
+    )
+    if body.output_dir is not None:
+        export_jobs.check_output_dir(output_dir=body.output_dir)
+    return jobs.start_job(
+        runner=runner,
+        job_name=export_jobs.EXPORT_MCAP_ANNOTATIONS,
+        collection_id=collection_id,
+        body=body,
+    )
 
 
 @exports_router.get("/collections/{collection_id}/exports/{export_key}")

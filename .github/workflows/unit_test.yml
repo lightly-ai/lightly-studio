@@ -22,10 +22,18 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'push' && github.run_id || github.ref }}
   cancel-in-progress: true
 
+# Jobs run code from the pull request, so the token can only read.
+permissions:
+  contents: read
+
 jobs:
   detect:
     name: Detect changes
     runs-on: ubuntu-latest
+    # paths-filter gets the changed files of a pull request from the API.
+    permissions:
+      contents: read
+      pull-requests: read
     env:
       # GitHub uses the null SHA when a push creates or deletes a ref.
       NULL_SHA: '0000000000000000000000000000000000000000'
@@ -49,6 +57,8 @@ jobs:
           )
         continue-on-error: ${{ github.event_name == 'push' }}
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Filter changed paths
         id: filter
@@ -126,6 +136,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v7
         with:
+          persist-credentials: false
           submodules: recursive
 
       - name: Set Up uv
@@ -178,6 +189,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v7
         with:
+          persist-credentials: false
           submodules: recursive
 
       - name: Log runner hardware
@@ -258,6 +270,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v7
         with:
+          persist-credentials: false
           submodules: recursive
 
       - name: Log runner hardware
@@ -329,6 +342,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v7
         with:
+          persist-credentials: false
           submodules: recursive
 
       - name: Set Up uv
@@ -365,6 +379,8 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       # Pin Node from .nvmrc, matching the local Makefile's nvm setup.
       - name: Set Up Node
@@ -388,12 +404,6 @@ jobs:
     needs: detect
     if: needs.detect.outputs.release_tooling == 'true'
     runs-on: ubuntu-latest
-    # This job runs code the pull request itself supplies - pytest collects the
-    # PR's conftest.py, and `uv run --with` resolves tools from PyPI at job
-    # time. The repository default is a write-scoped token, so pin this job to
-    # read-only and keep the token out of .git/config.
-    permissions:
-      contents: read
     defaults:
       run:
         working-directory: .github/scripts
@@ -432,11 +442,6 @@ jobs:
         # The lowest Python that CI runs and the ceiling of `requires-python`; nothing in the
         # package is version specific.
         python: ["3.11", "3.15"]
-    # This job runs Makefile targets the pull request itself supplies. The repository default is
-    # a write-scoped token, so it is pinned to read-only and kept out of .git/config, the same
-    # way check-release-tooling is.
-    permissions:
-      contents: read
     defaults:
       run:
         working-directory: lightly_studio_serve

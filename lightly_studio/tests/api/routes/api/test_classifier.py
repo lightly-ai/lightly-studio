@@ -1,15 +1,19 @@
 from __future__ import annotations
 
 import io
-from pathlib import Path
+import pickle
+from tempfile import SpooledTemporaryFile
 from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
 from pytest_mock import MockerFixture
 
 from lightly_studio.api.routes.api.status import (
+    HTTP_STATUS_BAD_REQUEST,
+    HTTP_STATUS_METHOD_NOT_ALLOWED,
     HTTP_STATUS_OK,
 )
+from lightly_studio.few_shot_classifier import random_forest_classifier
 from lightly_studio.few_shot_classifier.classifier_manager import (
     ClassifierEntry,
     ClassifierManager,
@@ -183,8 +187,8 @@ def test_save_classifier_to_file(mocker: MockerFixture, test_client: TestClient)
 
     # Assert response
     assert response.status_code == HTTP_STATUS_OK
-    assert response.headers["content-type"] == "application/octet-stream"
-    assert response.headers["content-disposition"] == 'attachment; filename="classifier1.pkl"'
+    assert response.headers["content-type"] == "application/json"
+    assert response.headers["content-disposition"] == 'attachment; filename="classifier1.json"'
     content = f"test binary data - {mock_id}"
     bcontent = content.encode("utf-8")
     assert response.content == bcontent
@@ -196,47 +200,14 @@ def test_save_classifier_to_file(mocker: MockerFixture, test_client: TestClient)
     assert isinstance(call_args["buffer"], io.BytesIO)
 
 
-def test_load_classifier_from_file(mocker: MockerFixture, test_client: TestClient) -> None:
-    # Initialize the classifier_manager with a mock variant so it does not
-    # update the singleton.
-    mock_classifier_manager = mocker.Mock(spec_set=ClassifierManager)
-    # Set up the return value for load_classifier_from_file
-    mock_id = uuid4()
-    mock_collection_id = uuid4()
-    mock_classifier_manager.load_classifier_from_file.return_value = ClassifierEntry(
-        few_shot_classifier=RandomForest(
-            name="mock_name",
-            classes=["class1", "class2"],
-            embedding_model_name="mock_model",
-        ),
-        classifier_id=mock_id,
-        is_active=True,
-        annotations={},
-        collection_id=mock_collection_id,
-    )
-    mocker.patch.object(
-        ClassifierManagerProvider,
-        "get_classifier_manager",
-        return_value=mock_classifier_manager,
-    )
-
-    # Make the request.
+def test_load_classifier_from_file__route_removed(test_client: TestClient) -> None:
     response = test_client.post(
         "/api/classifiers/load_classifier_from_file",
-        json={"file_path": "path/to/file", "collection_id": str(mock_collection_id)},
-    )
-    # Assert the response
-    assert response.status_code == HTTP_STATUS_OK
-
-    # Check that the load_classifier_from_file method was called
-    mock_classifier_manager.load_classifier_from_file.assert_called_once_with(
-        session=mocker.ANY, file_path=Path("path/to/file"), collection_id=mock_collection_id
+        json={"file_path": "/etc/passwd", "collection_id": str(uuid4())},
     )
 
-    # Check that the response contains the classifier ID with the correct format
-    response_json = response.json()
-    assert "classifier_id" in response_json
-    assert response_json["classifier_id"] == str(mock_id)
+    # Only the GET route of the web app matches the path.
+    assert response.status_code == HTTP_STATUS_METHOD_NOT_ALLOWED
 
 
 def test_train_classifier(mocker: MockerFixture, test_client: TestClient) -> None:
@@ -443,9 +414,9 @@ def test_load_classifier_from_buffer(mocker: MockerFixture, test_client: TestCli
         params={"collection_id": str(mock_collection_id)},
         files={
             "file": (
-                "test_classifier.pkl",
+                "test_classifier.json",
                 io.BytesIO(test_content),
-                "application/octet-stream",
+                "application/json",
             )
         },
     )
@@ -460,6 +431,48 @@ def test_load_classifier_from_buffer(mocker: MockerFixture, test_client: TestCli
     assert call_args["session"] is not None
     assert call_args["collection_id"] == mock_collection_id
     assert call_args["buffer"].getvalue() == test_content
+
+
+def test_load_classifier_from_buffer__old_format(
+    mocker: MockerFixture, test_client: TestClient
+) -> None:
+    mocker.patch.object(
+        ClassifierManagerProvider,
+        "get_classifier_manager",
+        return_value=ClassifierManager(),
+    )
+
+    response = test_client.post(
+        "/api/classifiers/load_classifier_from_buffer",
+        params={"collection_id": str(uuid4())},
+        files={"file": ("old_classifier.pkl", io.BytesIO(pickle.dumps({})), "application/json")},
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert "old format" in response.json()["error"]
+
+
+def test_load_classifier_from_buffer__too_large(
+    mocker: MockerFixture, test_client: TestClient
+) -> None:
+    mocker.patch.object(
+        ClassifierManagerProvider,
+        "get_classifier_manager",
+        return_value=ClassifierManager(),
+    )
+    mocker.patch.object(random_forest_classifier, "MAX_CLASSIFIER_FILE_BYTES", 10)
+    read_spy = mocker.spy(SpooledTemporaryFile, "read")
+
+    response = test_client.post(
+        "/api/classifiers/load_classifier_from_buffer",
+        params={"collection_id": str(uuid4())},
+        files={"file": ("classifier.json", io.BytesIO(b"x" * 100), "application/json")},
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert "larger than 10 bytes" in response.json()["error"]
+    # The route reads at most the limit plus one byte.
+    read_spy.assert_called_once_with(mocker.ANY, 11)
 
 
 def test_run_classifier_with_success(mocker: MockerFixture, test_client: TestClient) -> None:

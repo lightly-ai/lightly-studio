@@ -2,13 +2,9 @@
 
 from __future__ import annotations
 
-import tempfile
 from collections.abc import Sequence
-from pathlib import Path
 from typing import Self
 from uuid import UUID
-
-from sqlmodel import Session
 
 from lightly_studio.analytics import ingest_tracking
 from lightly_studio.analytics.ingest_tracking import IngestFormat
@@ -27,17 +23,10 @@ from lightly_studio.core.mcap.matching import MatchFunction
 from lightly_studio.core.mcap.recording import Recording
 from lightly_studio.core.mcap.sequence import McapSequence
 from lightly_studio.dataset import remote_storage
-from lightly_studio.errors import ExportError
-from lightly_studio.export import mcap_scene_update_export
-from lightly_studio.models.collection import (
-    CollectionTable,
-    CollectionWithoutChildrenView,
-    SampleType,
-)
+from lightly_studio.models.collection import CollectionWithoutChildrenView, SampleType
+from lightly_studio.models.export_task import ExportMcapAnnotationsBody
 from lightly_studio.models.recording import RecordingFormat
-from lightly_studio.resolvers import collection_resolver
 from lightly_studio.transport import active_transport
-from lightly_studio.transport.local import local_session
 from lightly_studio.type_definitions import PathLike
 
 
@@ -330,7 +319,9 @@ class McapDataset:
         `.mcap`. Existing files are never overwritten.
 
         Args:
-            output_dir: Folder to write the files to, or an object-storage URI.
+            output_dir: Folder to write the files to, or an object-storage URI. After
+                `ls.connect()`, the server writes to an object-storage URI with its own
+                credentials, and the files for a local folder are downloaded first.
             sequences: The sequences to export. The default is all sequences of the dataset.
             annotation_source: Name of the annotation source to export the cuboids of.
             target_frame_id: The coordinate frame to map every cuboid into. The default is
@@ -346,7 +337,6 @@ class McapDataset:
             ValueError: If the dataset has no annotation source of that name.
             ExportError: If a destination file exists, two sequences map to the same file
                 name, or no `target_frame_id` is given and the recordings share no frame.
-            NotImplementedError: If the Python client uses a remote transport.
 
         Example:
             ```python
@@ -356,29 +346,18 @@ class McapDataset:
             uris = dataset.export_annotations_to_folder(output_dir="s3://bucket/labels")
             ```
         """
-        session = local_session.persistent_session(feature="Exporting MCAP annotations")
         exported = self.get_sequences() if sequences is None else list(sequences)
-        sequence_ids = [sequence.sample_id for sequence in exported]
-        annotation_collection = self._annotation_collection(
-            session=session, annotation_source=annotation_source
+        body = ExportMcapAnnotationsBody(
+            sequence_ids=[sequence.sample_id for sequence in exported],
+            annotation_source=annotation_source,
+            target_frame_id=target_frame_id,
+            topic=topic,
+            suffix=suffix,
+            output_dir=output_dir,
         )
-        if target_frame_id is None:
-            target_frame_id = self._default_target_frame_id(
-                session=session,
-                sequence_ids=sequence_ids,
-                annotation_collection_id=annotation_collection.collection_id,
-            )
-        with tempfile.TemporaryDirectory() as local_dir:
-            local_paths = mcap_scene_update_export.write_annotation_files(
-                session=session,
-                sequence_ids=sequence_ids,
-                annotation_collection_id=annotation_collection.collection_id,
-                target_frame_id=target_frame_id,
-                local_dir=Path(local_dir),
-                topic=topic,
-                suffix=suffix,
-            )
-            return mcap_scene_update_export.upload(local_paths=local_paths, output_dir=output_dir)
+        return active_transport.get_transport().export.export_mcap_annotations(
+            collection_id=self.group_dataset.collection_id, body=body
+        )
 
     def get_sequences(self) -> list[McapSequence]:
         """Get the sequences of the dataset, one per recording that was indexed.
@@ -470,46 +449,6 @@ class McapDataset:
             f"Dataset '{self.name}' has no group collection. It was not created with "
             "`McapDataset.create`."
         )
-
-    def _annotation_collection(self, session: Session, annotation_source: str) -> CollectionTable:
-        """Return the annotation set of that source name.
-
-        Raises:
-            ValueError: If the dataset has no annotation source of that name.
-        """
-        collections = collection_resolver.get_annotation_collections(
-            session=session, parent_collection_id=self.group_dataset.collection_id
-        )
-        for collection in collections:
-            if collection.name == annotation_source:
-                return collection
-        available = _format_names(names=sorted(collection.name for collection in collections))
-        raise ValueError(
-            f"Annotation source '{annotation_source}' not found. Available: {available}."
-        )
-
-    def _default_target_frame_id(
-        self, session: Session, sequence_ids: Sequence[UUID], annotation_collection_id: UUID
-    ) -> str:
-        """Return the first frame of `export_frame_ids` for the sequences.
-
-        That is the frame most cuboids of the annotation source are stored in or,
-        without such cuboids, the first reference frame that the recordings of the
-        sequences share.
-
-        Raises:
-            ExportError: If the recordings share no coordinate frame.
-        """
-        frame_ids = mcap_scene_update_export.export_frame_ids(
-            session=session,
-            sequence_ids=sequence_ids,
-            annotation_collection_id=annotation_collection_id,
-        )
-        if not frame_ids:
-            raise ExportError(
-                "The recordings share no coordinate frame. Pass `target_frame_id` explicitly."
-            )
-        return frame_ids[0]
 
 
 def _get_duplicate_names(components: Sequence[McapComponentSpec]) -> list[str]:
