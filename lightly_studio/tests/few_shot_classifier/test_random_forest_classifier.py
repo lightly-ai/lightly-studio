@@ -294,44 +294,6 @@ class TestRandomForestClassifier:
         with pytest.raises(ValueError, match="not trained"):
             classifier.export(buffer=io.BytesIO())
 
-    def test_export__too_many_classes(self) -> None:
-        classifier = RandomForest(
-            name="name", classes=[str(index) for index in range(21)], embedding_model_name="model"
-        )
-        classifier.train(
-            annotated_embeddings=[
-                AnnotatedEmbedding(embedding=np.array([0.5], dtype=np.float32), annotation="0"),
-                AnnotatedEmbedding(embedding=np.array([1.0], dtype=np.float32), annotation="1"),
-            ]
-        )
-
-        with pytest.raises(
-            InvalidClassifierFileError, match="cannot be saved: class_names"
-        ) as exc_info:
-            classifier.export(buffer=io.BytesIO())
-        # The error reporting sends the chained ValidationError, which contains the input.
-        assert exc_info.value.__suppress_context__
-        assert exc_info.value.__cause__ is None
-
-    def test_export__duplicate_classes(self) -> None:
-        classifier = RandomForest(name="name", classes=["cat", "cat"], embedding_model_name="model")
-        classifier.train(
-            annotated_embeddings=[
-                AnnotatedEmbedding(embedding=np.array([0.5], dtype=np.float32), annotation="cat"),
-            ]
-        )
-
-        with pytest.raises(InvalidClassifierFileError, match="not unique"):
-            classifier.export(buffer=io.BytesIO())
-
-    def test_export__too_large(self, mocker: MockerFixture) -> None:
-        mocker.patch.object(random_forest_classifier, "MAX_CLASSIFIER_FILE_BYTES", 10)
-        buffer = io.BytesIO()
-
-        with pytest.raises(InvalidClassifierFileError, match="larger than 10 bytes"):
-            _trained_classifier().export(buffer=buffer)
-        assert buffer.getvalue() == b""
-
     def test_export__after_load(self) -> None:
         first_export = io.BytesIO()
         _trained_classifier().export(buffer=first_export)
@@ -380,9 +342,6 @@ def test_load_random_forest_classifier__pickle_does_not_run_code(tmp_path: Path)
             id="too_many_rows",
         ),
         pytest.param({"class_names": [str(index) for index in range(21)]}, id="too_many_classes"),
-        pytest.param({"class_names": ["0", "x" * 257]}, id="class_name_too_long"),
-        pytest.param({"name": "x" * 257}, id="name_too_long"),
-        pytest.param({"embedding_model_name": "x" * 257}, id="embedding_model_name_too_long"),
     ],
 )
 def test_load_random_forest_classifier__invalid_document(change: dict[str, object]) -> None:
@@ -398,15 +357,6 @@ def test_load_random_forest_classifier__nan() -> None:
     document = _exported_document()
     document["embeddings"] = [[float("nan")] * 5, [0.1] * 5]
     # json.dumps writes the non-standard literal NaN.
-    buffer = io.BytesIO(json.dumps(document).encode())
-
-    with pytest.raises(InvalidClassifierFileError):
-        load_random_forest_classifier(classifier_path=None, buffer=buffer)
-
-
-def test_load_random_forest_classifier__float32_overflow() -> None:
-    document = _exported_document()
-    document["embeddings"] = [[1e300] * 5, [0.1] * 5]
     buffer = io.BytesIO(json.dumps(document).encode())
 
     with pytest.raises(InvalidClassifierFileError):

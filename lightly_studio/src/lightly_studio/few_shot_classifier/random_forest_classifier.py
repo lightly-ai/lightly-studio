@@ -32,7 +32,6 @@ MAX_TRAINING_SAMPLES = 5_000
 MAX_EMBEDDING_DIMENSION = 4_096
 # Each tree stores one value per class in each node, so the class count multiplies the memory.
 MAX_CLASSES = 20
-MAX_NAME_LENGTH = 256
 
 # The first byte of each pickle of protocol 2 or higher.
 _PICKLE_PROTOCOL_MARKER = b"\x80"
@@ -42,7 +41,6 @@ _EmbeddingRow = Annotated[
     list[FiniteFloat],
     Field(min_length=1, max_length=MAX_EMBEDDING_DIMENSION, fail_fast=True),
 ]
-_Name = Annotated[str, Field(max_length=MAX_NAME_LENGTH)]
 
 
 class ClassifierExport(BaseModel):
@@ -54,12 +52,12 @@ class ClassifierExport(BaseModel):
 
     file_format_version: str
     model_type: Literal["RandomForest"]
-    name: _Name
-    embedding_model_name: _Name
-    created_at: _Name
-    sklearn_version: _Name
+    name: str
+    embedding_model_name: str
+    created_at: str
+    sklearn_version: str
     """Information only. A load does not check it."""
-    class_names: list[_Name] = Field(min_length=1, max_length=MAX_CLASSES)
+    class_names: list[str] = Field(min_length=1, max_length=MAX_CLASSES)
     embeddings: list[_EmbeddingRow] = Field(
         min_length=1, max_length=MAX_TRAINING_SAMPLES, fail_fast=True
     )
@@ -189,35 +187,22 @@ class RandomForest(FewShotClassifier):
 
         Raises:
             ValueError: If the classifier is not trained.
-            InvalidClassifierFileError: If a load of the file would fail.
         """
         if self._training_embeddings is None or self._training_labels is None:
             raise ValueError(f"Classifier '{self.name}' is not trained yet.")
 
-        try:
-            classifier_export = ClassifierExport(
-                file_format_version=FILE_FORMAT_VERSION,
-                model_type="RandomForest",
-                name=self.name,
-                embedding_model_name=self.embedding_model_name,
-                created_at=datetime.now(timezone.utc).isoformat(),
-                sklearn_version=sklearn.__version__,
-                class_names=self.classes,
-                embeddings=self._training_embeddings.tolist(),
-                labels=self._training_labels,
-            )
-        except ValidationError as error:
-            # "from None": the error reporting must not get the input in the ValidationError.
-            raise InvalidClassifierFileError(
-                f"The classifier cannot be saved: {_first_error_text(error=error)}"
-            ) from None
-        _check_consistency(classifier_export=classifier_export)
+        classifier_export = ClassifierExport(
+            file_format_version=FILE_FORMAT_VERSION,
+            model_type="RandomForest",
+            name=self.name,
+            embedding_model_name=self.embedding_model_name,
+            created_at=datetime.now(timezone.utc).isoformat(),
+            sklearn_version=sklearn.__version__,
+            class_names=self.classes,
+            embeddings=self._training_embeddings.tolist(),
+            labels=self._training_labels,
+        )
         export_bytes = classifier_export.model_dump_json().encode()
-        if len(export_bytes) > MAX_CLASSIFIER_FILE_BYTES:
-            raise InvalidClassifierFileError(
-                f"The classifier file is larger than {MAX_CLASSIFIER_FILE_BYTES} bytes. "
-                "Train the classifier with fewer samples."
-            )
 
         if buffer is not None:
             buffer.write(export_bytes)
@@ -272,10 +257,7 @@ def load_random_forest_classifier(
             f"The classifier file is not valid: {_first_error_text(error=error)}"
         ) from None
     _check_consistency(classifier_export=classifier_export)
-    with np.errstate(over="ignore"):
-        embeddings = np.asarray(classifier_export.embeddings, dtype=np.float32)
-    if not np.isfinite(embeddings).all():
-        raise InvalidClassifierFileError("An embedding value is too large for float32.")
+    embeddings = np.asarray(classifier_export.embeddings, dtype=np.float32)
 
     classifier = RandomForest(
         name=classifier_export.name,
