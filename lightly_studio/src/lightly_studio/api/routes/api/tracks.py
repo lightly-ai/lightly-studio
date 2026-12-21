@@ -7,7 +7,8 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Path
 
-from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies import annotation_listener, authorization
+from lightly_studio.api.dependencies.annotation_listener import AnnotationListenerDep
 from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.errors import NotFoundError
@@ -15,7 +16,7 @@ from lightly_studio.models.annotation.object_track import (
     ObjectTrackUpdate,
     TrackWithClassNameView,
 )
-from lightly_studio.resolvers import object_track_resolver
+from lightly_studio.resolvers import annotation_resolver, object_track_resolver
 
 tracks_router = APIRouter(prefix="/datasets/{dataset_id}", tags=["tracks"])
 
@@ -45,6 +46,7 @@ def update_parent_track(
     dataset_id: Annotated[UUID, Path(title="Dataset ID")],
     track_id: Annotated[UUID, Path(title="Track ID")],
     body: ObjectTrackUpdate,
+    listener: AnnotationListenerDep,
 ) -> TrackWithClassNameView:
     """Update an object track's parent relationship."""
     track = object_track_resolver.update_parent_track(
@@ -62,4 +64,17 @@ def update_parent_track(
     )
     if track_view is None:
         raise NotFoundError(f"Track {track_id} not found.")
+    # A parent change replaces the track, its descendants and moves their annotations.
+    is_replaced = track.object_track_id != track_id
+    if is_replaced and annotation_listener.listens(listener=listener):
+        moved_track_ids = {track.object_track_id} | object_track_resolver.get_descendant_ids(
+            session=session, object_track_id=track.object_track_id
+        )
+        annotation_listener.notify(
+            listener=listener,
+            session=session,
+            sample_ids=annotation_resolver.get_parent_sample_ids_by_object_track_ids(
+                session=session, object_track_ids=moved_track_ids
+            ),
+        )
     return track_view
