@@ -16,7 +16,8 @@ from lightly_studio.write_recorder.entity_type import EntityType
 def delete_existing_annotations(session: Session, annotation_ids: Sequence[UUID]) -> int:
     """Delete annotations and their captions. Ignore the IDs that do not exist.
 
-    The delete is one write block, and the function commits it.
+    The delete is one write block, and the function commits it. Inside an outer write block of
+    the same session, the delete joins that block, and the outer block commits.
 
     Args:
         session: Database session for executing the operation.
