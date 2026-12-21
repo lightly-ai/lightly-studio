@@ -12,6 +12,7 @@
     import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
     import { useHideAnnotations } from '$lib/hooks/useHideAnnotations';
     import { untrack, type Snippet } from 'svelte';
+    import { get } from 'svelte/store';
 
     import { cn } from '$lib/utils/shadcn';
     import { getAnnotations } from '../SampleAnnotation/utils';
@@ -37,6 +38,9 @@
     import useAuth from '$lib/hooks/useAuth/useAuth';
     import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
     import { isDeleteKey, isOverlayTarget, isTextInputTarget } from '$lib/utils';
+    import type { AnnotationsCache } from '$lib/services/maskEditStore';
+    import { provideMaskEditStore } from './provideMaskEditStore';
+    import { useWaitForMaskEdits } from './useWaitForMaskEdits';
 
     const {
         sampleId,
@@ -46,6 +50,7 @@
         refetch,
         handleEscape,
         sample,
+        annotationsCache,
         metadataValue,
         notice,
         sidePanelHeader,
@@ -67,6 +72,8 @@
             tags?: TagTable[];
             sample_id: string;
         };
+        /** The cache of the query that gives `sample`. A new cache gets a new mask edit store. */
+        annotationsCache: AnnotationsCache;
         refetch: () => void;
         handleEscape: () => void;
         children?: Snippet;
@@ -111,6 +118,13 @@
         annotationLabelContext.lockedAnnotationIds = new Set();
     });
     createSampleDetailsToolbarContext();
+    const maskEditStore = provideMaskEditStore({
+        getAnnotationsCache: () => annotationsCache,
+        getSample: () => sample,
+        getCollectionId: () => collectionId,
+        getDatasetId: () => page.params.dataset_id!
+    });
+    useWaitForMaskEdits(() => get(maskEditStore));
 
     const {
         context: sampleDetailsToolbarContext,

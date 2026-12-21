@@ -47,7 +47,6 @@ Release PRs 10a–12 together. Between them, the eraser and moves behave as toda
 - Validation, from `lightly_studio_view/` after `nvm use`: `npx vitest run <changed test files>`, then `make static-checks`. Never run the full suite. If `svelte-check` errors point to the generated client in `src/lib/api/lightly_studio_local/`, run `make export-schema` in `lightly_studio/`, then `npm run generate-api-client`; otherwise investigate the reported files.
 - ESLint caps a function's complexity at 10. Split the store into small helpers from the start.
 - Commit only when the user asks. The commit steps mark where a commit belongs.
-- Changes to the spec or this plan count toward the size limit too. Put them in a separate docs-only PR off `main`, not in a feature PR.
 - New module: `lightly_studio_view/src/lib/services/maskEditStore/`, public API through its `index.ts`. Plain `.ts`, svelte/store for reactive state.
 - User-facing text, exactly:
   - `Invalid segmentation mask` (existing): a first stroke that locks cover entirely, a SLIC remove that empties the mask.
@@ -693,7 +692,7 @@ it('selects the created annotation when its create returns', ...); // annotation
 ### Task 9.2: Navigation waits for the store
 
 **Files:**
-- Create: `lightly_studio_view/src/lib/components/SampleDetails/useWaitForMaskEdits/useWaitForMaskEdits.svelte.ts`
+- Create: `lightly_studio_view/src/lib/components/SampleDetails/useWaitForMaskEdits/useWaitForMaskEdits.ts`
 - Modify: `SampleDetails/SampleDetailsPanel.svelte`
 - Test: `.../useWaitForMaskEdits/useWaitForMaskEdits.test.ts` (mock `$app/navigation`)
 

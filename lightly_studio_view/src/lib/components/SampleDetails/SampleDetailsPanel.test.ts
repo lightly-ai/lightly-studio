@@ -1,7 +1,39 @@
 import { fireEvent, render } from '@testing-library/svelte';
 import { createRawSnippet, flushSync } from 'svelte';
-import { writable } from 'svelte/store';
+import { get, writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import { onNavigate } from '$app/navigation';
+import { useReversibleActions } from '$lib/hooks';
+import type { AnnotationsCache, MaskEditStore } from '$lib/services/maskEditStore';
+
+type CreateMaskEditStoreParams = Parameters<
+    typeof import('$lib/services/maskEditStore').createMaskEditStore
+>[0];
+interface FakeMaskEditStore {
+    params: CreateMaskEditStoreParams;
+    destroy: ReturnType<typeof vi.fn>;
+}
+
+const { createdStores, forScope, refetchRootCollection, pageParams } = vi.hoisted(() => ({
+    createdStores: [] as FakeMaskEditStore[],
+    forScope: vi.fn((scope: { collectionId: string; datasetId: string }) => ({ scope })),
+    refetchRootCollection: vi.fn(),
+    pageParams: { dataset_id: 'dataset-1' }
+}));
+
+vi.mock('$lib/services/maskEditStore/createMaskEditStore', () => ({
+    createMaskEditStore: (params: CreateMaskEditStoreParams) => {
+        const store = { params, destroy: vi.fn() };
+        createdStores.push(store);
+        return store;
+    }
+}));
+vi.mock('$lib/hooks/useMaskEditApi/useMaskEditApi', () => ({ useMaskEditApi: () => forScope }));
+vi.mock('$lib/hooks/useCollection/useCollection', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('$lib/hooks/useCollection/useCollection')>()),
+    useCollectionWithChildren: () => ({ refetch: refetchRootCollection })
+}));
 
 const mockToolbarContext: {
     status: string;
@@ -97,8 +129,8 @@ vi.mock('$lib/hooks/useAuth/useAuth', () => ({
     default: () => ({ user: userRole ? { role: userRole } : undefined })
 }));
 
-vi.mock('$app/navigation', () => ({ afterNavigate: vi.fn() }));
-vi.mock('$app/state', () => ({ page: { data: {} } }));
+vi.mock('$app/navigation', () => ({ afterNavigate: vi.fn(), onNavigate: vi.fn() }));
+vi.mock('$app/state', () => ({ page: { data: {}, params: pageParams } }));
 
 vi.mock('$lib/components', async () => {
     const stub = (await import('./SampleDetailsPanel.stub.svelte')).default;
@@ -111,10 +143,18 @@ vi.mock('$lib/components', async () => {
     };
 });
 vi.mock('./SampleDetailsImageContainer/SampleDetailsImageContainer.svelte', async () => ({
-    default: (await import('./SampleDetailsPanel.stub.svelte')).default
+    default: (await import('./MaskEditStoreProbe.test.svelte')).default
 }));
 
 import SampleDetailsPanel from './SampleDetailsPanel.svelte';
+import { probedStore } from './MaskEditStoreProbe.test.svelte';
+
+const createAnnotationsCache = (annotations: AnnotationView[] = []): AnnotationsCache => ({
+    annotations: () => annotations,
+    reload: vi.fn(),
+    isLoading: () => false,
+    onLoaded: () => () => {}
+});
 
 const emptySnippet = createRawSnippet(() => ({ render: () => '<div></div>' }));
 const defaultProps = {
@@ -122,6 +162,7 @@ const defaultProps = {
     collectionId: 'collection-1',
     sampleURL: 'http://example.com/image.jpg',
     sample: { width: 100, height: 100, sample_id: 'sample-1' },
+    annotationsCache: createAnnotationsCache(),
     refetch: vi.fn(),
     handleEscape,
     breadcrumb: emptySnippet,
@@ -491,4 +532,178 @@ describe('SampleDetailsPanel notice', () => {
             Node.DOCUMENT_POSITION_FOLLOWING
         );
     });
+});
+
+describe('SampleDetailsPanel mask edit store', () => {
+    const maskAnnotation = (sampleId: string): AnnotationView => ({
+        sample_id: sampleId,
+        parent_sample_id: 'sample-1',
+        annotation_collection_id: 'col-1',
+        created_at: new Date('2024-01-01T00:00:00Z'),
+        annotation_type: 'segmentation_mask',
+        annotation_label: { annotation_label_name: 'cat' }
+    });
+    const nextSampleProps = (cache: AnnotationsCache) => ({
+        ...defaultProps,
+        sampleId: 'sample-2',
+        sample: { width: 50, height: 60, sample_id: 'sample-2' },
+        annotationsCache: cache
+    });
+    const shownStore = (): MaskEditStore => get(probedStore.current!);
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        createdStores.length = 0;
+        pageParams.dataset_id = 'dataset-1';
+        mockAnnotationLabelContext.isOnAnnotationDetailsView = false;
+        useReversibleActions().clearReversibleActions();
+    });
+
+    it('shares the store of the shown sample by context', () => {
+        render(SampleDetailsPanel, { props: defaultProps });
+
+        expect(createdStores).toHaveLength(1);
+        expect(shownStore()).toBe(createdStores[0]);
+        expect(createdStores[0].params).toMatchObject({
+            size: { width: 100, height: 100 },
+            parentSampleId: 'sample-1',
+            cache: defaultProps.annotationsCache
+        });
+    });
+
+    it('makes a new store when the cache changes and destroys the old one', async () => {
+        const { rerender, unmount } = render(SampleDetailsPanel, { props: defaultProps });
+        const nextCache = createAnnotationsCache();
+
+        await rerender(nextSampleProps(nextCache));
+
+        expect(createdStores).toHaveLength(2);
+        expect(createdStores[0].destroy).toHaveBeenCalledOnce();
+        expect(createdStores[1].destroy).not.toHaveBeenCalled();
+        expect(createdStores[1].params).toMatchObject({
+            size: { width: 50, height: 60 },
+            parentSampleId: 'sample-2',
+            cache: nextCache
+        });
+        expect(shownStore()).toBe(createdStores[1]);
+
+        unmount();
+        expect(createdStores[1].destroy).toHaveBeenCalledOnce();
+    });
+
+    it('waits for the new store before navigating after the cache changed', async () => {
+        const { rerender } = render(SampleDetailsPanel, { props: defaultProps });
+        await rerender(nextSampleProps(createAnnotationsCache()));
+        let finishSaves = () => {};
+        const idle = new Promise<void>((resolve) => (finishSaves = resolve));
+        Object.assign(createdStores[1], { isBusy: writable(true), whenIdle: () => idle });
+        const [callback] = vi.mocked(onNavigate).mock.calls[0];
+
+        let resolved = false;
+        void (callback as () => Promise<void>)().then(() => (resolved = true));
+        await Promise.resolve();
+        expect(resolved).toBe(false);
+
+        finishSaves();
+        await vi.waitFor(() => expect(resolved).toBe(true));
+    });
+
+    it('makes a new store for another annotation of the same image on the annotation details page', async () => {
+        const detailsProps = (annotationId: string) => ({
+            ...defaultProps,
+            sampleId: annotationId,
+            isOnAnnotationDetailsView: true,
+            sample: { ...defaultProps.sample, annotations: [maskAnnotation(annotationId)] },
+            annotationsCache: createAnnotationsCache([maskAnnotation(annotationId)])
+        });
+        const { rerender } = render(SampleDetailsPanel, { props: detailsProps('mask-1') });
+
+        await rerender(detailsProps('mask-2'));
+
+        expect(createdStores).toHaveLength(2);
+        expect(createdStores[0].destroy).toHaveBeenCalledOnce();
+        expect(createdStores.map((store) => store.params.parentSampleId)).toEqual([
+            'sample-1',
+            'sample-1'
+        ]);
+        expect(shownStore()).toBe(createdStores[1]);
+    });
+
+    it("keeps the store when the sample's annotations reload", async () => {
+        const { rerender } = render(SampleDetailsPanel, { props: defaultProps });
+
+        await rerender({
+            ...defaultProps,
+            sample: { ...defaultProps.sample, annotations: [maskAnnotation('mask-1')] }
+        });
+
+        expect(createdStores).toHaveLength(1);
+        expect(createdStores[0].destroy).not.toHaveBeenCalled();
+    });
+
+    it('binds each store to the collection and dataset of its sample', async () => {
+        const { rerender } = render(SampleDetailsPanel, { props: defaultProps });
+        pageParams.dataset_id = 'dataset-2';
+
+        await rerender({
+            ...nextSampleProps(createAnnotationsCache()),
+            collectionId: 'collection-2'
+        });
+
+        expect(forScope.mock.calls).toEqual([
+            [{ collectionId: 'collection-1', datasetId: 'dataset-1' }],
+            [{ collectionId: 'collection-2', datasetId: 'dataset-2' }]
+        ]);
+        expect(createdStores.map((store) => store.params.api)).toEqual(
+            forScope.mock.results.map((result) => result.value)
+        );
+    });
+
+    it('drops the stroke undo entries of each store that it destroys', async () => {
+        const { addReversibleAction, reversibleActions } = useReversibleActions();
+        const addEntry = (groupId: string) =>
+            addReversibleAction({
+                id: `${groupId}-${get(reversibleActions).length}`,
+                description: 'Edit annotation',
+                execute: vi.fn(),
+                timestamp: new Date(),
+                groupId
+            });
+        const undoGroups = () => get(reversibleActions).map((action) => action.groupId);
+        const { rerender, unmount } = render(SampleDetailsPanel, { props: defaultProps });
+        addEntry('mask-edit');
+        addEntry('annotation-edit');
+
+        await rerender(nextSampleProps(createAnnotationsCache()));
+        expect(undoGroups()).toEqual(['annotation-edit']);
+
+        addEntry('mask-edit');
+        unmount();
+        expect(undoGroups()).toEqual(['annotation-edit']);
+    });
+
+    it.each([
+        { annotations: [], rootRefetches: 1 },
+        { annotations: [maskAnnotation('mask-1')], rootRefetches: 0 }
+    ])(
+        'selects the created annotation when its create returns, with $annotations.length annotations before',
+        ({ annotations, rootRefetches }) => {
+            render(SampleDetailsPanel, {
+                props: { ...defaultProps, annotationsCache: createAnnotationsCache(annotations) }
+            });
+
+            createdStores[0].params.onCreated('placeholder-1', {
+                ...maskAnnotation('mask-new'),
+                annotation_label: { annotation_label_name: 'dog' }
+            });
+
+            expect(mockAnnotationLabelContext).toMatchObject({
+                annotationId: 'mask-new',
+                lastCreatedAnnotationId: 'mask-new',
+                annotationType: 'segmentation_mask',
+                annotationLabel: 'dog'
+            });
+            expect(refetchRootCollection).toHaveBeenCalledTimes(rootRefetches);
+        }
+    );
 });

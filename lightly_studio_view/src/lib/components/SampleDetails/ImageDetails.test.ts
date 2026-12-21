@@ -14,6 +14,11 @@ import ImageDetails from './ImageDetails.svelte';
 
 const { gotoMock } = vi.hoisted(() => ({ gotoMock: vi.fn() }));
 
+// The annotations cache needs a QueryClient, and the test has no provider.
+vi.mock('@tanstack/svelte-query', async (importOriginal) => {
+    const original = await importOriginal<typeof import('@tanstack/svelte-query')>();
+    return { ...original, useQueryClient: () => new original.QueryClient() };
+});
 vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
 vi.mock('$app/navigation', () => ({ goto: gotoMock, preloadData: vi.fn() }));
 vi.mock('$app/state', () => ({
