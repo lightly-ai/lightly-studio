@@ -69,6 +69,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Datasets
     - BREAKING: DuckDB datasets created with an earlier version stop working. Re-index your data. Enterprise users are not affected.
+    - BREAKING: Python SDK: `ls.connect()` sends all requests to the REST API of the server and no longer gets its database or cloud credentials, so label files in a bucket need local cloud credentials. Upgrade the server and `lightly-studio` in every script environment at the same time.
 
 - Labeling
     - Rename the **Smart select** tool to **Select object** and **Find all instances** to **Find objects**. Their pop-ups show clearer instructions and save buttons.
@@ -123,6 +124,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- BREAKING: Other websites open in your browser can no longer read the answers of the local server. The server now refuses a request with an unknown `Host` header. To open the app at another address, for example a forwarded port, list it in `LIGHTLY_STUDIO_ALLOWED_HOSTS`. A server that listens on all network interfaces, for example with `host="0.0.0.0"` or `host="::"`, accepts any address.
 - BREAKING: Loading a classifier file can no longer run code on the server. Classifiers are now saved as `.json` files, and `.pkl` files from older versions do not load. Train the classifier again and save it.
 - The server no longer returns files from outside the web app folder for a request path that starts with `//` or has `..` in it.
 - Database errors from the server no longer show the SQL statement. The server log still has it.
