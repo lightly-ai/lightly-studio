@@ -63,6 +63,7 @@ def set_settings(session: Session, settings: SettingView) -> SettingView:
     current_settings.key_next_camera = settings.key_next_camera
     current_settings.key_point_cloud_select = settings.key_point_cloud_select
     current_settings.key_point_cloud_create_cuboid = settings.key_point_cloud_create_cuboid
+    current_settings.key_point_cloud_spray_cuboid = settings.key_point_cloud_spray_cuboid
 
     # Update show annotation text labels
     current_settings.show_annotation_text_labels = settings.show_annotation_text_labels
@@ -77,6 +78,8 @@ def set_settings(session: Session, settings: SettingView) -> SettingView:
 
     # Update annotation coloring enforcement
     current_settings.enforce_coloring_by_class = settings.enforce_coloring_by_class
+
+    current_settings.show_annotation_card = settings.show_annotation_card
 
     session.commit()
     session.refresh(current_settings)

@@ -44,7 +44,7 @@ it('discards edits on cancel and keeps the preview when a draft is unchanged', a
     expect(
         screen.getByRole('button', { name: 'Change goal: Select a diverse subset' })
     ).toBeVisible();
-    expect(screen.getByText('Save all 2 previewed images.')).toBeVisible();
+    expect(screen.getByText('Preview ready')).toBeVisible();
 });
 
 it('disables empty, invalid and duplicate strategies', async () => {
@@ -83,7 +83,7 @@ it('uses the edited strategies for direct save and preview and restores the pres
     await add('typicality');
     await fireEvent.input(draft.getAllByLabelText('Strength')[1], { target: { value: '-0.5' } });
     await fireEvent.click(apply());
-    expect(screen.queryByText('Save all 2 previewed images.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Preview ready')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Change goal: Custom combination' })).toBeVisible();
     expect(trackEvent).toHaveBeenCalledWith('sampling_combination_applied', {
         collection_id: 'c',
@@ -107,7 +107,7 @@ it('uses the edited strategies for direct save and preview and restores the pres
         { kind: 'typicality', metadata_name: body.strategies[1].metadata_key }
     ]);
     await fireEvent.click(preview());
-    await screen.findByText('Save all 2 previewed images.');
+    await screen.findByText('Preview ready');
     expect(previewSampling.mock.lastCall![0].body).toEqual(body);
     expect(trackEvent).toHaveBeenCalledWith(
         'sampling_preview_created',
@@ -140,7 +140,7 @@ it('converts additional images to a total maximum and back with a retained tag',
     await fireEvent.input(cap, { target: { value: '3' } });
     previewSampling.mockResolvedValue({ data: ['a', 'b', 'c'] });
     await fireEvent.click(preview());
-    await screen.findByText('Save all 3 previewed images.');
+    await screen.findByText('3 images in total');
     expect(previewSampling.mock.lastCall![0].body).toMatchObject({
         preselected_tag_id: 'keepers',
         expected_preselected_count: 2,
@@ -217,7 +217,7 @@ it('uses a new metadata key after changing a similarity reference', async () => 
     await waitFor(() => expect(preview()).toBeEnabled());
     previewSampling.mockResolvedValue({ data: ['a'] });
     await fireEvent.click(preview());
-    await screen.findByText('Save all 1 previewed image.');
+    await screen.findByText('1 image in preview');
     const first = previewSampling.mock.lastCall![0].body.metadata_computations[0];
     await advanced();
     await fireEvent.keyDown(screen.getByTestId('similarity-query-tag-select'), { key: 'Enter' });
@@ -225,7 +225,7 @@ it('uses a new metadata key after changing a similarity reference', async () => 
     await fireEvent.click(apply());
     await waitFor(() => expect(preview()).toBeEnabled());
     await fireEvent.click(preview());
-    await screen.findByText('Save all 1 previewed image.');
+    await screen.findByText('1 image in preview');
     const second = previewSampling.mock.lastCall![0].body.metadata_computations[0];
     expect(second.query_tag_id).toBe('reviewed');
     expect(second.metadata_name).not.toBe(first.metadata_name);

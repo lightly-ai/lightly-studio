@@ -116,6 +116,32 @@ def test_decode_frame_uncached__closes_files(
     get_cached_container.assert_not_called()
 
 
+@pytest.mark.parametrize(
+    ("top_left_matrix", "expected_rotation_deg"),
+    [
+        ([[65536, 0], [0, 65536]], 0),
+        ([[0, -65536], [65536, 0]], 90),
+        ([[-65536, 0], [0, -65536]], 180),
+        ([[0, 65536], [-65536, 0]], 270),
+    ],
+)
+def test_get_frame_rotation_deg(
+    mocker: MockerFixture, top_left_matrix: list[list[int]], expected_rotation_deg: int
+) -> None:
+    matrix = np.zeros((3, 3), dtype=np.int32)
+    matrix[:2, :2] = top_left_matrix
+    matrix[2, 2] = 1 << 30
+    frame = mocker.MagicMock(side_data={"DISPLAYMATRIX": matrix.tobytes()})
+
+    assert frame_decoding.get_frame_rotation_deg(frame=frame) == expected_rotation_deg
+
+
+def test_get_frame_rotation_deg__no_display_matrix(mocker: MockerFixture) -> None:
+    frame = mocker.MagicMock(side_data={})
+
+    assert frame_decoding.get_frame_rotation_deg(frame=frame) == 0
+
+
 @pytest.mark.parametrize("reset", [False, True])
 def test_get_cached_container__closes_files(
     variable_rate_video: Path,

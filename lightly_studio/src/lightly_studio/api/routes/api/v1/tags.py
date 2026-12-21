@@ -10,10 +10,12 @@ from lightly_studio.api.dependencies import authorization
 from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.routes.api.status import HTTP_STATUS_NO_CONTENT
 from lightly_studio.api.routes.api.v1 import collections
+from lightly_studio.core.image import add_images
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.errors import NotFoundError
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.tag import (
+    DirectoryTagsAddRequest,
     TagNamesBatchGetRequest,
     TagNamesBatchGetResponse,
     TagSamplesBody,
@@ -59,6 +61,32 @@ def v1_add_tag_to_samples(session: SessionDep, collection_id: UUID, body: TagSam
     )
     tag_resolver.add_sample_ids_to_tag_id(
         session=session, tag_id=tag.tag_id, sample_ids=body.sample_ids
+    )
+
+
+@tags_router.post(
+    "/collections/{collection_id}/tags:addFromDirectories",
+    status_code=HTTP_STATUS_NO_CONTENT,
+    dependencies=[Depends(authorization.require(action=Action.TAG_WRITE))],
+)
+def v1_add_directory_tags(
+    session: SessionDep, collection_id: UUID, body: DirectoryTagsAddRequest
+) -> None:
+    """Tag images with the names of the folders between `path` and the image file.
+
+    A negative `tag_depth`, a sample of a different collection, or an image outside of `path`
+    gives status 400.
+    """
+    collections.get_collection(session=session, collection_id=collection_id)
+    collections.validate_samples_in_collection(
+        session=session, collection_id=collection_id, sample_ids=body.sample_ids
+    )
+    add_images.tag_samples_by_directory(
+        session=session,
+        collection_id=collection_id,
+        input_path=body.path,
+        sample_ids=body.sample_ids,
+        tag_depth=body.tag_depth,
     )
 
 

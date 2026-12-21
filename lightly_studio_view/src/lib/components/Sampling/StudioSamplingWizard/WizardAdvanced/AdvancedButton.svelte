@@ -1,4 +1,5 @@
 <script lang="ts">
+    import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
     import type { ComponentProps } from 'svelte';
     import { usePostHog } from '$lib/hooks';
     import { Button } from '$lib/components/ui/button';
@@ -9,8 +10,16 @@
         available?: number;
     }
 
-    const { collectionId, initial, draftProblem, tagList, disabled, available, onapply }: Props =
-        $props();
+    const {
+        sampleType,
+        collectionId,
+        initial,
+        draftProblem,
+        tagList,
+        disabled,
+        available,
+        onapply
+    }: Props = $props();
     const { trackEvent } = usePostHog();
     const { tags } = $derived(tagList);
     let editing = $state(false);
@@ -25,9 +34,12 @@
     }
 </script>
 
-<Button variant="outline" {disabled} onclick={openAdvanced}>Advanced</Button>
+<Button variant="ghost" size="xs" {disabled} onclick={openAdvanced}>
+    <SlidersHorizontal aria-hidden="true" />Advanced
+</Button>
 {#if editing}
     <WizardAdvanced
+        {sampleType}
         {collectionId}
         {initial}
         {tagList}

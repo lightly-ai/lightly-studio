@@ -6,16 +6,16 @@ from sqlmodel import Session
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.resolvers import annotation_resolver, object_track_resolver
 from lightly_studio.services import recording_service
-from tests.services.recording_service.test_extend_sequence_track import (
-    _create_track,
-    _Setup,
-    _track_annotations,
-)
+from tests.services.recording_service import sequence_track_helpers
+from tests.services.recording_service.sequence_track_helpers import TrackSetup
 
 
 def test_delete_sequence_track(db_session: Session) -> None:
-    setup = _create_track(session=db_session, tick_count=5, covered=[1, 2, 3])
-    annotation_ids = [a.annotation_id for a in _track_annotations(session=db_session, setup=setup)]
+    setup = sequence_track_helpers.create_track(session=db_session, tick_count=5, covered=[1, 2, 3])
+    annotation_ids = [
+        a.annotation_id
+        for a in sequence_track_helpers.track_annotations(session=db_session, setup=setup)
+    ]
 
     deleted = _delete(session=db_session, setup=setup)
 
@@ -38,16 +38,16 @@ def test_delete_sequence_track(db_session: Session) -> None:
 
 
 def test_delete_sequence_track__keeps_other_tracks(db_session: Session) -> None:
-    setup = _create_track(session=db_session, tick_count=3, covered=[0, 1])
-    other = _create_track(session=db_session, tick_count=3, covered=[0, 1])
+    setup = sequence_track_helpers.create_track(session=db_session, tick_count=3, covered=[0, 1])
+    other = sequence_track_helpers.create_track(session=db_session, tick_count=3, covered=[0, 1])
 
     _delete(session=db_session, setup=setup)
 
-    assert len(_track_annotations(session=db_session, setup=other)) == 2
+    assert len(sequence_track_helpers.track_annotations(session=db_session, setup=other)) == 2
 
 
 def test_delete_sequence_track__keeps_parent_with_child_track(db_session: Session) -> None:
-    setup = _create_track(session=db_session, tick_count=3, covered=[0, 1, 2])
+    setup = sequence_track_helpers.create_track(session=db_session, tick_count=3, covered=[0, 1, 2])
     child_id = object_track_resolver.create_many(
         session=db_session,
         tracks=[
@@ -58,7 +58,7 @@ def test_delete_sequence_track__keeps_parent_with_child_track(db_session: Sessio
             )
         ],
     )[0]
-    child_annotation = _track_annotations(session=db_session, setup=setup)[2]
+    child_annotation = sequence_track_helpers.track_annotations(session=db_session, setup=setup)[2]
     object_track_resolver.add_annotation_to_object_track(
         session=db_session,
         annotation_id=child_annotation.annotation_id,
@@ -88,7 +88,7 @@ def test_delete_sequence_track__keeps_parent_with_child_track(db_session: Sessio
 
 
 def test_delete_sequence_track__retry_is_rejected(db_session: Session) -> None:
-    setup = _create_track(session=db_session, tick_count=3, covered=[1])
+    setup = sequence_track_helpers.create_track(session=db_session, tick_count=3, covered=[1])
     _delete(session=db_session, setup=setup)
 
     with pytest.raises(ValueError, match="no annotations from this source"):
@@ -96,7 +96,7 @@ def test_delete_sequence_track__retry_is_rejected(db_session: Session) -> None:
 
 
 def test_delete_sequence_track__unknown_sequence(db_session: Session) -> None:
-    setup = _create_track(session=db_session, tick_count=3, covered=[1])
+    setup = sequence_track_helpers.create_track(session=db_session, tick_count=3, covered=[1])
 
     result = recording_service.delete_sequence_track(
         session=db_session,
@@ -109,7 +109,7 @@ def test_delete_sequence_track__unknown_sequence(db_session: Session) -> None:
     assert result is None
 
 
-def _delete(session: Session, setup: _Setup) -> int | None:
+def _delete(session: Session, setup: TrackSetup) -> int | None:
     return recording_service.delete_sequence_track(
         session=session,
         dataset_id=setup.fixture.sequence_collection.dataset_id,

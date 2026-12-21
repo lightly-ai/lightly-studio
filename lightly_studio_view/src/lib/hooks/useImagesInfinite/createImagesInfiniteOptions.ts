@@ -28,6 +28,7 @@ export const createImagesInfiniteOptions = (params: ImagesInfiniteParams) => {
         params.mode,
         params.mode === 'normal' ? params.filters : params.classifierSamples,
         {
+            priority_sample_ids: params.priority_sample_ids,
             metadata_filters: metadataFilters,
             text_embedding: params.text_embedding,
             query_expr: params.query_expr

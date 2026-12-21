@@ -203,6 +203,20 @@ describe('SampleDetailsPanel keyboard shortcuts', () => {
         expect(handleEscape).not.toHaveBeenCalled();
     });
 
+    it.each([false, true])('ignores keys on a notice button with editing=%s', async (editing) => {
+        isEditingMode.set(editing);
+        const notice = createRawSnippet(() => ({ render: () => '<button>Claim</button>' }));
+        const { getByRole } = render(SampleDetailsPanel, { props: { ...defaultProps, notice } });
+        mockToolbarContext.status = 'bounding-box';
+        const button = getByRole('button', { name: 'Claim' });
+        expect(await fireEvent.keyDown(button, { key: ' ' })).toBe(true);
+        await fireEvent.keyUp(button, { key: ' ' });
+        await fireEvent.keyDown(button, { key: 'Escape' });
+        expect(toggleSampleSelection).not.toHaveBeenCalled();
+        expect(handleEscape).not.toHaveBeenCalled();
+        expect(mockToolbarContext.status).toBe('bounding-box');
+    });
+
     it('selects on space when a toolbar button has focus', async () => {
         const { container } = render(SampleDetailsPanel, { props: defaultProps });
         const button = container.appendChild(document.createElement('button'));
@@ -456,5 +470,25 @@ describe('SampleDetailsPanel annotation locks', () => {
         await rerender(defaultProps);
 
         expect(mockAnnotationLabelContext.lockedAnnotationIds).toEqual(new Set());
+    });
+});
+
+describe('SampleDetailsPanel notice', () => {
+    it('renders the notice between the header and the sample', () => {
+        const notice = createRawSnippet(() => ({ render: () => '<p>Notice</p>' }));
+        const selectableBox = createRawSnippet(() => ({
+            render: () => '<div data-testid="sample-image"></div>'
+        }));
+        const { getByRole, getByTestId, getByText } = render(SampleDetailsPanel, {
+            props: { ...defaultProps, notice, selectableBox }
+        });
+
+        const noticeElement = getByText('Notice');
+        expect(getByRole('separator').compareDocumentPosition(noticeElement)).toBe(
+            Node.DOCUMENT_POSITION_FOLLOWING
+        );
+        expect(noticeElement.compareDocumentPosition(getByTestId('sample-image'))).toBe(
+            Node.DOCUMENT_POSITION_FOLLOWING
+        );
     });
 });

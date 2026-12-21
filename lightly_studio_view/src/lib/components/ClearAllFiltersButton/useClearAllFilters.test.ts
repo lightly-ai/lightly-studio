@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
     useAnnotationCollectionsFilter,
     useGlobalStorage,
+    useImageFilters,
+    useMcapSequenceFilters,
+    useNamedFilters,
     useTags,
     useUnannotatedSamplesFilter,
     useVideoFramesBounds
@@ -15,6 +18,7 @@ describe('useClearAllFilters', () => {
     const imagesGrid = { collectionId, isImages: true, isVideos: false, isVideoFrames: false };
     const videosGrid = { collectionId, isImages: false, isVideos: true, isVideoFrames: false };
     const framesGrid = { collectionId, isImages: false, isVideos: false, isVideoFrames: true };
+    const mcapGrid = { ...imagesGrid, isImages: false, isMcapSequences: true };
     let storage: ReturnType<typeof useGlobalStorage>;
     const videoBounds = useVideoBounds();
     const framesBounds = useVideoFramesBounds();
@@ -42,6 +46,8 @@ describe('useClearAllFilters', () => {
         framesBounds.updateVideoFramesBoundsValues(fullFramesBounds);
         sources.setCollectionIdToName({ 'source-1': 'GT', 'source-2': 'Predictions' });
         sources.setSelectedCollectionIds(['source-1', 'source-2']);
+        useImageFilters().updateFilterParams({ collection_id: collectionId, mode: 'normal' });
+        useMcapSequenceFilters().setCollectionId(collectionId);
     });
 
     it('reports no active filters by default', () => {
@@ -139,6 +145,24 @@ describe('useClearAllFilters', () => {
             frame_number: { min: 10, max: 100 }
         });
         expect(get(sources.selectedCollectionIds)).toEqual(['source-1']);
+    });
+
+    it.each([
+        ['images', imagesGrid, false],
+        ['MCAP sequences', mcapGrid, true]
+    ])('detects and clears named filters on the %s grid', (_, grid, isMcapSequences) => {
+        const { namedFilters, setNamedFilter } = useNamedFilters({ collectionId, isMcapSequences });
+        setNamedFilter('parity', ['even']);
+        setNamedFilter('size', ['small']);
+
+        expect(get(useClearAllFilters(videosGrid).hasActiveFilters)).toBe(false);
+        const { hasActiveFilters, clearAllFilters } = useClearAllFilters(grid);
+        expect(get(hasActiveFilters)).toBe(true);
+
+        clearAllFilters();
+
+        expect(get(hasActiveFilters)).toBe(false);
+        expect(get(namedFilters)).toEqual({});
     });
 
     it('detects and re-checks unchecked annotation sources', () => {

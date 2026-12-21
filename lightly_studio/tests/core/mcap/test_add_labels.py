@@ -4,15 +4,20 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
+from pytest_mock import MockerFixture
+from sqlmodel import Session
 
 from lightly_studio.core.mcap import add_labels
 from lightly_studio.core.mcap.errors import McapAccessError
 from lightly_studio.core.mcap.sequence import McapSequenceEntry
 from lightly_studio.core.mcap.type_definitions import CuboidLabel, FrameTags, SceneUpdateLabels
 from lightly_studio.database import db_manager
-from lightly_studio.resolvers import tag_resolver
+from lightly_studio.models.annotation.object_track import ObjectTrackCreate
+from lightly_studio.resolvers import object_track_resolver, tag_resolver
+from lightly_studio.transport import active_transport
 from tests.core.mcap import helpers
 from tests.export import mcap_helpers
+from tests.helpers_resolvers import create_collection
 
 TIMESTAMP_NS = helpers.LIDAR_LOG_TIMES_NS[0]
 SCENE_UPDATE_SCHEMA = "foxglove_msgs/msg/SceneUpdate"
@@ -95,8 +100,20 @@ def test_match_labels__frame_tags() -> None:
 
     matched = add_labels.match_labels(messages=messages, ticks=ticks)
 
-    assert matched.tags_by_group[group_id] is frame_tags
+    assert matched.tags_by_group[group_id] == frame_tags
     assert matched.matched_count == 1
+
+
+def test_match_labels__only_reserved_frame_tags_are_empty() -> None:
+    ticks = {TIMESTAMP_NS: uuid4()}
+    frame_tags = FrameTags(timestamp_ns=TIMESTAMP_NS, tags=("lightly_x",), note=None)
+    messages = [(TIMESTAMP_NS, SceneUpdateLabels(cuboids=(), frame_tags=frame_tags))]
+
+    matched = add_labels.match_labels(messages=messages, ticks=ticks)
+
+    assert matched.tags_by_group == {}
+    assert matched.empty_count == 1
+    assert matched.matched_count == 0
 
 
 def test_match_labels__duplicate_frame_tags() -> None:
@@ -181,6 +198,42 @@ def test_read_scene_updates(tmp_path: Path) -> None:
     assert log_time_ns == TIMESTAMP_NS
     assert labels.cuboids[0].track_id == 7
     assert labels.cuboids[0].timestamp_ns == TIMESTAMP_NS
+
+
+@pytest.mark.usefixtures("both_transports")
+def test_allocate_tracks__in_batches(persistent_session: Session, mocker: MockerFixture) -> None:
+    mocker.patch.object(add_labels, "MAX_FREE_OBJECT_TRACK_NUMBERS", 2)
+    get_numbers = mocker.spy(
+        active_transport.get_transport().annotations, "get_free_object_track_numbers"
+    )
+    dataset_id = create_collection(session=persistent_session).dataset_id
+    object_track_resolver.create_many(
+        session=persistent_session,
+        tracks=[ObjectTrackCreate(object_track_number=2, dataset_id=dataset_id)],
+    )
+
+    # Tracks 10, 11 and 12 are root tracks. Tracks 20, 21 and 22 have a parent.
+    track_ids = add_labels._allocate_tracks(
+        dataset_id=dataset_id,
+        parent_by_source={10: None, 20: 10, 11: None, 21: 12, 12: None, 22: 10},
+        untracked_ids=set(),
+    )
+
+    assert [call.kwargs["count"] for call in get_numbers.call_args_list] == [2, 1, 2, 1]
+    tracks = object_track_resolver.get_by_ids(
+        session=persistent_session, object_track_ids=list(track_ids.values())
+    )
+    assert {
+        track.source_track_id: (track.object_track_number, track.parent_object_track_id)
+        for track in tracks
+    } == {
+        10: (1, None),
+        11: (3, None),
+        12: (4, None),
+        20: (5, track_ids[10]),
+        21: (6, track_ids[12]),
+        22: (7, track_ids[10]),
+    }
 
 
 @pytest.mark.usefixtures("patch_collection")

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/svelte';
+import { render, screen, within } from '@testing-library/svelte';
 import { fromStore, writable, type Writable } from 'svelte/store';
 import * as appState from '$app/state';
 import { tick } from 'svelte';
@@ -21,6 +21,9 @@ import { useImageFilters } from '$lib/hooks/useImageFilters/useImageFilters';
 import { useVideoFilters } from '$lib/hooks/useVideoFilters/useVideoFilters';
 import { useSelectAll } from '$lib/hooks/useSelectAll/useSelectAll';
 import { SampleType } from '$lib/api/lightly_studio_local';
+import type { SlotRegistry } from '$lib/extensions';
+import FakeNamedFilter from '$lib/extensions/NamedFiltersSlot/FakeNamedFilter.test.svelte';
+import { registry } from '$lib/extensions/registry';
 import type { LayoutLoadResult } from './+layout';
 import LayoutWorkspaceTestWrapper from './LayoutWorkspaceTestWrapper.test.svelte';
 
@@ -109,6 +112,7 @@ vi.mock(
 vi.mock('$lib/components/ClearAllFiltersButton', async () => ({
     default: (await import('./LayoutStub.test.svelte')).default
 }));
+vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
 vi.mock('$lib/components/ConfusionCellFilterItem', async () => ({
     default: (await import('./LayoutStub.test.svelte')).default
 }));
@@ -179,6 +183,7 @@ vi.mock('$lib/hooks/useVideoFilters/useVideoFilters', () => ({
         videoFilter: writable(null),
         filterParams: writable(null),
         videoQueryExpression: writable(null),
+        videoSortBy: writable(null),
         updateQueryExpr: vi.fn()
     })),
     buildVideoFilter: vi.fn(() => null)
@@ -200,6 +205,7 @@ vi.mock('$lib/hooks', async () => ({
     ...(await import('$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter')),
     ...(await import('$lib/hooks/useVideoAnnotationsCount/useVideoAnnotationsCount.js')),
     ...(await import('$lib/hooks/useMcapSequenceFilters/useMcapSequenceFilters')),
+    useNamedFilters: vi.fn(() => ({ namedFilters: writable({}), setNamedFilter: vi.fn() })),
     useSelectionSummary: vi.fn(() => ({
         selectedCount: writable(0),
         clearSelection: vi.fn()
@@ -299,6 +305,7 @@ function setPageRoute(routeId: string | null): void {
 beforeEach(() => {
     vi.clearAllMocks();
     environment.isBrowser = false;
+    delete registry['grid.filter-panel'];
 
     mockActivePanel = writable<PanelType>('none');
     mockFilterPanelCollapsed = writable(false);
@@ -615,6 +622,27 @@ describe('+layout.svelte collection-grid workspace', () => {
     });
 });
 
+// Slot in the filter panel
+
+describe('filter panel slot', () => {
+    it.each([
+        { route: APP_ROUTES.images, isShown: true },
+        { route: APP_ROUTES.mcapSequences, isShown: true },
+        { route: APP_ROUTES.videos, isShown: false },
+        { route: APP_ROUTES.captions, isShown: false }
+    ])('is only on the image and MCAP grids: $route', async ({ route, isShown }) => {
+        registry['grid.filter-panel'] = [FakeNamedFilter];
+        setPageRoute(route);
+        render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
+
+        const slotItems = within(screen.getByTestId('filter-panel-body')).queryAllByTestId(
+            'fake-named-filter'
+        );
+        expect(slotItems).toHaveLength(isShown ? 1 : 0);
+    });
+});
+
 // Details routes bypass the workspace
 
 describe('+layout.svelte details-route bypass', () => {
@@ -741,13 +769,18 @@ describe('right panel – main content stability', () => {
         expect(screen.queryByTestId('pane-group-layout')).not.toBeInTheDocument();
     });
 
-    it('opens the sampling wizard alongside the image grid', async () => {
-        setPageRoute(APP_ROUTES.images);
-        mockActivePanel.set('sampling');
-        render(LayoutWorkspaceTestWrapper, { props: defaultProps });
-        expect(await screen.findByRole('region', { name: 'Sampling wizard' })).toBeInTheDocument();
-        expect(screen.getByTestId('layout-test-child')).toBeInTheDocument();
-    });
+    it.each([APP_ROUTES.images, APP_ROUTES.videos])(
+        'opens the sampling wizard alongside %s',
+        async (route) => {
+            setPageRoute(route);
+            mockActivePanel.set('sampling');
+            render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+            expect(
+                await screen.findByRole('region', { name: 'Sampling wizard' })
+            ).toBeInTheDocument();
+            expect(screen.getByTestId('layout-test-child')).toBeInTheDocument();
+        }
+    );
 
     it('child content is still present after opening an evaluationRuns panel', async () => {
         setPageRoute(APP_ROUTES.images);

@@ -37,7 +37,7 @@ QueryType = TypeVar(
     Select[tuple[ImageTable, Any]],
     Select[tuple[ImageTable, float]],
     Select[tuple[GroupTable, float]],
-    Select[tuple[VideoTable, VideoFrameTable, float]],
+    Select[tuple[VideoTable, float]],
     SelectOfScalar[McapGroupSequenceTable],
     Select[tuple[McapGroupSequenceTable, float]],
 )

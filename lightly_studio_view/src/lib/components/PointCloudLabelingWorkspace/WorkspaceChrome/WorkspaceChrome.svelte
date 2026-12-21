@@ -59,4 +59,5 @@
     onToggleFullscreen={fullscreen.toggleFullscreen}
     {layoutToggles}
     onToggleLayout={toggleLayout}
+    toSampleHref={controller.options.toSampleHref}
 />

@@ -5,6 +5,8 @@ import Camera from '@lucide/svelte/icons/camera';
 import Grid2x2 from '@lucide/svelte/icons/grid-2x2';
 import type { SlotRegistry } from '$lib/extensions';
 import { registry } from '$lib/extensions/registry';
+import FakeSlotItem from '$lib/extensions/ExtensionSlot/FakeSlotItem.test.svelte';
+import FakeHeaderActionsItem from '$lib/extensions/ExtensionSlot/FakeHeaderActionsItem.test.svelte';
 import FakeSlotWrapper, {
     resetFakeSlotWrapper,
     setFakeSlotWrapper
@@ -65,9 +67,10 @@ describe('WorkspaceHeader layout toggles', () => {
     });
 });
 
-describe('WorkspaceHeader breadcrumb slot', () => {
+describe('WorkspaceHeader slots', () => {
     beforeEach(() => {
         delete registry['sample.details.breadcrumb'];
+        delete registry['sample.details.notice'];
         resetFakeSlotWrapper();
     });
 
@@ -83,6 +86,65 @@ describe('WorkspaceHeader breadcrumb slot', () => {
 
         expect(screen.getByTestId('fake-slot-wrapper')).toHaveTextContent('seq');
         expect(screen.queryByTestId('workspace-breadcrumb')).not.toBeInTheDocument();
+    });
+
+    it('renders the components registered in the notice slot below the header', () => {
+        registry['sample.details.notice'] = [FakeSlotItem];
+        render(WorkspaceHeader, {
+            sequenceId: 'seq',
+            isFullscreen: false,
+            onToggleFullscreen: vi.fn()
+        });
+
+        const notice = screen.getByTestId('fake-slot-item');
+        expect(notice).toHaveTextContent('seq');
+        expect(screen.getByTestId('workspace-header').compareDocumentPosition(notice)).toBe(
+            Node.DOCUMENT_POSITION_FOLLOWING
+        );
+    });
+
+    it('mounts the notice again for another sequence', async () => {
+        registry['sample.details.notice'] = [FakeSlotItem];
+        const props = { sequenceId: 'seq', isFullscreen: false, onToggleFullscreen: vi.fn() };
+        const { rerender } = render(WorkspaceHeader, props);
+        const firstNotice = screen.getByTestId('fake-slot-item');
+
+        await rerender({ ...props, sequenceId: 'seq-2' });
+
+        const secondNotice = screen.getByTestId('fake-slot-item');
+        expect(secondNotice).toHaveTextContent('seq-2');
+        expect(secondNotice).not.toBe(firstNotice);
+    });
+});
+
+describe('WorkspaceHeader header actions slot', () => {
+    beforeEach(() => {
+        delete registry['sample.details.header-actions'];
+    });
+
+    it('renders registered components with the sequence id and href builder', () => {
+        registry['sample.details.header-actions'] = [FakeHeaderActionsItem];
+        render(WorkspaceHeader, {
+            sequenceId: 'seq',
+            isFullscreen: false,
+            onToggleFullscreen: vi.fn(),
+            toSampleHref: (id: string) => `/mcap-sequences/${id}`
+        });
+
+        const item = screen.getByTestId('fake-header-actions-item');
+        expect(item).toHaveTextContent('seq');
+        expect(item).toHaveAttribute('data-href', '/mcap-sequences/x');
+    });
+
+    it('renders nothing without a href builder', () => {
+        registry['sample.details.header-actions'] = [FakeHeaderActionsItem];
+        render(WorkspaceHeader, {
+            sequenceId: 'seq',
+            isFullscreen: false,
+            onToggleFullscreen: vi.fn()
+        });
+
+        expect(screen.queryByTestId('fake-header-actions-item')).not.toBeInTheDocument();
     });
 });
 

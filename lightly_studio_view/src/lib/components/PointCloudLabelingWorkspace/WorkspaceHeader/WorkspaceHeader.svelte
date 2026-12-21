@@ -22,6 +22,8 @@
         layoutToggles?: readonly LayoutToggle[];
         /** Shows or hides the panel with the given toggle id. */
         onToggleLayout?: (id: string) => void;
+        /** Href of a sequence in this screen. Without it, the header actions slot does not render. */
+        toSampleHref?: (sampleId: string) => string;
     }
 
     let {
@@ -30,7 +32,8 @@
         isFullscreen,
         onToggleFullscreen,
         layoutToggles = [],
-        onToggleLayout = () => {}
+        onToggleLayout = () => {},
+        toSampleHref
     }: Props = $props();
 
     const hasToggles = $derived(
@@ -46,6 +49,12 @@
         <WorkspaceBreadcrumb {sequenceId} {sourcePath} />
     </ExtensionSlot>
     <div class="flex shrink-0 items-center gap-1">
+        {#if toSampleHref}
+            <ExtensionSlot
+                name="sample.details.header-actions"
+                props={{ sampleId: sequenceId, toSampleHref }}
+            />
+        {/if}
         {#if layoutToggles.length > 0}
             <WorkspaceLayoutToggles toggles={layoutToggles} onToggle={onToggleLayout} />
         {/if}
@@ -61,3 +70,10 @@
         />
     </div>
 </header>
+<!-- Hidden when the slot renders nothing, so it takes no space. The notice controls handle their
+     keys themselves. Keyed, so the lock of the previous sequence never applies to the next one. -->
+<div class="my-2 shrink-0 empty:hidden" data-ignore-shortcuts>
+    {#key sequenceId}
+        <ExtensionSlot name="sample.details.notice" props={{ sampleId: sequenceId }} />
+    {/key}
+</div>

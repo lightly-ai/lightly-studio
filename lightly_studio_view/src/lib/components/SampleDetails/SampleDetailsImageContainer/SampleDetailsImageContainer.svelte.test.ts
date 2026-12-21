@@ -8,6 +8,7 @@ import {
     useAnnotationCollectionsFilter,
     useCustomLabelColors,
     useGlobalStorage,
+    usePendingBoxClass,
     usePolygonSelection
 } from '$lib/hooks';
 import { getColorByLabel, type PolygonParts, type PolygonPoint } from '$lib/utils';
@@ -15,6 +16,7 @@ import { usePolygonDraft } from '$lib/components/SampleDetails/PolygonDrawLayer'
 import SampleDetailsImageContainer from './SampleDetailsImageContainer.svelte';
 
 const enforceColoringByClassStore = writable(false);
+const showAnnotationCardStore = writable(true);
 const annotations: AnnotationView[] = ['reference', 'prediction'].map((source) => ({
     sample_id: source,
     parent_sample_id: 'image',
@@ -62,6 +64,7 @@ vi.mock('$lib/components/SampleDetails/AnnotationCard/useAnnotationCardActions.s
 vi.mock('$lib/hooks/useSettings', () => ({
     useSettings: () => ({
         enforceColoringByClassStore,
+        showAnnotationCardStore,
         settingsStore: writable({
             key_hide_annotations: 'v',
             key_toolbar_drag: 'd',
@@ -132,6 +135,7 @@ const defaultProps = {
 
 describe('SampleDetailsImageContainer', () => {
     beforeEach(() => {
+        showAnnotationCardStore.set(true);
         const sources = useAnnotationCollectionsFilter();
         sources.setCollectionIdToName({ reference: 'Reference', prediction: 'Prediction' });
         sources.setSelectedCollectionIds(['reference', 'prediction']);
@@ -233,7 +237,7 @@ describe('SampleDetailsImageContainer', () => {
             selectedAnnotationId
         });
 
-        const { isEditingMode, undo, clearReversibleActions } = useGlobalStorage();
+        const { setIsEditingMode, undo, clearReversibleActions } = useGlobalStorage();
         const { selection } = usePolygonSelection();
 
         // d3-drag reads `event.view`, which jsdom does not fill in for dispatched events.
@@ -292,12 +296,12 @@ describe('SampleDetailsImageContainer', () => {
         };
 
         beforeEach(() => {
-            isEditingMode.set(true);
+            setIsEditingMode(true);
             updateAnnotations.mockReset();
             updateAnnotations.mockResolvedValue(undefined);
         });
         afterEach(() => {
-            isEditingMode.set(false);
+            setIsEditingMode(false);
             clearReversibleActions();
             useCustomLabelColors().clearCustomColors();
             Reflect.deleteProperty(SVGElement.prototype, 'getScreenCTM');
@@ -310,6 +314,50 @@ describe('SampleDetailsImageContainer', () => {
             expect(getHandles()).toHaveLength(7);
             expect(screen.queryAllByTestId('annotation_polygon')).toHaveLength(0);
             expect(screen.getByTestId('annotation-card')).toBeInTheDocument();
+        });
+
+        it('keeps the selection without the card when the card setting is off', () => {
+            showAnnotationCardStore.set(false);
+            renderEditor(polygonProps('polygon-1'));
+
+            expect(getHandles()).toHaveLength(7);
+            expect(screen.queryByTestId('annotation-card')).not.toBeInTheDocument();
+        });
+
+        it('closes the open card when the card setting is turned off', () => {
+            renderEditor(polygonProps('polygon-1'));
+            expect(screen.getByTestId('annotation-card')).toBeInTheDocument();
+
+            showAnnotationCardStore.set(false);
+            flushSync();
+
+            expect(screen.queryByTestId('annotation-card')).not.toBeInTheDocument();
+            expect(getHandles()).toHaveLength(7);
+        });
+
+        it('Escape steps up from a vertex when the card setting is off', async () => {
+            showAnnotationCardStore.set(false);
+            const { annotationLabelContext } = renderEditor();
+            mouse('mousedown', getHandles()[1], 30, 10);
+            mouse('mouseup', window, 30, 10);
+            expect(get(selection)?.selection.level).toBe('vertex');
+
+            expect(await fireEvent.keyDown(window, { key: 'Escape' })).toBe(false);
+
+            expect(get(selection)?.selection.level).toBe('annotation');
+            expect(annotationLabelContext.annotationId).toBe('polygon-1');
+        });
+
+        it('shows the class picker of a drawn box when the card setting is off', () => {
+            showAnnotationCardStore.set(false);
+            renderEditor();
+            const { requestClass, cancel } = usePendingBoxClass();
+
+            void requestClass({ x: 1, y: 2, width: 15, height: 16 });
+            flushSync();
+
+            expect(screen.getByTestId('pending-box-card')).toBeInTheDocument();
+            cancel();
         });
 
         it('a click on a vertex handle keeps the selection', async () => {
@@ -579,7 +627,7 @@ describe('SampleDetailsImageContainer', () => {
                 renderPolygonTool();
                 startDraft([60, 60], [80, 60]);
 
-                isEditingMode.set(false);
+                setIsEditingMode(false);
                 flushSync();
 
                 expect(get(draft)).toBeNull();

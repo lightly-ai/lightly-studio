@@ -1,6 +1,7 @@
 <script lang="ts">
     import Box from '@lucide/svelte/icons/box';
     import MousePointer2 from '@lucide/svelte/icons/mouse-pointer-2';
+    import SprayCan from '@lucide/svelte/icons/spray-can';
     import { Toolbar, type ToolbarItem } from '$lib/components/ui/toolbar';
     import { useSettings } from '$lib/hooks';
     import type { WorkspaceTool } from '../domain';
@@ -29,6 +30,13 @@
             icon: Box,
             shortcut: $settingsStore.key_point_cloud_create_cuboid,
             action: 'create'
+        },
+        {
+            id: 'spray-cuboid',
+            label: 'Spray cuboid',
+            icon: SprayCan,
+            shortcut: $settingsStore.key_point_cloud_spray_cuboid,
+            action: 'spray'
         }
     ]);
 

@@ -19,7 +19,8 @@ vi.mock('$lib/hooks/useGlobalStorage', () => ({
 vi.mock('$lib/hooks/usePostHog', () => ({
     usePostHog: () => ({ trackEvent: vi.fn() })
 }));
-vi.mock('$lib/hooks', () => ({
+vi.mock('$lib/hooks', async () => ({
+    useEditLock: (await import('$lib/hooks/useEditLock/useEditLock')).useEditLock,
     useOperatorsDialog: () => ({ openOperatorsDialog: vi.fn() }),
     useSettings: () => ({ settingsStore: writable({ key_toggle_edit_mode: 'e' }) })
 }));

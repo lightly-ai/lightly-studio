@@ -43,7 +43,7 @@ dependencies = [
     # Unreleased and released labelformat versions can be referenced with this syntax:
     # - "labelformat @ git+https://github.com/lightly-ai/labelformat.git@325a20b"
     # - "labelformat>=0.1.9"
-    "labelformat>=0.1.18",
+    "labelformat @ git+https://github.com/lightly-ai/labelformat.git@95ba62e",
     "tqdm>=4.65.0",
     "xxhash>=3.5.0",
     "scikit-learn==1.9.1",
@@ -59,8 +59,9 @@ dependencies = [
     # uv lock --upgrade-package lightly-mundig==$version
     "lightly-mundig==0.1.17",
     "pyarrow>=26.0.0",
-    # PyAV 19 requires Python 3.12 and higher.
-    "av>=10.0.0; python_version < '3.12'",
+    # PyAV 19 requires Python 3.12 and higher. PyAV 12.3 is the first version that
+    # converts frames to limited color range correctly.
+    "av>=12.3.0; python_version < '3.12'",
     "av>=19.0.2; python_version >= '3.12'",
     "requests>=2.32.3",
     "einops>=0.6.0",

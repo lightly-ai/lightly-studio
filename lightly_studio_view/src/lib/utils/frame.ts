@@ -17,7 +17,8 @@ export function findFrame({
 
     while (low <= high) {
         const mid = Math.floor((low + high) / 2);
-        const ts = frames[mid].frame_timestamp_s + EPS;
+        // The time can be the exact timestamp of a frame, so the tolerance is before it.
+        const ts = frames[mid].frame_timestamp_s - EPS;
 
         if (ts <= currentTime) {
             best = mid;

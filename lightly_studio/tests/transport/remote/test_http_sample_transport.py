@@ -3,27 +3,36 @@ from __future__ import annotations
 from datetime import date, datetime, timezone
 from uuid import uuid4
 
+import httpx
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
+from lightly_studio.errors import NotFoundError
 from lightly_studio.models.collection import SampleType
+from lightly_studio.models.mcap_group_sequence import McapSequenceRecordingView
+from lightly_studio.models.recording import RecordingFormat, RecordingView
 from lightly_studio.models.sample_query import (
+    GroupSampleRecord,
     ImageSampleRecord,
     McapSampleRecord,
     SampleInclude,
     SampleQueryRequest,
+    VideoFrameSampleRecord,
     VideoSampleRecord,
 )
-from lightly_studio.resolvers import collection_resolver, group_resolver
+from lightly_studio.models.sequence import SampleSequenceLinkCreate, SampleSequenceLinkView
+from lightly_studio.resolvers import collection_resolver, group_resolver, sequence_resolver
 from lightly_studio.services.sample_services.dataset_query_service import SqlSampleQuery
 from lightly_studio.transport.remote import http_requests, http_sample_transport
 from lightly_studio.transport.remote.http_sample_transport import HttpSampleTransport
 from lightly_studio.transport.sample_transport import SampleTransport
 from tests.helpers_resolvers import create_collection, create_image, create_mcap
-from tests.resolvers.video.helpers import VideoStub, create_video
+from tests.resolvers.mcap_group_sequence_resolver import helpers as mcap_sequence_helpers
+from tests.resolvers.sequence_resolver import helpers as sequence_helpers
+from tests.resolvers.video.helpers import VideoStub, create_video, create_video_with_frames
 
 
 class TestHttpSampleTransport:
@@ -210,9 +219,74 @@ class TestHttpSampleTransport:
             request=request.model_copy(update={"cursor": first.next_cursor}),
         )
 
-        assert [s.file_name for s in first.samples + second.samples] == ["a.png", "b.png"]
-        assert first.samples[0].tags == []
+        [record] = first.samples
+        [next_record] = second.samples
+        assert isinstance(record, ImageSampleRecord)
+        assert isinstance(next_record, ImageSampleRecord)
+        assert (record.file_name, next_record.file_name) == ("a.png", "b.png")
+        assert record.tags == []
         assert second.next_cursor is None
+
+    def test_query__group_collection(self, test_client: TestClient, db_session: Session) -> None:
+        group = create_collection(session=db_session, sample_type=SampleType.GROUP)
+        [group_id] = group_resolver.create_many(
+            session=db_session, collection_id=group.collection_id, groups=[set()]
+        )
+        transport: SampleTransport = HttpSampleTransport(client=test_client)
+
+        page = transport.query(collection_id=group.collection_id, request=SampleQueryRequest())
+
+        [record] = page.samples
+        assert page.sample_type == SampleType.GROUP
+        assert isinstance(record, GroupSampleRecord)
+        assert (record.sample_id, record.collection_id) == (group_id, group.collection_id)
+
+    def test_query__video_frame_collection(
+        self, test_client: TestClient, db_session: Session
+    ) -> None:
+        collection = create_collection(session=db_session, sample_type=SampleType.VIDEO)
+        # The video has 1 frame.
+        video = create_video_with_frames(
+            session=db_session,
+            collection_id=collection.collection_id,
+            video=VideoStub(path="/a.mp4", duration_s=0.1, fps=10.0),
+        )
+        transport: SampleTransport = HttpSampleTransport(client=test_client)
+
+        page = transport.query(
+            collection_id=video.video_frames_collection_id, request=SampleQueryRequest()
+        )
+
+        [record] = page.samples
+        assert page.sample_type == SampleType.VIDEO_FRAME
+        assert isinstance(record, VideoFrameSampleRecord)
+        assert record.sample_id == video.frame_sample_ids[0]
+        assert record.video.file_path_abs == "/a.mp4"
+
+    def test_query__no_sample_type(self) -> None:
+        # A server of version 1.6.0 sends image pages without the sample type.
+        created_at = datetime(2024, 1, 1, tzinfo=timezone.utc)
+        record = ImageSampleRecord(
+            sample_id=uuid4(),
+            collection_id=uuid4(),
+            created_at=created_at,
+            updated_at=created_at,
+            file_name="a.png",
+            file_path_abs="/a.png",
+            width=640,
+            height=480,
+        )
+        body = {"samples": [record.model_dump(mode="json")], "next_cursor": None}
+        client = httpx.Client(
+            transport=httpx.MockTransport(lambda _: httpx.Response(status_code=200, json=body)),
+            base_url="http://studio",
+        )
+        transport: SampleTransport = HttpSampleTransport(client=client)
+
+        page = transport.query(collection_id=record.collection_id, request=SampleQueryRequest())
+
+        assert page.sample_type == SampleType.IMAGE
+        assert page.samples == [record]
 
     def test_query__bad_cursor(self, test_client: TestClient, db_session: Session) -> None:
         collection_id = create_collection(session=db_session).collection_id
@@ -240,17 +314,128 @@ class TestHttpSampleTransport:
                 collection_id=uuid4(), sample_type=SampleType.IMAGE, query=SqlSampleQuery()
             )
 
-    def test_get_image_ids_by_paths(self, test_client: TestClient) -> None:
+    def test_get_image_ids_by_paths__in_batches(
+        self, test_client: TestClient, db_session: Session, mocker: MockerFixture
+    ) -> None:
+        mocker.patch.object(http_sample_transport, "MAX_SAMPLE_IDS_PER_REQUEST", 2)
+        collection_id = create_collection(session=db_session).collection_id
+        other_collection_id = create_collection(session=db_session).collection_id
+        image_a = create_image(
+            session=db_session, collection_id=collection_id, file_path_abs="/a.png"
+        )
+        image_c = create_image(
+            session=db_session, collection_id=collection_id, file_path_abs="/c.png"
+        )
+        create_image(session=db_session, collection_id=other_collection_id, file_path_abs="/b.png")
+        transport: SampleTransport = HttpSampleTransport(client=test_client)
+        post_spy = mocker.spy(http_requests, "post")
+
+        ids_by_path = transport.get_image_ids_by_paths(
+            collection_id=collection_id, file_paths=["/a.png", "/b.png", "/c.png"]
+        )
+
+        assert ids_by_path == {"/a.png": image_a.sample_id, "/c.png": image_c.sample_id}
+        assert post_spy.call_count == 2
+
+    def test_get_video_ids_by_stems(self, test_client: TestClient, db_session: Session) -> None:
+        collection_id = create_collection(
+            session=db_session, sample_type=SampleType.VIDEO
+        ).collection_id
+        video = create_video(
+            session=db_session, collection_id=collection_id, video=VideoStub(path="/v/clip.mp4")
+        )
         transport: SampleTransport = HttpSampleTransport(client=test_client)
 
-        with pytest.raises(NotImplementedError):
-            transport.get_image_ids_by_paths(collection_id=uuid4(), file_paths=["/a.png"])
+        ids_by_stem = transport.get_video_ids_by_stems(collection_id=collection_id)
 
-    def test_get_video_ids_by_stems(self, test_client: TestClient) -> None:
+        assert ids_by_stem == {"clip": video.sample_id}
+
+    def test_get_video_ids_by_stems__duplicate_stem(
+        self, test_client: TestClient, db_session: Session
+    ) -> None:
+        collection_id = create_collection(
+            session=db_session, sample_type=SampleType.VIDEO
+        ).collection_id
+        create_video(
+            session=db_session, collection_id=collection_id, video=VideoStub(path="/a/clip.mp4")
+        )
+        create_video(
+            session=db_session, collection_id=collection_id, video=VideoStub(path="/b/clip.avi")
+        )
         transport: SampleTransport = HttpSampleTransport(client=test_client)
 
-        with pytest.raises(NotImplementedError):
-            transport.get_video_ids_by_stems(collection_id=uuid4())
+        with pytest.raises(ValueError, match="Duplicate video stem 'clip'"):
+            transport.get_video_ids_by_stems(collection_id=collection_id)
+
+    def test_get_mcap_sequences(self, test_client: TestClient, db_session: Session) -> None:
+        fixture = mcap_sequence_helpers.create_mcap_sequence(
+            session=db_session, uri="/data/drive.mcap"
+        )
+        transport: SampleTransport = HttpSampleTransport(client=test_client)
+
+        sequences = transport.get_mcap_sequences(dataset_id=fixture.sequence_collection.dataset_id)
+
+        assert sequences == [
+            McapSequenceRecordingView(
+                sample_id=fixture.sample_id,
+                recording_id=fixture.recording_id,
+                uri="/data/drive.mcap",
+            )
+        ]
+
+    def test_get_mcap_sequences__dataset_not_found(self, test_client: TestClient) -> None:
+        transport: SampleTransport = HttpSampleTransport(client=test_client)
+
+        with pytest.raises(NotFoundError, match=r"Dataset with ID .* not found"):
+            transport.get_mcap_sequences(dataset_id=uuid4())
+
+    def test_get_recording(self, test_client: TestClient, db_session: Session) -> None:
+        fixture = mcap_sequence_helpers.create_mcap_sequence(
+            session=db_session, uri="/data/drive.mcap"
+        )
+        transport: SampleTransport = HttpSampleTransport(client=test_client)
+
+        recording = transport.get_recording(recording_id=fixture.recording_id)
+
+        assert recording == RecordingView(
+            recording_id=fixture.recording_id,
+            dataset_id=fixture.sequence_collection.dataset_id,
+            format=RecordingFormat.MCAP,
+            uri="/data/drive.mcap",
+            reference_frame_ids=[],
+        )
+
+    def test_get_recording__not_found(self, test_client: TestClient) -> None:
+        transport: SampleTransport = HttpSampleTransport(client=test_client)
+
+        assert transport.get_recording(recording_id=uuid4()) is None
+
+    def test_get_sequence_samples(self, test_client: TestClient, db_session: Session) -> None:
+        sequence_sample_id, sample_ids = sequence_helpers.create_sequence_and_samples(
+            session=db_session, sample_count=2
+        )
+        sequence_resolver.add_samples(
+            session=db_session,
+            sequence_sample_id=sequence_sample_id,
+            links=[
+                SampleSequenceLinkCreate(sample_id=sample_ids[0], seq_number=1),
+                SampleSequenceLinkCreate(sample_id=sample_ids[1], seq_number=0, timestamp_ns=100),
+            ],
+        )
+        transport: SampleTransport = HttpSampleTransport(client=test_client)
+
+        links = transport.get_sequence_samples(sequence_sample_id=sequence_sample_id)
+
+        assert links == [
+            SampleSequenceLinkView(sample_id=sample_ids[1], seq_number=0, timestamp_ns=100),
+            SampleSequenceLinkView(sample_id=sample_ids[0], seq_number=1, timestamp_ns=None),
+        ]
+
+    def test_get_sequence_samples__sequence_not_found(self, test_client: TestClient) -> None:
+        transport: SampleTransport = HttpSampleTransport(client=test_client)
+
+        with pytest.raises(NotFoundError, match=r"Sequence with ID .* not found"):
+            transport.get_sequence_samples(sequence_sample_id=uuid4())
 
     def test_update_fields__in_batches(
         self, test_client: TestClient, db_session: Session, mocker: MockerFixture

@@ -28,6 +28,7 @@ ENTERPRISE_CONNECTION_ATTEMPTED = "enterprise_connection_attempted"
 ENTERPRISE_CONNECTION_ESTABLISHED = "enterprise_connection_established"
 EXPORT_TRIGGERED = "export_triggered"
 LABELING_MODEL_REGISTERED = "labeling_model_registered"
+REMOTE_EMBEDDER_REGISTERED = "remote_embedder_registered"
 SAMPLES_INGESTED = "samples_ingested"
 
 
