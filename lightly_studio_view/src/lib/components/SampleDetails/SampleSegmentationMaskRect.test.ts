@@ -3,7 +3,7 @@ import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import SampleSegmentationMaskRect from './SampleSegmentationMaskRect/SampleSegmentationMaskRect.svelte';
-import { usePixelCanvases } from './mockPixelCanvas';
+import { usePixelCanvases } from '$lib/testing';
 
 const {
     mockAnnotationContext,
