@@ -11,8 +11,9 @@ differences:
 
 - The server reads the images, videos and recordings that you add. Use paths in a cloud bucket
   or on a disk that the server can read.
-- Your script reads the annotation files, for example a COCO JSON, and for YOLO also the
-  images. The script needs its own access to these paths.
+- Your script reads the annotation files, for example a COCO JSON. For YOLO and Pascal VOC it
+  also reads the images, and for YouTube-VIS it lists the video folder. The script needs its
+  own access to these paths.
 - The data is stored on the server and shared with your team.
 
 ## Prerequisites
@@ -43,6 +44,8 @@ and click the **"Connect from Python"** button. The dialog shows `LIGHTLY_STUDIO
 `LIGHTLY_STUDIO_TOKEN`. Use them in place of `LIGHTLY_STUDIO_API_KEY` (or `token=` in place
 of `api_key=`). The token expires soon, and a script stops with a `PermissionError` when it
 does. Use an API key for long jobs. It stays valid until it expires or you revoke it.
+Set only one of `LIGHTLY_STUDIO_API_KEY` and `LIGHTLY_STUDIO_TOKEN`, also in `.env` and your
+shell. If both are set, `ls.connect()` raises a `ValueError`.
 
 ![Connect from Python dialog](../_static/connect_from_python_dialog.jpg){ width="100%" }
 

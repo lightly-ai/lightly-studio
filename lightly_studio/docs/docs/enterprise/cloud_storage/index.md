@@ -2,8 +2,8 @@
 
 LightlyStudio Enterprise lets admins configure cloud storage credentials centrally.
 The server uses them to read your buckets, also for files that Python clients add after
-`ls.connect()`. No per-user setup is needed. Read access is enough. LightlyStudio writes to
-a bucket only when you export MCAP annotations to it.
+`ls.connect()`. No per-user setup is needed. Read access is enough, except to export MCAP
+annotations to a bucket: the server writes them, so this needs write access.
 
 Currently supported: **AWS S3**, **Google Cloud Storage (GCS)**, and
 **Azure Blob Storage**.
@@ -44,7 +44,8 @@ videos and MCAP files from remote paths, so the client needs no credentials for 
 Label files are read by your script. If they are in a bucket, the client needs its own read
 access. This applies to the COCO JSON of `add_samples_from_coco`, `add_annotations_from_coco`
 and `add_samples_from_coco_caption`, to labelformat input files, and to the annotation MCAPs
-of `McapDataset.add_labels_from_folder`.
+of `McapDataset.add_labels_from_folder`. For YOLO and Pascal VOC, the script also reads the
+images, and for YouTube-VIS it lists the video folder.
 
 ```python title="enterprise_cloud_storage.py"
 import lightly_studio as ls

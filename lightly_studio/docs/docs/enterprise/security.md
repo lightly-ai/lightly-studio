@@ -23,7 +23,7 @@ The diagrams below show the shared architecture and the enterprise topology.
 
 This shows the shared architecture of OSS and Enterprise.
 
-- A python script adds data. In OSS, the script indexes the data and writes to the datasets database. In Enterprise, the script sends requests to the Core App API, and the server reads and indexes the data.
+- A python script adds data. In OSS, the script indexes the data and writes to the datasets database. In Enterprise, the script sends requests to the Core App API, and the server reads and indexes the data. The script reads only the label files, and for some formats it lists or opens the media.
 - The LightlyStudio Core App provides the API and serves the frontend. It accesses the datasets database to read and write dataset metadata, annotations, tags, captions, and embeddings. It also streams the raw images and videos from your storage to the browser when needed, but never stores them on Lightly servers.
 
 ### Enterprise Deployment Topology
