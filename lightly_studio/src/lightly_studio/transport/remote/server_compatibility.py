@@ -48,8 +48,11 @@ def _get_server_version(client: httpx.Client) -> _ServerVersion:
         ) from error
     if response.status_code in (httpx.codes.UNAUTHORIZED, httpx.codes.FORBIDDEN):
         raise PermissionError("Authentication failed. The server rejects the credentials.")
-    if response.status_code != httpx.codes.NOT_FOUND:
-        response.raise_for_status()
+    if not response.is_success and response.status_code != httpx.codes.NOT_FOUND:
+        raise RuntimeError(
+            f"Unexpected response from LightlyStudio at {client.base_url} "
+            f"({response.status_code}). Verify the URL and the credentials."
+        )
     try:
         return _ServerVersion.model_validate_json(response.content)
     except ValidationError:

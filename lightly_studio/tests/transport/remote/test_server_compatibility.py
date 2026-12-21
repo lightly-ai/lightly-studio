@@ -63,6 +63,17 @@ def test_check_server_compatibility__credentials_rejected(status_code: int) -> N
         server_compatibility.check_server_compatibility(client=client)
 
 
+@pytest.mark.parametrize(
+    "status_code", [httpx.codes.FOUND, httpx.codes.INTERNAL_SERVER_ERROR, httpx.codes.BAD_GATEWAY]
+)
+def test_check_server_compatibility__unexpected_status(status_code: int) -> None:
+    with (
+        _client(body={}, status_code=status_code) as client,
+        pytest.raises(RuntimeError, match=rf"Unexpected response .* \({status_code}\)"),
+    ):
+        server_compatibility.check_server_compatibility(client=client)
+
+
 def test_check_server_compatibility__unreachable() -> None:
     def refuse(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("Connection refused", request=request)
