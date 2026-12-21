@@ -98,7 +98,7 @@ def test_delete_annotation_source__records_the_annotations_and_all_captions(
 
     [action] = list_recorder.actions
     assert action.action_type == ActionType.ANNOTATION_DELETE_SOURCE
-    assert action.changed_ids == {
+    assert action.deleted_ids == {
         EntityType.ANNOTATION: annotation_ids,
         EntityType.CAPTION: caption_ids,
     }

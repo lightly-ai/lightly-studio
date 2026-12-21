@@ -55,7 +55,7 @@ def test_delete_annotation_label(db_session: Session, list_recorder: ListRecorde
     assert [annotation.sample_id for annotation in remaining] == [dog_annotation_id]
     [action] = list_recorder.actions
     assert action.action_type == ActionType.ANNOTATION_DELETE_CLASS
-    assert action.changed_ids == {
+    assert action.deleted_ids == {
         EntityType.ANNOTATION: {cat_annotation_id},
         EntityType.CAPTION: {caption_id},
     }

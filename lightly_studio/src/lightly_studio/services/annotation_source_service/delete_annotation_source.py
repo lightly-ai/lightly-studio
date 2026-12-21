@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Sequence
 from uuid import UUID
 
@@ -60,9 +61,10 @@ def delete_annotation_source(
         session=session, action_type=ActionType.ANNOTATION_DELETE_SOURCE
     ) as writes:
         for sample_type, entity_type in _ENTITY_TYPE_BY_DELETABLE_SAMPLE_TYPE.items():
-            writes.will_change(
+            writes.will_delete(
                 entity_type=entity_type,
-                entity_ids=sample_resolver.get_ids_by_collection_ids(
+                entity_ids=functools.partial(
+                    sample_resolver.get_ids_by_collection_ids,
                     session=session,
                     collection_ids=[
                         collection.collection_id
