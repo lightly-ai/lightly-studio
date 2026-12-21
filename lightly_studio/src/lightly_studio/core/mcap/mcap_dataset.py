@@ -319,7 +319,9 @@ class McapDataset:
         `.mcap`. Existing files are never overwritten.
 
         Args:
-            output_dir: Folder to write the files to, or an object-storage URI.
+            output_dir: Folder to write the files to, or an object-storage URI. After
+                `ls.connect()`, the server writes to an object-storage URI with its own
+                credentials, and the files for a local folder are downloaded first.
             sequences: The sequences to export. The default is all sequences of the dataset.
             annotation_source: Name of the annotation source to export the cuboids of.
             target_frame_id: The coordinate frame to map every cuboid into. The default is
@@ -335,7 +337,6 @@ class McapDataset:
             ValueError: If the dataset has no annotation source of that name.
             ExportError: If a destination file exists, two sequences map to the same file
                 name, or no `target_frame_id` is given and the recordings share no frame.
-            NotImplementedError: If the Python client uses a remote transport.
 
         Example:
             ```python
