@@ -444,10 +444,12 @@ test-postgres-coverage-data: mock-webapp-dist
 	uv run pytest --postgres -n 3 --cov=src/lightly_studio --cov-report=
 
 # Reads the .coverage data file. Run `coverage combine` first to merge the data of shards.
+# `--ignore-errors` skips code that has no source file, as the pytest-cov reports do. A test
+# compiles code with the file name `fake_module.py`.
 .PHONY: check-coverage
 check-coverage:
-	uv run coverage report --show-missing --skip-covered
-	uv run coverage json -o coverage.json
+	uv run coverage report --show-missing --skip-covered --ignore-errors
+	uv run coverage json -o coverage.json --ignore-errors
 	$(CHECK_COVERAGE) --report coverage.json
 
 # The web app route serves dist_lightly_studio_view_app/index.html. The tests need only this mock.
