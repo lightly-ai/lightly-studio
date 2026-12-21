@@ -27,8 +27,8 @@ from lightly_studio.write_recorder.entity_type import EntityType
 IdLookup: TypeAlias = Callable[[], Collection[UUID]]
 """A function that returns the IDs of named objects.
 
-Give one in place of the IDs when the IDs cost a query. A recorder that keeps nothing does not
-call it.
+Give one in place of the IDs when the IDs cost a query. A recorder calls it at most once, before
+`will_change` or `will_delete` returns. A recorder that keeps nothing does not call it.
 """
 
 
