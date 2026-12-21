@@ -34,14 +34,22 @@ def export_mcap_annotations(job_input: JobInput, _report_progress: ProgressCallb
     collection_id = job_function.get_collection_id(job_input=job_input)
     if body.output_dir is None:
         return _export_for_download(collection_id=collection_id, body=body).model_dump(mode="json")
-    # An editor must not write to the disk of the server.
-    if not media_path.is_in_cloud(path=body.output_dir):
-        # The logs and the job status get the error. A path can contain credentials.
-        raise ValueError("The output folder is not in a cloud bucket.")
+    check_output_dir(output_dir=body.output_dir)
     with tempfile.TemporaryDirectory() as local_dir:
         local_paths = _write_files(collection_id=collection_id, body=body, folder=Path(local_dir))
         uris = mcap_scene_update_export.upload(local_paths=local_paths, output_dir=body.output_dir)
     return ExportMcapAnnotationsResult(uris=uris).model_dump(mode="json")
+
+
+def check_output_dir(output_dir: str) -> None:
+    """Check that `output_dir` is in a cloud bucket. An editor must not write to the server.
+
+    Raises:
+        ValueError: If `output_dir` is not in a cloud bucket.
+    """
+    if not media_path.is_in_cloud(path=output_dir):
+        # The logs and the job status get the error. A path can contain credentials.
+        raise ValueError("The output folder is not in a cloud bucket.")
 
 
 def _export_for_download(
