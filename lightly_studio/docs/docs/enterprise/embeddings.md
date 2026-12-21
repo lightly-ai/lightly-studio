@@ -43,13 +43,7 @@ The Python client contacts the server of the remote embedder when you register i
 enterprise server sends each search query to it. Both must be able to reach the URL of the
 server.
 
-Each process checks the URL before it connects. If
-`LIGHTLY_STUDIO_REMOTE_EMBEDDER_ALLOW_PRIVATE_URLS` is `False`, the process accepts only an
-HTTPS URL that resolves to public addresses.
-
-- The enterprise server sets it to `False`. In an on-premises installation, set it to `true`
-  in the `.env` file to reach a model server on your network or over plain HTTP. This turns off
-  the check for each remote model of the server, also the ones that editors register later.
-  Over plain HTTP, the requests, the answers and the API key of the model server are not
-  encrypted. Use HTTPS when you can.
-- The Python client uses the default `True`, which also accepts private addresses.
+Each process checks the URL before it connects. The enterprise server accepts only an HTTPS
+URL that resolves to a public address. To use a model server on your own network or over plain
+HTTP, set `LIGHTLY_STUDIO_REMOTE_EMBEDDER_ALLOW_PRIVATE_URLS=true` in the `.env` file of an
+on-premises installation.
