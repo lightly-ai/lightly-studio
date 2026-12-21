@@ -8,10 +8,8 @@ from uuid import UUID
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies import action_context, authorization
 from lightly_studio.api.dependencies.authorization import Action
-from lightly_studio.change_log import action_context
-from lightly_studio.change_log.action_context import ChangeSource
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.errors import NotFoundError
 from lightly_studio.plugins import operator_context
@@ -76,7 +74,10 @@ def get_operator_parameters(operator_id: str) -> list[ParameterView]:
 @operator_router.post(
     "/{operator_id}/execute",
     response_model=OperatorResult,
-    dependencies=[Depends(authorization.require(action=Action.OPERATOR_RUN))],
+    dependencies=[
+        Depends(authorization.require(action=Action.OPERATOR_RUN)),
+        Depends(action_context.set_operator_action_context),
+    ],
 )
 def execute_operator(
     operator_id: str,
@@ -129,16 +130,13 @@ def execute_operator(
             ),
         )
 
-    # The changes of the run come from the operator, on behalf of the user who started it.
-    request_context = action_context.current_action_context()
-    with request_context.with_source(source=ChangeSource.OPERATOR).activate():
-        return operator.execute(
-            session=session,
-            context=ExecutionContext(
-                collection_id=context.collection_id, context_filter=context.context_filter
-            ),
-            parameters=request.parameters,
-        )
+    return operator.execute(
+        session=session,
+        context=ExecutionContext(
+            collection_id=context.collection_id, context_filter=context.context_filter
+        ),
+        parameters=request.parameters,
+    )
 
 
 def _parameter_view(parameter: BaseParameter) -> ParameterView:
