@@ -29,8 +29,7 @@ def update_temporal_span_ns(
         The updated annotation with the new temporal span.
 
     Raises:
-        ValueError: If the annotation is not found, has no nanosecond temporal span, or the
-            span is invalid.
+        ValueError: If the annotation is not found, has no nanosecond span, or the span is invalid.
     """
     if start_time_ns < 0:
         raise ValueError("start_time_ns must be non-negative.")

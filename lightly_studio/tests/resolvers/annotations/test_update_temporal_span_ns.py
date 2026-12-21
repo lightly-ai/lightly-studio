@@ -3,6 +3,7 @@
 from uuid import UUID, uuid4
 
 import pytest
+from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationType
@@ -74,6 +75,30 @@ def test_update_temporal_span_ns__invalid_span(
             start_time_ns=start_time_ns,
             end_time_ns=end_time_ns,
         )
+
+    annotation = annotation_resolver.get_by_id(session=db_session, annotation_id=annotation_id)
+    assert annotation is not None
+    assert annotation.temporal_span_details is not None
+    assert annotation.temporal_span_details.start_time_ns == START_TIME_NS
+    assert annotation.temporal_span_details.end_time_ns == END_TIME_NS
+
+
+def test_update_temporal_span_ns__commit_failure_keeps_old(
+    db_session: Session, mocker: MockerFixture
+) -> None:
+    annotation_id = _create_ns_classification(db_session)
+    commit_mock = mocker.patch.object(
+        db_session, "commit", side_effect=RuntimeError("Commit failed.")
+    )
+
+    with pytest.raises(RuntimeError, match="Commit failed"):
+        annotation_resolver.update_temporal_span_ns(
+            session=db_session,
+            annotation_id=annotation_id,
+            start_time_ns=3_000,
+            end_time_ns=9_000,
+        )
+    mocker.stop(commit_mock)
 
     annotation = annotation_resolver.get_by_id(session=db_session, annotation_id=annotation_id)
     assert annotation is not None
