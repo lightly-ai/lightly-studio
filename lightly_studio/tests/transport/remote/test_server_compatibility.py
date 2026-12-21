@@ -74,6 +74,25 @@ def test_check_server_compatibility__unexpected_status(status_code: int) -> None
         server_compatibility.check_server_compatibility(client=client)
 
 
+@pytest.mark.parametrize(
+    ("location", "message"),
+    [
+        (
+            "https://studio/api/version",
+            r"redirects to https://studio/api/version\. Use the https URL: https://studio$",
+        ),
+        ("/oauth2/login?rd=/api/version", r"/oauth2/login.*The server rejected the credentials\.$"),
+        ("http://other/api/version", r"redirects to http://other/api/version\. Verify the URL\.$"),
+    ],
+)
+def test_check_server_compatibility__redirect(location: str, message: str) -> None:
+    with (
+        _client(body={}, status_code=httpx.codes.FOUND, headers={"Location": location}) as client,
+        pytest.raises(RuntimeError, match=message),
+    ):
+        server_compatibility.check_server_compatibility(client=client)
+
+
 def test_check_server_compatibility__unreachable() -> None:
     def refuse(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("Connection refused", request=request)
@@ -90,12 +109,14 @@ def _patch_client_version(mocker: MockerFixture, version: str) -> None:
     mocker.patch.object(server_compatibility, "metadata", mock_metadata)
 
 
-def _client(body: object, status_code: int = httpx.codes.OK) -> httpx.Client:
+def _client(
+    body: object, status_code: int = httpx.codes.OK, headers: dict[str, str] | None = None
+) -> httpx.Client:
     content = body if isinstance(body, bytes) else json.dumps(body).encode()
 
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path != "/api/version":
             return httpx.Response(status_code=httpx.codes.NOT_FOUND)
-        return httpx.Response(status_code=status_code, content=content)
+        return httpx.Response(status_code=status_code, content=content, headers=headers)
 
     return httpx.Client(transport=httpx.MockTransport(handler), base_url="http://studio")

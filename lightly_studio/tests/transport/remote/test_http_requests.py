@@ -133,6 +133,30 @@ def test_post__server_error__raises() -> None:
         http_requests.post(client=_client(status_code=500, body={}), path="/x", body={})
 
 
+@pytest.mark.parametrize(
+    ("status_code", "message"),
+    [
+        (401, r"^The server rejected the credentials\. The token may have expired"),
+        (403, r"^Your role"),
+    ],
+)
+def test_get__credentials_rejected__raises(status_code: int, message: str) -> None:
+    client = _client(status_code=status_code, body={"detail": "Not authenticated"})
+
+    with pytest.raises(PermissionError, match=message):
+        http_requests.get(client=client, path="/x")
+
+
+def test_stream__credentials_rejected__raises() -> None:
+    client = _client(status_code=401, body={"detail": "Not authenticated"})
+
+    with (
+        pytest.raises(PermissionError, match=r"use an API key for long jobs"),
+        http_requests.stream(client=client, path="/x"),
+    ):
+        pass
+
+
 def test_post__connect_error__retries(mock_sleep: MockType) -> None:
     sent: list[httpx.Request] = []
     client = _replay_client(
