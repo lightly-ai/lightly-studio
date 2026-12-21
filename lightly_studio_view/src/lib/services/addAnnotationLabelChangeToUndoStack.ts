@@ -6,7 +6,7 @@ import {
 } from '$lib/hooks/useReversibleActions';
 import { annotationIds } from '$lib/services/annotationIdMap';
 
-export const ANNOTATION_LABEL_CHANGE_GROUP_ID = 'annotation-label-change';
+const ANNOTATION_LABEL_CHANGE_GROUP_ID = 'annotation-label-change';
 
 interface AnnotationWithLabel {
     sample_id: string;

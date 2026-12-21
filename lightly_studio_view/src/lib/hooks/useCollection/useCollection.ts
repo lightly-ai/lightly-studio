@@ -1,27 +1,6 @@
-import { readCollectionOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
 import { readCollectionHierarchyOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
 import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 import type { CollectionView } from '$lib/api/lightly_studio_local';
-
-/**
- * Hook to fetch a single collection without children.
- * Use this for most cases where you only need the collection data.
- */
-export const useCollection = ({ collectionId }: { collectionId: string }) => {
-    const options = readCollectionOptions({ path: { collection_id: collectionId } });
-    const client = useQueryClient();
-
-    const collectionQuery = createQuery(() => options);
-
-    const refetch = () => {
-        client.invalidateQueries({ queryKey: options.queryKey });
-    };
-
-    return {
-        collection: collectionQuery,
-        refetch
-    };
-};
 
 /**
  * Hook to fetch a collection with its full hierarchy (including all children).

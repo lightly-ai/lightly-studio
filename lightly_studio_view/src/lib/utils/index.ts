@@ -1,6 +1,5 @@
 export * from './triggerDownloadBlob';
 export * from './resolveEffectiveColorBySource';
-export * from './groupAnnotationLabels';
 export * from './countVisibleSources';
 export * from './annotationLocks';
 export * from './getColorByLabel';
@@ -37,11 +36,7 @@ export {
     type VideoEvent,
     type LaneAssignedEvent
 } from './videoEvents/videoEvents';
-export {
-    assignActionLanes,
-    getActionColors,
-    type TimelineAction
-} from './timelineActions/timelineActions';
+export { type TimelineAction } from './timelineActions/timelineActions';
 export { getLoadedPageItems } from './getLoadedPageItems';
 export { getURL } from './getURL/getURL';
 export { isWholeVideoClassificationAnnotation } from './isWholeVideoClassificationAnnotation/isWholeVideoClassificationAnnotation';
@@ -54,7 +49,6 @@ export {
     rgbaFromBytes,
     withAlpha,
     stripAlpha,
-    oklchToRgb,
     oklchHueWheelColor
 } from './colorConvert';
 export { trackAnnotationClassEvent, trackClassCreatedInPicker } from './trackAnnotationClassEvent';

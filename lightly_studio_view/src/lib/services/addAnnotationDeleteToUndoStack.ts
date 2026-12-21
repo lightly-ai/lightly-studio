@@ -13,7 +13,7 @@ import {
 import { annotationIds } from '$lib/services/annotationIdMap';
 import { buildAnnotationRestoreInput } from '$lib/services/buildAnnotationRestoreInput';
 
-export const ANNOTATION_DELETE_GROUP_ID = 'annotation-delete';
+const ANNOTATION_DELETE_GROUP_ID = 'annotation-delete';
 
 export const addAnnotationDeleteToUndoStack = ({
     annotation,

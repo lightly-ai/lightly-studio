@@ -5,9 +5,6 @@ import { countImageAnnotationsBySampleTags } from '$lib/api/lightly_studio_local
 import { buildImageAnnotationCountsBySampleTagsQueryKey } from './buildImageAnnotationCountsBySampleTagsQueryKey';
 import { buildImageAnnotationCountsBySampleTagsRequest } from './buildImageAnnotationCountsBySampleTagsRequest';
 
-export { buildImageAnnotationCountsBySampleTagsQueryKey } from './buildImageAnnotationCountsBySampleTagsQueryKey';
-export { buildImageAnnotationCountsBySampleTagsRequest } from './buildImageAnnotationCountsBySampleTagsRequest';
-
 export const useImageAnnotationCountsBySampleTags = (
     getParams: () => Parameters<typeof buildImageAnnotationCountsBySampleTagsRequest>[0] & {
         enabled?: boolean;

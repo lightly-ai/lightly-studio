@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { get, writable } from 'svelte/store';
-import { useHiddenFilters } from './useHiddenFilters';
 import { useEmbeddingFilterForImages } from './useEmbeddingFilterForImages';
 import { useEmbeddingFilterForVideos } from './useEmbeddingFilterForVideos';
 import { clearPlotSelectionCount, setPlotSelectionCount } from './useEmbeddingPlotSelection';
@@ -10,70 +9,6 @@ import { useVideoFilters } from '$lib/hooks/useVideoFilters/useVideoFilters';
 vi.mock('$lib/hooks/useMetadataFilters/useMetadataFilters', () => ({
     createMetadataFilters: vi.fn(() => [])
 }));
-
-describe('useHiddenFilters', () => {
-    const collectionId = writable('coll-1');
-
-    beforeEach(() => {
-        const { clearHidden } = useHiddenFilters(collectionId);
-        clearHidden();
-    });
-
-    it('returns empty array initially', () => {
-        const { hiddenSampleIds } = useHiddenFilters(collectionId);
-        expect(get(hiddenSampleIds)).toEqual([]);
-    });
-
-    it('stores hidden IDs for the collection', () => {
-        const { hiddenSampleIds, setHidden } = useHiddenFilters(collectionId);
-        setHidden(['id-1', 'id-2']);
-        expect(get(hiddenSampleIds)).toEqual(['id-1', 'id-2']);
-    });
-
-    it('clears hidden IDs', () => {
-        const { hiddenSampleIds, setHidden, clearHidden } = useHiddenFilters(collectionId);
-        setHidden(['id-1']);
-        clearHidden();
-        expect(get(hiddenSampleIds)).toEqual([]);
-    });
-
-    it('does not affect other collections', () => {
-        const otherCollectionId = writable('coll-other');
-        const { clearHidden: clearOther } = useHiddenFilters(otherCollectionId);
-        clearOther();
-
-        const { hiddenSampleIds: hidden1, setHidden } = useHiddenFilters(collectionId);
-        const { hiddenSampleIds: hidden2 } = useHiddenFilters(otherCollectionId);
-
-        setHidden(['id-1']);
-
-        expect(get(hidden1)).toEqual(['id-1']);
-        expect(get(hidden2)).toEqual([]);
-    });
-
-    it('reflects the active collection when collectionId store changes', () => {
-        const dynamicId = writable('coll-a');
-        const { clearHidden: clearA } = useHiddenFilters(dynamicId);
-        clearA();
-
-        const collBId = writable('coll-b');
-        const { clearHidden: clearB } = useHiddenFilters(collBId);
-        clearB();
-
-        const { hiddenSampleIds, setHidden } = useHiddenFilters(dynamicId);
-
-        dynamicId.set('coll-a');
-        setHidden(['a-id']);
-        dynamicId.set('coll-b');
-        setHidden(['b-id']);
-
-        dynamicId.set('coll-a');
-        expect(get(hiddenSampleIds)).toEqual(['a-id']);
-
-        dynamicId.set('coll-b');
-        expect(get(hiddenSampleIds)).toEqual(['b-id']);
-    });
-});
 
 describe('useEmbeddingFilterForImages', () => {
     const collectionId = writable('coll-1');
