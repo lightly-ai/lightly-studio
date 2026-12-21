@@ -52,17 +52,17 @@ def update_annotations(
         label_id_by_track_id = _update_annotations(
             session=session, annotation_updates=annotation_updates
         )
+        writes.will_change(
+            entity_type=EntityType.ANNOTATION,
+            entity_ids=lambda: annotation_resolver.get_ids_by_object_track_ids(
+                session=session, object_track_ids=list(label_id_by_track_id)
+            ),
+        )
         for track_id, label_id in label_id_by_track_id.items():
-            writes.will_change(
-                entity_type=EntityType.ANNOTATION,
-                entity_ids=annotation_resolver.get_ids_by_object_track_ids(
-                    session=session, object_track_ids=[track_id]
-                ),
-            )
             annotation_resolver.update_label_by_object_track_id(
                 session=session, object_track_id=track_id, annotation_label_id=label_id
             )
-    # The commit expires the updated annotations, so load them again in one query.
+    # The commit expires the updated annotations, so load them again.
     return list(annotation_resolver.get_by_ids(session=session, annotation_ids=annotation_ids))
 
 
