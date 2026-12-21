@@ -42,9 +42,9 @@ mostly that the notes read as user-facing release notes.
 - Edit `CHANGELOG.md` on the release branch, not the pull request description. The changelog is
   what gets published.
 - Run the [prepare-release-changelog](../.agents/skills/prepare-release-changelog/SKILL.md) agent
-  skill on the release branch before you merge. It removes internal entries, adds missing ones,
-  merges duplicates and groups the notes. It also asks which merged features stay hidden from the
-  notes.
+  skill on the release branch, and commit and push its changes before you merge. It removes
+  internal entries, adds missing ones, merges duplicates and groups the notes. It also asks which
+  merged features stay hidden from the notes.
 
 Merging is the decision to release.
 
