@@ -13,7 +13,7 @@ from lightly_studio.models.annotation.annotation_base import (
     AnnotationType,
 )
 from lightly_studio.models.annotation.cuboid_3d import Cuboid3DCreate
-from lightly_studio.models.annotation.object_track import ObjectTrackCreate
+from lightly_studio.models.annotation.object_track import ObjectTrackCreate, ObjectTrackTable
 from lightly_studio.models.annotation_label import AnnotationLabelTable
 from lightly_studio.models.collection import CollectionCreate, CollectionTable, SampleType
 from lightly_studio.models.evaluation_run import EvaluationRunCreate, EvaluationTaskType
@@ -27,8 +27,11 @@ from lightly_studio.services.annotations_service.create_annotation import (
     AnnotationCreateParams,
     create_annotation,
 )
+from lightly_studio.write_recorder.action_type import ActionType
+from lightly_studio.write_recorder.entity_type import EntityType
 from tests.helpers_resolvers import create_annotation_label, create_collection, create_image
 from tests.services.object_track_service import helpers as track_helpers
+from tests.write_recorder.helpers import ListRecorder
 
 
 def test_create_annotation_object_detection(
@@ -259,6 +262,7 @@ def test_create_annotation__rejects_temporal_span_on_image(
     collection: CollectionTable,
     samples: list[ImageTable],
     annotation_labels: list[AnnotationLabelTable],
+    list_recorder: ListRecorder,
 ) -> None:
     annotation = AnnotationCreateParams(
         annotation_label_id=annotation_labels[0].annotation_label_id,
@@ -270,6 +274,8 @@ def test_create_annotation__rejects_temporal_span_on_image(
     )
     with pytest.raises(ValueError, match="require a video or MCAP sequence parent"):
         create_annotation(session=db_session, annotation=annotation)
+
+    assert list_recorder.actions == []
 
 
 def test_create_annotation__marks_evaluation_run_stale(db_session: Session) -> None:
@@ -516,28 +522,82 @@ def test_create_annotation__cuboid_on_track_interpolates_track(db_session: Sessi
 
     create_annotation(
         session=db_session,
-        annotation=AnnotationCreateParams(
-            annotation_label_id=scene.label_id,
-            annotation_type=AnnotationType.CUBOID_3D,
-            annotation_collection_name="gt",
-            collection_id=scene.group_collection_id,
-            parent_sample_id=ticks[2],
-            object_track_id=track.object_track_id,
-            cuboid_3d=Cuboid3DCreate(
-                frame_id="odom",
-                px=10.0,
-                py=0.0,
-                pz=0.0,
-                qx=0.0,
-                qy=0.0,
-                qz=0.0,
-                qw=1.0,
-                sx=4.0,
-                sy=2.0,
-                sz=1.5,
-            ),
-        ),
+        annotation=_cuboid_on_track(scene=scene, tick_id=ticks[2], track=track, px=10.0),
     )
 
     by_tick = track_helpers.cuboids_by_tick(session=db_session, track=track)
     assert track_helpers.px_of(by_tick[ticks[1]][0]) == pytest.approx(5.0)
+
+
+@pytest.mark.usefixtures("failing_recorder")
+def test_create_annotation__failed_recorder_keeps_the_track_interpolated(
+    db_session: Session,
+) -> None:
+    scene = track_helpers.create_scene(session=db_session)
+    ticks = track_helpers.add_sequence(session=db_session, scene=scene, timestamps=[0, 10, 20])
+    track = track_helpers.create_track(session=db_session, scene=scene, number=1)
+    track_helpers.add_cuboid(
+        session=db_session, scene=scene, tick_id=ticks[0], track=track, px=0.0, source="gt"
+    )
+
+    with pytest.raises(RuntimeError, match="The recorder failed"):
+        create_annotation(
+            session=db_session,
+            annotation=_cuboid_on_track(scene=scene, tick_id=ticks[2], track=track, px=10.0),
+        )
+
+    by_tick = track_helpers.cuboids_by_tick(session=db_session, track=track)
+    assert track_helpers.px_of(by_tick[ticks[1]][0]) == pytest.approx(5.0)
+
+
+def test_create_annotation__records_create(
+    db_session: Session,
+    collection: CollectionTable,
+    samples: list[ImageTable],
+    annotation_labels: list[AnnotationLabelTable],
+    list_recorder: ListRecorder,
+) -> None:
+    annotation = create_annotation(
+        session=db_session,
+        annotation=AnnotationCreateParams(
+            annotation_label_id=annotation_labels[0].annotation_label_id,
+            annotation_type=AnnotationType.OBJECT_DETECTION,
+            collection_id=collection.collection_id,
+            parent_sample_id=samples[0].sample_id,
+            x=100,
+            y=50,
+            width=200,
+            height=150,
+        ),
+    )
+
+    [action] = list_recorder.actions
+    assert action.action_type == ActionType.ANNOTATION_CREATE
+    assert action.changed_ids == {}
+    assert action.created_ids == {EntityType.ANNOTATION: {annotation.sample_id}}
+
+
+def _cuboid_on_track(
+    scene: track_helpers.Scene, tick_id: UUID, track: ObjectTrackTable, px: float
+) -> AnnotationCreateParams:
+    return AnnotationCreateParams(
+        annotation_label_id=scene.label_id,
+        annotation_type=AnnotationType.CUBOID_3D,
+        annotation_collection_name="gt",
+        collection_id=scene.group_collection_id,
+        parent_sample_id=tick_id,
+        object_track_id=track.object_track_id,
+        cuboid_3d=Cuboid3DCreate(
+            frame_id="odom",
+            px=px,
+            py=0.0,
+            pz=0.0,
+            qx=0.0,
+            qy=0.0,
+            qz=0.0,
+            qw=1.0,
+            sx=4.0,
+            sy=2.0,
+            sz=1.5,
+        ),
+    )

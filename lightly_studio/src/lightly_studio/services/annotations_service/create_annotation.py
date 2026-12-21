@@ -21,6 +21,9 @@ from lightly_studio.resolvers import (
     object_track_resolver,
 )
 from lightly_studio.services import annotations_service, object_track_service
+from lightly_studio.write_recorder import recorder
+from lightly_studio.write_recorder.action_type import ActionType
+from lightly_studio.write_recorder.entity_type import EntityType
 
 
 class AnnotationCreateParams(BaseModel):
@@ -57,7 +60,8 @@ def create_annotation(session: Session, annotation: AnnotationCreateParams) -> A
     When ``create_new_track`` is set, a new :class:`ObjectTrackTable` row is
     created atomically with the next available track number for the dataset,
     and the annotation is linked to it. A cuboid added to a track interpolates the track
-    around it.
+    around it. The new annotation is one write block, and the function commits it.
+    The block does not name the interpolated cuboids that the new cuboid creates or replaces.
 
     Args:
         session: Database session for executing the operation.
@@ -71,19 +75,27 @@ def create_annotation(session: Session, annotation: AnnotationCreateParams) -> A
         annotation_data["object_track_id"] = _resolve_object_track_id(
             session=session, annotation=annotation
         )
-        new_annotation_ids = annotations_service.create_annotations(
-            session=session,
-            parent_collection_id=annotation.collection_id,
-            annotations=[AnnotationCreate(**annotation_data)],
-            collection_name=annotation.annotation_collection_name,
-            covered_sample_ids=[],
-        )
+        with recorder.record_writes(
+            session=session, action_type=ActionType.ANNOTATION_CREATE
+        ) as writes:
+            new_annotation_ids = annotations_service.create_annotations(
+                session=session,
+                parent_collection_id=annotation.collection_id,
+                annotations=[AnnotationCreate(**annotation_data)],
+                collection_name=annotation.annotation_collection_name,
+                covered_sample_ids=[],
+            )
+            if not new_annotation_ids:
+                raise ValueError("Failed to create annotation.")
+            writes.did_create(entity_type=EntityType.ANNOTATION, entity_ids=new_annotation_ids)
+            # In the block, so a failed recorder does not stop the interpolation.
+            if annotation.object_track_id is not None:
+                object_track_service.interpolate_around_cuboid(
+                    session=session, annotation_id=new_annotation_ids[0]
+                )
     except Exception:
         session.rollback()
         raise
-
-    if not new_annotation_ids:
-        raise ValueError("Failed to create annotation.")
 
     created_annotation = annotation_resolver.get_by_id(
         session=session,
@@ -92,11 +104,6 @@ def create_annotation(session: Session, annotation: AnnotationCreateParams) -> A
 
     if created_annotation is None:
         raise ValueError(f"Failed to create annotation: {annotation}")
-
-    if annotation.object_track_id is not None:
-        object_track_service.interpolate_around_cuboid(
-            session=session, annotation_id=created_annotation.sample_id
-        )
 
     return created_annotation
 
