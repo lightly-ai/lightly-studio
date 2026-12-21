@@ -46,9 +46,9 @@ its own crop. This unlocks the embedding plot and similarity search on individua
 objects, the same way they work for whole images. Browse objects in the **Annotations**
 view of the GUI.
 
-Object embeddings are on by default. To skip them, pass `embed_annotations=False` to
+These methods embed objects by default. Pass `embed_annotations=False` to skip this:
 `add_annotations_from_labelformat`, `add_annotations_from_coco`, `add_annotations_from_yolo`,
-`add_samples_from_labelformat`, `add_samples_from_coco`, `add_samples_from_yolo` or
+`add_samples_from_labelformat`, `add_samples_from_coco`, `add_samples_from_yolo` and
 `add_samples_from_lightly`.
 
 !!! warning "Editing an annotation does not update its embedding"

@@ -2,8 +2,8 @@
 
 LightlyStudio Enterprise lets admins configure cloud storage credentials centrally.
 The server uses them to read your buckets, also for files that Python clients add after
-`ls.connect()`. No per-user setup is needed. Cloud storage is read-only, LightlyStudio
-will not write any data to your buckets or need write permissions.
+`ls.connect()`. No per-user setup is needed. Read access is enough. LightlyStudio writes to
+a bucket only when you export MCAP annotations to it.
 
 Currently supported: **AWS S3**, **Google Cloud Storage (GCS)**, and
 **Azure Blob Storage**.
@@ -40,7 +40,8 @@ the active server configuration. Python clients do not need to connect again.
 
 If you have not set up Python access yet, start with
 [Connect from Python](../connect.md). After calling `ls.connect()`, you can use remote paths
-directly, without client-side credentials. The server reads the files.
+directly, without client-side credentials. The server reads the files. Annotation files are
+read by your script, so for those the client needs its own read access.
 
 ```python title="enterprise_cloud_storage.py"
 import lightly_studio as ls
@@ -74,7 +75,8 @@ dataset.add_images_from_path(path="abfs://my-container/images/")
 ```
 
 !!! note
-    The Python client must have the cloud storage dependencies installed:
+    To read annotation files from a bucket, the Python client needs the cloud storage
+    dependencies:
     ```shell
     pip install "lightly-studio[cloud-storage]"
     ```

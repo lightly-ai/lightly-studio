@@ -4,12 +4,15 @@ This guide shows how to connect to your LightlyStudio Enterprise instance from a
 environment. It is intended for editors and admins who populate or update datasets from Python.
 Other users can use the web app without connecting from Python.
 
-After `ls.connect()`, the Python client sends all requests to the REST API of the server over
-HTTPS. It does not connect to the database, so the server does not need to expose a database
-port. The Python API works as in the open-source version, with these differences:
+After `ls.connect()`, the Python client sends all requests to the REST API of the server. Use
+an `https://` URL. The client does not connect to the database, so the server does not need
+to expose a database port. The Python API works as in the open-source version, with these
+differences:
 
 - The server reads the images, videos and recordings that you add. Use paths in a cloud bucket
   or on a disk that the server can read.
+- Your script reads the annotation files, for example a COCO JSON, and for YOLO also the
+  images. The script needs its own access to these paths.
 - The data is stored on the server and shared with your team.
 
 ## Prerequisites
@@ -35,10 +38,10 @@ For hardware guidance for the machine running the Python client, see
 3. Take note of the URL of your instance, for example `https://your-server`. This is the
    `LIGHTLY_STUDIO_API_URL`.
 
-For a short test, you can use a JWT token instead of an API key. Go to the `Datasets` page and
-click the **"Connect from Python"** button. The dialog shows `LIGHTLY_STUDIO_API_URL` and
-`LIGHTLY_STUDIO_TOKEN`. The token expires soon. An API key stays valid until it expires or you revoke
-it.
+Admins can use a JWT token instead of an API key for a short test. Go to the `Datasets` page
+and click the **"Connect from Python"** button. The dialog shows `LIGHTLY_STUDIO_API_URL` and
+`LIGHTLY_STUDIO_TOKEN`. Use them in place of `LIGHTLY_STUDIO_API_KEY` (or `token=` in place
+of `api_key=`). The token expires soon. An API key stays valid until it expires or you revoke it.
 
 ![Connect from Python dialog](../_static/connect_from_python_dialog.jpg){ width="100%" }
 
