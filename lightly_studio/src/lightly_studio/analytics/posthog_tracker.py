@@ -110,7 +110,7 @@ class PostHogTracker(Tracker):
                     {
                         "type": exception_type,
                         "mechanism": {"type": "generic", "handled": True},
-                        "stacktrace": {"type": "raw", "frames": _package_frames(exc)},
+                        "stacktrace": {"type": "raw", "frames": _package_frames(exc=exc)},
                     }
                 ],
             },
