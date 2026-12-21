@@ -41,6 +41,7 @@
     import type { AnnotationsCache } from '$lib/services/maskEditStore';
     import { provideMaskEditStore } from './provideMaskEditStore';
     import { useWaitForMaskEdits } from './useWaitForMaskEdits';
+    import { applyMaskEdits } from './applyMaskEdits';
 
     const {
         sampleId,
@@ -125,6 +126,9 @@
         getDatasetId: () => page.params.dataset_id!
     });
     useWaitForMaskEdits(() => get(maskEditStore));
+    const maskEdits = $derived($maskEditStore.edits);
+    // The image view, the cards, a move and the Delete key show the current masks, not the cache.
+    const editedAnnotations = $derived(applyMaskEdits(sample.annotations ?? [], $maskEdits));
 
     const {
         context: sampleDetailsToolbarContext,
@@ -198,7 +202,7 @@
         if (event.defaultPrevented) return;
         if (!isDeleteKey(event) || !canDeleteAnnotation) return;
         const annotationId = annotationLabelContext.annotationId;
-        const annotation = sample.annotations?.find((a) => a.sample_id === annotationId);
+        const annotation = editedAnnotations.find((a) => a.sample_id === annotationId);
         if (!annotation) return;
 
         event.preventDefault();
@@ -283,7 +287,7 @@
         });
     };
 
-    let annotationsToShow = $derived(sample?.annotations ? getAnnotations(sample.annotations) : []);
+    let annotationsToShow = $derived(getAnnotations(editedAnnotations));
 
     const datasetCollection = $derived(page.data.collection);
 
@@ -408,7 +412,7 @@
                 {:else}
                     <SampleDetailsSidePanel
                         bind:annotationsIdsToHide
-                        {sample}
+                        sample={{ ...sample, annotations: editedAnnotations }}
                         onUpdate={refetch}
                         {collectionId}
                         {isPanModeEnabled}

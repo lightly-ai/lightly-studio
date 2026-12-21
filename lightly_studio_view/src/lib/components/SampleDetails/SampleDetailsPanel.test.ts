@@ -1,11 +1,17 @@
 import { fireEvent, render } from '@testing-library/svelte';
 import { createRawSnippet, flushSync } from 'svelte';
-import { get, writable } from 'svelte/store';
+import { get, writable, type Writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import { onNavigate } from '$app/navigation';
 import { useReversibleActions } from '$lib/hooks';
-import type { AnnotationsCache, MaskEditStore } from '$lib/services/maskEditStore';
+import type {
+    AnnotationsCache,
+    MaskEdit,
+    MaskEditStore,
+    MaskEdits
+} from '$lib/services/maskEditStore';
+import { buildAnnotationShapeInput } from '$lib/services/buildAnnotationShapeInput';
 
 type CreateMaskEditStoreParams = Parameters<
     typeof import('$lib/services/maskEditStore').createMaskEditStore
@@ -13,6 +19,7 @@ type CreateMaskEditStoreParams = Parameters<
 interface FakeMaskEditStore {
     params: CreateMaskEditStoreParams;
     destroy: ReturnType<typeof vi.fn>;
+    edits: Writable<MaskEdits>;
 }
 
 const { createdStores, forScope, refetchRootCollection, pageParams } = vi.hoisted(() => ({
@@ -24,7 +31,7 @@ const { createdStores, forScope, refetchRootCollection, pageParams } = vi.hoiste
 
 vi.mock('$lib/services/maskEditStore/createMaskEditStore', () => ({
     createMaskEditStore: (params: CreateMaskEditStoreParams) => {
-        const store = { params, destroy: vi.fn() };
+        const store = { params, destroy: vi.fn(), edits: writable<MaskEdits>(new Map()) };
         createdStores.push(store);
         return store;
     }
@@ -138,7 +145,7 @@ vi.mock('$lib/components', async () => {
         Button: stub,
         Card: stub,
         CardContent: stub,
-        SampleDetailsSidePanel: stub,
+        SampleDetailsSidePanel: (await import('./SidePanelProbe.test.svelte')).default,
         SidePanelToggleButton: stub
     };
 });
@@ -148,6 +155,7 @@ vi.mock('./SampleDetailsImageContainer/SampleDetailsImageContainer.svelte', asyn
 
 import SampleDetailsPanel from './SampleDetailsPanel.svelte';
 import { probedStore } from './MaskEditStoreProbe.test.svelte';
+import { probedSidePanel } from './SidePanelProbe.test.svelte';
 
 const createAnnotationsCache = (annotations: AnnotationView[] = []): AnnotationsCache => ({
     annotations: () => annotations,
@@ -710,4 +718,78 @@ describe('SampleDetailsPanel mask edit store', () => {
             expect(refetchRootCollection).toHaveBeenCalledTimes(rootRefetches);
         }
     );
+});
+
+describe('SampleDetailsPanel mask edits', () => {
+    const cachedMask = {
+        sample_id: 'mask-1',
+        parent_sample_id: 'sample-1',
+        annotation_collection_id: 'col-1',
+        created_at: new Date('2024-01-01T00:00:00Z'),
+        annotation_type: 'segmentation_mask',
+        annotation_label: { annotation_label_name: 'cat' },
+        segmentation_details: { x: 0, y: 0, width: 1, height: 1, segmentation_mask: [0, 1, 99] }
+    } satisfies AnnotationView;
+    const otherMask = { ...cachedMask, sample_id: 'mask-2' };
+    // A stroke that the store has not saved yet.
+    const stroke: MaskEdit = {
+        kind: 'mask',
+        pixels: new Uint8Array(100),
+        encoded: { rle: [1, 2, 97], boundingBox: { x: 1, y: 0, width: 2, height: 1 } },
+        origin: { kind: 'existing', annotation: cachedMask }
+    };
+    const editedMask = {
+        ...cachedMask,
+        segmentation_details: { x: 1, y: 0, width: 2, height: 1, segmentation_mask: [1, 2, 97] }
+    };
+    const findMask = (annotations: AnnotationView[] | undefined) =>
+        annotations?.find((annotation) => annotation.sample_id === 'mask-1');
+
+    const renderWithStroke = () => {
+        render(SampleDetailsPanel, {
+            props: {
+                ...defaultProps,
+                sidePanelItem: undefined,
+                sample: { ...defaultProps.sample, annotations: [cachedMask, otherMask] }
+            }
+        });
+        createdStores[0].edits.set(new Map([['mask-1', stroke]]));
+        flushSync();
+    };
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        createdStores.length = 0;
+        mockToolbarContext.status = 'cursor';
+        mockAnnotationLabelContext.annotationId = null;
+        mockAnnotationLabelContext.isOnAnnotationDetailsView = false;
+        isEditingMode.set(false);
+        userRole = 'labeler';
+    });
+
+    it('hands the edited annotations to the image view and the cards', () => {
+        renderWithStroke();
+
+        expect(findMask(probedStore.annotations())).toEqual(editedMask);
+        expect(findMask(probedSidePanel.annotations())).toEqual(editedMask);
+        expect(probedStore.annotations()).toContain(otherMask);
+    });
+
+    it('moves an annotation with its current mask', () => {
+        renderWithStroke();
+
+        expect(buildAnnotationShapeInput(findMask(probedStore.annotations())!)).toMatchObject({
+            ...editedMask.segmentation_details
+        });
+    });
+
+    it('deletes by key with the current mask in its undo entry', async () => {
+        isEditingMode.set(true);
+        renderWithStroke();
+        mockAnnotationLabelContext.annotationId = 'mask-1';
+
+        await fireEvent.keyDown(window, { key: 'Delete' });
+
+        expect(deleteWithUndo).toHaveBeenCalledWith(editedMask, defaultProps.refetch);
+    });
 });

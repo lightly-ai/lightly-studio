@@ -47,6 +47,8 @@
     import { onDestroy, onMount } from 'svelte';
     import { usePendingState } from '../usePendingState';
     import { useMaskEditStore } from '$lib/contexts/maskEditStore';
+    import { listPendingMasks } from '../applyMaskEdits';
+    import { PendingMasks } from '../PendingMasks';
     import AssistedLabelingPopUps from '$lib/components/SampleDetails/AssistedLabelingPopUps/AssistedLabelingPopUps.svelte';
     import AssistedLabelingOverlays from '$lib/components/SampleDetails/AssistedLabelingOverlays/AssistedLabelingOverlays.svelte';
     import { useAssistedLabelingTools } from '$lib/hooks/useAssistedLabelingTools';
@@ -149,6 +151,8 @@
         refetch: () => refetch()
     });
     const displayedAnnotations = $derived(applyEditedPolygons(annotations, $editedPolygons));
+    const maskEdits = $derived($maskEditStore?.edits);
+    const pendingMasks = $derived(listPendingMasks(annotations, $maskEdits ?? new Map()));
     // The local hidden set is the single source of truth for visibility on the
     // details page; the grid's annotation source filter only seeds it.
     const actualAnnotationsToShow = $derived.by(() => {
@@ -456,6 +460,7 @@
             <img src={imageUrl} alt="" draggable="false" style="height: 100%; width: 100%;" />
         </foreignObject>
 
+        <PendingMasks {pendingMasks} width={sample.width} />
         <g bind:this={annotationLayer} class:invisible={$isHidden}>
             {#each actualAnnotationsToShow as annotation (annotation.sample_id)}
                 {#if annotation.sample_id !== editablePolygon?.sample_id}
