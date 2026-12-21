@@ -41,24 +41,23 @@ const EVENT_FILL_ALPHA = 0.7;
  */
 export function toVideoEvents(annotations: AnnotationView[] = []): VideoEvent[] {
     return annotations
-        .filter(
-            (annotation) =>
-                annotation.annotation_type === AnnotationType.CLASSIFICATION &&
-                annotation.temporal_span_details != null
-        )
-        .map((annotation) => {
-            const span = annotation.temporal_span_details!;
+        .flatMap((annotation) => {
+            if (annotation.annotation_type !== AnnotationType.CLASSIFICATION) return [];
+            // Video spans always have seconds; only MCAP spans can have nanoseconds alone.
+            const startTimeS = annotation.temporal_span_details?.start_time_s;
+            const endTimeS = annotation.temporal_span_details?.end_time_s;
+            if (startTimeS == null || endTimeS == null) return [];
             const label = annotation.annotation_label.annotation_label_name;
-            const { color, contrastColor } = getColorByLabel(label, EVENT_FILL_ALPHA);
-            return {
-                id: annotation.sample_id,
-                annotationCollectionId: annotation.annotation_collection_id,
-                label,
-                startTimeS: span.start_time_s,
-                endTimeS: span.end_time_s,
-                color,
-                contrastColor
-            } satisfies VideoEvent;
+            return [
+                {
+                    id: annotation.sample_id,
+                    annotationCollectionId: annotation.annotation_collection_id,
+                    label,
+                    startTimeS,
+                    endTimeS,
+                    ...getColorByLabel(label, EVENT_FILL_ALPHA)
+                } satisfies VideoEvent
+            ];
         })
         .sort((a, b) => a.startTimeS - b.startTimeS);
 }
