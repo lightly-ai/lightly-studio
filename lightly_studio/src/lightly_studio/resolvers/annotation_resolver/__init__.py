@@ -60,6 +60,9 @@ from lightly_studio.resolvers.annotation_resolver.get_parent_sample_ids import (
 from lightly_studio.resolvers.annotation_resolver.get_parent_sample_ids_by_object_track_id import (
     get_parent_sample_ids_by_object_track_id,
 )
+from lightly_studio.resolvers.annotation_resolver.get_parent_sample_ids_by_object_track_ids import (
+    get_parent_sample_ids_by_object_track_ids,
+)
 from lightly_studio.resolvers.annotation_resolver.get_parent_sample_ids_with_object_tracks import (
     get_parent_sample_ids_with_object_tracks,
 )
@@ -125,6 +128,7 @@ __all__ = [
     "get_manual_cuboid_seq_numbers",
     "get_parent_sample_ids",
     "get_parent_sample_ids_by_object_track_id",
+    "get_parent_sample_ids_by_object_track_ids",
     "get_parent_sample_ids_with_object_tracks",
     "get_sample_ids",
     "get_track_cuboids_in_sequence",

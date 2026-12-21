@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Path
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlmodel import Session
 
@@ -15,6 +14,7 @@ from lightly_studio.api.dependencies.annotation_listener import (
     AnnotationListenerDep,
 )
 from lightly_studio.api.dependencies.authorization import Action
+from lightly_studio.api.routes.mcap_sequences.sequence_track_path import SequenceTrackPathDep
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.errors import NotFoundError
 from lightly_studio.resolvers import annotation_resolver
@@ -42,11 +42,9 @@ class ExtendSequenceTrackView(BaseModel):
     response_model=ExtendSequenceTrackView,
     dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
 )
-def extend_sequence_track(  # noqa: PLR0913
+def extend_sequence_track(
     session: SessionDep,
-    dataset_id: Annotated[UUID, Path(title="Dataset ID")],
-    sequence_id: Annotated[UUID, Path(title="Sequence ID")],
-    track_id: Annotated[UUID, Path(title="Object track ID")],
+    path: SequenceTrackPathDep,
     body: ExtendSequenceTrackInput,
     listener: AnnotationListenerDep,
 ) -> ExtendSequenceTrackView:
@@ -59,26 +57,28 @@ def extend_sequence_track(  # noqa: PLR0913
     previous_tick_ids = _get_tick_ids(
         session=session,
         listener=listener,
-        sequence_id=sequence_id,
-        track_id=track_id,
+        sequence_id=path.sequence_id,
+        track_id=path.track_id,
         annotation_source_id=body.annotation_source_id,
     )
     created = recording_service.extend_sequence_track(
         session=session,
-        dataset_id=dataset_id,
-        sequence_id=sequence_id,
-        track_id=track_id,
+        dataset_id=path.dataset_id,
+        sequence_id=path.sequence_id,
+        track_id=path.track_id,
         annotation_source_id=body.annotation_source_id,
         start_seq_number=body.start_seq_number,
         end_seq_number=body.end_seq_number,
     )
     if created is None:
-        raise NotFoundError(f"MCAP sequence {sequence_id} not found in dataset {dataset_id}.")
+        raise NotFoundError(
+            f"MCAP sequence {path.sequence_id} not found in dataset {path.dataset_id}."
+        )
     tick_ids = _get_tick_ids(
         session=session,
         listener=listener,
-        sequence_id=sequence_id,
-        track_id=track_id,
+        sequence_id=path.sequence_id,
+        track_id=path.track_id,
         annotation_source_id=body.annotation_source_id,
     )
     annotation_listener.notify(
