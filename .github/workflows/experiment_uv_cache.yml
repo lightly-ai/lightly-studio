@@ -1,0 +1,57 @@
+# Throwaway experiment: is restoring the uv cache faster than installing from PyPI?
+# Do not merge.
+name: Experiment uv cache
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/experiment_uv_cache.yml
+  workflow_dispatch:
+
+jobs:
+  install:
+    name: uv ${{ matrix.label }} (run ${{ matrix.run }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [1, 2, 3]
+        label: [cache, cache-backend, no-cache]
+        include:
+          - label: cache
+            enable-cache: true
+            cache-suffix: ""
+          - label: cache-backend
+            enable-cache: true
+            cache-suffix: backend
+          - label: no-cache
+            enable-cache: false
+            cache-suffix: ""
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Set Up uv
+        uses: astral-sh/setup-uv@v10.0.1
+        with:
+          version: "0.13.6"
+          python-version: "3.11"
+          enable-cache: ${{ matrix.enable-cache }}
+          cache-dependency-glob: uv.lock
+          cache-suffix: ${{ matrix.cache-suffix }}
+          save-cache: false
+
+      - name: Set Up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Install LightlyStudio dependencies
+        working-directory: lightly_studio
+        run: make install-optional-deps
+
+      - name: Import check
+        working-directory: lightly_studio
+        run: uv run python -c "import lightly_studio"
