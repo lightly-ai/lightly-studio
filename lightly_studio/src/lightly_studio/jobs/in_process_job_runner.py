@@ -58,7 +58,7 @@ class InProcessJobRunner:
         with self._jobs_lock:
             self._remove_old_jobs()
             self._jobs[job_id] = JobView(job_id=job_id, status=JobStatus.QUEUED)
-        # The job runs with the context variables of the caller, for example the change log actor.
+        # The job runs with the context variables of the caller, for example the action context.
         caller_context = contextvars.copy_context()
         self._executor.submit(
             caller_context.run, self._run, job_id, definition.function, validated_input

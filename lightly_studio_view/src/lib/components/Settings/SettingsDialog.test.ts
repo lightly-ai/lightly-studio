@@ -19,6 +19,7 @@ vi.mock('$lib/hooks/useSettings', () => {
         show_sample_filenames: true,
         show_bounding_boxes_for_segmentation: true,
         enforce_coloring_by_class: false,
+        show_annotation_card: true,
         key_toolbar_selection: 's',
         key_toolbar_drag: 'd',
         key_toolbar_bounding_box: 'b',
@@ -259,6 +260,27 @@ describe('SettingsDialog', () => {
         expect(saveSettings).toHaveBeenCalledWith(
             expect.objectContaining({
                 enforce_coloring_by_class: true
+            })
+        );
+    });
+
+    it('should show and save the switch for the editor next to the selected annotation', async () => {
+        render(SettingsDialog);
+        await openDialog();
+        await openTab('Annotations');
+
+        const toggle = screen.getByRole('switch', {
+            name: 'Show editor next to selected annotation'
+        });
+        expect(toggle).toHaveAttribute('aria-checked', 'true');
+
+        await fireEvent.click(toggle);
+        await fireEvent.click(screen.getByText('Save changes'));
+
+        const { saveSettings } = useSettings();
+        expect(saveSettings).toHaveBeenCalledWith(
+            expect.objectContaining({
+                show_annotation_card: false
             })
         );
     });

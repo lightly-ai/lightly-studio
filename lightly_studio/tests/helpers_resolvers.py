@@ -686,3 +686,15 @@ def explain_query(session: Session, query: Select[Any]) -> str:
     )
     rows = session.connection().exec_driver_sql(f"EXPLAIN {compiled}", compiled.params)
     return "\n".join(row[0] for row in rows)
+
+
+def explain_query_json(session: Session, query: Select[Any]) -> dict[str, Any]:
+    """Return the root node of the PostgreSQL plan of a query as JSON. PostgreSQL only."""
+    compiled = query.compile(
+        dialect=session.get_bind().dialect, compile_kwargs={"render_postcompile": True}
+    )
+    rows = session.connection().exec_driver_sql(
+        f"EXPLAIN (FORMAT JSON) {compiled}", compiled.params
+    )
+    plan: dict[str, Any] = rows.scalar_one()[0]["Plan"]
+    return plan
