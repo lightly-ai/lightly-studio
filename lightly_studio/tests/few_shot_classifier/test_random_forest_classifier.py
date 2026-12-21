@@ -265,22 +265,56 @@ class TestRandomForestClassifier:
         _assert_same_classifier(loaded=loaded_classifier, original=classifier)
 
     def test_export__writes_json(self) -> None:
+        classifier = RandomForest(name="name", classes=["cat", "dog"], embedding_model_name="model")
+        # The values are exact in float32.
+        classifier.train(
+            annotated_embeddings=[
+                AnnotatedEmbedding(
+                    embedding=np.array([0.5, 0.25], dtype=np.float32), annotation="dog"
+                ),
+                AnnotatedEmbedding(
+                    embedding=np.array([1.0, 0.75], dtype=np.float32), annotation="cat"
+                ),
+            ]
+        )
         buffer = io.BytesIO()
 
-        _trained_classifier().export(buffer=buffer)
+        classifier.export(buffer=buffer)
 
         document = json.loads(buffer.getvalue())
         assert document["file_format_version"] == "2.0.0"
         assert document["model_type"] == "RandomForest"
-        assert document["class_names"] == ["0", "1"]
-        assert document["labels"] == [0, 1]
-        assert len(document["embeddings"]) == 2
+        assert document["class_names"] == ["cat", "dog"]
+        assert document["labels"] == [1, 0]
+        assert document["embeddings"] == [[0.5, 0.25], [1.0, 0.75]]
 
     def test_export__not_trained(self) -> None:
         classifier = RandomForest(name="name", classes=["0", "1"], embedding_model_name="model")
 
         with pytest.raises(ValueError, match="not trained"):
             classifier.export(buffer=io.BytesIO())
+
+    def test_export__too_many_classes(self) -> None:
+        classifier = RandomForest(
+            name="name", classes=[str(index) for index in range(21)], embedding_model_name="model"
+        )
+        classifier.train(
+            annotated_embeddings=[
+                AnnotatedEmbedding(embedding=np.array([0.5], dtype=np.float32), annotation="0"),
+                AnnotatedEmbedding(embedding=np.array([1.0], dtype=np.float32), annotation="1"),
+            ]
+        )
+
+        with pytest.raises(InvalidClassifierFileError, match="cannot be saved: class_names"):
+            classifier.export(buffer=io.BytesIO())
+
+    def test_export__too_large(self, mocker: MockerFixture) -> None:
+        mocker.patch.object(random_forest_classifier, "MAX_CLASSIFIER_FILE_BYTES", 10)
+        buffer = io.BytesIO()
+
+        with pytest.raises(InvalidClassifierFileError, match="larger than 10 bytes"):
+            _trained_classifier().export(buffer=buffer)
+        assert buffer.getvalue() == b""
 
     def test_export__after_load(self) -> None:
         first_export = io.BytesIO()
@@ -396,7 +430,7 @@ def _trained_classifier() -> RandomForest:
         embedding_model_name="model_name",
     )
     classifier.train(
-        [
+        annotated_embeddings=[
             AnnotatedEmbedding(
                 embedding=np.array([0.1, 0.2, 0.3, 0.4, 0.5], dtype=np.float32),
                 annotation="0",

@@ -189,22 +189,34 @@ class RandomForest(FewShotClassifier):
 
         Raises:
             ValueError: If the classifier is not trained.
+            InvalidClassifierFileError: If the file is not in the load limits. A load
+                of the file would fail.
         """
         if self._training_embeddings is None or self._training_labels is None:
             raise ValueError(f"Classifier '{self.name}' is not trained yet.")
 
-        classifier_export = ClassifierExport(
-            file_format_version=FILE_FORMAT_VERSION,
-            model_type="RandomForest",
-            name=self.name,
-            embedding_model_name=self.embedding_model_name,
-            created_at=datetime.now(timezone.utc).isoformat(),
-            sklearn_version=sklearn.__version__,
-            class_names=self.classes,
-            embeddings=self._training_embeddings.tolist(),
-            labels=self._training_labels,
-        )
+        try:
+            classifier_export = ClassifierExport(
+                file_format_version=FILE_FORMAT_VERSION,
+                model_type="RandomForest",
+                name=self.name,
+                embedding_model_name=self.embedding_model_name,
+                created_at=datetime.now(timezone.utc).isoformat(),
+                sklearn_version=sklearn.__version__,
+                class_names=self.classes,
+                embeddings=self._training_embeddings.tolist(),
+                labels=self._training_labels,
+            )
+        except ValidationError as error:
+            raise InvalidClassifierFileError(
+                f"The classifier cannot be saved: {_first_error_text(error=error)}"
+            ) from error
         export_bytes = classifier_export.model_dump_json().encode()
+        if len(export_bytes) > MAX_CLASSIFIER_FILE_BYTES:
+            raise InvalidClassifierFileError(
+                f"The classifier file is larger than {MAX_CLASSIFIER_FILE_BYTES} bytes. "
+                "Train the classifier with fewer samples."
+            )
 
         if buffer is not None:
             buffer.write(export_bytes)
@@ -269,7 +281,7 @@ def load_random_forest_classifier(
         embedding_model_name=classifier_export.embedding_model_name,
     )
     classifier.train(
-        [
+        annotated_embeddings=[
             AnnotatedEmbedding(
                 embedding=embedding,
                 annotation=classifier_export.class_names[label],
