@@ -110,6 +110,7 @@ def test__allowed_hosts() -> None:
     loopback = ["localhost", "127.0.0.1", "[::1]"]
     assert server_module._allowed_hosts(host="0.0.0.0", extra_hosts=["a.com"]) == ["*"]
     assert server_module._allowed_hosts(host="::", extra_hosts=[]) == ["*"]
+    assert server_module._allowed_hosts(host="", extra_hosts=[]) == ["*"]
     assert server_module._allowed_hosts(host="localhost", extra_hosts=[]) == [
         *loopback,
         "localhost",

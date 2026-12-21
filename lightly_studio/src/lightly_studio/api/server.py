@@ -15,7 +15,7 @@ from lightly_studio.api import app as app_module
 from lightly_studio.dataset import env
 
 # A server on these hosts listens on all network interfaces.
-_ALL_INTERFACES = ("0.0.0.0", "::")
+_ALL_INTERFACES = ("", "0.0.0.0", "::")
 _LOOPBACK_HOSTS = ("localhost", "127.0.0.1", "[::1]")
 
 
