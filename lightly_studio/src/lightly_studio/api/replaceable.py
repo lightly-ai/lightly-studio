@@ -36,8 +36,9 @@ class Replaceable:
             allows every action.
         get_job_runner: Returns the runner of background jobs. The default runs the jobs in
             the Studio process.
-        get_annotation_listener: Hears about each write to annotations. The default does
-            nothing.
+        get_annotation_listener: Hears about the writes of the annotation routes, the routes
+            that check `Action.ANNOTATION_WRITE`. Other writes that change annotations do not
+            call it. The default does nothing.
         get_scene_update_frame_marker: Returns the frame marker of the SceneUpdate export. The
             default returns None: no extra frame tags or records.
     """

@@ -19,7 +19,13 @@ from lightly_studio.resolvers import annotation_resolver
 
 
 class AnnotationListener(Protocol):
-    """Hears about writes to annotations."""
+    """Hears about the writes of the annotation routes.
+
+    Only the routes that check `Action.ANNOTATION_WRITE` call the listener. Other writes that
+    change annotations do not call it, for example deleting an annotation class, a sample, a
+    collection or a dataset, merging or renaming annotation classes, imports, and background
+    jobs that save predictions.
+    """
 
     def annotations_changed(self, session: Session, sample_ids: Collection[UUID]) -> None:
         """Hear about a write to annotations.
