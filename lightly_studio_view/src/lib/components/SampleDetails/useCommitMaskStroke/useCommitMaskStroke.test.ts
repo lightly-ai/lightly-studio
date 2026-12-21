@@ -113,15 +113,21 @@ describe('useCommitMaskStroke', () => {
         expect(api.calls).toMatchObject([{ kind: 'update', id: 'a', bits: '1100' }]);
     });
 
-    it('trims the other annotations except on the annotation details page', () => {
-        const { store, commitStroke } = setup();
-        mocks.context.isOnAnnotationDetailsView = true;
+    it.each([
+        { isOnAnnotationDetailsView: false, otherMask: [0, 0, 0, 0] },
+        { isOnAnnotationDetailsView: true, otherMask: [0, 0, 1, 1] }
+    ])(
+        'trims the other annotations except on the annotation details page (details page: $isOnAnnotationDetailsView)',
+        ({ isOnAnnotationDetailsView, otherMask }) => {
+            const { store, commitStroke } = setup();
+            mocks.context.isOnAnnotationDetailsView = isOnAnnotationDetailsView;
 
-        commitStroke.commit(brushStroke('1111'), commitStroke.begin(), 'a');
+            commitStroke.commit(brushStroke('1111'), commitStroke.begin(), 'a');
 
-        expect(Array.from(store.currentMask('a')!)).toEqual([1, 1, 1, 1]);
-        expect(Array.from(store.currentMask('b')!)).toEqual([0, 0, 1, 1]);
-    });
+            expect(Array.from(store.currentMask('a')!)).toEqual([1, 1, 1, 1]);
+            expect(Array.from(store.currentMask('b')!)).toEqual(otherMask);
+        }
+    );
 
     it('uses the sticky class for a new annotation', async () => {
         const { api, commitStroke, requestLabel } = setup();
