@@ -296,14 +296,17 @@ class TestMcapDataset:
         self,
         connect_transport: Callable[[], None],
     ) -> None:
-        McapDataset.create(components=COMPONENTS, name="perception")
+        created = McapDataset.create(components=COMPONENTS, name="perception")
+        recording = created.create_recording(uri="/data/first.mcap")
+        sequence = created.create_sequence(recording_id=recording.recording_id)
         connect_transport()
         mcap_ds = McapDataset.load(name="perception")
 
-        with pytest.raises(
-            NotImplementedError, match="Getting MCAP sequences over HTTP is not supported yet"
-        ):
-            mcap_ds.get_sequences()
+        sequences = mcap_ds.get_sequences()
+
+        assert [(s.sample_id, s.recording_id) for s in sequences] == [
+            (sequence.sample_id, recording.recording_id)
+        ]
 
     def test_get_recording(
         self,
@@ -316,6 +319,23 @@ class TestMcapDataset:
 
         assert recording.recording_id == created.recording_id
         assert recording.uri == "/data/perception.mcap"
+
+    @pytest.mark.parametrize("connect_transport", ["remote"], indirect=True)
+    @pytest.mark.usefixtures("patch_collection")
+    def test_get_recording__remote(
+        self,
+        connect_transport: Callable[[], None],
+    ) -> None:
+        created = McapDataset.create(components=COMPONENTS, name="perception")
+        created_recording = created.create_recording(uri="/data/perception.mcap")
+        connect_transport()
+        mcap_ds = McapDataset.load(name="perception")
+
+        recording = mcap_ds.get_recording(recording_id=created_recording.recording_id)
+
+        assert recording.recording_id == created_recording.recording_id
+        assert recording.uri == "/data/perception.mcap"
+        assert recording.recording_format == RecordingFormat.MCAP
 
     def test_get_recording__unknown(
         self,
@@ -348,6 +368,33 @@ class TestMcapDataset:
         with pytest.raises(ValueError, match="uri must not be empty"):
             mcap_ds.create_recording(uri="   ")
 
+    @pytest.mark.parametrize("connect_transport", ["remote"], indirect=True)
+    @pytest.mark.usefixtures("patch_collection")
+    def test_create_recording__remote(self, connect_transport: Callable[[], None]) -> None:
+        McapDataset.create(components=COMPONENTS, name="perception")
+        connect_transport()
+        mcap_ds = McapDataset.load(name="perception")
+
+        recording = mcap_ds.create_recording(uri="/data/perception.mcap")
+
+        assert recording.uri == "/data/perception.mcap"
+        assert recording.recording_format == RecordingFormat.MCAP
+        assert mcap_ds.get_recording(recording_id=recording.recording_id).uri == (
+            "/data/perception.mcap"
+        )
+
+    @pytest.mark.parametrize("connect_transport", ["remote"], indirect=True)
+    @pytest.mark.usefixtures("patch_collection")
+    def test_create_recording__remote_rejected_uri(
+        self, connect_transport: Callable[[], None]
+    ) -> None:
+        McapDataset.create(components=COMPONENTS, name="perception")
+        connect_transport()
+        mcap_ds = McapDataset.load(name="perception")
+
+        with pytest.raises(ValueError, match="The URI is not an MCAP file"):
+            mcap_ds.create_recording(uri="http://host/perception.mcap")
+
     def test_create_sequence(
         self,
         patch_collection: None,  # noqa: ARG002
@@ -369,6 +416,32 @@ class TestMcapDataset:
         patch_collection: None,  # noqa: ARG002
     ) -> None:
         mcap_ds = McapDataset.create(components=COMPONENTS, name="perception")
+        recording_id = UUID("00000000-0000-0000-0000-000000000001")
+
+        with pytest.raises(ValueError, match=f"Recording with id {recording_id} not found"):
+            mcap_ds.create_sequence(recording_id=recording_id)
+
+    @pytest.mark.parametrize("connect_transport", ["remote"], indirect=True)
+    @pytest.mark.usefixtures("patch_collection")
+    def test_create_sequence__remote(self, connect_transport: Callable[[], None]) -> None:
+        created = McapDataset.create(components=COMPONENTS, name="perception")
+        recording = created.create_recording(uri="/data/perception.mcap")
+        connect_transport()
+        mcap_ds = McapDataset.load(name="perception")
+
+        sequence = mcap_ds.create_sequence(recording_id=recording.recording_id)
+
+        assert sequence.recording_id == recording.recording_id
+        assert [s.sample_id for s in mcap_ds.get_sequences()] == [sequence.sample_id]
+
+    @pytest.mark.parametrize("connect_transport", ["remote"], indirect=True)
+    @pytest.mark.usefixtures("patch_collection")
+    def test_create_sequence__remote_unknown_recording(
+        self, connect_transport: Callable[[], None]
+    ) -> None:
+        McapDataset.create(components=COMPONENTS, name="perception")
+        connect_transport()
+        mcap_ds = McapDataset.load(name="perception")
         recording_id = UUID("00000000-0000-0000-0000-000000000001")
 
         with pytest.raises(ValueError, match=f"Recording with id {recording_id} not found"):

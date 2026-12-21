@@ -6,9 +6,16 @@
 </script>
 
 <script lang="ts">
-    let { annotationsCache }: { annotationsCache: AnnotationsCache } = $props();
+    import type { Snippet } from 'svelte';
+
+    let {
+        annotationsCache,
+        sidePanelHeader
+    }: { annotationsCache: AnnotationsCache; sidePanelHeader?: Snippet } = $props();
 
     $effect.pre(() => {
         probedCache.current = annotationsCache;
     });
 </script>
+
+{@render sidePanelHeader?.()}
