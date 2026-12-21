@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pydantic import ConfigDict, JsonValue, TypeAdapter
 
 from lightly_studio.api.dependencies.authorization import Action
-from lightly_studio.jobs import compute_jobs, ingestion_jobs
+from lightly_studio.jobs import compute_jobs, export_jobs, ingestion_jobs
 from lightly_studio.jobs.job_function import JobFunction, JobInput
 
 _JOB_INPUT_ADAPTER: TypeAdapter[JobInput] = TypeAdapter(
@@ -93,6 +93,11 @@ JOB_DEFINITIONS: dict[str, JobDefinition] = {
             name=ingestion_jobs.EMBED_ANNOTATIONS,
             action=Action.EMBEDDING_WRITE,
             function=ingestion_jobs.embed_annotations,
+        ),
+        JobDefinition(
+            name=export_jobs.EXPORT_MCAP_ANNOTATIONS,
+            action=Action.EXPORT_WRITE,
+            function=export_jobs.export_mcap_annotations,
         ),
     )
 }

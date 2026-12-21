@@ -100,8 +100,7 @@ test('Tags can be created from the side panel for selected samples', async ({ sa
 
     await samplesPage.createTag(tagName);
 
-    const tagNames = await samplesPage.getTagNames();
-    expect(tagNames).toContain(tagName);
+    await expect(samplesPage.getTagsMenuItem(tagName)).toBeVisible();
 
     await samplesPage.pressTag(tagName);
     expect(await samplesPage.getSamples().count()).toBe(2);
@@ -234,8 +233,7 @@ test('Diversity sampling creates tag with correct number of samples', async ({
     });
 
     // Verify the new tag appears in the tags list.
-    const tagNames = await samplesPage.getTagNames();
-    expect(tagNames).toContain(samplingTagName);
+    await expect(samplesPage.getTagsMenuItem(samplingTagName)).toBeVisible();
 
     await samplesPage.pressTag(samplingTagName);
     await expect(samplesPage.getSamples()).toHaveCount(nSamples, { timeout: 10000 });
@@ -267,8 +265,7 @@ test('Typicality sampling creates tag with correct number of samples', async ({
     });
 
     // Verify the new tag appears in the tags list.
-    const tagNames = await samplesPage.getTagNames();
-    expect(tagNames).toContain(samplingTagName);
+    await expect(samplesPage.getTagsMenuItem(samplingTagName)).toBeVisible();
 
     await samplesPage.pressTag(samplingTagName);
     await expect(samplesPage.getSamples()).toHaveCount(nSamples, { timeout: 10000 });
@@ -298,8 +295,7 @@ test('Similarity sampling creates tag with correct number of samples', async ({
         timeout: 10000
     });
 
-    const tagNames = await samplesPage.getTagNames();
-    expect(tagNames).toContain(samplingTagName);
+    await expect(samplesPage.getTagsMenuItem(samplingTagName)).toBeVisible();
 
     await samplesPage.pressTag(samplingTagName);
     await expect(samplesPage.getSamples()).toHaveCount(nSamples, { timeout: 10000 });
@@ -321,8 +317,7 @@ test('Sampling shows an error when tag already exists', async ({ page, samplesPa
     });
 
     // Verify the new tag appears in the tags list.
-    const tagNames = await samplesPage.getTagNames();
-    expect(tagNames).toContain(duplicateTagName);
+    await expect(samplesPage.getTagsMenuItem(duplicateTagName)).toBeVisible();
 
     // Test that both strategies reject duplicate tag names.
     const strategies = ['typicality', 'diversity'] as const;

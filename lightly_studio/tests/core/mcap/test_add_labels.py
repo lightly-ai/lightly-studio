@@ -11,10 +11,12 @@ from lightly_studio.core.mcap import add_labels
 from lightly_studio.core.mcap.errors import McapAccessError
 from lightly_studio.core.mcap.sequence import McapSequenceEntry
 from lightly_studio.core.mcap.type_definitions import CuboidLabel, FrameTags, SceneUpdateLabels
+from lightly_studio.database import db_manager
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
-from lightly_studio.resolvers import object_track_resolver
+from lightly_studio.resolvers import object_track_resolver, tag_resolver
 from lightly_studio.transport import active_transport
 from tests.core.mcap import helpers
+from tests.export import mcap_helpers
 from tests.helpers_resolvers import create_collection
 
 TIMESTAMP_NS = helpers.LIDAR_LOG_TIMES_NS[0]
@@ -98,8 +100,20 @@ def test_match_labels__frame_tags() -> None:
 
     matched = add_labels.match_labels(messages=messages, ticks=ticks)
 
-    assert matched.tags_by_group[group_id] is frame_tags
+    assert matched.tags_by_group[group_id] == frame_tags
     assert matched.matched_count == 1
+
+
+def test_match_labels__only_reserved_frame_tags_are_empty() -> None:
+    ticks = {TIMESTAMP_NS: uuid4()}
+    frame_tags = FrameTags(timestamp_ns=TIMESTAMP_NS, tags=("lightly_x",), note=None)
+    messages = [(TIMESTAMP_NS, SceneUpdateLabels(cuboids=(), frame_tags=frame_tags))]
+
+    matched = add_labels.match_labels(messages=messages, ticks=ticks)
+
+    assert matched.tags_by_group == {}
+    assert matched.empty_count == 1
+    assert matched.matched_count == 0
 
 
 def test_match_labels__duplicate_frame_tags() -> None:
@@ -220,3 +234,33 @@ def test_allocate_tracks__in_batches(persistent_session: Session, mocker: Mocker
         21: (6, track_ids[12]),
         22: (7, track_ids[10]),
     }
+
+
+@pytest.mark.usefixtures("patch_collection")
+def test_add_labels__skips_reserved_frame_tags(
+    tmp_path: Path,
+) -> None:
+    dataset, sequence, group_ids = mcap_helpers.index_recording(tmp_path=tmp_path)
+    first_ns = helpers.LIDAR_LOG_TIMES_NS[0]
+
+    add_labels.write_sequence_labels(
+        dataset=dataset,
+        sequence=sequence,
+        annotation_mcap_uri="memory://reserved_tags.mcap",
+        messages=[
+            (
+                first_ns,
+                SceneUpdateLabels(
+                    cuboids=(),
+                    frame_tags=FrameTags(
+                        timestamp_ns=first_ns, tags=("lightly_x", "keep_me"), note=None
+                    ),
+                ),
+            ),
+        ],
+    )
+
+    tag_names = tag_resolver.get_names_by_sample_ids(
+        session=db_manager.persistent_session(), sample_ids=group_ids
+    )
+    assert tag_names == {group_ids[0]: ["keep_me"]}

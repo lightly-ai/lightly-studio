@@ -22,6 +22,11 @@ LIGHTLY_STUDIO_VIDEO_PREVIEW_CACHE_MAX_MB: int = env.int(
 LIGHTLY_STUDIO_PROTOCOL: str = env.str("LIGHTLY_STUDIO_PROTOCOL", "http")
 LIGHTLY_STUDIO_PORT: int = env.int("LIGHTLY_STUDIO_PORT", 8001)
 LIGHTLY_STUDIO_HOST: str = env.str("LIGHTLY_STUDIO_HOST", "localhost")
+# More values of the Host header that the server accepts, for example the domain of a port
+# forward. Comma separated.
+LIGHTLY_STUDIO_ALLOWED_HOSTS: list[str] = env.list(
+    "LIGHTLY_STUDIO_ALLOWED_HOSTS", [], subcast=str.strip
+)
 LIGHTLY_STUDIO_DEBUG: bool = env.bool("LIGHTLY_STUDIO_DEBUG", False)
 
 LIGHTLY_STUDIO_DATABASE_URL: str | None = env.str("LIGHTLY_STUDIO_DATABASE_URL", default=None)
@@ -29,8 +34,6 @@ LIGHTLY_STUDIO_DATABASE_URL: str | None = env.str("LIGHTLY_STUDIO_DATABASE_URL",
 LIGHTLY_STUDIO_API_URL: str | None = env.str("LIGHTLY_STUDIO_API_URL", default=None)
 LIGHTLY_STUDIO_TOKEN: str | None = env.str("LIGHTLY_STUDIO_TOKEN", default=None)
 LIGHTLY_STUDIO_API_KEY: str | None = env.str("LIGHTLY_STUDIO_API_KEY", default=None)
-# Internal: `ls.connect` uses the HTTP transport, not a database connection.
-LIGHTLY_STUDIO_HTTP_CLIENT: bool = env.bool("LIGHTLY_STUDIO_HTTP_CLIENT", False)
 # Internal: dataset queries go through the local transport. Tests set it until all queries do.
 LIGHTLY_STUDIO_TRANSPORT_QUERIES: bool = env.bool("LIGHTLY_STUDIO_TRANSPORT_QUERIES", False)
 

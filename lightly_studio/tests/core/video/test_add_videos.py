@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 from argparse import ArgumentParser
 from pathlib import Path
+from typing import Any
 from uuid import UUID, uuid4
 
 import fsspec
@@ -41,6 +42,7 @@ from lightly_studio.resolvers import (
     video_resolver,
 )
 from lightly_studio.transport import active_transport
+from lightly_studio.transport.annotation_transport import AnnotationTransport
 from tests.helpers_resolvers import create_collection, create_embedding_model
 from tests.resolvers.video.helpers import VideoStub, create_video_file, create_videos
 
@@ -1082,6 +1084,84 @@ def test_load_video_annotations_from_labelformat__second_run_leaves_no_empty_obj
     annotations = annotation_resolver.get_all(session=persistent_session).annotations
     assert len(tracks) == 1
     assert [annotation.object_track_id for annotation in annotations] == [tracks[0].object_track_id]
+
+
+@pytest.mark.usefixtures("both_transports")
+def test_load_video_annotations_from_labelformat__second_run_completes_partly_added_video(
+    persistent_session: Session, tmp_path: Path, mocker: MockerFixture
+) -> None:
+    # Arrange: 2 tracked objects with a box on each of the 2 frames, 1 without boxes.
+    create_video_file(
+        output_path=tmp_path / "video.mp4", width=640, height=480, num_frames=2, fps=2
+    )
+    categories = [Category(id=0, name="cat"), Category(id=1, name="dog")]
+    box = BoundingBox.from_format(bbox=[1.0, 2.0, 3.0, 4.0], format=BoundingBoxFormat.XYWH)
+    input_labels = _ObjectDetectionTrackInput(
+        categories=categories,
+        video_annotations=[
+            VideoObjectDetectionTrack(
+                video=Video(id=0, filename="video.mp4", width=640, height=480, number_of_frames=2),
+                objects=[
+                    SingleObjectDetectionTrack(
+                        category=category, boxes=[box, box], object_track_id=track_number
+                    )
+                    for track_number, category in enumerate(categories, start=1)
+                ]
+                + [
+                    SingleObjectDetectionTrack(
+                        category=categories[0], boxes=[None, None], object_track_id=3
+                    )
+                ],
+            )
+        ],
+    )
+    collection = create_collection(session=persistent_session, sample_type=SampleType.VIDEO)
+
+    # The first run adds 3 of the 4 annotations, then a later request fails.
+    annotations_transport = active_transport.get_transport().annotations
+    original_create = type(annotations_transport).create
+
+    def create_part_then_fail(self: AnnotationTransport, **kwargs: Any) -> None:
+        original_create(self, **{**kwargs, "annotations": kwargs["annotations"][:3]})
+        raise RuntimeError("request failed")
+
+    failure = mocker.patch.object(
+        type(annotations_transport), "create", autospec=True, side_effect=create_part_then_fail
+    )
+    with pytest.raises(RuntimeError, match="request failed"):
+        add_videos.load_video_annotations_from_labelformat(
+            collection_id=collection.collection_id,
+            dataset_id=collection.dataset_id,
+            video_paths=[str(tmp_path / "video.mp4")],
+            input_labels=input_labels,
+            input_labels_paths_root=tmp_path,
+        )
+    mocker.stop(failure)
+    assert len(annotation_resolver.get_all(session=persistent_session).annotations) == 3
+
+    # Act: run 2 times, the second run must not add annotations again.
+    for _ in range(2):
+        add_videos.load_video_annotations_from_labelformat(
+            collection_id=collection.collection_id,
+            dataset_id=collection.dataset_id,
+            video_paths=[str(tmp_path / "video.mp4")],
+            input_labels=input_labels,
+            input_labels_paths_root=tmp_path,
+        )
+
+    # Assert: each object has one track with a box on each frame.
+    tracks = persistent_session.exec(select(ObjectTrackTable)).all()
+    annotations = annotation_resolver.get_all(session=persistent_session).annotations
+    assert sorted(track.object_track_number for track in tracks) == [1, 2]
+    assert len(annotations) == 4
+    assert len({annotation.parent_sample_id for annotation in annotations}) == 2
+    assert {
+        (annotation.parent_sample_id, annotation.object_track_id) for annotation in annotations
+    } == {
+        (frame_id, track.object_track_id)
+        for frame_id in {annotation.parent_sample_id for annotation in annotations}
+        for track in tracks
+    }
 
 
 @pytest.mark.usefixtures("both_transports")
