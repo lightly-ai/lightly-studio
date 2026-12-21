@@ -45,5 +45,8 @@ server.
 
 Each process checks the URL before it connects. If
 `LIGHTLY_STUDIO_REMOTE_EMBEDDER_ALLOW_PRIVATE_URLS` is `False`, the process accepts only an
-HTTPS URL that resolves to public addresses. The default is `True`, which also accepts
-private addresses.
+HTTPS URL that resolves to public addresses.
+
+- The enterprise server sets it to `False`. In an on-premises installation, set it to `true`
+  in the `.env` file to reach a model server on your network or over plain HTTP.
+- The Python client uses the default `True`, which also accepts private addresses.
