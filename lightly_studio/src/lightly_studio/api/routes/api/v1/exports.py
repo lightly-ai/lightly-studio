@@ -15,7 +15,8 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Session
 
-from lightly_studio.api.dependencies import jobs
+from lightly_studio.api.dependencies import authorization, jobs
+from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.dependencies.jobs import JobRunnerDep
 from lightly_studio.api.routes.api.export import ExportKeyResponse
 from lightly_studio.api.routes.api.status import HTTP_STATUS_ACCEPTED
@@ -39,7 +40,10 @@ logger = logging.getLogger(__name__)
 exports_router = APIRouter()
 
 
-@exports_router.post("/collections/{collection_id}/exports")
+@exports_router.post(
+    "/collections/{collection_id}/exports",
+    dependencies=[Depends(authorization.require(action=Action.EXPORT_CREATE))],
+)
 def v1_create_export(
     session: SessionDep, collection_id: UUID, body: ExportSamplesBody
 ) -> ExportKeyResponse:
