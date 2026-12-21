@@ -41,7 +41,8 @@ For hardware guidance for the machine running the Python client, see
 Admins can use a JWT token instead of an API key for a short test. Go to the `Datasets` page
 and click the **"Connect from Python"** button. The dialog shows `LIGHTLY_STUDIO_API_URL` and
 `LIGHTLY_STUDIO_TOKEN`. Use them in place of `LIGHTLY_STUDIO_API_KEY` (or `token=` in place
-of `api_key=`). The token expires soon. An API key stays valid until it expires or you revoke it.
+of `api_key=`). The token expires soon, and a script stops with a `PermissionError` when it
+does. Use an API key for long jobs. It stays valid until it expires or you revoke it.
 
 ![Connect from Python dialog](../_static/connect_from_python_dialog.jpg){ width="100%" }
 
