@@ -39,9 +39,12 @@ the active server configuration. Python clients do not need to connect again.
 ## Step 3: Use Cloud Storage from Python
 
 If you have not set up Python access yet, start with
-[Connect from Python](../connect.md). After calling `ls.connect()`, you can use remote paths
-directly, without client-side credentials. The server reads the files. Annotation files are
-read by your script, so for those the client needs its own read access.
+[Connect from Python](../connect.md). After calling `ls.connect()`, the server reads images,
+videos and MCAP files from remote paths, so the client needs no credentials for them.
+Label files are read by your script. If they are in a bucket, the client needs its own read
+access. This applies to the COCO JSON of `add_samples_from_coco`, `add_annotations_from_coco`
+and `add_samples_from_coco_caption`, to labelformat input files, and to the annotation MCAPs
+of `McapDataset.add_labels_from_folder`.
 
 ```python title="enterprise_cloud_storage.py"
 import lightly_studio as ls
@@ -75,7 +78,7 @@ dataset.add_images_from_path(path="abfs://my-container/images/")
 ```
 
 !!! note
-    To read annotation files from a bucket, the Python client needs the cloud storage
+    To read label files from a bucket, the Python client needs the cloud storage
     dependencies:
     ```shell
     pip install "lightly-studio[cloud-storage]"
