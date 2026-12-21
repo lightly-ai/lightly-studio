@@ -23,7 +23,6 @@ from lightly_studio.resolvers import (
 from lightly_studio.services import annotations_service, object_track_service
 from lightly_studio.write_recorder import recorder
 from lightly_studio.write_recorder.action_type import ActionType
-from lightly_studio.write_recorder.entity_type import EntityType
 
 
 class AnnotationCreateParams(BaseModel):
@@ -90,9 +89,7 @@ def _create_and_interpolate(session: Session, annotation: AnnotationCreateParams
     annotation_data["object_track_id"] = _resolve_object_track_id(
         session=session, annotation=annotation
     )
-    with recorder.record_writes(
-        session=session, action_type=ActionType.ANNOTATION_CREATE
-    ) as writes:
+    with recorder.record_writes(session=session, action_type=ActionType.ANNOTATION_CREATE):
         new_annotation_ids = annotations_service.create_annotations(
             session=session,
             parent_collection_id=annotation.collection_id,
@@ -102,7 +99,6 @@ def _create_and_interpolate(session: Session, annotation: AnnotationCreateParams
         )
         if not new_annotation_ids:
             raise ValueError("Failed to create annotation.")
-        writes.did_create(entity_type=EntityType.ANNOTATION, entity_ids=new_annotation_ids)
         if annotation.object_track_id is not None:
             object_track_service.interpolate_around_cuboid(
                 session=session, annotation_id=new_annotation_ids[0]
