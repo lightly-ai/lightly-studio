@@ -38,6 +38,10 @@ from lightly_studio.resolvers import (
     image_resolver,
     sample_embedding_resolver,
 )
+from lightly_studio.services import annotations_service
+from lightly_studio.write_recorder import recorder
+from lightly_studio.write_recorder.action_type import ActionType
+from lightly_studio.write_recorder.entity_type import EntityType
 
 HIGH_CONFIDENCE_THRESHOLD = 0.5
 LOW_CONFIDENCE_THRESHOLD = 0.5
@@ -494,17 +498,23 @@ class ClassifierManager:
                     confidence=prediction[max_index],
                 )
             )
-        #  Clear previous annotations by this classifier
-        annotation_resolver.delete_annotations(
-            session=session,
-            annotation_label_ids=classifier.annotation_label_ids,
-        )
-        annotation_resolver.create_many(
-            session=session,
-            parent_collection_id=collection_id,
-            annotations=classification_annotations,
-            collection_name=classifier.few_shot_classifier.name,
-        )
+        with recorder.record_writes(
+            session=session, action_type=ActionType.ANNOTATION_CLASSIFY
+        ) as writes:
+            #  Clear previous annotations by this classifier
+            annotations_service.delete_existing_annotations(
+                session=session,
+                annotation_ids=annotation_resolver.get_ids_by_label_ids(
+                    session=session, annotation_label_ids=classifier.annotation_label_ids
+                ),
+            )
+            annotation_ids = annotation_resolver.create_many(
+                session=session,
+                parent_collection_id=collection_id,
+                annotations=classification_annotations,
+                collection_name=classifier.few_shot_classifier.name,
+            )
+            writes.did_create(entity_type=EntityType.ANNOTATION, entity_ids=annotation_ids)
 
     def get_all_classifiers(self, collection_id: UUID) -> list[EmbeddingClassifier]:
         """Get all active classifiers for a given collection.

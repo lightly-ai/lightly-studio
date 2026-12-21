@@ -41,12 +41,16 @@ from lightly_studio.resolvers import (
 from lightly_studio.resolvers.annotations.annotations_filter import (
     AnnotationsFilter,
 )
+from lightly_studio.write_recorder.action_type import ActionType
+from lightly_studio.write_recorder.entity_type import EntityType
 from tests.helpers_resolvers import (
     create_collection,
     create_embedding_model,
     create_image,
     create_sample_embedding,
 )
+from tests.write_recorder import helpers
+from tests.write_recorder.helpers import ListRecorder
 
 
 class TestClassifierManagerProvider:
@@ -1002,6 +1006,47 @@ class TestClassifierManager:
             ),
         ).annotations
         assert len(annotations_in_classifier_collection) == 10
+
+    def test_run_classifier__is_one_action(
+        self,
+        db_session: Session,
+        samples: list[ImageTable],
+        mocker: MockerFixture,
+        classifier: ClassifierEntry,
+        embedding_model: EmbeddingModelTable,
+    ) -> None:
+        classifier_manager = ClassifierManager()
+        classifier_manager._classifiers[classifier.classifier_id] = classifier
+        sample_embedding_resolver.create_many(
+            session=db_session,
+            sample_embeddings=[
+                SampleEmbeddingCreate(
+                    sample_id=samples[0].sample_id,
+                    embedding=np.array([0.1, 0.2, 0.3], dtype=np.float32),
+                    embedding_model_id=embedding_model.embedding_model_id,
+                )
+            ],
+        )
+        mocker.patch.object(RandomForest, "predict", return_value=[[0.9, 0.1]])
+        list_recorder = ListRecorder()
+
+        with helpers.use_recorder(list_recorder):
+            for _ in range(2):
+                classifier_manager.run_classifier(
+                    session=db_session,
+                    classifier_id=classifier.classifier_id,
+                    collection_id=samples[0].sample.collection_id,
+                )
+
+        # The second run replaces the annotation of the first run.
+        first_run, second_run = list_recorder.actions
+        assert first_run.action_type == ActionType.ANNOTATION_CLASSIFY
+        assert first_run.deleted_ids == {}
+        assert len(first_run.created_ids[EntityType.ANNOTATION]) == 1
+        assert second_run.action_type == ActionType.ANNOTATION_CLASSIFY
+        assert second_run.deleted_ids == first_run.created_ids
+        assert len(second_run.created_ids[EntityType.ANNOTATION]) == 1
+        assert second_run.created_ids != first_run.created_ids
 
     def test_run_classifier__no_samples_in_database(
         self,
