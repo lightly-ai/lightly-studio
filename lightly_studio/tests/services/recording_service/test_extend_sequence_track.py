@@ -183,9 +183,8 @@ def test_extend_sequence_track__names_the_deleted_cuboids_and_the_new_edge(
 
     _, action = list_recorder.actions
     assert action.action_type == ActionType.ANNOTATION_UPDATE_TRACK_EXTENT
-    assert action.changed_ids == {
-        EntityType.ANNOTATION: {annotation_ids[2], annotation_ids[3], annotation_ids[4]}
-    }
+    assert action.changed_ids == {EntityType.ANNOTATION: {annotation_ids[2]}}
+    assert action.deleted_ids == {EntityType.ANNOTATION: {annotation_ids[3], annotation_ids[4]}}
     assert action.created_ids == {}
 
 

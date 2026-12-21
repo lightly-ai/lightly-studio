@@ -42,11 +42,14 @@ def update_parent_track(
     ) as writes:
         writes.will_change(
             entity_type=EntityType.ANNOTATION,
-            entity_ids=annotation_resolver.get_ids_by_object_track_ids(
+            entity_ids=lambda: annotation_resolver.get_ids_by_object_track_ids(
                 session=session,
-                object_track_ids=object_track_resolver.get_subtree_ids(
-                    session=session, object_track_id=object_track_id
-                ),
+                object_track_ids=[
+                    object_track_id,
+                    *object_track_resolver.get_descendant_ids(
+                        session=session, object_track_id=object_track_id
+                    ),
+                ],
             ),
         )
         return object_track_resolver.update_parent_track(

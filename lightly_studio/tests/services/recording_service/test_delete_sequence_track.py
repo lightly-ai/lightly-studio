@@ -53,7 +53,7 @@ def test_delete_sequence_track__names_the_deleted_cuboids(
 
     [action] = list_recorder.actions
     assert action.action_type == ActionType.ANNOTATION_DELETE
-    assert action.changed_ids == {EntityType.ANNOTATION: annotation_ids}
+    assert action.deleted_ids == {EntityType.ANNOTATION: annotation_ids}
 
 
 def test_delete_sequence_track__keeps_other_tracks(db_session: Session) -> None:
