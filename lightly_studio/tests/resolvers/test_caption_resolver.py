@@ -203,7 +203,10 @@ def test_get_by_parent_sample_ids(db_session: Session) -> None:
     assert caption_resolver.get_by_parent_sample_ids(session=db_session, parent_sample_ids=[]) == []
 
 
-def test_get_ids_by_parent_sample_ids(db_session: Session) -> None:
+@pytest.mark.parametrize("batch_size", [batching.DEFAULT_BATCH_SIZE, 1])
+def test_get_ids_by_parent_sample_ids(
+    db_session: Session, mocker: MockerFixture, batch_size: int
+) -> None:
     collection_id = create_collection(session=db_session).collection_id
     image_a = create_image(session=db_session, collection_id=collection_id, file_path_abs="/a.jpg")
     image_b = create_image(session=db_session, collection_id=collection_id, file_path_abs="/b.jpg")
@@ -215,6 +218,11 @@ def test_get_ids_by_parent_sample_ids(db_session: Session) -> None:
             CaptionCreate(parent_sample_id=image_a.sample_id, text="a2"),
             CaptionCreate(parent_sample_id=image_b.sample_id, text="b"),
         ],
+    )
+
+    batched = batching.batched
+    mocker.patch.object(
+        batching, "batched", side_effect=lambda items: batched(items=items, batch_size=batch_size)
     )
 
     ids_of_a = caption_resolver.get_ids_by_parent_sample_ids(
