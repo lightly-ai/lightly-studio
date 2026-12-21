@@ -51,7 +51,7 @@ def _get_server_version(client: httpx.Client) -> _ServerVersion:
     if not response.is_success and response.status_code != httpx.codes.NOT_FOUND:
         raise RuntimeError(
             f"Unexpected response from LightlyStudio at {client.base_url} "
-            f"({response.status_code}). Verify the URL and the credentials."
+            f"({response.status_code}). Verify the URL and that the server is healthy."
         )
     try:
         return _ServerVersion.model_validate_json(response.content)
