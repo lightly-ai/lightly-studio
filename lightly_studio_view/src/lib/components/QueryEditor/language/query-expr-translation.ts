@@ -390,6 +390,9 @@ function integerExpr(
     operator: string,
     value: number
 ): QueryExpr['match_expr'] {
+    if (!Number.isSafeInteger(value)) {
+        throw new Error(`${name} requires an integer`);
+    }
     return {
         type: 'integer_expr',
         field: { table, name },

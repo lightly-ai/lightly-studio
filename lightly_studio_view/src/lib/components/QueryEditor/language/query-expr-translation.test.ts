@@ -151,6 +151,7 @@ it.each([
     'video: frame_timestamp_s > 1',
     'video: frame_number > 1',
     'video: frame(frame_number > 1.5)',
+    'video: frame(frame_number > 99999999999999999999)',
     'video: frame(created_at > "2025-01-01")',
     'video: frame(fps = 30)',
     'video: frame(NOT event(start_time_s < 5))',
