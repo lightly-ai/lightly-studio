@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from lightly_studio.api.dependencies import annotation_listener, authorization
 from lightly_studio.api.dependencies.annotation_listener import AnnotationListenerDep
 from lightly_studio.api.dependencies.authorization import Action
+from lightly_studio.api.dependencies.sample_write_check import SampleWriteGuardDep
 from lightly_studio.api.routes.mcap_sequences.sequence_track_path import SequenceTrackPathDep
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.errors import NotFoundError
@@ -43,6 +44,7 @@ def restore_track_cuboids(
     path: SequenceTrackPathDep,
     body: RestoreTrackCuboidsInput,
     listener: AnnotationListenerDep,
+    write_guard: SampleWriteGuardDep,
 ) -> RestoreTrackCuboidsView:
     """Set the track's cuboids to the geometry of a snapshot.
 
@@ -53,6 +55,7 @@ def restore_track_cuboids(
     Raises:
         NotFoundError: If the sequence does not belong to the dataset.
     """
+    write_guard.check_samples(action=Action.ANNOTATION_WRITE, sample_ids=[path.sequence_id])
     restored = recording_service.restore_track_cuboids(
         session=session,
         dataset_id=path.dataset_id,
