@@ -38,10 +38,18 @@ def update_annotations(
 
     Returns:
         List of updated annotations.
+
+    Raises:
+        ValueError: If an annotation does not exist. Then the function updates none.
     """
     if not annotation_updates:
         return []
     annotation_ids = [annotation_update.annotation_id for annotation_update in annotation_updates]
+    # The resolvers commit each update, so check all annotations before the first update.
+    existing = annotation_resolver.get_by_ids(session=session, annotation_ids=annotation_ids)
+    missing_ids = set(annotation_ids) - {annotation.sample_id for annotation in existing}
+    if missing_ids:
+        raise ValueError(f"Annotations with IDs {sorted(map(str, missing_ids))} not found.")
     with recorder.record_writes(
         session=session,
         action_type=annotation_update_action_type.get_action_type(
