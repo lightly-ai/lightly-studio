@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Segmentation mask edits no longer lose pixels when you draw quickly or switch between the brush, the eraser and SLIC.
 - Delete or Backspace now deletes the selected segmentation mask and a box that you just drew.
+- Undo works again after LightlyStudio could not delete a caption.
 
 ### Security
 
