@@ -3,11 +3,12 @@ from __future__ import annotations
 from uuid import uuid4
 
 from pytest_mock import MockerFixture
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from lightly_studio.api.dependencies import sample_write_check
 from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.dependencies.sample_write_check import SampleWriteGuard
+from lightly_studio.models.sample import SampleTable
 from lightly_studio.resolvers import annotation_resolver
 from tests.api.sample_write_check.helpers import DenyAllSamples
 
@@ -36,4 +37,15 @@ class TestSampleWriteGuard:
         # The annotation does not exist, so the route answers that.
         guard.check_annotations(annotation_ids=[uuid4()])
 
+        assert write_check.calls == []
+
+    def test_check_query__no_samples(self, db_session: Session) -> None:
+        write_check = DenyAllSamples()
+        guard = SampleWriteGuard(session=db_session, write_check=write_check)
+
+        checked_query = guard.check_query(
+            action=Action.ANNOTATION_WRITE, sample_ids_query=select(SampleTable.sample_id)
+        )
+
+        assert db_session.exec(checked_query).all() == []
         assert write_check.calls == []
