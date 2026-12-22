@@ -133,7 +133,7 @@
     const collectionId = $derived(page.params.collection_id!);
     const collectionIdStore = toStore(() => collectionId);
 
-    const { selectedCount, clearSelection } = $derived(useSelectionSummary(collectionId));
+    const { selectedCount, clearSelection } = useSelectionSummary(() => collectionId);
 
     // Use hideAnnotations hook
     const { handleKeyEvent } = useHideAnnotations();
@@ -197,14 +197,17 @@
     let lastCollectionId: string | null = null;
 
     // Select-all hook
-    let selectAllHandle = $derived(useSelectAll(collectionId, gridType));
+    const { handleSelectAll } = useSelectAll(
+        () => collectionId,
+        () => gridType
+    );
 
     function handleSelectAllKeydown(event: KeyboardEvent) {
         if (isEditableTarget(event.target) || !isSelectAllShortcut(event)) return;
         if (!canSelectAll) return;
 
         event.preventDefault();
-        selectAllHandle.handleSelectAll();
+        handleSelectAll();
     }
 
     // Instantiate once (not `$derived`) so the active search survives collection changes: the image
@@ -342,7 +345,7 @@
         metadataInfo,
         categoricalMetadataValues,
         updateCategoricalMetadataValues
-    } = $derived.by(() => useMetadataFilters(metadataCollectionId));
+    } = useMetadataFilters(() => metadataCollectionId);
     const categoricalMetadataKeys = $derived(selectCategoricalMetadataKeys($metadataInfo));
     const { dimensionsValues } = useDimensions(collectionIdStore);
 
@@ -540,16 +543,19 @@
         isVideoFrameAnnotations ? (parentCollection?.collectionId ?? collectionId) : collectionId
     );
 
+    const videoFrameAnnotationCountsQuery = useVideoFrameAnnotationCounts(() => ({
+        collectionId: videoFrameCountsCollectionId,
+        filter: buildVideoFrameAnnotationCountsFilter({
+            metadataFilters,
+            annotationFilter: $annotationFilterStore,
+            videoFramesBoundsValues: $videoFramesBoundsValues
+        }),
+        enabled: (isVideoFrames || isVideoFrameAnnotations) && !$allSourcesHidden
+    }));
+
     const annotationCounts = $derived.by(() => {
         if (isVideoFrames || isVideoFrameAnnotations) {
-            return useVideoFrameAnnotationCounts({
-                collectionId: videoFrameCountsCollectionId,
-                filter: buildVideoFrameAnnotationCountsFilter({
-                    metadataFilters,
-                    annotationFilter: $annotationFilterStore,
-                    videoFramesBoundsValues: $videoFramesBoundsValues
-                })
-            });
+            return videoFrameAnnotationCountsQuery;
         }
         if (isVideos) {
             return videoAnnotationCountsQuery;
@@ -841,7 +847,7 @@
                                 isMcapSequences={isPointClouds}
                                 {hasMediaWithEmbeddings}
                                 collectionDatasetId={collection.dataset_id}
-                                onSelectAll={selectAllHandle.handleSelectAll}
+                                onSelectAll={handleSelectAll}
                                 onDeselectAll={clearSelection}
                                 searchImage={$searchImage}
                                 searchPending={$searchPending}

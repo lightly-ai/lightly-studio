@@ -24,8 +24,12 @@ const {
         queryExpr,
         translateQuery: vi.fn((): QueryExprTranslationResult => ({ status: 'ok', queryExpr })),
         setTagNames: vi.fn(),
-        useTags: vi.fn(() => ({
-            tags: writable([{ name: 'train' }, { name: 'val' }]),
+        useTags: vi.fn((options: { collection_id: () => string }) => ({
+            tags: writable(
+                options.collection_id() === 'collection-1'
+                    ? [{ name: 'train' }, { name: 'val' }]
+                    : []
+            ),
             isLoading,
             error: writable(null)
         })),
@@ -73,7 +77,6 @@ describe('QueryEditorPanel', () => {
     it('gives the editor the tag names of the collection', () => {
         render(QueryEditorPanel, { props: defaultProps });
 
-        expect(useTags).toHaveBeenCalledWith({ collection_id: 'collection-1' });
         expect(setTagNames).toHaveBeenLastCalledWith(['train', 'val']);
     });
 

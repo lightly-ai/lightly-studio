@@ -19,12 +19,7 @@
         annotation: annotationDetailsResponse,
         updateAnnotation,
         refetch
-    } = $derived(
-        useAnnotationDetails({
-            collectionId,
-            annotationId
-        })
-    );
+    } = useAnnotationDetails(() => ({ collectionId, annotationId }));
 </script>
 
 <SampleDetailsPageContainer data-testid="annotation-details">

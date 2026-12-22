@@ -9,9 +9,10 @@
 
     const { collectionId, isMcapSequences }: Props = $props();
 
-    const { namedFilters, setNamedFilter } = $derived(
-        useNamedFilters({ collectionId, isMcapSequences })
-    );
+    const { namedFilters, setNamedFilter } = useNamedFilters({
+        collectionId: () => collectionId,
+        isMcapSequences: () => isMcapSequences
+    });
 </script>
 
 <!-- No wrapper element: the panel must get no extra gap when nothing is registered. -->

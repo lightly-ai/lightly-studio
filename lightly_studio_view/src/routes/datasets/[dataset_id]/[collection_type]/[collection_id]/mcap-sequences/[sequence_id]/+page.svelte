@@ -57,9 +57,10 @@
     ]);
 
     // Neighbours in the sequences grid order of the SEQUENCE collection.
-    const { query: adjacentSequencesQuery } = $derived(
-        useAdjacentMcapSequences({ sampleId: sequenceId, collectionId })
-    );
+    const { query: adjacentSequencesQuery } = useAdjacentMcapSequences(() => ({
+        sampleId: sequenceId,
+        collectionId
+    }));
     const previousSequenceId = $derived(adjacentSequencesQuery.data?.previous_sample_id);
     const nextSequenceId = $derived(adjacentSequencesQuery.data?.next_sample_id);
 

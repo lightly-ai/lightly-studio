@@ -38,7 +38,7 @@ vi.mock('$app/state', () => ({
 
 // Mocked at the source modules rather than at the `#lib/hooks/index.ts` barrel, so both the component and
 // the hook it uses see the mocks when importing through the barrel.
-vi.mock('#lib/hooks/useAdjacentAnnotations/useAdjacentAnnotations.ts', () => ({
+vi.mock('#lib/hooks/useAdjacentAnnotations/useAdjacentAnnotations.svelte.ts', () => ({
     useAdjacentAnnotations: () => ({
         query: mocks.adjacentProxy,
         sortBy: mocks.adjacentSortBy

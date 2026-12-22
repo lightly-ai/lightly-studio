@@ -48,9 +48,10 @@
         onRefetch();
     }
 
-    const { tags: allCollectionTags, loadTags } = $derived(
-        useTags({ collection_id: collectionId })
-    );
+    const { tags: allCollectionTags, loadTags } = useTags({
+        collection_id: () => collectionId,
+        autoLoad: false
+    });
 
     const {
         busy: addTagBusy,
@@ -117,6 +118,12 @@
     </div>
 
     {#if canManageTags}
-        <AddTagPopover {options} {attachedTagNames} busy={$addTagBusy} onSelect={handleSelect} />
+        <AddTagPopover
+            {options}
+            {attachedTagNames}
+            busy={$addTagBusy}
+            onOpen={loadTags}
+            onSelect={handleSelect}
+        />
     {/if}
 </Segment>

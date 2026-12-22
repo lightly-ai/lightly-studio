@@ -26,7 +26,7 @@
         useGlobalStorage();
     const { mcapSequenceFilter, setCollectionId, updateAnnotationLabelIds, updateTagIds } =
         useMcapSequenceFilters();
-    const { tagsSelected } = $derived.by(() => useTags({ collection_id: collectionId }));
+    const { tagsSelected } = useTags({ collection_id: () => collectionId });
     const { selectedAnnotationFilterIdsArray } = useSelectedAnnotationsFilter();
     const annotationLabels = useAnnotationLabels(() => ({ collectionId }));
 

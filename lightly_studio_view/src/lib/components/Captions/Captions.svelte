@@ -44,9 +44,9 @@
     });
 
     // Tags and metadata filters are kept per parent collection, so they match the images tab.
-    const { tagsSelected } = $derived(useTags({ collection_id: parentCollectionId }));
-    const { metadataValues, categoricalMetadataValues } = $derived(
-        useMetadataFilters(parentCollectionId)
+    const { tagsSelected } = useTags({ collection_id: () => parentCollectionId });
+    const { metadataValues, categoricalMetadataValues } = useMetadataFilters(
+        () => parentCollectionId
     );
 
     const { data, query, loadMore, refresh } = useSamplesInfinite(() => ({

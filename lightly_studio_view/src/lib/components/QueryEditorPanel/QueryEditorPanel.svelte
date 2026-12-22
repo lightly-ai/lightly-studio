@@ -24,7 +24,7 @@
     type OnSaveHandler = ComponentProps<typeof QueryEditor>['onSave'];
 
     const { onClose, collectionId, sampleType, queryExpression, updateQueryExpr }: Props = $props();
-    const { tags, isLoading, error } = $derived(useTags({ collection_id: collectionId }));
+    const { tags, isLoading, error } = useTags({ collection_id: () => collectionId });
     // Skip the tag check until the tags are known, to avoid false warnings.
     const tagNames = $derived($isLoading || $error ? undefined : $tags.map((tag) => tag.name));
     const queryClient = useQueryClient();
