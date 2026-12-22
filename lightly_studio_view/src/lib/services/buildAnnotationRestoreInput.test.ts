@@ -137,6 +137,32 @@ describe('buildAnnotationRestoreInput', () => {
         });
     });
 
+    it('restores the set attribute values, but not the values from an earlier frame', () => {
+        const input = buildAnnotationRestoreInput(
+            {
+                ...annotation,
+                attribute_values: [
+                    {
+                        attribute: { attribute_id: 'visibility', name: 'visibility' },
+                        option: { attribute_option_id: 'good', name: 'good' },
+                        source: 'set'
+                    },
+                    {
+                        attribute: { attribute_id: 'parked', name: 'parked' },
+                        option: { attribute_option_id: 'yes', name: 'yes' },
+                        source: 'inherited'
+                    }
+                ]
+            },
+            'label-id-car',
+            sources
+        );
+
+        expect(input.attribute_values).toEqual([
+            { attribute_id: 'visibility', attribute_option_id: 'good' }
+        ]);
+    });
+
     it('leaves the source unset for an unknown source', () => {
         const input = buildAnnotationRestoreInput(annotation, 'label-id-car', []);
 
