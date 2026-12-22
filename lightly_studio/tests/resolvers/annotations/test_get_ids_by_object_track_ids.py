@@ -16,9 +16,11 @@ from tests.helpers_resolvers import (
 )
 
 
-@pytest.mark.parametrize("batch_size", [batching.DEFAULT_BATCH_SIZE, 1])
+@pytest.mark.parametrize(
+    ("batch_size", "expected_queries"), [(batching.DEFAULT_BATCH_SIZE, 1), (1, 2)]
+)
 def test_get_ids_by_object_track_ids(
-    db_session: Session, mocker: MockerFixture, batch_size: int
+    db_session: Session, mocker: MockerFixture, batch_size: int, expected_queries: int
 ) -> None:
     collection = create_collection(session=db_session)
     label = create_annotation_label(session=db_session, root_collection_id=collection.collection_id)
@@ -48,6 +50,7 @@ def test_get_ids_by_object_track_ids(
     mocker.patch.object(
         batching, "batched", side_effect=lambda items: batched(items=items, batch_size=batch_size)
     )
+    exec_spy = mocker.spy(db_session, "exec")
 
     ids = annotation_resolver.get_ids_by_object_track_ids(
         session=db_session, object_track_ids=[track_a, track_b]
@@ -55,6 +58,7 @@ def test_get_ids_by_object_track_ids(
 
     assert set(ids) == {first_a.sample_id, second_a.sample_id, only_b.sample_id}
     assert len(ids) == 3
+    assert exec_spy.call_count == expected_queries
 
 
 def test_get_ids_by_object_track_ids__no_ids(db_session: Session) -> None:

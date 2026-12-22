@@ -94,6 +94,7 @@ def test_update_annotations__label_and_geometry_is_a_general_update(
 
     [action] = list_recorder.actions
     assert action.action_type == ActionType.ANNOTATION_UPDATE
+    assert action.changed_ids == {EntityType.ANNOTATION: {annotation.sample_id}}
 
 
 def test_update_annotations__failed_update_records_nothing(
@@ -236,6 +237,7 @@ def test_update_annotations__temporal_span(
 
     [action] = list_recorder.actions
     assert action.action_type == ActionType.ANNOTATION_UPDATE_TEMPORAL_SPAN
+    assert action.changed_ids == {EntityType.ANNOTATION: {annotation.sample_id}}
 
 
 def test_update_annotations__no_updates_records_nothing(
