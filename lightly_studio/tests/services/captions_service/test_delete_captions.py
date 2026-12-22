@@ -49,3 +49,13 @@ def test_delete_captions__missing_caption_deletes_none(
 
     assert len(caption_resolver.get_by_ids(session=db_session, sample_ids=[caption_id])) == 1
     assert list_recorder.actions == []
+
+
+def test_delete_captions__many_missing_captions_lists_ten(db_session: Session) -> None:
+    missing_ids = [UUID(int=number) for number in range(12)]
+
+    with pytest.raises(ValueError, match="12 missing in total") as error:
+        captions_service.delete_captions(session=db_session, caption_ids=missing_ids)
+
+    assert str(missing_ids[9]) in str(error.value)
+    assert str(missing_ids[10]) not in str(error.value)

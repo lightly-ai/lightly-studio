@@ -152,7 +152,7 @@ def get_ids_by_parent_sample_ids(session: Session, parent_sample_ids: Sequence[U
         The IDs of the captions. Empty if `parent_sample_ids` is empty.
     """
     caption_ids: list[UUID] = []
-    for batch in batching.batched(items=parent_sample_ids):
+    for batch in batching.batched(items=set(parent_sample_ids)):
         caption_ids.extend(
             session.exec(
                 select(CaptionTable.sample_id).where(col(CaptionTable.parent_sample_id).in_(batch))
