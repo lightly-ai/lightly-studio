@@ -102,6 +102,26 @@ def get_by_ids(session: Session, sample_ids: Sequence[UUID]) -> list[CaptionTabl
     return [caption_map[id_] for id_ in sample_ids if id_ in caption_map]
 
 
+def get_existing_ids(session: Session, sample_ids: Sequence[UUID]) -> set[UUID]:
+    """Get the IDs of the captions that exist.
+
+    Args:
+        session: Database session.
+        sample_ids: The IDs to check.
+
+    Returns:
+        The IDs in `sample_ids` that belong to a caption.
+    """
+    existing_ids: set[UUID] = set()
+    for batch in batching.batched(items=set(sample_ids)):
+        existing_ids.update(
+            session.exec(
+                select(CaptionTable.sample_id).where(col(CaptionTable.sample_id).in_(batch))
+            ).all()
+        )
+    return existing_ids
+
+
 def get_by_parent_sample_ids(
     session: Session, parent_sample_ids: Sequence[UUID]
 ) -> list[CaptionTable]:
@@ -119,6 +139,26 @@ def get_by_parent_sample_ids(
             .order_by(col(CaptionTable.created_at), col(CaptionTable.sample_id))
         ).all()
     )
+
+
+def get_ids_by_parent_sample_ids(session: Session, parent_sample_ids: Sequence[UUID]) -> list[UUID]:
+    """Get the IDs of the captions of samples, in no order.
+
+    Args:
+        session: Database session.
+        parent_sample_ids: The IDs of the captioned samples.
+
+    Returns:
+        The IDs of the captions. Empty if `parent_sample_ids` is empty.
+    """
+    caption_ids: list[UUID] = []
+    for batch in batching.batched(items=set(parent_sample_ids)):
+        caption_ids.extend(
+            session.exec(
+                select(CaptionTable.sample_id).where(col(CaptionTable.parent_sample_id).in_(batch))
+            ).all()
+        )
+    return caption_ids
 
 
 def update(
@@ -175,30 +215,6 @@ def update(
     except Exception:
         session.rollback()
         raise
-
-
-def delete_caption(
-    session: Session,
-    sample_id: UUID,
-) -> None:
-    """Delete a caption.
-
-    Args:
-        session: Database session for executing the operation.
-        sample_id: UUID of the caption to update.
-
-    Raises:
-        ValueError: If the caption is not found.
-    """
-    captions = get_by_ids(session=session, sample_ids=[sample_id])
-    if len(captions) == 0:
-        raise ValueError(f"Caption with ID {sample_id} not found.")
-
-    caption = captions[0]
-    # Delete the caption's optional temporal span first to avoid leaving an orphaned row.
-    session.exec(delete(TemporalSpanTable).where(col(TemporalSpanTable.sample_id) == sample_id))
-    session.delete(caption)
-    session.commit()
 
 
 def delete_many(session: Session, sample_ids: Sequence[UUID]) -> None:
