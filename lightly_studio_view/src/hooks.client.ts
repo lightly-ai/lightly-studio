@@ -6,9 +6,19 @@ import { captureException } from '#lib/hooks/usePostHog.ts';
 
 const SERVICE_UNAVAILABLE = 503;
 
-// The messages of `fetch` in Chrome, Firefox and Safari. Other type errors are bugs.
-const NETWORK_ERROR_MESSAGE =
-    /^(Failed to fetch( \(.*\))?|NetworkError when attempting to fetch resource\.|Load failed)$/;
+// The messages of Chrome, Firefox and Safari. Other type errors are bugs.
+const NETWORK_ERROR_MESSAGES = [
+    // A request that fails. Chrome and Safari also use these for a response that stops.
+    /^Failed to fetch( \(.*\))?$/,
+    /^NetworkError when attempting to fetch resource\.$/,
+    /^Load failed$/,
+    // A response that stops before its end, in Firefox.
+    /^Error in input stream$/,
+    // The code of a route that does not load.
+    /^Failed to fetch dynamically imported module: /,
+    /^error loading dynamically imported module: /,
+    /^Importing a module script failed\.$/
+];
 
 // Registered here, not in a component, so it also covers requests from `load` functions, which
 // run before the root layout.
@@ -34,4 +44,5 @@ export const handleError: HandleClientError = ({ kind, error }) => {
 };
 
 const isNetworkError = (error: unknown): boolean =>
-    error instanceof TypeError && NETWORK_ERROR_MESSAGE.test(error.message);
+    error instanceof TypeError &&
+    NETWORK_ERROR_MESSAGES.some((message) => message.test(error.message));

@@ -44,7 +44,17 @@ describe('handleError', () => {
         ['Chrome', 'Failed to fetch'],
         ['Chrome with the host', 'Failed to fetch (localhost:8001)'],
         ['Firefox', 'NetworkError when attempting to fetch resource.'],
-        ['Safari', 'Load failed']
+        ['Safari', 'Load failed'],
+        ['Firefox for a response that stops', 'Error in input stream'],
+        [
+            'Chrome for a route',
+            'Failed to fetch dynamically imported module: http://localhost:8001/_app/12.js'
+        ],
+        [
+            'Firefox for a route',
+            'error loading dynamically imported module: http://localhost:8001/_app/12.js'
+        ],
+        ['Safari for a route', 'Importing a module script failed.']
     ])('gives status 503 for a network error in %s', (_, message) => {
         const pageError = handleError({ kind: 'unknown', error: new TypeError(message), event });
 
