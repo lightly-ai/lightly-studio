@@ -187,6 +187,7 @@ describe('SampleDetailsPanel keyboard shortcuts', () => {
         mockAnnotationLabelContext.annotationType = null;
         mockAnnotationLabelContext.annotationId = null;
         mockAnnotationLabelContext.isOnAnnotationDetailsView = false;
+        mockAnnotationLabelContext.isDrawing = false;
         isEditingMode.set(false);
         userRole = 'labeler';
     });
@@ -473,7 +474,7 @@ describe('SampleDetailsPanel keyboard shortcuts', () => {
             dialog.remove();
         });
 
-        it.each(['bounding-box', 'brush', 'eraser', 'slic', 'smart-select', 'find-instances'])(
+        it.each(['smart-select', 'find-instances', 'label-with-model'])(
             'does nothing when toolbar is in %s state',
             async (status) => {
                 mockToolbarContext.status = status;
@@ -494,13 +495,26 @@ describe('SampleDetailsPanel keyboard shortcuts', () => {
             expect(deleteWithUndo).not.toHaveBeenCalled();
         });
 
-        it.each(['drag', 'polygon'])('deletes in %s toolbar state', async (status) => {
-            mockToolbarContext.status = status;
+        it.each(['drag', 'polygon', 'bounding-box', 'brush', 'eraser', 'slic'])(
+            'deletes in %s toolbar state',
+            async (status) => {
+                mockToolbarContext.status = status;
+                renderWithSelectedAnnotation();
+
+                await fireEvent.keyDown(window, { key: 'Delete' });
+
+                expect(deleteWithUndo).toHaveBeenCalledWith(annotationA1, defaultProps.refetch);
+            }
+        );
+
+        it('does nothing while an annotation is drawn', async () => {
+            mockToolbarContext.status = 'brush';
             renderWithSelectedAnnotation();
+            mockAnnotationLabelContext.isDrawing = true;
 
             await fireEvent.keyDown(window, { key: 'Delete' });
 
-            expect(deleteWithUndo).toHaveBeenCalledWith(annotationA1, defaultProps.refetch);
+            expect(deleteWithUndo).not.toHaveBeenCalled();
         });
     });
 });
@@ -783,6 +797,7 @@ describe('SampleDetailsPanel mask edits', () => {
         mockToolbarContext.status = 'cursor';
         mockAnnotationLabelContext.annotationId = null;
         mockAnnotationLabelContext.isOnAnnotationDetailsView = false;
+        mockAnnotationLabelContext.isDrawing = false;
         isEditingMode.set(false);
         userRole = 'labeler';
     });
