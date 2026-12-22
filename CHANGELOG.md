@@ -11,8 +11,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The "Saving" indicator in the sample detail view shows only for slow saves, so it no longer flashes. It is now to the right of the display adjustments button.
-
 ### Deprecated
 
 ### Removed
