@@ -15,7 +15,7 @@ from sqlmodel import Session
 from lightly_studio.core.mcap import annotation_mcap, write_scene_update_mcap
 from lightly_studio.core.mcap.errors import McapAccessError
 from lightly_studio.errors import ExportError
-from lightly_studio.export import mcap_sequence_messages
+from lightly_studio.export import lightly_metadata, mcap_sequence_messages
 from lightly_studio.export.frame_marker import FrameMarker
 from lightly_studio.models.recording import RecordingTable
 from lightly_studio.resolvers import (
@@ -102,6 +102,9 @@ def write_annotation_files(  # noqa: PLR0913
 ) -> list[Path]:
     """Writes one SceneUpdate annotation file per sequence into `local_dir`.
 
+    Each file has the metadata records of its recording, then a `lightly_metadata`
+    record with the names and IDs of the dataset and the annotation source.
+
     Every file name is checked for clashes before anything is written. A later
     failure, e.g. a missing transform in the second sequence, leaves the files of the
     sequences before it in `local_dir`.
@@ -115,7 +118,7 @@ def write_annotation_files(  # noqa: PLR0913
         topic: The topic to write the SceneUpdate messages on.
         suffix: Inserted before the `.mcap` extension of the source recording's name.
         frame_marker: Adds extra frame tags, decides per frame whether its cuboids are
-            written, and adds extra metadata records after the recording's records.
+            written, and adds extra metadata records after the `lightly_metadata` record.
             `None` changes nothing.
 
     Returns:
@@ -123,8 +126,9 @@ def write_annotation_files(  # noqa: PLR0913
 
     Raises:
         ExportError: If `sequence_ids` is empty, a sequence has no recording, two
-            sequences would write to the same file name, the metadata of a recording
-            cannot be read, or the cuboids of a sequence cannot be exported.
+            sequences would write to the same file name, the annotation source does not
+            exist, the metadata of a recording cannot be read, or the cuboids of a
+            sequence cannot be exported.
     """
     if not sequence_ids:
         raise ExportError("No sequences to export.")
@@ -137,6 +141,9 @@ def write_annotation_files(  # noqa: PLR0913
         for recording in recordings
     ]
     _check_no_name_clash(sequence_ids=sequence_ids, file_names=file_names)
+    lightly_record = lightly_metadata.lightly_metadata_record(
+        session=session, annotation_collection_id=annotation_collection_id
+    )
 
     return [
         _write_annotation_file(
@@ -148,6 +155,7 @@ def write_annotation_files(  # noqa: PLR0913
             local_path=local_dir / file_name,
             topic=topic,
             frame_marker=frame_marker,
+            lightly_record=lightly_record,
         )
         for sequence_id, recording, file_name in zip(sequence_ids, recordings, file_names)
     ]
@@ -325,6 +333,7 @@ def _write_annotation_file(  # noqa: PLR0913
     local_path: Path,
     topic: str,
     frame_marker: FrameMarker | None,
+    lightly_record: tuple[str, dict[str, str]],
 ) -> Path:
     """Writes one sequence's SceneUpdate annotation file to `local_path`."""
     messages = mcap_sequence_messages.build_sequence_messages(
@@ -339,9 +348,10 @@ def _write_annotation_file(  # noqa: PLR0913
     )
     try:
         with reader_cache.borrow_reader(uri=recording.uri) as reader:
-            metadata_records = reader.get_metadata_records()
+            recording_records = reader.get_metadata_records()
     except (OSError, McapError, McapAccessError) as e:
         raise ExportError(f"Cannot read the metadata of recording {recording.uri}: {e}") from e
+    metadata_records = [*recording_records, lightly_record]
     if frame_marker is not None:
         metadata_records = [
             *metadata_records,
