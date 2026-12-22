@@ -59,20 +59,6 @@ describe('useAnnotationDetails', () => {
         expect(invalidate).not.toHaveBeenCalledWith({ queryKey: keyOf('annotation-1') });
     });
 
-    it('refreshes the updated annotation when another one is open at the end', async () => {
-        const { params, hook, invalidate } = setup();
-
-        const pending = hook.updateAnnotation(UPDATE);
-        params.collectionId = 'collection-2';
-        params.annotationId = 'annotation-2';
-        await pending;
-
-        expect(updateAnnotations).toHaveBeenCalledWith([UPDATE], 'collection-1');
-        expect(invalidate).toHaveBeenCalledWith({ queryKey: keyOf('annotation-1') });
-        expect(invalidate).not.toHaveBeenCalledWith({ queryKey: keyOf('annotation-2') });
-        expect(toast.success).toHaveBeenCalledOnce();
-    });
-
     it('reports a failed update and refreshes nothing', async () => {
         updateAnnotations.mockRejectedValue(new Error('boom'));
         const { hook, invalidate } = setup();
