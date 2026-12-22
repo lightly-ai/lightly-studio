@@ -2,8 +2,10 @@ import { usePostHog } from '#lib/hooks/index.ts';
 import { ApiError } from './ApiError';
 import { client } from './lightly_studio_local/client.gen';
 
-// The user is signed out, or the item is deleted.
-const EXPECTED_ERROR_STATUSES = [401, 404];
+// The user is signed out, the item is deleted, or the feature is not supported.
+const EXPECTED_ERROR_STATUSES = [401, 404, 501];
+// The GUI requests the tick again without the target frame.
+const RECOVERED_ERROR_TYPE = 'transform_unavailable';
 
 /**
  * Reports each unexpected HTTP error of the API client to PostHog.
@@ -14,12 +16,15 @@ const EXPECTED_ERROR_STATUSES = [401, 404];
  */
 export const registerApiErrorTracking = (): void => {
     client.interceptors.error.use((error) => {
-        if (error instanceof ApiError && !EXPECTED_ERROR_STATUSES.includes(error.status)) {
+        if (error instanceof ApiError && !isExpectedError(error)) {
             trackApiError(error);
         }
         return error;
     });
 };
+
+const isExpectedError = ({ type, status }: ApiError): boolean =>
+    EXPECTED_ERROR_STATUSES.includes(status) || type === RECOVERED_ERROR_TYPE;
 
 const trackApiError = ({ type, status }: ApiError): void => {
     const { ready, trackEvent } = usePostHog();

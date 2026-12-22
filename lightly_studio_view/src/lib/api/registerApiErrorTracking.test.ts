@@ -25,23 +25,33 @@ describe('registerApiErrorTracking', () => {
     });
 
     it('sends only the error type and the status, and keeps the error', async () => {
-        const message = 'No transform in /home/user/drive.mcap';
+        const message = 'Cannot read /home/user/drive.mcap';
 
         const { error } = await getWithError(
-            { detail: { type: 'transform_unavailable', message } },
+            { detail: { type: 'invalid_recording', message } },
             400
         );
 
         expect(error).toBeInstanceOf(ApiError);
-        expect(error).toMatchObject({ message, type: 'transform_unavailable', status: 400 });
+        expect(error).toMatchObject({ message, type: 'invalid_recording', status: 400 });
         expect(trackEvent.mock.calls).toEqual([
-            ['api_request_failed', { error_type: 'transform_unavailable', status: 400 }]
+            ['api_request_failed', { error_type: 'invalid_recording', status: 400 }]
         ]);
     });
 
-    it.each([401, 404])('does not report the expected status %i', async (status) => {
+    it.each([401, 404, 501])('does not report the expected status %i', async (status) => {
         await getWithError({ detail: 'Expected' }, status);
 
+        expect(usePostHog).not.toHaveBeenCalled();
+    });
+
+    it('does not report an unavailable transform, and keeps the error', async () => {
+        const { error } = await getWithError(
+            { detail: { type: 'transform_unavailable', message: 'No transform' } },
+            400
+        );
+
+        expect(error).toMatchObject({ type: 'transform_unavailable', status: 400 });
         expect(usePostHog).not.toHaveBeenCalled();
     });
 
