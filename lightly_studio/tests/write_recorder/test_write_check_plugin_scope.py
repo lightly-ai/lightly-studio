@@ -4,12 +4,12 @@ import pytest
 from fastapi.routing import APIRoute
 
 from lightly_studio.api import app as app_module
-from tests.write_recorder import coverage_plugin_helpers
-from tests.write_recorder.coverage_plugin import EXEMPT_ROUTES
+from tests.write_recorder import write_check_plugin_helpers
+from tests.write_recorder.write_check_plugin import EXEMPT_ROUTES
 
 
-def test_coverage_plugin__skips_read_only_requests(pytester: pytest.Pytester) -> None:
-    coverage_plugin_helpers.make_test_file(
+def test_write_check_plugin__skips_read_only_requests(pytester: pytest.Pytester) -> None:
+    write_check_plugin_helpers.make_test_file(
         pytester=pytester,
         test="""
         def test_request(db_session: Session) -> None:
@@ -26,13 +26,13 @@ def test_coverage_plugin__skips_read_only_requests(pytester: pytest.Pytester) ->
         """,
     )
 
-    result = coverage_plugin_helpers.run_with_check(pytester=pytester)
+    result = write_check_plugin_helpers.run_with_check(pytester=pytester)
 
     result.assert_outcomes(passed=1)
 
 
-def test_coverage_plugin__ignores_writes_outside_requests(pytester: pytest.Pytester) -> None:
-    coverage_plugin_helpers.make_test_file(
+def test_write_check_plugin__ignores_writes_outside_requests(pytester: pytest.Pytester) -> None:
+    write_check_plugin_helpers.make_test_file(
         pytester=pytester,
         test="""
         def test_request(db_session: Session) -> None:
@@ -52,13 +52,13 @@ def test_coverage_plugin__ignores_writes_outside_requests(pytester: pytest.Pytes
         """,
     )
 
-    result = coverage_plugin_helpers.run_with_check(pytester=pytester)
+    result = write_check_plugin_helpers.run_with_check(pytester=pytester)
 
     result.assert_outcomes(passed=1)
 
 
-def test_coverage_plugin__ignores_cuboids(pytester: pytest.Pytester) -> None:
-    coverage_plugin_helpers.make_test_file(
+def test_write_check_plugin__ignores_interpolated_cuboids(pytester: pytest.Pytester) -> None:
+    write_check_plugin_helpers.make_test_file(
         pytester=pytester,
         test="""
         def test_request(db_session: Session) -> None:
@@ -67,30 +67,30 @@ def test_coverage_plugin__ignores_cuboids(pytester: pytest.Pytester) -> None:
 
             @app.post("/cuboids")
             def add_cuboid() -> None:
+                cuboid = cuboid_create(
+                    parent_sample_id=box.parent_sample_id,
+                    annotation_label_id=box.annotation_label_id,
+                )
+                cuboid.cuboid_3d.interpolated = True
                 annotation_resolver.create_many(
                     session=db_session,
                     parent_collection_id=box.sample.collection_id,
-                    annotations=[
-                        cuboid_create(
-                            parent_sample_id=box.parent_sample_id,
-                            annotation_label_id=box.annotation_label_id,
-                        )
-                    ],
+                    annotations=[cuboid],
                 )
 
             TestClient(app).post("/cuboids")
         """,
     )
 
-    result = coverage_plugin_helpers.run_with_check(pytester=pytester)
+    result = write_check_plugin_helpers.run_with_check(pytester=pytester)
 
     result.assert_outcomes(passed=1)
 
 
-def test_coverage_plugin__skips_exempt_routes(pytester: pytest.Pytester) -> None:
+def test_write_check_plugin__skips_exempt_routes(pytester: pytest.Pytester) -> None:
     # The first route is in `EXEMPT_ROUTES`. The other two differ from it in the method or in
     # the path.
-    coverage_plugin_helpers.make_test_file(
+    write_check_plugin_helpers.make_test_file(
         pytester=pytester,
         test="""
         import pytest
@@ -118,7 +118,7 @@ def test_coverage_plugin__skips_exempt_routes(pytester: pytest.Pytester) -> None
         """,
     )
 
-    result = coverage_plugin_helpers.run_with_check(pytester=pytester)
+    result = write_check_plugin_helpers.run_with_check(pytester=pytester)
 
     result.assert_outcomes(passed=1, failed=2)
     result.stdout.re_match_lines_random(
@@ -129,8 +129,8 @@ def test_coverage_plugin__skips_exempt_routes(pytester: pytest.Pytester) -> None
     )
 
 
-def test_coverage_plugin__is_off_by_default(pytester: pytest.Pytester) -> None:
-    coverage_plugin_helpers.make_test_file(
+def test_write_check_plugin__is_off_by_default(pytester: pytest.Pytester) -> None:
+    write_check_plugin_helpers.make_test_file(
         pytester=pytester,
         test="""
         def test_request(db_session: Session) -> None:

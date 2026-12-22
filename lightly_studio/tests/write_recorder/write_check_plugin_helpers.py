@@ -1,4 +1,4 @@
-"""Runs a test file of its own with the write check of `coverage_plugin` on."""
+"""Runs a test file of its own with the write check of `write_check_plugin` on."""
 
 from __future__ import annotations
 
