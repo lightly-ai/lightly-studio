@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import { get, readable, writable } from 'svelte/store';
 import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
@@ -27,15 +27,12 @@ const annotations: AnnotationView[] = ['reference', 'prediction'].map((source) =
     created_at: new Date()
 }));
 
-const { updateAnnotations, createAnnotation, toastError, deleteWithUndo, escapeCard } = vi.hoisted(
-    () => ({
-        escapeCard: vi.fn(),
-        updateAnnotations: vi.fn(),
-        deleteWithUndo: vi.fn(),
-        createAnnotation: vi.fn(),
-        toastError: vi.fn()
-    })
-);
+const { updateAnnotations, createAnnotation, toastError, deleteWithUndo } = vi.hoisted(() => ({
+    updateAnnotations: vi.fn(),
+    deleteWithUndo: vi.fn(),
+    createAnnotation: vi.fn(),
+    toastError: vi.fn()
+}));
 
 vi.mock('svelte-sonner', () => ({ toast: { success: vi.fn(), error: toastError } }));
 vi.mock('$app/navigation', () => ({ afterNavigate: vi.fn() }));
@@ -50,6 +47,7 @@ vi.mock('#lib/hooks/index.ts', async (importOriginal) => ({
         data: [{ annotation_label_name: 'car', annotation_label_id: 'label-car' }],
         refetch: vi.fn()
     }),
+    useAnnotationCollections: () => ({ data: [] }),
     useCreateLabel: () => ({ createLabel: vi.fn() }),
     useCreateAnnotation: () => ({ createAnnotation }),
     useDeleteAnnotation: () => ({ deleteAnnotation: vi.fn() }),
@@ -61,9 +59,6 @@ vi.mock('#lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation.ts
 vi.mock('#lib/hooks/usePostHog.ts', () => ({ usePostHog: () => ({ trackEvent: vi.fn() }) }));
 // The toolbar of Edit mode waits for the superpixel engine.
 vi.mock('@lightly-ai/slic', () => ({ getSlicEngine: () => new Promise(() => {}) }));
-vi.mock('#lib/components/SampleDetails/AnnotationCard/useAnnotationCardActions.svelte.ts', () => ({
-    useAnnotationCardActions: () => ({ sources: { data: [] }, escape: escapeCard })
-}));
 vi.mock('#lib/hooks/useSettings.ts', () => ({
     useSettings: () => ({
         enforceColoringByClassStore,
@@ -667,15 +662,22 @@ describe('SampleDetailsImageContainer', () => {
             });
 
             it.each(['Enter', 'Escape'])(
-                '%s that ends a part draft does not reach the card',
+                '%s that ends a part draft keeps the polygon selected and its card open',
                 async (key) => {
                     mockLayout();
-                    escapeCard.mockReset();
-                    const { rerender, toolbarContext } = renderEditor();
+                    const { rerender, annotationLabelContext, toolbarContext } = renderEditor();
+                    // The parent passes the selection of the context to the container.
+                    const showSelection = () =>
+                        rerender(
+                            polygonProps(annotationLabelContext.annotationId as string | null)
+                        );
                     // A browser flushes effects between two listeners, but jsdom does not.
                     const flushBetweenListeners = () => flushSync();
                     window.addEventListener('keydown', flushBetweenListeners, true);
-                    await rerender(polygonProps('polygon-1'));
+                    onTestFinished(() =>
+                        window.removeEventListener('keydown', flushBetweenListeners, true)
+                    );
+                    await showSelection();
                     toolbarContext.status = 'polygon';
                     await vi.waitFor(() =>
                         expect(screen.getByTestId('annotation-card')).toBeVisible()
@@ -683,10 +685,11 @@ describe('SampleDetailsImageContainer', () => {
                     drawPart();
 
                     await fireEvent.keyDown(document.body, { key });
-                    window.removeEventListener('keydown', flushBetweenListeners, true);
+                    await showSelection();
 
                     expect(get(draft)).toBeNull();
-                    expect(escapeCard).not.toHaveBeenCalled();
+                    expect(getHandles()).not.toHaveLength(0);
+                    expect(screen.getByTestId('annotation-card')).toBeVisible();
                     expect(screen.queryByPlaceholderText('Pick a class')).toBeNull();
                 }
             );
