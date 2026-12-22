@@ -11,7 +11,7 @@ const adjacentQueryMock = {
     data: null
 };
 
-vi.mock('../useAdjacentAnnotations/useAdjacentAnnotations', () => ({
+vi.mock('../useAdjacentAnnotations/useAdjacentAnnotations.svelte', () => ({
     useAdjacentAnnotations: () => ({
         query: adjacentQueryMock
     })
@@ -42,12 +42,12 @@ describe('useAnnotationDeleteNavigation', () => {
             next_sample_id: 'annotation-2'
         };
 
-        const { gotoNextAnnotation } = useAnnotationDeleteNavigation({
+        const { gotoNextAnnotation } = useAnnotationDeleteNavigation(() => ({
             collectionId: 'collection-1',
             annotationId: 'annotation-1',
             datasetId: 'dataset-1',
             collectionType: 'annotation'
-        });
+        }));
 
         gotoNextAnnotation();
 
@@ -72,12 +72,12 @@ describe('useAnnotationDeleteNavigation', () => {
             next_sample_id: null
         };
 
-        const { gotoNextAnnotation } = useAnnotationDeleteNavigation({
+        const { gotoNextAnnotation } = useAnnotationDeleteNavigation(() => ({
             collectionId: 'collection-1',
             annotationId: 'annotation-1',
             datasetId: 'dataset-1',
             collectionType: 'annotation'
-        });
+        }));
 
         gotoNextAnnotation();
 

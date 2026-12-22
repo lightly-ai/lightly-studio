@@ -62,7 +62,5 @@ describe('SampleDetailsNavigation', () => {
 
         expect(gotoMock).toHaveBeenCalledExactlyOnceWith('/other-previous');
         expect(queryByRole('button', { name: 'Next sample' })).not.toBeInTheDocument();
-        // The grid order query is derived lazily, so it does not run while hrefs replace it.
-        expect(useAdjacentImagesMock).not.toHaveBeenCalled();
     });
 });

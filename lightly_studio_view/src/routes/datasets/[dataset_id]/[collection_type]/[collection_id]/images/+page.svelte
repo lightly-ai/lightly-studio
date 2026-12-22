@@ -13,11 +13,8 @@
 
     const { lastGridType } = useGlobalStorage();
 
-    const { clearTagsSelected } = $derived(
-        useTags({
-            collection_id
-        })
-    );
+    // The grid loads the tags.
+    const { clearTagsSelected } = useTags({ collection_id: () => collection_id, autoLoad: false });
 
     $effect(() => {
         if ($lastGridType !== 'images' && $lastGridType !== 'captions') {

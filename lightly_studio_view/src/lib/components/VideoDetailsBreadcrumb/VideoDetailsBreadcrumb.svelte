@@ -16,12 +16,10 @@
         sampleId: string;
     } = $props();
 
-    const { query: sampleAdjacentQuery } = $derived(
-        useAdjacentVideos({
-            sampleId,
-            collectionId: rootCollection.collection_id
-        })
-    );
+    const { query: sampleAdjacentQuery } = useAdjacentVideos(() => ({
+        sampleId,
+        collectionId: rootCollection.collection_id
+    }));
 </script>
 
 <DetailsBreadcrumb

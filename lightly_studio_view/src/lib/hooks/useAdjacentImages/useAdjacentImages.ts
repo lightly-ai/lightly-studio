@@ -4,22 +4,20 @@ import { useAdjacentSamples } from '../useAdjacentSamples/useAdjacentSamples';
 import { useImageFilters } from '../useImageFilters/useImageFilters';
 import { useGlobalStorage } from '../useGlobalStorage';
 
-export const useAdjacentImages = ({
-    sampleId,
-    collectionId
-}: {
-    sampleId: string;
-    collectionId: string;
-}) => {
+export const useAdjacentImages = (
+    getParams: () => { sampleId: string; collectionId: string; enabled?: boolean }
+) => {
     const { imageFilter, imageSortBy } = useImageFilters();
     const { textEmbedding } = useGlobalStorage();
 
-    const filter = get(imageFilter);
-    const embedding = get(textEmbedding);
-    const sortBy = embedding ? undefined : (get(imageSortBy) ?? undefined);
-    return useAdjacentSamples({
-        params: {
+    return useAdjacentSamples(() => {
+        const { sampleId, collectionId, enabled } = getParams();
+        const filter = get(imageFilter);
+        const embedding = get(textEmbedding);
+        const sortBy = embedding ? undefined : (get(imageSortBy) ?? undefined);
+        return {
             sampleId,
+            enabled,
             body: {
                 sample_type: SampleType.IMAGE,
                 collection_id: collectionId,
@@ -27,6 +25,6 @@ export const useAdjacentImages = ({
                 text_embedding: embedding?.embedding,
                 sort_by: sortBy
             }
-        }
+        };
     });
 };

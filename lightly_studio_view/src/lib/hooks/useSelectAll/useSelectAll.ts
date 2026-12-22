@@ -3,6 +3,7 @@ import { toast } from 'svelte-sonner';
 import type { GridType } from '#lib/types.ts';
 import type { TagByFilterBody } from '#lib/api/lightly_studio_local/index.ts';
 import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+import { toParamGetter, type HookParam } from '#lib/hooks/hookParam/index.ts';
 import { useImageFilters } from '#lib/hooks/useImageFilters/useImageFilters.ts';
 import { useVideoFilters } from '#lib/hooks/useVideoFilters/useVideoFilters.ts';
 import { useFramesFilter } from '#lib/hooks/useFramesFilter/useFramesFilter.ts';
@@ -27,7 +28,10 @@ const GRID_FILTER_TYPE = {
     mcap_sequences: 'mcap_sequence'
 } as const satisfies Partial<Record<GridType, SnapshotFilter['filter_type']>>;
 
-export function useSelectAll(collectionId: string, gridType: GridType) {
+export function useSelectAll(
+    collectionIdParam: HookParam<string>,
+    gridTypeParam: HookParam<GridType>
+) {
     const {
         setAllSelectedSampleIds,
         setAllSelectedAnnotationCropIds,
@@ -39,11 +43,11 @@ export function useSelectAll(collectionId: string, gridType: GridType) {
     const { imageFilter, filterParams: imageFilterParams } = useImageFilters();
     const { videoFilter } = useVideoFilters();
     const { filterParams: frameFilterParams } = useFramesFilter();
-    const { annotationFilter } = useSelectedAnnotationsFilter(collectionId);
+    const { annotationFilter } = useSelectedAnnotationsFilter(collectionIdParam);
     const { annotationPlotRegion, annotationPlotPickedSampleIds } = useAnnotationPlotSelection();
     const { mcapSequenceFilter } = useMcapSequenceFilters();
 
-    let isLoading = false;
+    const loadingGrids = new Set<string>();
 
     // A lasso is geometry; the backend resolves it to sample ids when fetching /
     // tagging, so select-all carries the region, not a list. Picks are a list.
@@ -70,7 +74,10 @@ export function useSelectAll(collectionId: string, gridType: GridType) {
      * `filter_type` discriminant — a `null`/`undefined` filter collapses to a conditionless typed
      * one, matching everything.
      */
-    const resolveGrid = (): {
+    const resolveGrid = (
+        collectionId: string,
+        gridType: GridType
+    ): {
         snapshotFilter: SnapshotFilter | null;
         fetchIds: () => Promise<string[]>;
     } => {
@@ -121,13 +128,16 @@ export function useSelectAll(collectionId: string, gridType: GridType) {
     };
 
     const handleSelectAll = async () => {
-        if (isLoading) return;
-        isLoading = true;
+        const collectionId = toParamGetter(collectionIdParam)();
+        const gridType = toParamGetter(gridTypeParam)();
+        const grid = `${collectionId}:${gridType}`;
+        if (loadingGrids.has(grid)) return;
+        loadingGrids.add(grid);
 
         const toastId = toast.loading('Selecting all samples...');
 
         try {
-            const { snapshotFilter, fetchIds } = resolveGrid();
+            const { snapshotFilter, fetchIds } = resolveGrid(collectionId, gridType);
             const sampleIds = await fetchIds();
             const isAnnotation = gridType === 'annotations';
 
@@ -156,7 +166,7 @@ export function useSelectAll(collectionId: string, gridType: GridType) {
         } catch {
             toast.error('Failed to select all samples', { id: toastId });
         } finally {
-            isLoading = false;
+            loadingGrids.delete(grid);
         }
     };
 

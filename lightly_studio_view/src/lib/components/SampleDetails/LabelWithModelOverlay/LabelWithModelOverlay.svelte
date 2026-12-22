@@ -25,7 +25,7 @@
         const canClear = labelWithModel.predictions.length > 0 && !labelWithModel.isSaving;
         if (event.key !== 'Escape' || !canClear) return;
         labelWithModel.clear();
-        event.stopPropagation();
+        event.stopImmediatePropagation();
     };
 </script>
 

@@ -53,11 +53,7 @@
     const { selectedAnnotationFilterIdsArray: selectedAnnotationFilterIds } =
         useSelectedAnnotationsFilter();
 
-    const { tagsSelected } = $derived.by(() =>
-        useTags({
-            collection_id
-        })
-    );
+    const { tagsSelected } = useTags({ collection_id: () => collection_id });
 
     const { dimensionsValues: dimensions } = useDimensions();
     const { includeUnannotatedSamples } = useUnannotatedSamplesFilter();
@@ -65,9 +61,7 @@
         useAnnotationCollectionsFilter();
     // Without sources, every image is unannotated, so the "No annotations" filter matches all.
     const filtersUnannotatedImages = $derived($includeUnannotatedSamples && !$allSourcesHidden);
-    const { metadataValues, categoricalMetadataValues } = $derived.by(() =>
-        useMetadataFilters(collection_id)
-    );
+    const { metadataValues, categoricalMetadataValues } = useMetadataFilters(() => collection_id);
 
     const {
         getCollectionVersion,

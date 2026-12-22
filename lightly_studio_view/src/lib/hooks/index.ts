@@ -185,6 +185,7 @@ export { usePendingBoxClass } from '#lib/hooks/usePendingBoxClass/usePendingBoxC
 export { usePendingShapes } from '#lib/hooks/usePendingShapes/usePendingShapes.ts';
 export { useInvalidateAnnotationSourceQueries } from '#lib/hooks/useInvalidateAnnotationSourceQueries/index.ts';
 export { useLingeringValue } from '#lib/hooks/useLingeringValue/useLingeringValue.svelte.ts';
+export { useDelayedFlag } from '#lib/hooks/useDelayedFlag/useDelayedFlag.ts';
 export { useLocalStorage } from '#lib/hooks/useLocalStorage/useLocalStorage.ts';
 export { useTileFields } from '#lib/hooks/useTileFields/useTileFields.ts';
 export type { ArrowData } from '#lib/hooks/useEmbeddings/parseEmbeddingsArrow.ts';

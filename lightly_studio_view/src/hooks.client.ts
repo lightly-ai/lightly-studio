@@ -1,6 +1,7 @@
 import type { HandleClientError } from '@sveltejs/kit/hooks';
 import { ApiError } from '#lib/api/ApiError.ts';
 import { registerApiErrorInterceptor } from '#lib/api/registerApiErrorInterceptor.ts';
+import { registerApiErrorTracking } from '#lib/api/registerApiErrorTracking.ts';
 // Imported by its own path: the #lib/hooks barrel would load all hooks before the app starts.
 import { captureException } from '#lib/hooks/usePostHog.ts';
 
@@ -23,6 +24,8 @@ const NETWORK_ERROR_MESSAGES = [
 // Registered here, not in a component, so it also covers requests from `load` functions, which
 // run before the root layout.
 registerApiErrorInterceptor();
+// The order matters: the tracking reads the `ApiError` that the first interceptor returns.
+registerApiErrorTracking();
 
 /**
  * Gives the error page the status and the message of an error, and reports crashes.

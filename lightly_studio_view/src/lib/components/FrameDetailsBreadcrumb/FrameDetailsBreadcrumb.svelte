@@ -23,13 +23,11 @@
         return routeHelpers.toFrames(datasetId, collectionType, collectionId);
     };
 
-    const { query: sampleAdjacentQuery } = $derived(
-        useAdjacentFrames({
-            sampleId,
-            collectionId,
-            fromVideos: isFromVideos
-        })
-    );
+    const { query: sampleAdjacentQuery } = useAdjacentFrames(() => ({
+        sampleId,
+        collectionId,
+        fromVideos: isFromVideos
+    }));
 </script>
 
 <DetailsBreadcrumb

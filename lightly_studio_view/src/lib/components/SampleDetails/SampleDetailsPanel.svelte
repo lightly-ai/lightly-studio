@@ -30,6 +30,7 @@
     import { DEFAULT_BRUSH_SIZE } from '#lib/contexts/brushSize.ts';
     import {
         createSampleDetailsToolbarContext,
+        getActiveTool,
         isAssistedLabelingStatus,
         useSampleDetailsToolbarContext
     } from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
@@ -183,17 +184,16 @@
         handleKeyEvent(event);
     };
 
-    /** Delete works with the selection, Polygon or Drag tool. */
-    const isDeleteToolActive = $derived(
-        sampleDetailsToolbarContext.status === 'cursor' ||
-            sampleDetailsToolbarContext.status === 'polygon' ||
-            sampleDetailsToolbarContext.status === 'drag'
-    );
+    // The assisted labeling tools keep their own pending state, also during a Space pan, so
+    // Delete stays off there. A stroke, a move or a resize in progress keeps its annotation.
+    const activeTool = $derived(getActiveTool(sampleDetailsToolbarContext));
     const canDeleteAnnotation = $derived(
         $isEditingMode &&
             canEdit &&
             !annotationLabelContext.isOnAnnotationDetailsView &&
-            isDeleteToolActive
+            !annotationLabelContext.isDrawing &&
+            !annotationLabelContext.isMovingAnnotation &&
+            (activeTool === undefined || !isAssistedLabelingStatus(activeTool))
     );
 
     /** Delete or Backspace deletes the selected annotation while editing. */
