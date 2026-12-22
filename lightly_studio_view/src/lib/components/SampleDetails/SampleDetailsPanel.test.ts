@@ -717,6 +717,27 @@ describe('SampleDetailsPanel mask edit store', () => {
             expect(refetchRootCollection).toHaveBeenCalledTimes(rootRefetches);
         }
     );
+
+    it.each([
+        { deletedId: 'mask-1', selectedAfter: null },
+        { deletedId: 'mask-2', selectedAfter: 'mask-1' }
+    ])(
+        'sets the selection to $selectedAfter when the store deletes $deletedId',
+        async ({ deletedId, selectedAfter }) => {
+            const { rerender } = render(SampleDetailsPanel, { props: defaultProps });
+            // The store of the next sample must clear the selection too.
+            await rerender(nextSampleProps(createAnnotationsCache()));
+            mockAnnotationLabelContext.annotationId = 'mask-1';
+            const deleted: MaskEdit = {
+                kind: 'deleted',
+                origin: { kind: 'existing', annotation: maskAnnotation(deletedId) }
+            };
+
+            createdStores[1].edits.set(new Map([[deletedId, deleted]]));
+
+            expect(mockAnnotationLabelContext.annotationId).toBe(selectedAfter);
+        }
+    );
 });
 
 describe('SampleDetailsPanel mask edits', () => {
