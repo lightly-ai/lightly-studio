@@ -1,4 +1,4 @@
-import { usePostHog } from '#lib/hooks/usePostHog.ts';
+import { usePostHog } from '#lib/hooks/index.ts';
 import { ApiError } from './ApiError';
 import { client } from './lightly_studio_local/client.gen';
 
