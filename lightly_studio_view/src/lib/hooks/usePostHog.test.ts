@@ -73,7 +73,8 @@ describe('usePostHog', () => {
                 capture_console_errors: false
             },
             enable_recording_console_log: false,
-            before_send: expect.any(Function)
+            disable_capture_url_hashes: true,
+            before_send: [expect.any(Function), expect.any(Function)]
         });
         expect(mockRegister).toHaveBeenCalledWith({ app_version: '1.2.3' });
     });
