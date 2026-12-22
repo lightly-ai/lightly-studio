@@ -5,6 +5,10 @@ const EXCEPTION_PROPERTY_PREFIX = '$exception';
 const FALLBACK_EXCEPTION_TYPE = 'Error';
 const CLASS_NAME_PATTERN = /^[A-Za-z_$][\w$]*$/;
 
+interface ReportedException {
+    type?: unknown;
+}
+
 /**
  * Remove everything but the error types from an exception event, before PostHog sends it.
  *
@@ -28,7 +32,7 @@ export const keepOnlyExceptionTypes: BeforeSendFn = (captureResult) => {
     };
 };
 
-const toTypeOnly = ({ type }: { type?: unknown }) => ({
+const toTypeOnly = ({ type }: ReportedException) => ({
     type: isClassName(type) ? type : FALLBACK_EXCEPTION_TYPE,
     value: ''
 });
