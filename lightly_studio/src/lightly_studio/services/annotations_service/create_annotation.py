@@ -71,40 +71,43 @@ def create_annotation(session: Session, annotation: AnnotationCreateParams) -> A
         The retrieved annotation.
     """
     try:
-        annotation_data = annotation.model_dump(exclude={"create_new_track"})
-        annotation_data["object_track_id"] = _resolve_object_track_id(
-            session=session, annotation=annotation
-        )
-        with recorder.record_writes(
-            session=session, action_type=ActionType.ANNOTATION_CREATE
-        ) as writes:
-            new_annotation_ids = annotations_service.create_annotations(
-                session=session,
-                parent_collection_id=annotation.collection_id,
-                annotations=[AnnotationCreate(**annotation_data)],
-                collection_name=annotation.annotation_collection_name,
-                covered_sample_ids=[],
-            )
-            if not new_annotation_ids:
-                raise ValueError("Failed to create annotation.")
-            writes.did_create(entity_type=EntityType.ANNOTATION, entity_ids=new_annotation_ids)
-            if annotation.object_track_id is not None:
-                object_track_service.interpolate_around_cuboid(
-                    session=session, annotation_id=new_annotation_ids[0]
-                )
+        annotation_id = _create_and_interpolate(session=session, annotation=annotation)
     except Exception:
         session.rollback()
         raise
 
-    created_annotation = annotation_resolver.get_by_id(
-        session=session,
-        annotation_id=new_annotation_ids[0],
-    )
+    created_annotation = annotation_resolver.get_by_id(session=session, annotation_id=annotation_id)
 
     if created_annotation is None:
         raise ValueError(f"Failed to create annotation: {annotation}")
 
     return created_annotation
+
+
+def _create_and_interpolate(session: Session, annotation: AnnotationCreateParams) -> UUID:
+    """Creates the annotation and interpolates its track in one write block."""
+    annotation_data = annotation.model_dump(exclude={"create_new_track"})
+    annotation_data["object_track_id"] = _resolve_object_track_id(
+        session=session, annotation=annotation
+    )
+    with recorder.record_writes(
+        session=session, action_type=ActionType.ANNOTATION_CREATE
+    ) as writes:
+        new_annotation_ids = annotations_service.create_annotations(
+            session=session,
+            parent_collection_id=annotation.collection_id,
+            annotations=[AnnotationCreate(**annotation_data)],
+            collection_name=annotation.annotation_collection_name,
+            covered_sample_ids=[],
+        )
+        if not new_annotation_ids:
+            raise ValueError("Failed to create annotation.")
+        writes.did_create(entity_type=EntityType.ANNOTATION, entity_ids=new_annotation_ids)
+        if annotation.object_track_id is not None:
+            object_track_service.interpolate_around_cuboid(
+                session=session, annotation_id=new_annotation_ids[0]
+            )
+    return new_annotation_ids[0]
 
 
 def _resolve_object_track_id(session: Session, annotation: AnnotationCreateParams) -> UUID | None:
