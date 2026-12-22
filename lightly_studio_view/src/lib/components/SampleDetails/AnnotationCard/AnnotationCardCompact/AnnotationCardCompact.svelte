@@ -35,7 +35,7 @@
         const inFieldOrMenu = isTextInputTarget(event.target) || isOverlayTarget(event.target);
         if (event.key === 'Escape' && !inFieldOrMenu) {
             event.preventDefault();
-            event.stopPropagation();
+            event.stopImmediatePropagation();
             // A held key acts once.
             if (!event.repeat) onEscape();
         } else if (isRelabelKey(event)) {

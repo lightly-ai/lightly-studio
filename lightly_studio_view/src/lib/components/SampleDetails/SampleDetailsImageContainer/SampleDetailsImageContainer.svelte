@@ -350,7 +350,7 @@
         if (isTextInputTarget(event.target) || isOverlayTarget(event.target)) return;
         if (polygonDrawLayer?.handleKeyDown(event) || polygonEditLayer?.handleKeyDown(event)) {
             event.preventDefault();
-            event.stopPropagation();
+            event.stopImmediatePropagation();
         }
     };
     const isSegmentationType = (type: string | null | undefined) =>

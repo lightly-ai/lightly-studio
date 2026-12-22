@@ -54,7 +54,7 @@
         } else {
             return;
         }
-        event.stopPropagation();
+        event.stopImmediatePropagation();
     };
 
     const onPointerUp = (event: PointerEvent & { currentTarget: SVGRectElement }) => {

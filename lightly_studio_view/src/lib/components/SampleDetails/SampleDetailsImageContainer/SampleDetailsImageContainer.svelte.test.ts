@@ -27,12 +27,15 @@ const annotations: AnnotationView[] = ['reference', 'prediction'].map((source) =
     created_at: new Date()
 }));
 
-const { updateAnnotations, createAnnotation, toastError, deleteWithUndo } = vi.hoisted(() => ({
-    updateAnnotations: vi.fn(),
-    deleteWithUndo: vi.fn(),
-    createAnnotation: vi.fn(),
-    toastError: vi.fn()
-}));
+const { updateAnnotations, createAnnotation, toastError, deleteWithUndo, escapeCard } = vi.hoisted(
+    () => ({
+        escapeCard: vi.fn(),
+        updateAnnotations: vi.fn(),
+        deleteWithUndo: vi.fn(),
+        createAnnotation: vi.fn(),
+        toastError: vi.fn()
+    })
+);
 
 vi.mock('svelte-sonner', () => ({ toast: { success: vi.fn(), error: toastError } }));
 vi.mock('$app/navigation', () => ({ afterNavigate: vi.fn() }));
@@ -59,7 +62,7 @@ vi.mock('#lib/hooks/usePostHog.ts', () => ({ usePostHog: () => ({ trackEvent: vi
 // The toolbar of Edit mode waits for the superpixel engine.
 vi.mock('@lightly-ai/slic', () => ({ getSlicEngine: () => new Promise(() => {}) }));
 vi.mock('#lib/components/SampleDetails/AnnotationCard/useAnnotationCardActions.svelte.ts', () => ({
-    useAnnotationCardActions: () => ({ sources: { data: [] } })
+    useAnnotationCardActions: () => ({ sources: { data: [] }, escape: escapeCard })
 }));
 vi.mock('#lib/hooks/useSettings.ts', () => ({
     useSettings: () => ({
@@ -311,6 +314,18 @@ describe('SampleDetailsImageContainer', () => {
             };
             select('polygon-1');
             return { ...view, annotationLabelContext, toolbarContext, select };
+        };
+
+        // jsdom has no layout, so the card needs a screen matrix and a canvas size.
+        const mockLayout = () => {
+            Object.defineProperty(SVGElement.prototype, 'getScreenCTM', {
+                configurable: true,
+                value: () => ({ a: 1, d: 1, e: 0, f: 0 })
+            });
+            Object.defineProperty(SVGSVGElement.prototype, 'getBoundingClientRect', {
+                configurable: true,
+                value: () => ({ left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600 })
+            });
         };
 
         beforeEach(() => {
@@ -651,6 +666,31 @@ describe('SampleDetailsImageContainer', () => {
                 expect(get(draft)).toBeNull();
             });
 
+            it.each(['Enter', 'Escape'])(
+                '%s that ends a part draft does not reach the card',
+                async (key) => {
+                    mockLayout();
+                    escapeCard.mockReset();
+                    const { rerender, toolbarContext } = renderEditor();
+                    // A browser flushes effects between two listeners, but jsdom does not.
+                    const flushBetweenListeners = () => flushSync();
+                    window.addEventListener('keydown', flushBetweenListeners, true);
+                    await rerender(polygonProps('polygon-1'));
+                    toolbarContext.status = 'polygon';
+                    await vi.waitFor(() =>
+                        expect(screen.getByTestId('annotation-card')).toBeVisible()
+                    );
+                    drawPart();
+
+                    await fireEvent.keyDown(document.body, { key });
+                    window.removeEventListener('keydown', flushBetweenListeners, true);
+
+                    expect(get(draft)).toBeNull();
+                    expect(escapeCard).not.toHaveBeenCalled();
+                    expect(screen.queryByPlaceholderText('Pick a class')).toBeNull();
+                }
+            );
+
             it('adding a part keeps the polygon selected at the annotation level', async () => {
                 const { annotationLabelContext } = renderPolygonTool();
                 selectVertex();
@@ -815,15 +855,7 @@ describe('SampleDetailsImageContainer', () => {
         });
 
         it('the card follows a moved polygon before the refetch', async () => {
-            // jsdom has no layout, so the card needs a screen matrix and a canvas size.
-            Object.defineProperty(SVGElement.prototype, 'getScreenCTM', {
-                configurable: true,
-                value: () => ({ a: 1, d: 1, e: 0, f: 0 })
-            });
-            Object.defineProperty(SVGSVGElement.prototype, 'getBoundingClientRect', {
-                configurable: true,
-                value: () => ({ left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600 })
-            });
+            mockLayout();
             renderEditor(polygonProps('polygon-1'));
             const card = screen.getByTestId('annotation-card');
             await vi.waitFor(() => expect(card.style.left).not.toBe('0px'));
