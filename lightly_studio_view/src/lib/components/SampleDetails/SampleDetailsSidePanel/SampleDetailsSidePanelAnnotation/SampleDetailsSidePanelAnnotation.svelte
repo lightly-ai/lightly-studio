@@ -1,5 +1,6 @@
 <script lang="ts">
     import { useCanCreateAnnotationClass } from '#lib/hooks/index.ts';
+    import { AttributeValues } from '#lib/components/AttributeValues/index.ts';
     import { CopyAnnotationToSource } from '#lib/components/CopyAnnotationToSource/index.ts';
     import { cn, formatConfidence, trackClassCreatedInPicker } from '#lib/utils/index.ts';
     import { page } from '$app/state';
@@ -309,6 +310,14 @@
                         ({getAnnotationDimensions(annotation)})
                     {/if}
                 </span>
+            </div>
+            <!-- Takes pointer events for the tooltip, so it passes the click on. -->
+            <div
+                class="pointer-events-auto pt-3 text-xs text-muted-foreground empty:hidden"
+                role="presentation"
+                onclick={onClick}
+            >
+                <AttributeValues values={annotation.attribute_values} />
             </div>
         </div>
     </div>
