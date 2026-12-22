@@ -28,7 +28,7 @@ const testConfig = defineConfig({
             exclude: [
                 'src/**/*.stories.{ts,js,svelte}',
                 // Tests and the helpers of tests and stories. The frontend guide has the names.
-                'src/**/*.test.{ts,js,svelte}',
+                'src/**/*.{test,spec}.{ts,js,svelte}',
                 'src/**/*.testHelpers.{ts,svelte.ts}'
             ],
             ignoreEmptyLines: true

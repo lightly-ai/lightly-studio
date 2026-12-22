@@ -302,7 +302,7 @@ both patterns.
 
 - **`<Name><Role>.test.svelte`** for a component. The role says what it does: `Mock`, `Stub`,
   `Harness`, or `TestWrapper`. Example: `GridMock.test.svelte`. Vitest does not run these files; it
-  runs only `.test.ts` and `.test.js` files.
+  runs only `.test` and `.spec` files with a `.ts` or `.js` extension.
 - **`<name>.testHelpers.ts`** for all other code, such as fixtures and mock data. Example:
   `BarChart.testHelpers.ts`. If the file uses runes, the name is `<name>.testHelpers.svelte.ts`.
 
