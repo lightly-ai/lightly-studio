@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import TrackTimelineRows from './TrackTimelineRows.svelte';
-import type { SequenceTrackView } from '$lib/api/lightly_studio_local/types.gen';
-import type { SequenceWorkspaceProps, SlotRegistry } from '$lib/extensions';
-import { registry } from '$lib/extensions/registry';
-import FakeSequenceSlotItem from '$lib/extensions/ExtensionSlot/FakeSequenceSlotItem.test.svelte';
+import type { SequenceTrackView } from '#lib/api/lightly_studio_local/types.gen.ts';
+import type { SequenceWorkspaceProps, SlotRegistry } from '#lib/extensions/index.ts';
+import { registry } from '#lib/extensions/registry.ts';
+import FakeSequenceSlotItem from '#lib/extensions/ExtensionSlot/FakeSequenceSlotItem.test.svelte';
 
-vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
+vi.mock('#lib/extensions/registry.ts', () => ({ registry: {} as SlotRegistry }));
 
 afterEach(() => {
     delete registry['sequence.timeline.panel'];
@@ -464,6 +464,23 @@ describe('TrackTimelineRows', () => {
             expect(
                 item.compareDocumentPosition(frameTags) & Node.DOCUMENT_POSITION_FOLLOWING
             ).toBeTruthy();
+        });
+
+        it('starts the rows at the registered panel while it renders', async () => {
+            registry['sequence.timeline.panel'] = [FakeSequenceSlotItem];
+            const props = { ...defaultProps, ...hiddenPanels };
+            const { container, rerender } = render(TrackTimelineRows, {
+                props: { ...props, sequenceWorkspace }
+            });
+
+            const rowsStart = container.querySelector('[data-timeline-body]');
+            expect(rowsStart?.contains(screen.getByTestId('fake-sequence-slot-item'))).toBe(true);
+
+            await rerender({
+                ...props,
+                sequenceWorkspace: { ...sequenceWorkspace, sequenceId: 'hidden' }
+            });
+            expect(container.querySelector('[data-timeline-body]')).toBeNull();
         });
 
         it('passes onSelectTick to the slot component', async () => {

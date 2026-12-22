@@ -37,13 +37,13 @@ vi.mock('@tanstack/svelte-query', () => ({
         fetchQuery: mocks.fetchQuery
     })
 }));
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => ({
         renameLastAnnotationLabel: mocks.renameLastAnnotationLabel,
         removeLastAnnotationLabel: mocks.removeLastAnnotationLabel
     })
 }));
-vi.mock('$lib/hooks/useRecentClasses/useRecentClasses', () => ({
+vi.mock('#lib/hooks/useRecentClasses/useRecentClasses.ts', () => ({
     useRecentClasses: () => ({
         renameRecentClass: mocks.renameRecentClass,
         removeRecentClass: mocks.removeRecentClass

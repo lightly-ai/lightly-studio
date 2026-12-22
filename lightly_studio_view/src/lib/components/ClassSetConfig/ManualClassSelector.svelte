@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { MultiSelectList } from '$lib/components/MultiSelectList';
+    import { MultiSelectList } from '#lib/components/MultiSelectList/index.ts';
 
     interface Props {
         /** Currently selected class labels. Bindable — mutated on toggle / Select all / Clear. */

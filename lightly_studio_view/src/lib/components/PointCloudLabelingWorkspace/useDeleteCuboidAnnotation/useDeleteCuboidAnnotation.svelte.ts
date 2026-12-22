@@ -1,5 +1,5 @@
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import { useDeleteAnnotationWithUndo } from '$lib/hooks';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import { useDeleteAnnotationWithUndo } from '#lib/hooks/index.ts';
 
 interface Params {
     getCollectionId: () => string | undefined;

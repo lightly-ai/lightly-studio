@@ -3,15 +3,15 @@ import type { ComponentProps } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 import FindInstancesPopUp from './FindInstancesPopUp.svelte';
 
-vi.mock('$lib/hooks/useAnnotationLabels/useAnnotationLabels', () => ({
+vi.mock('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts', () => ({
     useAnnotationLabels: () => ({ data: [], isLoading: false })
 }));
 
 type Instances = ComponentProps<typeof FindInstancesPopUp>['instances'];
 
-const makeInstances = ({ boxes = 0, predictions = 0, isEmptyResult = false }) =>
+const makeInstances = ({ predictions = 0, isEmptyResult = false }) =>
     ({
-        boxes: Array(boxes).fill({ x: 0, y: 0, width: 1, height: 1 }),
+        boxes: [],
         predictions: Array(predictions).fill({}),
         isGenerating: false,
         isEmptyResult,
@@ -36,27 +36,39 @@ const defaultProps = {
 };
 
 describe('FindInstancesPopUp', () => {
-    it('shows how many boxes are drawn and how many instances are found', async () => {
+    it('updates the save action with the output type and remaining count', async () => {
         const { rerender } = render(FindInstancesPopUp, {
-            props: { ...defaultProps, instances: makeInstances({ boxes: 2 }) }
+            props: { ...defaultProps, instances: makeInstances({ predictions: 3 }) }
         });
-        expect(screen.getByText(/Boxes drawn: 2\./)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Save 3 masks' })).toBeVisible();
 
-        await rerender({ ...defaultProps, instances: makeInstances({ predictions: 5 }) });
-        expect(screen.getByText(/Instances found: 5\. Pick a class/)).toBeInTheDocument();
+        await rerender({
+            ...defaultProps,
+            saveAs: 'box',
+            instances: makeInstances({ predictions: 2 })
+        });
+        expect(screen.getByRole('button', { name: 'Save 2 boxes' })).toBeVisible();
+
+        await rerender({
+            ...defaultProps,
+            saveAs: 'box',
+            instances: makeInstances({ predictions: 1 })
+        });
+        expect(screen.getByRole('button', { name: 'Save box' })).toBeVisible();
     });
 
-    it('asks to press Enter once a prompt is typed', () => {
-        render(FindInstancesPopUp, {
-            props: { ...defaultProps, prompt: 'cars', instances: makeInstances({ boxes: 1 }) }
-        });
-        expect(screen.getByText(/Boxes drawn: 1\. Press Enter to search\./)).toBeInTheDocument();
+    it('shows save controls after searching and explains when a match needs a class', async () => {
+        const { rerender } = render(FindInstancesPopUp, { props: defaultProps });
+        expect(screen.getByLabelText('What do you want to find?')).toBeVisible();
+        expect(screen.queryByRole('button', { name: 'Save mask' })).toBeNull();
+        await rerender({ ...defaultProps, instances: makeInstances({ predictions: 1 }) });
+        expect(screen.getByText('Choose an annotation class to save.')).toBeVisible();
     });
 
     it('says when a search finds no instances', () => {
         render(FindInstancesPopUp, {
             props: { ...defaultProps, instances: makeInstances({ isEmptyResult: true }) }
         });
-        expect(screen.getByText(/No instances found\./)).toBeInTheDocument();
+        expect(screen.getByText(/No matches\./)).toBeInTheDocument();
     });
 });

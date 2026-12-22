@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { Button } from '$lib/components/Button';
-    import { Tooltip } from '$lib/components/ui/tooltip';
+    import { Button } from '#lib/components/Button/index.ts';
+    import { Tooltip } from '#lib/components/ui/tooltip/index.ts';
     import FilterX from '@lucide/svelte/icons/filter-x';
     import { useClearAllFilters } from './useClearAllFilters';
 
@@ -10,13 +10,26 @@
         isImages: boolean;
         isVideos: boolean;
         isVideoFrames: boolean;
+        isMcapSequences?: boolean;
     }
 
-    let { collectionId, isCaptions = false, isImages, isVideos, isVideoFrames }: Props = $props();
+    let {
+        collectionId,
+        isCaptions = false,
+        isImages,
+        isVideos,
+        isVideoFrames,
+        isMcapSequences = false
+    }: Props = $props();
 
-    const { hasActiveFilters, clearAllFilters } = $derived(
-        useClearAllFilters({ collectionId, isCaptions, isImages, isVideos, isVideoFrames })
-    );
+    const { hasActiveFilters, clearAllFilters } = useClearAllFilters(() => ({
+        collectionId,
+        isCaptions,
+        isImages,
+        isVideos,
+        isVideoFrames,
+        isMcapSequences
+    }));
 </script>
 
 {#if $hasActiveFilters}

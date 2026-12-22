@@ -4,8 +4,8 @@
     import Pencil from '@lucide/svelte/icons/pencil';
     import Redo2 from '@lucide/svelte/icons/redo-2';
     import Undo2 from '@lucide/svelte/icons/undo-2';
-    import { Button } from '$lib/components';
-    import { useEditModeControls } from './useEditModeControls';
+    import { Button } from '#lib/components/index.ts';
+    import { EDIT_LOCKED_REASON, useEditModeControls } from './useEditModeControls';
 
     /** Inputs for the undo and edit-mode buttons. */
     interface Props {
@@ -22,6 +22,7 @@
         reversibleActions,
         redoableActions,
         isBusy,
+        isEditLocked,
         runningStep,
         setEditMode,
         undo,
@@ -79,9 +80,11 @@
 {:else}
     <Button
         icon={Pencil}
+        disabledReason={$isEditLocked ? EDIT_LOCKED_REASON : undefined}
         buttonProps={{
             onclick: () => setEditMode(true, 'click'),
-            title: 'Edit annotations',
+            // The reason tooltip replaces the native title while locked.
+            title: $isEditLocked ? undefined : 'Edit annotations',
             'data-testid': `${testIdPrefix}-editing-mode-button`,
             class: 'nav-button'
         }}

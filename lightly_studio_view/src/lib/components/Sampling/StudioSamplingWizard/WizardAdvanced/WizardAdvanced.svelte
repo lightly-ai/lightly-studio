@@ -1,14 +1,18 @@
 <script lang="ts">
     import { refreshSimilarityIds } from './combination';
     import { untrack } from 'svelte';
-    import * as Dialog from '$lib/components/ui/dialog';
-    import { Button } from '$lib/components/ui/button';
-    import { usePostHog } from '$lib/hooks';
-    import { useStrategyBuilder, type StrategyInstance } from '$lib/hooks/useStrategyBuilder';
+    import * as Dialog from '#lib/components/ui/dialog/index.ts';
+    import { Button } from '#lib/components/ui/button/index.ts';
+    import { usePostHog } from '#lib/hooks/index.ts';
+    import {
+        useStrategyBuilder,
+        type StrategyInstance
+    } from '#lib/hooks/useStrategyBuilder/index.ts';
     import StrategyEditor from '../../StrategyEditor/StrategyEditor.svelte';
     import type { SamplingTagList } from '../useSamplingRequest.svelte';
 
     interface Props {
+        sampleType: 'image' | 'video';
         collectionId: string;
         initial: StrategyInstance[];
         tagList: SamplingTagList;
@@ -16,7 +20,8 @@
         onapply: (instances: StrategyInstance[]) => void;
         onclose: () => void;
     }
-    const { collectionId, initial, tagList, draftProblem, onapply, onclose }: Props = $props();
+    const { sampleType, collectionId, initial, tagList, draftProblem, onapply, onclose }: Props =
+        $props();
     const { error, loadTags } = $derived(tagList);
     const { trackEvent } = usePostHog();
     const builder = useStrategyBuilder();
@@ -63,7 +68,7 @@
                 {collectionId}
                 {builder}
                 {tagList}
-                isVideoCollection={false}
+                isVideoCollection={sampleType === 'video'}
                 isSequenceCollection={false}
             />
         </div>

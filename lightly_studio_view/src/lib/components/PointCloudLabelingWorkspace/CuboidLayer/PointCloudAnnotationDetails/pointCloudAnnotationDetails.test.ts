@@ -1,11 +1,11 @@
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createAnnotationFixture } from '$lib/components/PointCloudLabelingWorkspace/domain/fixtures';
-import PointCloudAnnotationDetails from './PointCloudAnnotationDetailsHarness.svelte';
+import { createAnnotationFixture } from '#lib/components/PointCloudLabelingWorkspace/domain/domain.testHelpers.ts';
+import PointCloudAnnotationDetails from './PointCloudAnnotationDetailsHarness.test.svelte';
 
-vi.mock('$lib/api/lightly_studio_local/sdk.gen', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/api/lightly_studio_local/sdk.gen')>()),
+vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/api/lightly_studio_local/sdk.gen.ts')>()),
     getFeatures: vi.fn().mockResolvedValue({ data: [] }),
     getAnalyticsConfig: vi.fn().mockResolvedValue({ data: undefined })
 }));
@@ -27,16 +27,16 @@ const updateAnnotationsRef = vi.hoisted(() => ({ current: vi.fn() }));
 const parentTrackPendingRef = vi.hoisted(() => ({ current: false }));
 
 vi.mock(
-    '$lib/components/PointCloudLabelingWorkspace/pointCloudWorkspaceLayoutContext.svelte',
+    '#lib/components/PointCloudLabelingWorkspace/pointCloudWorkspaceLayoutContext.svelte.ts',
     async (importOriginal) => ({
         ...(await importOriginal<
-            typeof import('$lib/components/PointCloudLabelingWorkspace/pointCloudWorkspaceLayoutContext.svelte')
+            typeof import('#lib/components/PointCloudLabelingWorkspace/pointCloudWorkspaceLayoutContext.svelte.ts')
         >()),
         usePointCloudWorkspaceLayoutContext: () => () => ({ datasetId: 'ds-1' })
     })
 );
-vi.mock('$lib/hooks', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/hooks')>()),
+vi.mock('#lib/hooks/index.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/hooks/index.ts')>()),
     useTracks: () => ({ data: tracksRef.current, refetch: vi.fn() }),
     useUpdateAnnotationsMutation: () => ({
         updateAnnotations: (...args: unknown[]) => updateAnnotationsRef.current(...args)
@@ -92,6 +92,14 @@ describe('PointCloudAnnotationDetails', () => {
 
         expect(screen.getByText('Track number:')).toBeInTheDocument();
         expect(screen.getByText('0')).toBeInTheDocument();
+    });
+
+    it('shows the point count with thousands separators', () => {
+        const pointCount = 12345;
+        render(PointCloudAnnotationDetails, { props: { ...defaultProps, pointCount } });
+
+        expect(screen.getByText('Point count:')).toBeInTheDocument();
+        expect(screen.getByText(pointCount.toLocaleString())).toBeInTheDocument();
     });
 });
 

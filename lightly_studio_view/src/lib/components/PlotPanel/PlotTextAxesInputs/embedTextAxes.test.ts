@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { embedTextAxes } from './embedTextAxes';
-import { ApiError } from '$lib/api/ApiError';
+import { ApiError } from '#lib/api/ApiError.ts';
 
 const mocks = vi.hoisted(() => ({ embedText: vi.fn() }));
 
-vi.mock('$lib/api/lightly_studio_local', () => ({ embedText: mocks.embedText }));
+vi.mock('#lib/api/lightly_studio_local/index.ts', () => ({ embedText: mocks.embedText }));
 
 // The texts have different norms, as with MobileCLIP.
 const EMBEDDINGS: Record<string, number[]> = {

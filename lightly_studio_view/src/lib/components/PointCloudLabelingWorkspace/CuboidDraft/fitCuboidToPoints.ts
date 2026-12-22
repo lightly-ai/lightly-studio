@@ -1,4 +1,4 @@
-import type { PointBatch } from '$lib/components/PointCloudViewer';
+import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
 import {
     MIN_CUBOID_EXTENT,
     getFootprintBox,
@@ -13,11 +13,11 @@ import { forEachPoint } from './forEachPoint';
 type PointTest = (x: number, y: number, z: number) => boolean;
 
 /** Points below this height above the ground are ground returns. */
-const GROUND_CLEARANCE = 0.15;
+export const GROUND_CLEARANCE = 0.15;
 /** Vertical gap that separates the object from clutter above it. */
 const MAX_VERTICAL_GAP = 0.5;
 /** An object with its lowest point this close to the ground rests on the ground. */
-const GROUND_CONTACT_DISTANCE = 0.5;
+export const GROUND_CONTACT_DISTANCE = 0.5;
 /** Ground search margin around a footprint. */
 const GROUND_SEARCH_MARGIN = 1;
 /** Fewest points in a thin layer that make it the ground. */

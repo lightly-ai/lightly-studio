@@ -3,14 +3,15 @@ import type {
     EmbeddingRegion,
     McapSequenceFilter,
     SampleFilter
-} from '$lib/api/lightly_studio_local';
-import { getAnnotationsFilter } from '$lib/utils/gridFilter';
+} from '#lib/api/lightly_studio_local/index.ts';
+import { getAnnotationsFilter, withNamedFilter } from '#lib/utils/gridFilter/index.ts';
 
 export type McapSequenceFilterParams = {
     collection_id: string;
     embedding_region?: EmbeddingRegion;
     tag_ids?: string[];
     annotation_label_ids?: string[];
+    named_filters?: SampleFilter['named_filters'];
 };
 
 const filterParams = writable<McapSequenceFilterParams | null>(null);
@@ -28,6 +29,9 @@ export const buildMcapSequenceFilter = (
     }
     if (params.tag_ids && params.tag_ids.length > 0) {
         sampleFilter.tag_ids = params.tag_ids;
+    }
+    if (params.named_filters) {
+        sampleFilter.named_filters = params.named_filters;
     }
 
     const filter: McapSequenceFilter = { filter_type: 'mcap_sequence' };
@@ -87,12 +91,24 @@ export const useMcapSequenceFilters = () => {
         filterParams.set({ ...params, embedding_region: embeddingRegion ?? undefined });
     };
 
+    const updateNamedFilter = (name: string, values: string[]) => {
+        const params = get(filterParams);
+        if (!params) {
+            return;
+        }
+        filterParams.set({
+            ...params,
+            named_filters: withNamedFilter(params.named_filters, name, values)
+        });
+    };
+
     return {
         filterParams,
         mcapSequenceFilter,
         setCollectionId,
         updateAnnotationLabelIds,
         updateEmbeddingRegion,
+        updateNamedFilter,
         updateTagIds
     };
 };

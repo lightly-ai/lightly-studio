@@ -111,6 +111,7 @@ def build_sequence_messages(
             chain of transforms connects a cuboid's frame to `cuboids.target_frame_id`. A tick
             whose cuboids are not written is not checked.
         ValueError: If `frame_marker` returns a different number of marks than ticks.
+            A sequence without ticks is not marked.
     """
     ticks = _load_ticks(session=session, sequence_id=sequence_id)
     if not ticks:
@@ -138,7 +139,9 @@ def build_sequence_messages(
         _tick_message(
             tick=tick,
             views=views_by_sample_id.get(tick.sample_id, []),
-            tag_names=[*tag_names_by_sample_id.get(tick.sample_id, []), *mark.extra_tags],
+            tag_names=list(
+                dict.fromkeys([*tag_names_by_sample_id.get(tick.sample_id, []), *mark.extra_tags])
+            ),
         )
         for tick, mark in zip(ticks, marks)
     ]

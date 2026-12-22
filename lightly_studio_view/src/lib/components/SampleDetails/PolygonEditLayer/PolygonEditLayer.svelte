@@ -1,8 +1,8 @@
 <script lang="ts">
-    import type { AnnotationView } from '$lib/api/lightly_studio_local';
-    import { SampleAnnotationLabel } from '$lib/components';
-    import type { SavePolygon } from '$lib/hooks';
-    import { getColorByLabel, getPartsBox, type ImageBounds } from '$lib/utils';
+    import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+    import { SampleAnnotationLabel } from '#lib/components/index.ts';
+    import type { SavePolygon } from '#lib/hooks/index.ts';
+    import { getColorByLabel, getPartsBox, type ImageBounds } from '#lib/utils/index.ts';
     import PolygonEditHandles from './PolygonEditHandles/PolygonEditHandles.svelte';
     import { usePolygonEditKeys } from './usePolygonEditKeys';
     import { usePolygonDragPreview } from './usePolygonDragPreview/usePolygonDragPreview.svelte';

@@ -3,7 +3,7 @@
     import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
     import type { ComponentProps } from 'svelte';
     import { readable } from 'svelte/store';
-    import { useStrategyBuilder } from '$lib/hooks';
+    import { useStrategyBuilder } from '#lib/hooks/index.ts';
     import StrategyEditor from './StrategyEditor.svelte';
 
     function populated() {

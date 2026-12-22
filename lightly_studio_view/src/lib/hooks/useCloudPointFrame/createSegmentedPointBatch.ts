@@ -1,4 +1,4 @@
-import type { PointBatch } from '$lib/components/PointCloudViewer';
+import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
 import { mergePointBatches } from './mergePointBatches';
 
 /** Preserves sensor batches and packs their arrays only when a consumer needs them. */

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import type { CategoricalMetadataValue } from '$lib/services/types';
-import { formatFloat } from '$lib/utils';
+import type { CategoricalMetadataValue } from '#lib/services/types.ts';
+import { formatFloat } from '#lib/utils/index.ts';
 import {
     fieldId,
     formatRangeSummary,

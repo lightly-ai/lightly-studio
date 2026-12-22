@@ -1,7 +1,10 @@
-import type { GridViewSampleRenderingType, SettingView } from '$lib/api/lightly_studio_local';
+import type {
+    GridViewSampleRenderingType,
+    SettingView
+} from '#lib/api/lightly_studio_local/index.ts';
 import { derived, get, writable } from 'svelte/store';
-import { getSettings, setSettings } from '$lib/api/lightly_studio_local';
-import { getErrorMessage } from '$lib/api/ApiError';
+import { getSettings, setSettings } from '#lib/api/lightly_studio_local/index.ts';
+import { getErrorMessage } from '#lib/api/ApiError.ts';
 
 type UpdateSettingsResult = { success: boolean; error?: string };
 
@@ -18,6 +21,7 @@ const DEFAULT_SETTINGS: SettingView = {
     show_sample_filenames: false,
     show_bounding_boxes_for_segmentation: true,
     enforce_coloring_by_class: false,
+    show_annotation_card: true,
     created_at: new Date(),
     updated_at: new Date(),
     key_toolbar_selection: 's',
@@ -31,7 +35,8 @@ const DEFAULT_SETTINGS: SettingView = {
     key_previous_camera: '[',
     key_next_camera: ']',
     key_point_cloud_select: 'q',
-    key_point_cloud_create_cuboid: 'c'
+    key_point_cloud_create_cuboid: 'c',
+    key_point_cloud_spray_cuboid: 'b'
 };
 
 // Create stores for settings state
@@ -59,6 +64,11 @@ const showBoundingBoxesForSegmentationStore = derived(
 const enforceColoringByClassStore = derived(
     settingsStore,
     ($settings) => $settings.enforce_coloring_by_class
+);
+
+const showAnnotationCardStore = derived(
+    settingsStore,
+    ($settings) => $settings.show_annotation_card
 );
 
 const gridViewThumbnailQualityStore = derived(
@@ -164,6 +174,7 @@ export function useSettings() {
         showAnnotationTextLabelsStore,
         showBoundingBoxesForSegmentationStore,
         enforceColoringByClassStore,
+        showAnnotationCardStore,
         gridViewThumbnailQualityStore,
 
         // Functions

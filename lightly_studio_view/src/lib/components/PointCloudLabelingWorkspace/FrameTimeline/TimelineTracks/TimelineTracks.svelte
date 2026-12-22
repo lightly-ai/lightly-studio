@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { TickView } from '$lib/api/lightly_studio_local/types.gen';
+    import type { TickView } from '#lib/api/lightly_studio_local/types.gen.ts';
     import { TimelineLane, TimelineTickGrid, getTimelineViewport } from '../TimelineViewport';
 
     interface BufferRange {

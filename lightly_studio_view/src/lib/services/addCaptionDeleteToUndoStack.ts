@@ -1,9 +1,12 @@
-import type { CaptionCreateInput, CreateCaptionResponse } from '$lib/api/lightly_studio_local';
+import type {
+    CaptionCreateInput,
+    CreateCaptionResponse
+} from '#lib/api/lightly_studio_local/index.ts';
 import {
     HISTORY_REQUEST,
     type EditRequestOptions,
     type ReversibleAction
-} from '$lib/hooks/useReversibleActions';
+} from '#lib/hooks/useReversibleActions.ts';
 
 export const CAPTION_DELETE_GROUP_ID = 'caption-delete';
 

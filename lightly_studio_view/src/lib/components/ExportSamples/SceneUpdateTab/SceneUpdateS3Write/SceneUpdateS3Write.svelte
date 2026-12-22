@@ -1,9 +1,9 @@
 <script lang="ts">
-    import { Button, FormField } from '$lib/components';
-    import { Input } from '$lib/components/ui/input';
-    import { Checkbox } from '$lib/components/ui/checkbox';
-    import { getErrorMessage } from '$lib/api/ApiError';
-    import { exportCollectionSceneUpdateWrite } from '$lib/api/lightly_studio_local';
+    import { Button, FormField } from '#lib/components/index.ts';
+    import { Input } from '#lib/components/ui/input/index.ts';
+    import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
+    import { getErrorMessage } from '#lib/api/ApiError.ts';
+    import { exportCollectionSceneUpdateWrite } from '#lib/api/lightly_studio_local/index.ts';
     import { withRequestQuery, type RequestQuery } from '../withRequestQuery';
 
     type WriteBody = Parameters<typeof exportCollectionSceneUpdateWrite>[0]['body'];

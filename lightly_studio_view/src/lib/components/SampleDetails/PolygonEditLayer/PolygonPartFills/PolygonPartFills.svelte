@@ -1,7 +1,7 @@
 <script lang="ts">
     import { untrack } from 'svelte';
-    import type { PolygonParts } from '$lib/utils';
-    import { polygonPartToSvgPath } from '$lib/components/SampleAnnotation/utils';
+    import type { PolygonParts } from '#lib/utils/index.ts';
+    import { polygonPartToSvgPath } from '#lib/components/SampleAnnotation/utils.ts';
     import { attachDrag } from '../attachDrag';
     import { createFillDrag, type PolygonDragCallbacks } from '../createPolygonEditDrags';
 

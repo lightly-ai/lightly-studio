@@ -1,7 +1,10 @@
-import type { CameraMode, Vector3 } from '$lib/components/PointCloudLabelingWorkspace/domain';
+import type {
+    CameraMode,
+    Vector3
+} from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
 
 /** Pointer travel in screen pixels from which a press counts as a drag. */
-export const DRAG_THRESHOLD_PX = 4;
+const DRAG_THRESHOLD_PX = 4;
 /** Smallest allowed size of a cuboid along any axis. */
 export const MIN_CUBOID_EXTENT = 0.1;
 

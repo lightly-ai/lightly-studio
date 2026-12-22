@@ -2,13 +2,13 @@
     import type { PageData } from './$types';
     import { goto } from '$app/navigation';
     import { page } from '$app/state';
-    import { useMcapSequenceSummary } from '$lib/hooks';
-    import { LayoutCard } from '$lib/components';
-    import PointCloudLabelingWorkspace from '$lib/components/PointCloudLabelingWorkspace/PointCloudLabelingWorkspace.svelte';
+    import { useMcapSequenceSummary } from '#lib/hooks/index.ts';
+    import { LayoutCard } from '#lib/components/index.ts';
+    import PointCloudLabelingWorkspace from '#lib/components/PointCloudLabelingWorkspace/PointCloudLabelingWorkspace.svelte';
     import { useSequenceHashState } from './useSequenceHashState.svelte';
-    import { routeHelpers } from '$lib/routes';
-    import { useAdjacentMcapSequences } from '$lib/hooks/useAdjacentMcapSequences/useAdjacentMcapSequences';
-    import { ExtensionSlot, type NavigationHrefs } from '$lib/extensions';
+    import { routeHelpers } from '#lib/routes.ts';
+    import { useAdjacentMcapSequences } from '#lib/hooks/useAdjacentMcapSequences/useAdjacentMcapSequences.ts';
+    import { ExtensionSlot, type NavigationHrefs } from '#lib/extensions/index.ts';
 
     const { data }: { data: PageData } = $props();
     const {
@@ -57,9 +57,10 @@
     ]);
 
     // Neighbours in the sequences grid order of the SEQUENCE collection.
-    const { query: adjacentSequencesQuery } = $derived(
-        useAdjacentMcapSequences({ sampleId: sequenceId, collectionId })
-    );
+    const { query: adjacentSequencesQuery } = useAdjacentMcapSequences(() => ({
+        sampleId: sequenceId,
+        collectionId
+    }));
     const previousSequenceId = $derived(adjacentSequencesQuery.data?.previous_sample_id);
     const nextSequenceId = $derived(adjacentSequencesQuery.data?.next_sample_id);
 
@@ -94,6 +95,7 @@
                     {annotationSourceCollectionId}
                     {sequenceId}
                     {sourcePath}
+                    toSampleHref={toSequenceHref}
                     tickNumber={hashState.tick}
                     openCamera={hashState.openCamera}
                     onOpenCameraChange={hashState.setOpenCamera}

@@ -1,10 +1,9 @@
-import { defineConfig } from 'vitest/config';
-import { sveltekit } from '@sveltejs/kit/vite';
+import { defineConfig, mergeConfig } from 'vitest/config';
+import viteConfig from './vite.config';
 
 import path from 'path';
 
-export default defineConfig({
-    plugins: [sveltekit()],
+const testConfig = defineConfig({
     esbuild: {
         // Transpile all files with ESBuild to remove comments from code coverage.
         // Required for `test.coverage.ignoreEmptyLines` to work:
@@ -23,15 +22,25 @@ export default defineConfig({
         hookTimeout: 15000,
         coverage: {
             provider: 'v8',
+            // Also report files that no test loads. The Fast Track coverage guardrail fails a
+            // changed file that is not in the report, for example a file with only types.
+            include: ['src/**/*.{ts,js,svelte}'],
+            exclude: [
+                'src/**/*.stories.{ts,js,svelte}',
+                // Tests and the helpers of tests and stories. The frontend guide has the names.
+                'src/**/*.{test,spec}.{ts,js,svelte}',
+                'src/**/*.testHelpers.{ts,svelte.ts}'
+            ],
             ignoreEmptyLines: true
         }
     },
     resolve: {
         conditions: ['browser'],
         alias: {
-            '@': path.resolve(__dirname, 'src'),
-            $lib: path.resolve(__dirname, 'src/lib'),
-            '$env/static/public': path.resolve(__dirname, '.env')
+            '@': path.resolve(__dirname, 'src')
         }
     }
 });
+
+// The SvelteKit plugin and its options come from vite.config.ts.
+export default defineConfig((env) => mergeConfig(viteConfig(env), testConfig));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import * as extensions from '$lib/extensions';
+import * as extensions from '#lib/extensions/index.ts';
 
 const VALUE_EXPORTS = [
     'WorkspacePanel',

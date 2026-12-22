@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { MultiSelectPopover } from '$lib/components/MultiSelectPopover';
-    import type { ChannelSummaryView } from '$lib/api/lightly_studio_local/types.gen';
+    import { MultiSelectPopover } from '#lib/components/MultiSelectPopover/index.ts';
+    import type { ChannelSummaryView } from '#lib/api/lightly_studio_local/types.gen.ts';
 
     interface Props {
         /** Lane label shown in the trigger, e.g. "Lidar". */

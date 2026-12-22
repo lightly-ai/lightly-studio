@@ -2,8 +2,8 @@ import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SlotRegistry } from '$lib/extensions';
-import { registry } from '$lib/extensions/registry';
+import type { SlotRegistry } from '#lib/extensions/index.ts';
+import { registry } from '#lib/extensions/registry.ts';
 import ExtensionSlot from './ExtensionSlot.svelte';
 import FakeSlotItem from './FakeSlotItem.test.svelte';
 import FakeSlotWrapper, {
@@ -12,7 +12,7 @@ import FakeSlotWrapper, {
 } from './FakeSlotWrapper.test.svelte';
 import WrapSlotHarness from './WrapSlotHarness.test.svelte';
 
-vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
+vi.mock('#lib/extensions/registry.ts', () => ({ registry: {} as SlotRegistry }));
 
 const addSlotProps = {
     name: 'sample.details.side-panel' as const,

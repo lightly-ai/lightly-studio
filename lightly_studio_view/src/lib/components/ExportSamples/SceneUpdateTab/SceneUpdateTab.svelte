@@ -1,20 +1,20 @@
 <script lang="ts">
     import { createQuery } from '@tanstack/svelte-query';
-    import { FormField, Select, AnnotationSourceSelect } from '$lib/components';
-    import * as Tabs from '$lib/components/ui/tabs/index.js';
-    import { exportCollectionSceneUpdatePrepare } from '$lib/api/lightly_studio_local';
-    import { exportCollectionSceneUpdateOptionsOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-    import { PUBLIC_LIGHTLY_STUDIO_API_URL } from '$env/static/public';
+    import { FormField, Select, AnnotationSourceSelect } from '#lib/components/index.ts';
+    import * as Tabs from '#lib/components/ui/tabs/index.js';
+    import { exportCollectionSceneUpdatePrepare } from '#lib/api/lightly_studio_local/index.ts';
+    import { exportCollectionSceneUpdateOptionsOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+    import { PUBLIC_LIGHTLY_STUDIO_API_URL } from '$app/env/public';
     import { useExportDownload, triggerDownload } from '../useExportDownload';
     import ExportDownloadButton from '../ExportDownloadButton/ExportDownloadButton.svelte';
     import SceneUpdateFileFields from './SceneUpdateFileFields/SceneUpdateFileFields.svelte';
     import SceneUpdateS3Write from './SceneUpdateS3Write/SceneUpdateS3Write.svelte';
     import { isValidSuffix } from './sceneUpdateFileOptions';
-    import { hasMinimumRole, useAuth } from '$lib/hooks';
+    import { hasMinimumRole, useAuth } from '#lib/hooks/index.ts';
     import { page } from '$app/state';
     import { getDatasetName } from '../datasetName';
-    import type { SceneUpdateScope } from '$lib/extensions';
-    import { registry } from '$lib/extensions/registry';
+    import type { SceneUpdateScope } from '#lib/extensions/index.ts';
+    import { registry } from '#lib/extensions/registry.ts';
     import { withRequestQuery, type RequestQuery } from './withRequestQuery';
 
     interface Props {

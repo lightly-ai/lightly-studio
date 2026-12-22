@@ -19,8 +19,8 @@
 </script>
 
 <script lang="ts">
-    import { column } from '../fixtures';
-    import { promptColumns, promptRows, wideColumns, wideRows } from './storyFixtures';
+    import { column } from '../Operator.testHelpers';
+    import { promptColumns, promptRows, wideColumns, wideRows } from './ParameterTable.testHelpers';
 </script>
 
 <!-- The table fills whatever width it is given, so every story renders at the width it would have in

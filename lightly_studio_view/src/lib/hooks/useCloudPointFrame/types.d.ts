@@ -1,4 +1,4 @@
-import type { PointBatch } from '$lib/components/PointCloudViewer/types';
+import type { PointBatch } from '#lib/components/PointCloudViewer/types.d.ts';
 
 /** A 3D vector as an `[x, y, z]` tuple. */
 export type Vec3 = [number, number, number];
@@ -29,6 +29,8 @@ export interface CloudPointFrame {
     timestampNs: string;
     /** Unique identifier of the frame. */
     frameId: string;
+    /** The sensor batches captured at `seqNumber` when the batch accumulates neighbour ticks. Absent when every point belongs to `seqNumber`. */
+    currentTickBatches?: readonly PointBatch[];
     /** Number of points in the original source before any processing. */
     sourcePointCount: number;
     /** Axis-aligned bounding box of the points, or `null` when unavailable. */

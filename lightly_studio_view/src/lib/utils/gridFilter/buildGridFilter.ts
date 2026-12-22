@@ -3,7 +3,7 @@ import type {
     SampleFilter,
     VideoFilter,
     VideoFrameFilter
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 import { withoutUndefined } from './withoutUndefined';
 
 export type GridFilterByType = {

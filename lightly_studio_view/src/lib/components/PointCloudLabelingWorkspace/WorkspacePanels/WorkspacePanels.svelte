@@ -5,7 +5,7 @@
     import { WorkspacePanel } from '../WorkspacePanel';
     import WorkspaceStatusPanel from '../WorkspaceStatusPanel/WorkspaceStatusPanel.svelte';
     import { useWorkspaceControllerContext } from '../pointCloudWorkspaceLayoutContext.svelte';
-    import { hasMinimumRole, useAuth } from '$lib/hooks';
+    import { hasMinimumRole, useAuth } from '#lib/hooks/index.ts';
     import { useQueryClient } from '@tanstack/svelte-query';
     import { TICK_TAGS_QUERY_KEY } from '../FrameTimeline/tickTagsQueryKey';
     const controller = useWorkspaceControllerContext();
@@ -66,6 +66,7 @@
                         <PointCloudRightSidePanel
                             cuboids={editing.annotations}
                             egoRange={controller.egoRange.range}
+                            pointBatch={data.snapshot?.frame.batch}
                             annotationClasses={data.annotationClasses}
                             annotationSources={data.annotationSources}
                             bind:selectedCuboidId={editing.selectedCuboidId}

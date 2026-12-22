@@ -1,13 +1,13 @@
 import type {
     AnnotationCreateInput,
     CreateAnnotationResponse
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 import {
     HISTORY_REQUEST,
     type EditRequestOptions,
     type ReversibleAction
-} from '$lib/hooks/useReversibleActions';
-import { annotationIds } from '$lib/services/annotationIdMap';
+} from '#lib/hooks/useReversibleActions.ts';
+import { annotationIds } from '#lib/services/annotationIdMap.ts';
 
 export const ANNOTATION_MOVE_GROUP_ID = 'annotation-move';
 

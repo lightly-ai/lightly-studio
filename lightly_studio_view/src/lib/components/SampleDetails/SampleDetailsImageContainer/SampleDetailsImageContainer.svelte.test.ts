@@ -1,20 +1,23 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { flushSync } from 'svelte';
-import { get, writable } from 'svelte/store';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import type { SampleDetailsToolbarContext } from '$lib/contexts/SampleDetailsToolbar.svelte';
+import { get, readable, writable } from 'svelte/store';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import type { SampleDetailsToolbarContext } from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
 import {
     useAnnotationCollectionsFilter,
     useCustomLabelColors,
     useGlobalStorage,
+    usePendingBoxClass,
     usePolygonSelection
-} from '$lib/hooks';
-import { getColorByLabel, type PolygonParts, type PolygonPoint } from '$lib/utils';
-import { usePolygonDraft } from '$lib/components/SampleDetails/PolygonDrawLayer';
+} from '#lib/hooks/index.ts';
+import { getColorByLabel, type PolygonParts, type PolygonPoint } from '#lib/utils/index.ts';
+import { usePolygonDraft } from '#lib/components/SampleDetails/PolygonDrawLayer/index.ts';
 import SampleDetailsImageContainer from './SampleDetailsImageContainer.svelte';
+import { SAVE_FEEDBACK_DELAY_MS } from '../saveFeedbackDelay';
 
 const enforceColoringByClassStore = writable(false);
+const showAnnotationCardStore = writable(true);
 const annotations: AnnotationView[] = ['reference', 'prediction'].map((source) => ({
     sample_id: source,
     parent_sample_id: 'image',
@@ -38,30 +41,29 @@ vi.mock('$app/state', () => ({
     page: { params: { dataset_id: 'dataset-1', collection_type: 'images' } }
 }));
 // The Polygon tool creates annotations with the sticky class.
-vi.mock('$lib/hooks', async (importOriginal) => ({
+vi.mock('#lib/hooks/index.ts', async (importOriginal) => ({
     ...((await importOriginal()) as object),
     useStickyClassName: () => ({ current: 'car' }),
     useAnnotationLabels: () => ({
         data: [{ annotation_label_name: 'car', annotation_label_id: 'label-car' }],
         refetch: vi.fn()
     }),
+    useAnnotationCollections: () => ({ data: [] }),
     useCreateLabel: () => ({ createLabel: vi.fn() }),
     useCreateAnnotation: () => ({ createAnnotation }),
     useDeleteAnnotation: () => ({ deleteAnnotation: vi.fn() }),
     useCollectionWithChildren: () => ({ refetch: vi.fn() })
 }));
-vi.mock('$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation', () => ({
+vi.mock('#lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation.ts', () => ({
     useUpdateAnnotationsMutation: () => ({ updateAnnotations })
 }));
-vi.mock('$lib/hooks/usePostHog', () => ({ usePostHog: () => ({ trackEvent: vi.fn() }) }));
+vi.mock('#lib/hooks/usePostHog.ts', () => ({ usePostHog: () => ({ trackEvent: vi.fn() }) }));
 // The toolbar of Edit mode waits for the superpixel engine.
 vi.mock('@lightly-ai/slic', () => ({ getSlicEngine: () => new Promise(() => {}) }));
-vi.mock('$lib/components/SampleDetails/AnnotationCard/useAnnotationCardActions.svelte', () => ({
-    useAnnotationCardActions: () => ({ sources: { data: [] } })
-}));
-vi.mock('$lib/hooks/useSettings', () => ({
+vi.mock('#lib/hooks/useSettings.ts', () => ({
     useSettings: () => ({
         enforceColoringByClassStore,
+        showAnnotationCardStore,
         settingsStore: writable({
             key_hide_annotations: 'v',
             key_toolbar_drag: 'd',
@@ -71,36 +73,36 @@ vi.mock('$lib/hooks/useSettings', () => ({
         showBoundingBoxesForSegmentationStore: writable(true)
     })
 }));
-vi.mock('$lib/hooks/useAnnotation/useAnnotation', () => ({
+vi.mock('#lib/hooks/useAnnotation/useAnnotation.ts', () => ({
     useAnnotation: (getParams: () => { annotationId: string }) => ({
         annotation: { data: annotations.find((a) => a.sample_id === getParams().annotationId) },
         updateAnnotation: vi.fn()
     })
 }));
-vi.mock('$lib/hooks/useDeleteAnnotationWithUndo/useDeleteAnnotationWithUndo.svelte', () => ({
+vi.mock('#lib/hooks/useDeleteAnnotationWithUndo/useDeleteAnnotationWithUndo.svelte.ts', () => ({
     useDeleteAnnotationWithUndo: () => ({ deleteWithUndo })
 }));
-vi.mock('$lib/hooks/useAnnotationLabels/useAnnotationLabels', () => ({
+vi.mock('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts', () => ({
     useAnnotationLabels: () => ({ data: undefined })
 }));
-vi.mock('$lib/hooks/useAssistedLabelingStatus', () => ({
+vi.mock('#lib/hooks/useAssistedLabelingStatus/index.ts', () => ({
     useAssistedLabelingStatus: () => ({ disabledReason: null })
 }));
-vi.mock('$lib/components/SampleDetails/SmartSelectOverlay/useSmartSelect.svelte', () => ({
+vi.mock('#lib/components/SampleDetails/SmartSelectOverlay/useSmartSelect.svelte.ts', () => ({
     useSmartSelect: () => ({ clear: vi.fn() })
 }));
-vi.mock('$lib/components/SampleDetails/FindInstancesOverlay/useFindInstances.svelte', () => ({
+vi.mock('#lib/components/SampleDetails/FindInstancesOverlay/useFindInstances.svelte.ts', () => ({
     useFindInstances: () => ({ clear: vi.fn() })
 }));
-vi.mock('$lib/hooks/useLabelingModels', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/hooks/useLabelingModels')>()),
+vi.mock('#lib/hooks/useLabelingModels/index.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/hooks/useLabelingModels/index.ts')>()),
     useLabelingModels: () => ({ models: [], isAvailable: false })
 }));
-vi.mock('$lib/components/SampleDetails/LabelWithModelOverlay/useLabelWithModel.svelte', () => ({
+vi.mock('#lib/components/SampleDetails/LabelWithModelOverlay/useLabelWithModel.svelte.ts', () => ({
     useLabelWithModel: () => ({ clear: vi.fn() })
 }));
 // jsdom lacks the SVG matrix operations used to keep labels the same size while zooming.
-vi.mock('$lib/components/ZoomableContainer/unscale', () => ({ unscale: vi.fn() }));
+vi.mock('#lib/components/ZoomableContainer/unscale.ts', () => ({ unscale: vi.fn() }));
 
 // jsdom doesn't implement SVGAnimatedRect, so the d3 zoom transition of the auto-focus on the
 // annotation details page crashes when it reads SVGSVGElement.viewBox.baseVal.
@@ -132,6 +134,7 @@ const defaultProps = {
 
 describe('SampleDetailsImageContainer', () => {
     beforeEach(() => {
+        showAnnotationCardStore.set(true);
         const sources = useAnnotationCollectionsFilter();
         sources.setCollectionIdToName({ reference: 'Reference', prediction: 'Prediction' });
         sources.setSelectedCollectionIds(['reference', 'prediction']);
@@ -141,7 +144,10 @@ describe('SampleDetailsImageContainer', () => {
             value: () => ({ x: 0, y: 0, width: 30, height: 12 })
         });
     });
-    afterEach(() => Reflect.deleteProperty(SVGElement.prototype, 'getBBox'));
+    afterEach(() => {
+        Reflect.deleteProperty(SVGElement.prototype, 'getBBox');
+        vi.useRealTimers();
+    });
 
     const renderContainer = (annotationLabelContext: Record<string, unknown> = {}) =>
         render(SampleDetailsImageContainer, {
@@ -198,6 +204,28 @@ describe('SampleDetailsImageContainer', () => {
         );
     });
 
+    it('shows the saving state while the mask edit store stays busy', () => {
+        vi.useFakeTimers();
+        const isBusy = writable(true);
+        render(SampleDetailsImageContainer, {
+            props: defaultProps,
+            context: new Map<string, unknown>([
+                ['annotation-label', {}],
+                ['sample-details-toolbar-type', { status: 'cursor' }],
+                ['mask-edit-store', readable({ isBusy })]
+            ])
+        });
+        expect(screen.queryByTestId('finish-brush-loading-indicator')).not.toBeInTheDocument();
+
+        vi.advanceTimersByTime(SAVE_FEEDBACK_DELAY_MS);
+        flushSync();
+        expect(screen.getByTestId('finish-brush-loading-indicator')).toBeInTheDocument();
+
+        isBusy.set(false);
+        flushSync();
+        expect(screen.queryByTestId('finish-brush-loading-indicator')).not.toBeInTheDocument();
+    });
+
     describe('polygon editing', () => {
         const SQUARE: PolygonParts[number] = [
             [10, 10],
@@ -233,7 +261,7 @@ describe('SampleDetailsImageContainer', () => {
             selectedAnnotationId
         });
 
-        const { isEditingMode, undo, clearReversibleActions } = useGlobalStorage();
+        const { setIsEditingMode, undo, clearReversibleActions } = useGlobalStorage();
         const { selection } = usePolygonSelection();
 
         // d3-drag reads `event.view`, which jsdom does not fill in for dispatched events.
@@ -291,13 +319,25 @@ describe('SampleDetailsImageContainer', () => {
             return { ...view, annotationLabelContext, toolbarContext, select };
         };
 
+        // jsdom has no layout, so the card needs a screen matrix and a canvas size.
+        const mockLayout = () => {
+            Object.defineProperty(SVGElement.prototype, 'getScreenCTM', {
+                configurable: true,
+                value: () => ({ a: 1, d: 1, e: 0, f: 0 })
+            });
+            Object.defineProperty(SVGSVGElement.prototype, 'getBoundingClientRect', {
+                configurable: true,
+                value: () => ({ left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600 })
+            });
+        };
+
         beforeEach(() => {
-            isEditingMode.set(true);
+            setIsEditingMode(true);
             updateAnnotations.mockReset();
             updateAnnotations.mockResolvedValue(undefined);
         });
         afterEach(() => {
-            isEditingMode.set(false);
+            setIsEditingMode(false);
             clearReversibleActions();
             useCustomLabelColors().clearCustomColors();
             Reflect.deleteProperty(SVGElement.prototype, 'getScreenCTM');
@@ -310,6 +350,50 @@ describe('SampleDetailsImageContainer', () => {
             expect(getHandles()).toHaveLength(7);
             expect(screen.queryAllByTestId('annotation_polygon')).toHaveLength(0);
             expect(screen.getByTestId('annotation-card')).toBeInTheDocument();
+        });
+
+        it('keeps the selection without the card when the card setting is off', () => {
+            showAnnotationCardStore.set(false);
+            renderEditor(polygonProps('polygon-1'));
+
+            expect(getHandles()).toHaveLength(7);
+            expect(screen.queryByTestId('annotation-card')).not.toBeInTheDocument();
+        });
+
+        it('closes the open card when the card setting is turned off', () => {
+            renderEditor(polygonProps('polygon-1'));
+            expect(screen.getByTestId('annotation-card')).toBeInTheDocument();
+
+            showAnnotationCardStore.set(false);
+            flushSync();
+
+            expect(screen.queryByTestId('annotation-card')).not.toBeInTheDocument();
+            expect(getHandles()).toHaveLength(7);
+        });
+
+        it('Escape steps up from a vertex when the card setting is off', async () => {
+            showAnnotationCardStore.set(false);
+            const { annotationLabelContext } = renderEditor();
+            mouse('mousedown', getHandles()[1], 30, 10);
+            mouse('mouseup', window, 30, 10);
+            expect(get(selection)?.selection.level).toBe('vertex');
+
+            expect(await fireEvent.keyDown(window, { key: 'Escape' })).toBe(false);
+
+            expect(get(selection)?.selection.level).toBe('annotation');
+            expect(annotationLabelContext.annotationId).toBe('polygon-1');
+        });
+
+        it('shows the class picker of a drawn box when the card setting is off', () => {
+            showAnnotationCardStore.set(false);
+            renderEditor();
+            const { requestClass, cancel } = usePendingBoxClass();
+
+            void requestClass({ x: 1, y: 2, width: 15, height: 16 });
+            flushSync();
+
+            expect(screen.getByTestId('pending-box-card')).toBeInTheDocument();
+            cancel();
         });
 
         it('a click on a vertex handle keeps the selection', async () => {
@@ -579,11 +663,44 @@ describe('SampleDetailsImageContainer', () => {
                 renderPolygonTool();
                 startDraft([60, 60], [80, 60]);
 
-                isEditingMode.set(false);
+                setIsEditingMode(false);
                 flushSync();
 
                 expect(get(draft)).toBeNull();
             });
+
+            it.each(['Enter', 'Escape'])(
+                '%s that ends a part draft keeps the polygon selected and its card open',
+                async (key) => {
+                    mockLayout();
+                    const { rerender, annotationLabelContext, toolbarContext } = renderEditor();
+                    // The parent passes the selection of the context to the container.
+                    const showSelection = () =>
+                        rerender(
+                            polygonProps(annotationLabelContext.annotationId as string | null)
+                        );
+                    // A browser flushes effects between two listeners, but jsdom does not.
+                    const flushBetweenListeners = () => flushSync();
+                    window.addEventListener('keydown', flushBetweenListeners, true);
+                    onTestFinished(() =>
+                        window.removeEventListener('keydown', flushBetweenListeners, true)
+                    );
+                    await showSelection();
+                    toolbarContext.status = 'polygon';
+                    await vi.waitFor(() =>
+                        expect(screen.getByTestId('annotation-card')).toBeVisible()
+                    );
+                    drawPart();
+
+                    await fireEvent.keyDown(document.body, { key });
+                    await showSelection();
+
+                    expect(get(draft)).toBeNull();
+                    expect(getHandles()).not.toHaveLength(0);
+                    expect(screen.getByTestId('annotation-card')).toBeVisible();
+                    expect(screen.queryByPlaceholderText('Pick a class')).toBeNull();
+                }
+            );
 
             it('adding a part keeps the polygon selected at the annotation level', async () => {
                 const { annotationLabelContext } = renderPolygonTool();
@@ -749,15 +866,7 @@ describe('SampleDetailsImageContainer', () => {
         });
 
         it('the card follows a moved polygon before the refetch', async () => {
-            // jsdom has no layout, so the card needs a screen matrix and a canvas size.
-            Object.defineProperty(SVGElement.prototype, 'getScreenCTM', {
-                configurable: true,
-                value: () => ({ a: 1, d: 1, e: 0, f: 0 })
-            });
-            Object.defineProperty(SVGSVGElement.prototype, 'getBoundingClientRect', {
-                configurable: true,
-                value: () => ({ left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600 })
-            });
+            mockLayout();
             renderEditor(polygonProps('polygon-1'));
             const card = screen.getByTestId('annotation-card');
             await vi.waitFor(() => expect(card.style.left).not.toBe('0px'));

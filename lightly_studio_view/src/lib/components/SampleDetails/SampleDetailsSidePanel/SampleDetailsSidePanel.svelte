@@ -1,16 +1,16 @@
 <script lang="ts">
-    import { Card, CardContent } from '$lib/components';
+    import { Card, CardContent } from '#lib/components/index.ts';
     import {
         type AnnotationView,
         type CaptionView,
         type TagTable
-    } from '$lib/api/lightly_studio_local';
-    import SegmentTags from '$lib/components/SegmentTags/SegmentTags.svelte';
+    } from '#lib/api/lightly_studio_local/index.ts';
+    import SegmentTags from '#lib/components/SegmentTags/SegmentTags.svelte';
     import SampleDetailsAnnotationSegment from '../SampleDetailsAnnotationSegment/SampleDetailsAnnotationSegment.svelte';
     import SampleDetailsCaptionSegment from '../SampleDetailsCaptionsSegment/SampleDetailsCaptionSegment.svelte';
     import SampleDetailsClassificationSegment from '../SampleDetailsClassificationSegment/SampleDetailsClassificationSegment.svelte';
     import { type Snippet } from 'svelte';
-    import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
+    import { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
 
     type Props = {
         sample: {

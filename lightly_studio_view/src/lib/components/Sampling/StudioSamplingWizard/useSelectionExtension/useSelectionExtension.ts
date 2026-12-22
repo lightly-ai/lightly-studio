@@ -1,5 +1,5 @@
 import { derived, toStore, type Readable } from 'svelte/store';
-import type { SamplingScope } from '$lib/api/lightly_studio_local';
+import type { SamplingScope } from '#lib/api/lightly_studio_local/index.ts';
 import {
     useSamplingAvailability,
     type Availability

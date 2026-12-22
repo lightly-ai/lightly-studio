@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { toast } from 'svelte-sonner';
 import { get } from 'svelte/store';
-import { useQueryHistory } from '$lib/hooks';
-import type { QueryExprTranslationResult } from '$lib/components/QueryEditor/language/query-expr-translation';
+import { useQueryHistory } from '#lib/hooks/index.ts';
+import type { QueryExprTranslationResult } from '#lib/components/QueryEditor/language/query-expr-translation.ts';
 import QueryEditorPanel from './QueryEditorPanel.svelte';
 
 const {
@@ -24,8 +24,12 @@ const {
         queryExpr,
         translateQuery: vi.fn((): QueryExprTranslationResult => ({ status: 'ok', queryExpr })),
         setTagNames: vi.fn(),
-        useTags: vi.fn(() => ({
-            tags: writable([{ name: 'train' }, { name: 'val' }]),
+        useTags: vi.fn((options: { collection_id: () => string }) => ({
+            tags: writable(
+                options.collection_id() === 'collection-1'
+                    ? [{ name: 'train' }, { name: 'val' }]
+                    : []
+            ),
             isLoading,
             error: writable(null)
         })),
@@ -33,7 +37,7 @@ const {
     };
 });
 
-vi.mock('$lib/components/QueryEditor/useQueryEditor', () => ({
+vi.mock('#lib/components/QueryEditor/useQueryEditor.ts', () => ({
     useQueryEditor: () => ({
         mount: (el: HTMLElement, options: { value: string; onChange: (value: string) => void }) => {
             const input = document.createElement('textarea');
@@ -47,8 +51,8 @@ vi.mock('$lib/components/QueryEditor/useQueryEditor', () => ({
         setTagNames
     })
 }));
-vi.mock('$lib/hooks', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/hooks')>()),
+vi.mock('#lib/hooks/index.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/hooks/index.ts')>()),
     useTags
 }));
 vi.mock('@tanstack/svelte-query', () => ({
@@ -73,7 +77,6 @@ describe('QueryEditorPanel', () => {
     it('gives the editor the tag names of the collection', () => {
         render(QueryEditorPanel, { props: defaultProps });
 
-        expect(useTags).toHaveBeenCalledWith({ collection_id: 'collection-1' });
         expect(setTagNames).toHaveBeenLastCalledWith(['train', 'val']);
     });
 

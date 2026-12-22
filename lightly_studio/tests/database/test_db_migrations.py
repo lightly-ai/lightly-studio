@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from enum import Enum
 from pathlib import Path
 from uuid import uuid4
 
@@ -11,7 +12,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from pytest_mock import MockerFixture
-from sqlalchemy import Column, Integer, Table, create_engine, text
+from sqlalchemy import Column, Integer, MetaData, Table, create_engine, text
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, SQLModel
 
@@ -22,6 +23,7 @@ from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable
 from lightly_studio.models.annotation.polygon import PolygonAnnotationTable
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.sample_embedding import SampleEmbeddingTable
+from lightly_studio.models.settings import SettingTable
 from tests.helpers_resolvers import (
     create_annotation_label,
     create_collection,
@@ -1417,6 +1419,61 @@ def test_postgres_tag_kind__dropped_and_restored(
     finally:
         _restore_shared_database_to_head(engine=engine, engine_url=postgres_url)
         engine.dispose()
+
+
+@pytest.mark.parametrize(
+    ("existing_keys", "expected_spray_key"),
+    [
+        ({}, "b"),
+        ({"key_point_cloud_select": "b"}, "n"),
+        ({"key_toggle_edit_mode": "B"}, "n"),
+        ({"key_previous_camera": "b", "key_next_camera": "n"}, "g"),
+        # The bounding box tool is not in the point cloud workspace, so it can share the key.
+        ({"key_toolbar_bounding_box": "b"}, "b"),
+    ],
+)
+def test_postgres_spray_cuboid_shortcut__uses_free_key(
+    postgres_url: str | None,
+    existing_keys: dict[str, str],
+    expected_spray_key: str,
+) -> None:
+    """Existing settings get a spray shortcut that no other point cloud shortcut uses."""
+    if postgres_url is None:
+        pytest.skip("Requires --postgres")
+
+    _reset_postgres_database(engine_url=postgres_url)
+    engine = create_engine(db_url.ensure_psycopg3_driver(engine_url=postgres_url))
+    config = db_migrations.get_alembic_config(engine_url=postgres_url)
+    try:
+        db_migrations._run_alembic_command(
+            engine=engine, config=config, fn=command.upgrade, revision="c7d1e5a9b302"
+        )
+        _insert_setting(engine=engine, shortcut_keys=existing_keys)
+
+        db_migrations._run_alembic_command(
+            engine=engine, config=config, fn=command.upgrade, revision="9e3a6c1f4b20"
+        )
+
+        with engine.connect() as connection:
+            spray_key = connection.execute(
+                statement=text("SELECT key_point_cloud_spray_cuboid FROM setting")
+            ).scalar_one()
+        assert spray_key == expected_spray_key
+    finally:
+        _restore_shared_database_to_head(engine=engine, engine_url=postgres_url)
+        engine.dispose()
+
+
+def _insert_setting(engine: Engine, shortcut_keys: dict[str, str]) -> None:
+    """Insert default settings with only the columns that the current revision has."""
+    table = Table("setting", MetaData(), autoload_with=engine)
+    values = {
+        name: value.name if isinstance(value, Enum) else value
+        for name, value in SettingTable().model_dump().items()
+        if name in table.columns
+    }
+    with engine.begin() as connection:
+        connection.execute(statement=table.insert().values({**values, **shortcut_keys}))
 
 
 def _metadata_column_data_type(engine: Engine, column_name: str) -> str:

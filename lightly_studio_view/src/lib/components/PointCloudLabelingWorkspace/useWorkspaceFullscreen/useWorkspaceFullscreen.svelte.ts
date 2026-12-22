@@ -1,4 +1,4 @@
-import type { PortalTarget } from '$lib/contexts/PortalTarget';
+import type { PortalTarget } from '#lib/contexts/PortalTarget.ts';
 
 /** Tracks browser fullscreen for the workspace's root element. */
 export function useWorkspaceFullscreen() {

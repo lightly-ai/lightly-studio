@@ -3,11 +3,11 @@ import type { ComponentProps } from 'svelte';
 import type { Readable, Writable } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SampleAnnotations from './index.svelte';
-import { useSettings } from '$lib/hooks/useSettings';
-import { useAnnotationCollectionsFilter } from '$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter';
-import { useAnnotationClassVisibility } from '$lib/hooks/useAnnotationClassVisibility/useAnnotationClassVisibility';
-import { useCustomSourceColors } from '$lib/hooks';
-import * as utils from '$lib/utils';
+import { useSettings } from '#lib/hooks/useSettings.ts';
+import { useAnnotationCollectionsFilter } from '#lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter.ts';
+import { useAnnotationClassVisibility } from '#lib/hooks/useAnnotationClassVisibility/useAnnotationClassVisibility.ts';
+import { useCustomSourceColors } from '#lib/hooks/index.ts';
+import * as utils from '#lib/utils/index.ts';
 
 type UseSettingsReturn = ReturnType<typeof useSettings>;
 type SettingsStoreValue =
@@ -34,7 +34,7 @@ const mockUseSettingsControls: MockUseSettingsControls = vi.hoisted(() => ({
     }
 }));
 
-vi.mock('$lib/hooks/useSettings', async () => {
+vi.mock('#lib/hooks/useSettings.ts', async () => {
     const { writable } = await import('svelte/store');
 
     const settingsStore = writable<SettingsStoreValue>({
@@ -49,6 +49,7 @@ vi.mock('$lib/hooks/useSettings', async () => {
         show_sample_filenames: true,
         show_bounding_boxes_for_segmentation: true,
         enforce_coloring_by_class: false,
+        show_annotation_card: true,
         created_at: new Date('1970-01-01T00:00:00.000Z'),
         updated_at: new Date('1970-01-01T00:00:00.000Z'),
         key_toolbar_selection: 's',
@@ -60,7 +61,8 @@ vi.mock('$lib/hooks/useSettings', async () => {
         key_previous_camera: '[',
         key_next_camera: ']',
         key_point_cloud_select: 'q',
-        key_point_cloud_create_cuboid: 'c'
+        key_point_cloud_create_cuboid: 'c',
+        key_point_cloud_spray_cuboid: 'b'
     });
     const showBoundingBoxesForSegmentationStore =
         writable<ShowBoundingBoxesForSegmentationValue>(true);

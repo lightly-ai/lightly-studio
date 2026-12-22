@@ -3,13 +3,13 @@
         SequenceTrackView,
         TickTagView,
         TickView
-    } from '$lib/api/lightly_studio_local/types.gen';
+    } from '#lib/api/lightly_studio_local/types.gen.ts';
     import TimelineTracks from '../TimelineTracks/TimelineTracks.svelte';
     import TrackTimelineRows from '../TrackTimelineRows/TrackTimelineRows.svelte';
     import { getTimelineViewport } from '../TimelineViewport';
     import { useTrackRowsHeight } from '../TrackTimelineRows/TrackRowsResizer';
     import { untrack } from 'svelte';
-    import type { SequenceWorkspaceProps } from '$lib/extensions';
+    import type { SequenceWorkspaceProps } from '#lib/extensions/index.ts';
 
     interface Props {
         ticks: TickView[];

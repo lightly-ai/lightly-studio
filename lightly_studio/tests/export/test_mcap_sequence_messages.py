@@ -499,6 +499,48 @@ def test_build_sequence_messages__frame_marker_adds_tags(
 
 
 @pytest.mark.usefixtures("patch_collection")
+def test_build_sequence_messages__frame_marker_skips_stored_tags(
+    tmp_path: Path,
+) -> None:
+    dataset, sequence, _ = mcap_helpers.index_recording(tmp_path=tmp_path)
+    first_ns, _ = helpers.LIDAR_LOG_TIMES_NS
+    add_labels.write_sequence_labels(
+        dataset=dataset,
+        sequence=sequence,
+        annotation_mcap_uri="memory://marker_duplicate_tags_labeled.mcap",
+        messages=[
+            (
+                first_ns,
+                SceneUpdateLabels(
+                    cuboids=(mcap_helpers.cuboid(timestamp_ns=first_ns, track_id=7),),
+                    frame_tags=FrameTags(timestamp_ns=first_ns, tags=("seen",), note=None),
+                ),
+            ),
+        ],
+    )
+    session = db_manager.persistent_session()
+    ground_truth = mcap_helpers.annotation_collection(
+        session=session, dataset=dataset, name=add_labels.DEFAULT_ANNOTATION_SOURCE
+    )
+    marker = FakeFrameMarker(marks_by_index={0: FrameMarks(extra_tags=("seen", "m"))}, records=[])
+
+    messages = mcap_sequence_messages.build_sequence_messages(
+        session=session,
+        recording=mcap_helpers.recording(session=session, sequence=sequence),
+        sequence_id=sequence.sample_id,
+        cuboids=mcap_sequence_messages.CuboidExportOptions(
+            annotation_collection_id=ground_truth.collection_id,
+            target_frame_id="odom",
+        ),
+        frame_marker=marker,
+    )
+
+    _, labels_0 = messages[0]
+    assert labels_0.frame_tags is not None
+    assert labels_0.frame_tags.tags == ("seen", "m")
+
+
+@pytest.mark.usefixtures("patch_collection")
 def test_build_sequence_messages__frame_marker_drops_cuboids(
     tmp_path: Path,
 ) -> None:

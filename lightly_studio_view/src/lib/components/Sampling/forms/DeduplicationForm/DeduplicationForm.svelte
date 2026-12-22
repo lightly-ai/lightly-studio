@@ -1,7 +1,10 @@
 <script lang="ts">
-    import type { DeduplicationParams, StrategyParams } from '$lib/hooks/useStrategyBuilder';
-    import { MinimumDistanceField } from '$lib/components/Sampling/forms/MinimumDistanceField';
-    import { StrengthField } from '$lib/components/Sampling/forms/StrengthField';
+    import type {
+        DeduplicationParams,
+        StrategyParams
+    } from '#lib/hooks/useStrategyBuilder/index.ts';
+    import { MinimumDistanceField } from '#lib/components/Sampling/forms/MinimumDistanceField/index.ts';
+    import { StrengthField } from '#lib/components/Sampling/forms/StrengthField/index.ts';
 
     interface Props {
         params: DeduplicationParams;

@@ -1,25 +1,25 @@
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { describe, expect, it, vi, type Mock } from 'vitest';
-import { createAnnotationFixture } from '$lib/components/PointCloudLabelingWorkspace/domain/fixtures';
+import { createAnnotationFixture } from '#lib/components/PointCloudLabelingWorkspace/domain/domain.testHelpers.ts';
 import PointCloudAnnotationListItem from './PointCloudAnnotationListItem.svelte';
 
-vi.mock('$lib/hooks/useAnnotationLabels/useAnnotationLabels', () => ({
+vi.mock('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts', () => ({
     useAnnotationLabels: vi.fn(() => ({ data: [] }))
 }));
 
 vi.mock(
-    '$lib/components/PointCloudLabelingWorkspace/pointCloudWorkspaceLayoutContext.svelte',
+    '#lib/components/PointCloudLabelingWorkspace/pointCloudWorkspaceLayoutContext.svelte.ts',
     () => ({
         usePointCloudWorkspaceLayoutContext: () => () => ({ datasetId: 'dataset-1' })
     })
 );
-vi.mock('$lib/hooks/useTracks/useTracks.svelte', () => ({
+vi.mock('#lib/hooks/useTracks/useTracks.svelte.ts', () => ({
     useTracks: () => ({ data: [], refetch: vi.fn() })
 }));
-vi.mock('$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation', () => ({
+vi.mock('#lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation.ts', () => ({
     useUpdateAnnotationsMutation: () => ({ updateAnnotations: vi.fn() })
 }));
-vi.mock('$lib/hooks/useUpdateTrackMutation/useUpdateTrackMutation.svelte', () => ({
+vi.mock('#lib/hooks/useUpdateTrackMutation/useUpdateTrackMutation.svelte.ts', () => ({
     useUpdateTrackMutation: () => ({ updateParentTrack: vi.fn(), isPending: false })
 }));
 
@@ -62,6 +62,20 @@ describe('PointCloudAnnotationListItem', () => {
         fireEvent.click(row);
 
         expect(onToggle).toHaveBeenCalledWith(cuboid.id);
+    });
+
+    it('shows the points inside the selected cuboid', () => {
+        // The fixture cuboid spans x 8..12, y -3..-1, z 0..2.
+        const pointBatch = {
+            positions: new Float32Array([10, -2, 1, 11.9, -2, 1, 13, -2, 1]),
+            intensities: new Float32Array([0, 0, 0]),
+            count: 3
+        };
+        render(PointCloudAnnotationListItem, {
+            props: { ...defaultProps, isSelected: true, pointBatch }
+        });
+
+        expect(screen.getByTestId('point-cloud-annotation-point-count')).toHaveTextContent(/^2$/);
     });
 
     it('does not show annotation details when not selected', () => {

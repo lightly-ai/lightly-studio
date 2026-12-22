@@ -1,8 +1,8 @@
 <script lang="ts">
     import { goto } from '$app/navigation';
     import { page } from '$app/state';
-    import { useAdjacentVideos } from '$lib/hooks/useAdjacentVideos/useAdjacentVideos';
-    import { routeHelpers } from '$lib/routes';
+    import { useAdjacentVideos } from '#lib/hooks/useAdjacentVideos/useAdjacentVideos.ts';
+    import { routeHelpers } from '#lib/routes.ts';
     import SteppingNavigation from '../SteppingNavigation/SteppingNavigation.svelte';
 
     const datasetId = $derived(page.params.dataset_id!);
@@ -10,12 +10,7 @@
     const collectionId = $derived(page.params.collection_id!);
     const sampleId = $derived(page.params.sample_id!);
 
-    const { query: sampleAdjacentQuery } = $derived(
-        useAdjacentVideos({
-            sampleId,
-            collectionId
-        })
-    );
+    const { query: sampleAdjacentQuery } = useAdjacentVideos(() => ({ sampleId, collectionId }));
 
     const sampleAdjacentData = $derived(sampleAdjacentQuery.data);
 

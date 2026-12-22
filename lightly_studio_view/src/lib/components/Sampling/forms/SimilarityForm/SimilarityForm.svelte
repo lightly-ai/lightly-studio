@@ -1,8 +1,11 @@
 <script lang="ts">
-    import { Label } from '$lib/components/ui/label';
-    import { Select, SelectMenuItem } from '$lib/components/Select';
-    import FieldTooltip from '$lib/components/FieldTooltip/FieldTooltip.svelte';
-    import type { SimilarityParams, StrategySummaryTag } from '$lib/hooks/useStrategyBuilder';
+    import { Label } from '#lib/components/ui/label/index.ts';
+    import { Select, SelectMenuItem } from '#lib/components/Select/index.ts';
+    import FieldTooltip from '#lib/components/FieldTooltip/FieldTooltip.svelte';
+    import type {
+        SimilarityParams,
+        StrategySummaryTag
+    } from '#lib/hooks/useStrategyBuilder/index.ts';
     import StrengthField from '../StrengthField/StrengthField.svelte';
 
     interface Props {

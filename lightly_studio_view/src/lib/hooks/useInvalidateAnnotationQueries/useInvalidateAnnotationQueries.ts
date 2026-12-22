@@ -1,8 +1,8 @@
-import { readAnnotationCollectionsQueryKey } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import { readAnnotationCollectionsQueryKey } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import { useQueryClient } from '@tanstack/svelte-query';
-import { useInvalidateEvaluationRunsQueries } from '$lib/hooks/useEvaluationRuns/useEvaluationRuns';
-import { useImageAnnotationCountsQueryKey } from '$lib/hooks/useImageAnnotationCounts/useImageAnnotationCounts';
-import { useInvalidateAnnotationGridQueries } from '$lib/hooks/useInvalidateAnnotationGridQueries';
+import { useInvalidateEvaluationRunsQueries } from '#lib/hooks/useEvaluationRuns/useEvaluationRuns.ts';
+import { useImageAnnotationCountsQueryKey } from '#lib/hooks/useImageAnnotationCounts/useImageAnnotationCounts.ts';
+import { useInvalidateAnnotationGridQueries } from '#lib/hooks/useInvalidateAnnotationGridQueries/index.ts';
 
 /**
  * Returns the function that refreshes what an annotation created or deleted in a collection

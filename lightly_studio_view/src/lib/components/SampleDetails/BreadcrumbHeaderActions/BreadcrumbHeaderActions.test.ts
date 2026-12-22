@@ -2,8 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { writable } from 'svelte/store';
 import '@testing-library/jest-dom';
-import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
+import { useEditLock } from '#lib/hooks/useEditLock/useEditLock.ts';
+import type { ReversibleAction } from '#lib/hooks/useReversibleActions.ts';
 import BreadcrumbHeaderActions from './BreadcrumbHeaderActions.svelte';
+import { TEST_EDIT_LOCK_HOLDER } from '#lib/hooks/useEditLock/editLockHolder.testHelpers.ts';
 
 const mocks = vi.hoisted(() => ({
     setIsEditingMode: vi.fn(),
@@ -19,7 +21,7 @@ const isEditingMode = writable(false);
 const reversibleActions = writable<ReversibleAction[]>([]);
 const redoableActions = writable<ReversibleAction[]>([]);
 
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => ({
         isEditingMode,
         setIsEditingMode: mocks.setIsEditingMode,
@@ -29,19 +31,19 @@ vi.mock('$lib/hooks/useGlobalStorage', () => ({
         redo: mocks.redo
     })
 }));
-vi.mock('$lib/hooks/useOperatorsDialog/useOperatorsDialog', () => ({
+vi.mock('#lib/hooks/useOperatorsDialog/useOperatorsDialog.ts', () => ({
     useOperatorsDialog: () => ({ openOperatorsDialog: mocks.openOperatorsDialog })
 }));
-vi.mock('$lib/hooks/useSettingsDialog/useSettingsDialog', () => ({
+vi.mock('#lib/hooks/useSettingsDialog/useSettingsDialog.ts', () => ({
     useSettingsDialog: () => ({ openSettingsDialog: mocks.openSettingsDialog })
 }));
-vi.mock('$lib/hooks/useSettings', () => ({
+vi.mock('#lib/hooks/useSettings.ts', () => ({
     useSettings: () => ({ settingsStore: writable({ key_toggle_edit_mode: 'e' }) })
 }));
-vi.mock('$lib/hooks/usePostHog', () => ({
+vi.mock('#lib/hooks/usePostHog.ts', () => ({
     usePostHog: () => ({ trackEvent: mocks.trackEvent })
 }));
-vi.mock('$lib/hooks/useAuth/useAuth', () => ({
+vi.mock('#lib/hooks/useAuth/useAuth.ts', () => ({
     default: () => ({ user: mocks.userRole ? { role: mocks.userRole } : undefined })
 }));
 
@@ -57,6 +59,7 @@ const createAction = (id: string, description: string): ReversibleAction => ({
 describe('BreadcrumbHeaderActions', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        useEditLock().setEditLock('open', TEST_EDIT_LOCK_HOLDER);
         mocks.userRole = 'labeler';
         isEditingMode.set(false);
         reversibleActions.set([]);
@@ -342,5 +345,15 @@ describe('BreadcrumbHeaderActions', () => {
 
         expect(screen.getByTestId('breadcrumb-plugins-button')).toBeInTheDocument();
         expect(screen.getByTestId('breadcrumb-settings-button')).toBeInTheDocument();
+    });
+
+    it('disables Edit and its shortcut while the edit lock is not open', async () => {
+        useEditLock().setEditLock('locked', TEST_EDIT_LOCK_HOLDER);
+        render(BreadcrumbHeaderActions, { props: { collectionId: 'collection-1' } });
+
+        expect(screen.getByTestId('breadcrumb-edit-button')).toBeDisabled();
+        await fireEvent.keyDown(window, { key: 'e' });
+
+        expect(mocks.setIsEditingMode).not.toHaveBeenCalled();
     });
 });

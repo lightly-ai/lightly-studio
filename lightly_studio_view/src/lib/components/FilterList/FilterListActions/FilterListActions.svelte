@@ -1,7 +1,7 @@
 <script lang="ts">
     import CheckCheck from '@lucide/svelte/icons/check-check';
     import X from '@lucide/svelte/icons/x';
-    import { FilterActionButton } from '$lib/components/FilterActionButton';
+    import { FilterActionButton } from '#lib/components/FilterActionButton/index.ts';
 
     interface Props {
         onSelectAll: () => void;

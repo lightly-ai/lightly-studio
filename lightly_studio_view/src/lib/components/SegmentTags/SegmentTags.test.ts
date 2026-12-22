@@ -2,16 +2,18 @@ import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { writable } from 'svelte/store';
 import SegmentTags from './SegmentTags.svelte';
-import * as hooks from '$lib/hooks';
-import type { TagView } from '$lib/services/types';
-import useAuth from '$lib/hooks/useAuth/useAuth';
+import * as hooks from '#lib/hooks/index.ts';
+import type { TagView } from '#lib/services/types.ts';
+import { useEditLock } from '#lib/hooks/useEditLock/useEditLock.ts';
+import useAuth from '#lib/hooks/useAuth/useAuth.ts';
+import { TEST_EDIT_LOCK_HOLDER } from '#lib/hooks/useEditLock/editLockHolder.testHelpers.ts';
 
-vi.mock('$lib/hooks/useAuth/useAuth', () => ({
+vi.mock('#lib/hooks/useAuth/useAuth.ts', () => ({
     default: vi.fn()
 }));
 
 vi.mock('./AddTagPopover.svelte', async () => {
-    const module = await import('./AddTagPopover.mock.svelte');
+    const module = await import('./AddTagPopoverMock.test.svelte');
     return { default: module.default };
 });
 
@@ -75,6 +77,7 @@ describe('SegmentTags', () => {
         addExistingMock.mockReset();
         createAndAddMock.mockReset();
         loadTagsMock.mockReset();
+        useEditLock().setEditLock('open', TEST_EDIT_LOCK_HOLDER);
         vi.mocked(useAuth).mockReturnValue({
             user: undefined,
             token: undefined,
@@ -314,4 +317,22 @@ describe('SegmentTags', () => {
         expect(createAndAddMock).toHaveBeenCalledTimes(1);
         expect(addExistingMock).not.toHaveBeenCalled();
     });
+
+    it.each(['pending', 'locked'] as const)(
+        'keeps tags visible but hides tag mutations while the edit lock is %s',
+        (lock) => {
+            useEditLock().setEditLock(lock, TEST_EDIT_LOCK_HOLDER);
+            render(SegmentTags, {
+                props: {
+                    tags: [{ tag_id: '1', name: 'Tag 1' }],
+                    collectionId: 'collection-1',
+                    sampleId: 'sample-1'
+                }
+            });
+
+            expect(screen.getByTestId('segment-tag-name')).toHaveTextContent('Tag 1');
+            expect(screen.queryByTestId('remove-tag-Tag 1')).not.toBeInTheDocument();
+            expect(screen.queryByTestId('mock-add-existing')).not.toBeInTheDocument();
+        }
+    );
 });

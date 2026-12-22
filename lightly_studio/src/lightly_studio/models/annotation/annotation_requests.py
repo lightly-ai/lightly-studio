@@ -6,7 +6,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from lightly_studio.models.annotation.annotation_base import AnnotationCreate
+from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationView
+from lightly_studio.models.annotation.polygon import Polygons
 from lightly_studio.models.tag import MAX_SAMPLE_IDS_PER_REQUEST
 
 MAX_ANNOTATIONS_PER_REQUEST = 1000
@@ -39,3 +40,53 @@ class AnnotationDeleteRequest(BaseModel):
     """Request body to delete annotations by ID."""
 
     annotation_ids: list[UUID] = Field(min_length=1, max_length=MAX_ANNOTATIONS_PER_REQUEST)
+
+
+class AnnotationBatchGetRequest(BaseModel):
+    """Request body to get the annotations of samples.
+
+    Attributes:
+        parent_sample_ids: The samples to get the annotations of.
+        annotation_source_id: The annotation source to get the annotations of. None gets the
+            annotations of all annotation sources.
+    """
+
+    parent_sample_ids: list[UUID] = Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
+    annotation_source_id: UUID | None = None
+
+
+class AnnotationBatchGetResponse(BaseModel):
+    """Response body with the annotations of the samples.
+
+    Attributes:
+        annotations: The annotations of all requested samples.
+    """
+
+    annotations: list[AnnotationView]
+
+
+class AnnotationBoundingBoxUpdateRequest(BaseModel):
+    """Request body to replace the bounding box of an annotation, in pixels."""
+
+    x: int
+    y: int
+    width: int
+    height: int
+
+
+class AnnotationSegmentationMaskUpdateRequest(BaseModel):
+    """Request body to replace the segmentation mask of an annotation."""
+
+    segmentation_mask: list[int]
+
+
+class AnnotationPolygonsUpdateRequest(BaseModel):
+    """Request body to replace the polygons of an annotation."""
+
+    polygons: Polygons
+
+
+class AnnotationSourceDeleteResponse(BaseModel):
+    """Response body with the number of annotations that the delete removed."""
+
+    deleted_annotation_count: int

@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { type VideoView } from '$lib/api/lightly_studio_local';
-    import Segment from '$lib/components/Segment/Segment.svelte';
-    import Typography from '$lib/components/Typography/Typography.svelte';
+    import { type VideoView } from '#lib/api/lightly_studio_local/index.ts';
+    import Segment from '#lib/components/Segment/Segment.svelte';
+    import Typography from '#lib/components/Typography/Typography.svelte';
 
     const { video }: { video: VideoView } = $props();
 </script>

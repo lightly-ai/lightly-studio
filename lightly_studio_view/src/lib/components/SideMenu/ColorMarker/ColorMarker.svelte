@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { useSourceColorPicker } from '$lib/hooks';
+    import { useSourceColorPicker } from '#lib/hooks/index.ts';
     import type { HTMLAttributes } from 'svelte/elements';
-    import { ColorPicker } from '$lib/components/ui/color-picker';
+    import { ColorPicker } from '#lib/components/ui/color-picker/index.ts';
 
     interface Props {
         label: string;

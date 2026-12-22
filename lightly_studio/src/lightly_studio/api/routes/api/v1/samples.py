@@ -1,4 +1,4 @@
-"""v1 routes to query and get samples, to get and set metadata, to set fields and to sample."""
+"""v1 routes to query, get and look up samples, to get and set metadata and fields, to sample."""
 
 from __future__ import annotations
 
@@ -13,7 +13,8 @@ from lightly_studio.api.dependencies.jobs import JobRunnerDep
 from lightly_studio.api.routes.api.status import HTTP_STATUS_ACCEPTED, HTTP_STATUS_NO_CONTENT
 from lightly_studio.api.routes.api.v1 import collections
 from lightly_studio.database.db_manager import SessionDep
-from lightly_studio.errors import NotFoundError
+from lightly_studio.dataset import fsspec_lister, media_path
+from lightly_studio.errors import NotFoundError, SampleFieldError
 from lightly_studio.jobs import compute_jobs
 from lightly_studio.metadata import metadata_arrow
 from lightly_studio.models.collection import SampleType
@@ -29,10 +30,17 @@ from lightly_studio.models.sample_query import (
     SampleBatchGetRequest,
     SampleBatchGetResponse,
     SampleFieldsUpdateRequest,
+    SampleLookupRequest,
+    SampleLookupResponse,
     SamplePage,
     SampleQueryRequest,
 )
-from lightly_studio.resolvers import metadata_resolver, sample_resolver
+from lightly_studio.resolvers import (
+    image_resolver,
+    metadata_resolver,
+    sample_resolver,
+    video_resolver,
+)
 from lightly_studio.services import metadata_query_service
 from lightly_studio.services.sample_services import sample_query_service, sample_records
 
@@ -43,10 +51,12 @@ samples_router = APIRouter()
 def v1_query_samples(
     session: SessionDep, collection_id: UUID, request: SampleQueryRequest
 ) -> SamplePage:
-    """Get one page of the samples of an image collection."""
-    collection = collections.get_collection(session=session, collection_id=collection_id)
-    if collection.sample_type != SampleType.IMAGE:
-        raise ValueError("The sample query supports only image collections.")
+    """Get one page of the samples of an image, video frame or group collection.
+
+    A collection that does not exist gives status 404. A collection of another sample type gives
+    status 400.
+    """
+    collections.get_collection(session=session, collection_id=collection_id)
     return sample_query_service.query_samples(
         session=session, collection_id=collection_id, request=request
     )
@@ -69,6 +79,42 @@ def v1_batch_get_samples(
         include=request.include,
     )
     return SampleBatchGetResponse.model_validate({"samples": records})
+
+
+@samples_router.post(
+    "/collections/{collection_id}/samples:lookup", response_model=SampleLookupResponse
+)
+def v1_lookup_samples(
+    session: SessionDep, collection_id: UUID, request: SampleLookupRequest
+) -> SampleLookupResponse:
+    """Get the sample IDs of the images of a collection by file path.
+
+    Paths without an image in the collection are not in the result. A collection that does not
+    exist gives status 404. A collection that is not an image collection gives status 400.
+    """
+    collection = collections.get_collection(session=session, collection_id=collection_id)
+    if collection.sample_type != SampleType.IMAGE:
+        raise ValueError(f"Collection {collection_id} is not an image collection.")
+    sample_ids = image_resolver.get_sample_ids_by_paths(
+        session=session, collection_id=collection_id, file_paths_abs=request.file_paths
+    )
+    return SampleLookupResponse(sample_ids=sample_ids)
+
+
+@samples_router.get("/collections/{collection_id}/video_stems", response_model=SampleLookupResponse)
+def v1_get_video_stems(session: SessionDep, collection_id: UUID) -> SampleLookupResponse:
+    """Get the sample IDs of all videos of a collection by file name stem.
+
+    Two videos with the same stem give status 400. A collection that does not exist gives
+    status 404. A collection that is not a video collection gives status 400.
+    """
+    collection = collections.get_collection(session=session, collection_id=collection_id)
+    if collection.sample_type != SampleType.VIDEO:
+        raise ValueError(f"Collection {collection_id} is not a video collection.")
+    sample_ids = video_resolver.get_sample_ids_by_stems(
+        session=session, collection_id=collection_id
+    )
+    return SampleLookupResponse(sample_ids=sample_ids)
 
 
 # The key is a query parameter, because a component name can contain a slash.
@@ -130,9 +176,11 @@ def v1_update_sample_fields(session: SessionDep, request: SampleFieldsUpdateRequ
     """Set fields of samples of one sample type.
 
     A field that the sample type cannot set, or a value that cannot be converted to the type of
-    its field, gives status 400. A sample ID that does not exist or that has a different sample
-    type changes nothing.
+    its field, gives status 400. A `file_path_abs` that is not an image or a video on the server or
+    in a cloud bucket also gives status 400. A sample ID that does not exist or that has a
+    different sample type changes nothing.
     """
+    _check_file_paths(request=request)
     sample_resolver.update_fields(
         session=session,
         sample_type=request.sample_type,
@@ -144,11 +192,11 @@ def v1_update_sample_fields(session: SessionDep, request: SampleFieldsUpdateRequ
     "/collections/{collection_id}/metadata:query", response_class=StreamingResponse
 )
 def v1_query_metadata(collection_id: UUID, body: MetadataQueryBody) -> StreamingResponse:
-    """Stream the metadata of the matching image samples, in the order of the request.
+    """Stream the metadata of the matching samples, in the order of the request.
 
-    The response is an Arrow stream with the columns `sample_id` and `metadata`. A collection
-    that does not exist gives status 404. A collection that is not an image collection gives
-    status 400.
+    The collection has images, videos, video frames or groups. The response is an Arrow stream
+    with the columns `sample_id` and `metadata`. A collection that does not exist gives status
+    404. A collection with samples of another type gives status 400.
     """
     # Avoid SessionDep: it keeps a connection open until the download ends.
     return StreamingResponse(
@@ -175,3 +223,22 @@ def v1_run_sampling(
     return jobs.start_job(
         runner=runner, job_name=compute_jobs.SAMPLING, collection_id=collection_id, body=body
     )
+
+
+def _check_file_paths(request: SampleFieldsUpdateRequest) -> None:
+    # The media routes send the file at this path to the client. This check keeps other files out.
+    if request.sample_type == SampleType.IMAGE:
+        media_name, extensions = "an image", fsspec_lister.IMAGE_EXTENSIONS
+    elif request.sample_type == SampleType.VIDEO:
+        media_name, extensions = "a video", media_path.VIDEO_EXTENSIONS
+    else:
+        return
+    for sample in request.samples:
+        path = sample.fields.get("file_path_abs")
+        # The resolver rejects a path that is not a string.
+        if isinstance(path, str) and not media_path.is_media_file(path=path, extensions=extensions):
+            # The logs and the analytics get the error. A path can contain credentials.
+            raise SampleFieldError(
+                f"The file of sample {sample.sample_id} is not {media_name} on the server or in a "
+                "cloud bucket."
+            )

@@ -1,14 +1,14 @@
 <script lang="ts">
-    import { useDatasetSplitDialog } from '$lib/components/DatasetSplit/useDatasetSplitDialog';
-    import { useSidePanelTabs } from '$lib/components/SidePanelTabs';
-    import { Select, type SelectItem } from '$lib/components/Select';
-    import { useClassifiersMenu } from '$lib/hooks/useClassifiers/useClassifiersMenu';
-    import { useSamplingDialog } from '$lib/hooks/useSamplingDialog/useSamplingDialog';
-    import { useExportDialog } from '$lib/hooks/useExportDialog/useExportDialog';
-    import { useSettingsDialog } from '$lib/hooks/useSettingsDialog/useSettingsDialog';
-    import { useOperatorsDialog } from '$lib/hooks/useOperatorsDialog/useOperatorsDialog';
+    import { useDatasetSplitDialog } from '#lib/components/DatasetSplit/useDatasetSplitDialog/index.ts';
+    import { useSidePanelTabs } from '#lib/components/SidePanelTabs/index.ts';
+    import { Select, type SelectItem } from '#lib/components/Select/index.ts';
+    import { useClassifiersMenu } from '#lib/hooks/useClassifiers/useClassifiersMenu.ts';
+    import { useSamplingDialog } from '#lib/hooks/useSamplingDialog/useSamplingDialog.ts';
+    import { useExportDialog } from '#lib/hooks/useExportDialog/useExportDialog.ts';
+    import { useSettingsDialog } from '#lib/hooks/useSettingsDialog/useSettingsDialog.ts';
+    import { useOperatorsDialog } from '#lib/hooks/useOperatorsDialog/useOperatorsDialog.ts';
     import { get } from 'svelte/store';
-    import { useGlobalStorage } from '$lib/hooks';
+    import { useGlobalStorage } from '#lib/hooks/index.ts';
     import SplitIcon from '@lucide/svelte/icons/split';
     import PuzzleIcon from '@lucide/svelte/icons/puzzle';
     import DownloadIcon from '@lucide/svelte/icons/download';
@@ -18,9 +18,9 @@
     import MenuIcon from '@lucide/svelte/icons/menu';
     import CompassIcon from '@lucide/svelte/icons/compass';
 
-    import type { CollectionView } from '$lib/api/lightly_studio_local';
-    import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
-    import type { LightlyEnterpriseSession } from '$lib/hooks/useAuth/getLightlyEnterpriseSession/getLightlyEnterpriseSession';
+    import type { CollectionView } from '#lib/api/lightly_studio_local/index.ts';
+    import { hasMinimumRole } from '#lib/hooks/useAuth/hasMinimumRole.ts';
+    import type { LightlyEnterpriseSession } from '#lib/hooks/useAuth/getLightlyEnterpriseSession/getLightlyEnterpriseSession.ts';
 
     interface Props {
         isImages?: boolean;
@@ -87,7 +87,7 @@
             icon: WandSparklesIcon,
             testId: 'menu-sampling',
             onSelect: () => {
-                if (isImages) return open('sampling', 'menu');
+                if (isImages || isVideos) return open('sampling', 'menu');
                 openSamplingDialog({
                     collection_id: collection.collection_id,
                     filtered_sample_count: get(filteredSampleCount)

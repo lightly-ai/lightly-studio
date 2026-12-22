@@ -66,7 +66,8 @@ class SampleQueryRequest(BaseModel):
 
     Attributes:
         query_expr: The filter. None matches all samples of the collection.
-        sort: The sort keys. Empty sorts by creation time. The sample ID always breaks ties.
+        sort: The sort keys. Empty sorts video frames by video path and frame number, and other
+            samples by creation time. The sample ID always breaks ties.
         cursor: The `next_cursor` of the previous page. None gets the first page.
         limit: The maximum number of samples in the page.
         offset: The number of samples to skip on the first page.
@@ -303,18 +304,6 @@ class McapSampleRecord(SampleRecord):
     keyframe_log_time_ns: int | None = None
 
 
-class SamplePage(BaseModel):
-    """One page of a sample query.
-
-    Attributes:
-        samples: The samples of the page.
-        next_cursor: The cursor of the next page. None on the last page.
-    """
-
-    samples: list[ImageSampleRecord]
-    next_cursor: str | None = None
-
-
 AnySampleRecord: TypeAlias = (
     ImageSampleRecord
     | VideoSampleRecord
@@ -328,6 +317,20 @@ RecordSampleType: TypeAlias = Literal[
     SampleType.IMAGE, SampleType.VIDEO, SampleType.VIDEO_FRAME, SampleType.GROUP, SampleType.MCAP
 ]
 """A sample type that has records."""
+
+
+class SamplePage(BaseModel):
+    """One page of a sample query.
+
+    Attributes:
+        sample_type: The sample type of the collection. It gives the record class of `samples`.
+        samples: The samples of the page.
+        next_cursor: The cursor of the next page. None on the last page.
+    """
+
+    sample_type: RecordSampleType
+    samples: list[AnySampleRecord]
+    next_cursor: str | None = None
 
 
 class SampleBatchGetRequest(BaseModel):
@@ -368,3 +371,25 @@ class GroupComponentResponse(BaseModel):
 
     sample_type: SampleType
     sample: AnySampleRecord | None
+
+
+class SampleLookupRequest(BaseModel):
+    """The image file paths to look up in a collection.
+
+    Attributes:
+        file_paths: Absolute, normalized file paths. The lookup compares them exactly to the
+            stored image paths.
+    """
+
+    file_paths: list[str] = pydantic.Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
+
+
+class SampleLookupResponse(BaseModel):
+    """The sample IDs of a lookup by a key, for example a file path or a file name stem.
+
+    Attributes:
+        sample_ids: The sample ID for each key that has a sample. A key without a sample is not
+            in the result.
+    """
+
+    sample_ids: dict[str, UUID]

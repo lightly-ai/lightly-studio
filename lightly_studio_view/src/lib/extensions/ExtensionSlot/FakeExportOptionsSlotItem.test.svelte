@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onMount } from 'svelte';
-    import type { SlotProps } from '$lib/extensions';
+    import type { SlotProps } from '#lib/extensions/index.ts';
 
     const {
         collectionId,

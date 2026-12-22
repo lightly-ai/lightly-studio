@@ -1,5 +1,5 @@
 import { onDestroy, onMount, untrack } from 'svelte';
-import type { SceneNavigationAction } from '$lib/components/PointCloudViewer';
+import type { SceneNavigationAction } from '#lib/components/PointCloudViewer/index.ts';
 import { createSceneNavigationInput } from '../sceneNavigationInput';
 /** Current viewport ownership and available navigation gestures. */
 interface Params {

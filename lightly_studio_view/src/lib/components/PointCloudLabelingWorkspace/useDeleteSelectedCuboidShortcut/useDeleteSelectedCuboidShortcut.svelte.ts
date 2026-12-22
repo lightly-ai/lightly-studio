@@ -1,5 +1,5 @@
 import { toast } from 'svelte-sonner';
-import { isTextInputTarget } from '$lib/utils';
+import { isOverlayTarget, isTextInputTarget } from '#lib/utils/index.ts';
 
 const DELETE_KEYS = new Set(['Delete', 'Backspace']);
 
@@ -38,9 +38,5 @@ export function useDeleteSelectedCuboidShortcut({
 function isDeleteShortcut(event: KeyboardEvent): boolean {
     if (!DELETE_KEYS.has(event.key) || event.repeat) return false;
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return false;
-    return !isTextInputTarget(event.target) && !isInDialog(event.target);
-}
-
-function isInDialog(target: EventTarget | null): boolean {
-    return target instanceof Element && target.closest('[role="dialog"]') !== null;
+    return !isTextInputTarget(event.target) && !isOverlayTarget(event.target);
 }

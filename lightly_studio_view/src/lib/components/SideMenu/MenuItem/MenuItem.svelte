@@ -1,9 +1,9 @@
 <script lang="ts">
-    import { Checkbox } from '$lib/components/ui/checkbox/index.js';
-    import { Label } from '$lib/components/ui/label/index.js';
+    import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+    import { Label } from '#lib/components/ui/label/index.js';
     import type { ComponentProps } from 'svelte';
     import ColorMarker from '../ColorMarker/ColorMarker.svelte';
-    import { Typography } from '$lib/components';
+    import { Typography } from '#lib/components/index.ts';
 
     interface Props {
         /** Label text displayed in the menu item; also used as the `title` attribute. */

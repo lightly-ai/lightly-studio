@@ -1,12 +1,12 @@
 <script lang="ts">
-    import type { AnnotationView } from '$lib/api/lightly_studio_local';
-    import { SampleDetailsAnnotationSourceGroup } from '$lib/components';
+    import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+    import { SampleDetailsAnnotationSourceGroup } from '#lib/components/index.ts';
     import type { Snippet } from 'svelte';
-    import { AnnotationTargetHint } from '$lib/components/SampleDetails/AnnotationTargetHint';
-    import { AnnotationTargetRadio } from '$lib/components/AnnotationSource';
+    import { AnnotationTargetHint } from '#lib/components/SampleDetails/AnnotationTargetHint/index.ts';
+    import { AnnotationTargetRadio } from '#lib/components/AnnotationSource/index.ts';
     import type { useAnnotationPanelVisibility } from '../useAnnotationPanelVisibility.svelte';
     import type { useAnnotationLocks } from '../useAnnotationLocks';
-    import { listLockableIds } from '$lib/utils';
+    import { listLockableIds } from '#lib/utils/index.ts';
 
     type Visibility = ReturnType<typeof useAnnotationPanelVisibility>;
     type Locks = ReturnType<typeof useAnnotationLocks>;

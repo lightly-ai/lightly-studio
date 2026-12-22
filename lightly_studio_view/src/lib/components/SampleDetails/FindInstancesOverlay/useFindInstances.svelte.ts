@@ -1,11 +1,11 @@
 import { untrack } from 'svelte';
 import { toast } from 'svelte-sonner';
 import { createMutation } from '@tanstack/svelte-query';
-import type { AnnotationPreview } from '$lib/api/lightly_studio_local';
-import { createInstancesAnnotationPreviewMutation } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import { isAnnotationSourceBlocked, useSaveAnnotationPreviews } from '$lib/hooks';
-import { getAnnotationPreviewErrorMessage } from '$lib/components/SampleDetails/AnnotationPreview/annotationPreview.helpers';
-import type { boxFromPoints } from '$lib/components/SampleDetails/useDragBox/useDragBox.helpers';
+import type { AnnotationPreview } from '#lib/api/lightly_studio_local/index.ts';
+import { createInstancesAnnotationPreviewMutation } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import { isAnnotationSourceBlocked, useSaveAnnotationPreviews } from '#lib/hooks/index.ts';
+import { getAnnotationPreviewErrorMessage } from '#lib/components/SampleDetails/AnnotationPreview/annotationPreview.helpers.ts';
+import type { boxFromPoints } from '#lib/components/SampleDetails/useDragBox/useDragBox.helpers.ts';
 import { page } from '$app/state';
 import { buildInstancesRequestBody, canGenerateInstances } from './FindInstancesOverlay.helpers';
 
@@ -123,12 +123,18 @@ export const useFindInstances = (getParams: () => UseFindInstancesParams) => {
         }
     };
 
-    const addBox = (box: NormalizedBox) => {
+    // The results came from the previous boxes, so each box change drops them.
+    const setBoxes = (nextBoxes: NormalizedBox[]) => {
         if (isSaving) return;
-        // The results stay until the next search replaces them.
-        cancelSearch();
-        boxes = [...boxes, box];
+        dropPredictions();
+        boxes = nextBoxes;
     };
+
+    const addBox = (box: NormalizedBox) => setBoxes([...boxes, box]);
+
+    const removeBox = (box: NormalizedBox) => setBoxes(boxes.filter((other) => other !== box));
+
+    const clearBoxes = () => setBoxes([]);
 
     const filterOutPrediction = (preview: AnnotationPreview) => {
         predictions = predictions.filter((prediction) => prediction !== preview);
@@ -194,6 +200,8 @@ export const useFindInstances = (getParams: () => UseFindInstancesParams) => {
         },
         generate,
         addBox,
+        removeBox,
+        clearBoxes,
         removePrediction,
         clear,
         save

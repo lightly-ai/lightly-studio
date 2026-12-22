@@ -1,11 +1,11 @@
 <script lang="ts">
-    import Segment from '$lib/components/Segment/Segment.svelte';
-    import { SideMenu } from '$lib/components/SideMenu';
-    import { useAnnotationCollections } from '$lib/hooks/useAnnotationCollections/useAnnotationCollections';
-    import { useAnnotationCollectionsFilter } from '$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter';
-    import { useSettings } from '$lib/hooks/useSettings';
-    import { usePostHog } from '$lib/hooks';
-    import { resolveEffectiveColorBySource } from '$lib/utils';
+    import Segment from '#lib/components/Segment/Segment.svelte';
+    import { SideMenu } from '#lib/components/SideMenu/index.ts';
+    import { useAnnotationCollections } from '#lib/hooks/useAnnotationCollections/useAnnotationCollections.ts';
+    import { useAnnotationCollectionsFilter } from '#lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter.ts';
+    import { useSettings } from '#lib/hooks/useSettings.ts';
+    import { usePostHog } from '#lib/hooks/index.ts';
+    import { resolveEffectiveColorBySource } from '#lib/utils/index.ts';
     import { get } from 'svelte/store';
     import { handleAnnotationSourceFilterChange } from './handleAnnotationSourceFilterChange';
 

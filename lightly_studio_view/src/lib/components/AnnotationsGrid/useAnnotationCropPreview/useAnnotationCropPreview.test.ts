@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import type { CropWindow } from '../AnnotationItem/renderCropObjectUrl';
 import { buildAnnotationDragData, buildClassificationDragData } from '../AnnotationsGrid.helpers';
 import { useAnnotationCropPreview } from './useAnnotationCropPreview.svelte';

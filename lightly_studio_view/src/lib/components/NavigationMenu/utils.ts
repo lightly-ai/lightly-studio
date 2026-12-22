@@ -1,7 +1,7 @@
 import type { Component } from 'svelte';
-import type { CollectionView } from '$lib/api/lightly_studio_local';
-import { SampleType } from '$lib/api/lightly_studio_local';
-import { routeHelpers } from '$lib/routes';
+import type { CollectionView } from '#lib/api/lightly_studio_local/index.ts';
+import { SampleType } from '#lib/api/lightly_studio_local/index.ts';
+import { routeHelpers } from '#lib/routes.ts';
 import Image from '@lucide/svelte/icons/image';
 import WholeWord from '@lucide/svelte/icons/whole-word';
 import Video from '@lucide/svelte/icons/video';
@@ -173,6 +173,7 @@ export function buildBreadcrumbLevels(
                 index === 0 ? [rootCollection] : (ancestorPath[index - 1].children ?? []);
 
             return {
+                collectionId: node.collection_id,
                 selected,
                 siblings: siblings
                     .map((sibling) => toMenuItem(sibling))

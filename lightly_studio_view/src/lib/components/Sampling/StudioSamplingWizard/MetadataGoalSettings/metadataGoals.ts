@@ -1,5 +1,5 @@
 import type { QueryStatus } from '@tanstack/svelte-query';
-import { createStrategyInstance } from '$lib/hooks';
+import { createStrategyInstance } from '#lib/hooks/index.ts';
 import { unavailableReasons, type PanelGoal } from '../../samplingGoals';
 import type { useStrategyFields } from '../../useSamplingCombinationDialog/useStrategyOptions.svelte';
 

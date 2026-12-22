@@ -1,13 +1,20 @@
+import { writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ANNOTATION_LEVEL, type PolygonSelection } from '$lib/utils';
+import { ANNOTATION_LEVEL, type PolygonSelection } from '#lib/utils/index.ts';
 import { usePolygonEscapeKey } from './usePolygonEscapeKey';
 
 const { labelContext } = vi.hoisted(() => ({
     labelContext: { isOnAnnotationDetailsView: false }
 }));
 
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
+const showAnnotationCardStore = writable(true);
+
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', () => ({
     useAnnotationLabelContext: () => ({ context: labelContext })
+}));
+
+vi.mock('#lib/hooks/useSettings.ts', () => ({
+    useSettings: () => ({ showAnnotationCardStore })
 }));
 
 const VERTEX_FROM_PART: PolygonSelection = {
@@ -29,6 +36,7 @@ const escape = (init: KeyboardEventInit = {}) =>
 describe('usePolygonEscapeKey', () => {
     beforeEach(() => {
         labelContext.isOnAnnotationDetailsView = true;
+        showAnnotationCardStore.set(true);
     });
 
     it('steps a vertex selected from its part up to the part', () => {
@@ -65,5 +73,15 @@ describe('usePolygonEscapeKey', () => {
         expect(handleKeyDown(escape())).toBe(false);
 
         expect(select).not.toHaveBeenCalled();
+    });
+
+    it('steps up in the sample view when the annotation card is hidden', () => {
+        labelContext.isOnAnnotationDetailsView = false;
+        showAnnotationCardStore.set(false);
+        const { select, handleKeyDown } = setUp(VERTEX_FROM_PART);
+
+        expect(handleKeyDown(escape())).toBe(true);
+
+        expect(select).toHaveBeenCalledWith({ level: 'part', partIndex: 1 });
     });
 });

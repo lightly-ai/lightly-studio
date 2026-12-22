@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from sqlmodel import Session
 
+from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.collection import CollectionCreate, SampleType
 from lightly_studio.models.evaluation_run import EvaluationRunCreate, EvaluationTaskType
 from lightly_studio.resolvers import (
@@ -16,6 +17,8 @@ from lightly_studio.services import (
     annotations_service,
 )
 from lightly_studio.services.annotations_service.update_annotation import AnnotationUpdate
+from lightly_studio.write_recorder.action_type import ActionType
+from lightly_studio.write_recorder.entity_type import EntityType
 from tests.conftest import AnnotationsTestData, assert_contains_properties
 from tests.helpers_resolvers import (
     create_annotation,
@@ -23,6 +26,7 @@ from tests.helpers_resolvers import (
     create_collection,
     create_image,
 )
+from tests.write_recorder.helpers import ListRecorder
 
 
 def test_update_annotation_object_detection(
@@ -119,3 +123,29 @@ def test_update_annotation_bounding_box__marks_evaluation_run_stale(db_session: 
     refreshed = evaluation_run_resolver.get_by_id(session=db_session, evaluation_id=run.id)
     assert refreshed is not None
     assert refreshed.stale_since is not None
+
+
+def test_update_annotation_bounding_box__records_update(
+    db_session: Session, list_recorder: ListRecorder
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image = create_image(session=db_session, collection_id=collection_id)
+    label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+    annotation_id = create_annotation(
+        session=db_session,
+        collection_id=collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_type=AnnotationType.OBJECT_DETECTION,
+        annotation_data={"x": 1, "y": 1, "width": 2, "height": 2},
+    ).sample_id
+
+    annotations_service.update_annotation_bounding_box(
+        session=db_session,
+        annotation_id=annotation_id,
+        bounding_box=BoundingBoxCoordinates(x=3, y=3, width=4, height=4),
+    )
+
+    [action] = list_recorder.actions
+    assert action.action_type == ActionType.ANNOTATION_UPDATE_GEOMETRY
+    assert action.changed_ids == {EntityType.ANNOTATION: {annotation_id}}

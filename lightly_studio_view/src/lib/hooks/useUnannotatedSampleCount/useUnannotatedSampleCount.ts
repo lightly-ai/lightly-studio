@@ -2,17 +2,17 @@ import { createQuery } from '@tanstack/svelte-query';
 import {
     countUnannotatedImagesQueryKey,
     countUnannotatedVideosQueryKey
-} from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+} from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import {
     countUnannotatedImages,
     countUnannotatedVideos
-} from '$lib/api/lightly_studio_local/sdk.gen';
+} from '#lib/api/lightly_studio_local/sdk.gen.ts';
 import type {
     ImageFilter,
     UnannotatedSampleCount,
     VideoFilter
-} from '$lib/api/lightly_studio_local';
-import { useImageAnnotationCountsQueryKey } from '$lib/hooks';
+} from '#lib/api/lightly_studio_local/index.ts';
+import { useImageAnnotationCountsQueryKey } from '#lib/hooks/index.ts';
 
 type CountRequest = { collectionId: string } & (
     | { sampleType: 'image'; filter?: ImageFilter }

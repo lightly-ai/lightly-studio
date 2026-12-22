@@ -2,11 +2,11 @@
     import Maximize2 from '@lucide/svelte/icons/maximize-2';
     import Minimize2 from '@lucide/svelte/icons/minimize-2';
     import WorkspaceBreadcrumb from './WorkspaceBreadcrumb.svelte';
-    import { Button } from '$lib/components';
+    import { Button } from '#lib/components/index.ts';
     import { WorkspaceLayoutToggles, type LayoutToggle } from '../WorkspaceLayoutToggles';
     import type { WorkspaceCrumb } from '../types';
-    import { ExtensionSlot } from '$lib/extensions';
-    import { registry } from '$lib/extensions/registry';
+    import { ExtensionSlot } from '#lib/extensions/index.ts';
+    import { registry } from '#lib/extensions/registry.ts';
 
     /** Inputs and callbacks for workspace header. */
     interface Props {
@@ -22,6 +22,8 @@
         layoutToggles?: readonly LayoutToggle[];
         /** Shows or hides the panel with the given toggle id. */
         onToggleLayout?: (id: string) => void;
+        /** Href of a sequence in this screen. Without it, the header actions slot does not render. */
+        toSampleHref?: (sampleId: string) => string;
     }
 
     let {
@@ -30,7 +32,8 @@
         isFullscreen,
         onToggleFullscreen,
         layoutToggles = [],
-        onToggleLayout = () => {}
+        onToggleLayout = () => {},
+        toSampleHref
     }: Props = $props();
 
     const hasToggles = $derived(
@@ -46,6 +49,12 @@
         <WorkspaceBreadcrumb {sequenceId} {sourcePath} />
     </ExtensionSlot>
     <div class="flex shrink-0 items-center gap-1">
+        {#if toSampleHref}
+            <ExtensionSlot
+                name="sample.details.header-actions"
+                props={{ sampleId: sequenceId, toSampleHref }}
+            />
+        {/if}
         {#if layoutToggles.length > 0}
             <WorkspaceLayoutToggles toggles={layoutToggles} onToggle={onToggleLayout} />
         {/if}
@@ -61,3 +70,10 @@
         />
     </div>
 </header>
+<!-- Hidden when the slot renders nothing, so it takes no space. The notice controls handle their
+     keys themselves. Keyed, so the lock of the previous sequence never applies to the next one. -->
+<div class="my-2 shrink-0 empty:hidden" data-ignore-shortcuts>
+    {#key sequenceId}
+        <ExtensionSlot name="sample.details.notice" props={{ sampleId: sequenceId }} />
+    {/key}
+</div>

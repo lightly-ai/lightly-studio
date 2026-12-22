@@ -3,8 +3,8 @@ import {
     useMcapSequenceSummary,
     useMcapSequenceTicks,
     useTickDetails
-} from '$lib/hooks';
-import type { TickView } from '$lib/api/lightly_studio_local/types.gen';
+} from '#lib/hooks/index.ts';
+import type { TickView } from '#lib/api/lightly_studio_local/types.gen.ts';
 import type { PointCloudWorkspaceContext, WorkspaceStatus } from './types';
 
 export type GetInputs = () => {

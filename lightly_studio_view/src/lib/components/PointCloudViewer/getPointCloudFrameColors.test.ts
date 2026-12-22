@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createSegmentedPointBatch } from '$lib/hooks/useCloudPointFrame/createSegmentedPointBatch';
+import { createSegmentedPointBatch } from '#lib/hooks/useCloudPointFrame/createSegmentedPointBatch.ts';
 import { getPointCloudColors } from './getPointCloudColors';
-import { getPointCloudFrameColors } from './getPointCloudFrameColors';
+import { countPointsInsideCuboid, getPointCloudFrameColors } from './getPointCloudFrameColors';
 import type { ColorMode } from './pointCloudUtils';
 
 const segments = [
@@ -157,5 +157,34 @@ describe('range highlight', () => {
         const [colors] = getPointCloudFrameColors(batch, 'rgb');
 
         expect(Array.from(colors)).toEqual([1, 1, 1, 1, 1, 1]);
+    });
+});
+
+describe('countPointsInsideCuboid', () => {
+    const unitCuboid = {
+        center: [0, 0, 0] as const,
+        size: [1, 1, 1] as const,
+        rotation: [0, 0, 0, 1] as const
+    };
+
+    it('counts the points inside the cuboid across all segments', () => {
+        const batch = createSegmentedPointBatch(segments);
+        expect(countPointsInsideCuboid(batch, unitCuboid)).toBe(2);
+    });
+
+    it('respects the cuboid rotation', () => {
+        // A quarter turn about z swaps the x and y extents of a flat cuboid.
+        const halfTurn = Math.SQRT1_2;
+        const flat = {
+            center: [0, 0, 0] as const,
+            size: [4, 1, 1] as const,
+            rotation: [0, 0, halfTurn, halfTurn] as const
+        };
+        const batch = {
+            positions: new Float32Array([0, 1.5, 0]),
+            intensities: new Float32Array([0]),
+            count: 1
+        };
+        expect(countPointsInsideCuboid(batch, flat)).toBe(1);
     });
 });

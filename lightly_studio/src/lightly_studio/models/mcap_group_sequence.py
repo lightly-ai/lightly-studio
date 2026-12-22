@@ -99,6 +99,36 @@ class McapSequenceView(BaseModel):
     similarity_score: float | None = None
 
 
+class McapSequenceRecordingView(BaseModel):
+    """One MCAP sequence and the recording that it was indexed from.
+
+    Attributes:
+        sample_id: The ID of the sequence sample.
+        recording_id: The ID of the recording.
+        uri: The full path or URI of the recording file.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    sample_id: UUID
+    recording_id: UUID
+    uri: str
+
+
+class McapSequenceCreateRequest(BaseModel):
+    """Request body to add an MCAP sequence for a recording."""
+
+    recording_id: UUID
+    """The ID of the recording the groups of the sequence are indexed from."""
+
+
+class McapSequenceCreateResponse(BaseModel):
+    """Response with the ID of the added MCAP sequence."""
+
+    sample_id: UUID
+    """The ID of the sequence sample."""
+
+
 class McapSequenceViewsWithCount(BaseModel):
     """Result of listing MCAP sequences for a collection."""
 

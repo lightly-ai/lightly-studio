@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import SceneUpdateTab from './SceneUpdateTab.svelte';
-import { registry } from '$lib/extensions/registry';
-import type { SlotRegistry } from '$lib/extensions';
-import FakeExportOptionsSlotItem from '$lib/extensions/ExtensionSlot/FakeExportOptionsSlotItem.test.svelte';
+import { registry } from '#lib/extensions/registry.ts';
+import type { SlotRegistry } from '#lib/extensions/index.ts';
+import FakeExportOptionsSlotItem from '#lib/extensions/ExtensionSlot/FakeExportOptionsSlotItem.test.svelte';
 
 const mocks = vi.hoisted(() => ({
     exportCollectionSceneUpdatePrepare: vi.fn(),
@@ -12,14 +12,14 @@ const mocks = vi.hoisted(() => ({
     createQuery: vi.fn()
 }));
 
-vi.mock('$lib/api/lightly_studio_local', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/api/lightly_studio_local')>()),
+vi.mock('#lib/api/lightly_studio_local/index.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/api/lightly_studio_local/index.ts')>()),
     exportCollectionSceneUpdatePrepare: mocks.exportCollectionSceneUpdatePrepare,
     exportCollectionSceneUpdateWrite: mocks.exportCollectionSceneUpdateWrite
 }));
-vi.mock('$lib/api/lightly_studio_local/@tanstack/svelte-query.gen', async (importOriginal) => ({
+vi.mock('#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts', async (importOriginal) => ({
     ...(await importOriginal<
-        typeof import('$lib/api/lightly_studio_local/@tanstack/svelte-query.gen')
+        typeof import('#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts')
     >()),
     exportCollectionSceneUpdateOptionsOptions: (options: unknown) => ({
         queryKey: ['scene-update-options', options]
@@ -34,7 +34,7 @@ vi.mock('../useExportDownload', async (importOriginal) => {
     return { ...actual, triggerDownload: mocks.triggerDownload };
 });
 
-vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
+vi.mock('#lib/extensions/registry.ts', () => ({ registry: {} as SlotRegistry }));
 vi.mock('$app/state', () => ({
     page: {
         params: { dataset_id: 'dataset-id' },
@@ -46,7 +46,7 @@ vi.mock('$app/state', () => ({
 }));
 
 const auth = vi.hoisted(() => ({ role: undefined as string | undefined }));
-vi.mock('$lib/hooks/useAuth/useAuth', () => ({
+vi.mock('#lib/hooks/useAuth/useAuth.ts', () => ({
     default: () => ({
         user: auth.role ? { role: auth.role, email: `${auth.role}@example.com` } : undefined,
         isAuthenticated: !!auth.role

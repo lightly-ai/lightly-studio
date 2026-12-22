@@ -1,7 +1,7 @@
 <script lang="ts">
     import { untrack, type ComponentProps } from 'svelte';
-    import { SelectList } from '$lib/components/SelectList';
-    import type { TrackWithClassNameView } from '$lib/api/lightly_studio_local';
+    import { SelectList } from '#lib/components/SelectList/index.ts';
+    import type { TrackWithClassNameView } from '#lib/api/lightly_studio_local/index.ts';
 
     type ListItem = ComponentProps<typeof SelectList>['items'][number];
 

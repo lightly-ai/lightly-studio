@@ -1,5 +1,5 @@
 import { derived, get, writable, type Readable } from 'svelte/store';
-import type { AnnotationEvaluationMetricSortExpr } from '$lib/api/lightly_studio_local';
+import type { AnnotationEvaluationMetricSortExpr } from '#lib/api/lightly_studio_local/index.ts';
 
 interface AnnotationSortSelection {
     collectionId: string;

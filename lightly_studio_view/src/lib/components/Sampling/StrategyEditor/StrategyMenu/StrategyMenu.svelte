@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { QueryStatus } from '@tanstack/svelte-query';
-    import type { StrategyInstance, StrategyType } from '$lib/hooks/useStrategyBuilder';
+    import type { StrategyInstance, StrategyType } from '#lib/hooks/useStrategyBuilder/index.ts';
     import AddStrategyButton from '../../AddStrategyButton.svelte';
     import type { useStrategyFields } from '../../useSamplingCombinationDialog/useStrategyOptions.svelte';
 
@@ -38,12 +38,10 @@
     const hasDeduplication = $derived(instances.some((i) => i.type === 'deduplication'));
     const hasSubpartDiversity = $derived(instances.some((i) => i.type === 'subpart_diversity'));
     const similarityDisabledReason = $derived(
-        isVideoCollection
-            ? 'Not available for video collections. Similarity selection requires image embeddings.'
-            : (tagsProblem ??
-                  (!hasTags
-                      ? 'No sample tags in this collection. Create a sample tag first to use as the similarity reference.'
-                      : undefined))
+        tagsProblem ??
+            (!hasTags
+                ? 'No sample tags in this collection. Create a sample tag first to use as the similarity reference.'
+                : undefined)
     );
     const subpartDiversityDisabledReason = $derived(
         lacksCropEmbeddings

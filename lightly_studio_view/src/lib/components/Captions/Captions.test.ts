@@ -1,7 +1,7 @@
 import { render } from '@testing-library/svelte';
 import { get, readable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useGlobalStorage } from '$lib/hooks';
+import { useGlobalStorage } from '#lib/hooks/index.ts';
 import Captions from './Captions.svelte';
 
 const mocks = vi.hoisted(() => ({
@@ -19,8 +19,9 @@ vi.mock('@tanstack/svelte-query', () => ({
     })
 }));
 
-vi.mock('$lib/hooks', async () => {
-    const actual = await vi.importActual<typeof import('$lib/hooks')>('$lib/hooks');
+vi.mock('#lib/hooks/index.ts', async () => {
+    const actual =
+        await vi.importActual<typeof import('#lib/hooks/index.ts')>('#lib/hooks/index.ts');
     return {
         ...actual,
         useSamplesInfinite: (getParams: () => { body: { filters: Record<string, unknown> } }) => {

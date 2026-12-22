@@ -2,8 +2,8 @@ import type {
     AnnotationView,
     CameraProjectionView,
     Cuboid3dAnnotationView
-} from '$lib/api/lightly_studio_local/types.gen';
-import type { PointBatch } from '$lib/components/PointCloudViewer/types';
+} from '#lib/api/lightly_studio_local/types.gen.ts';
+import type { PointBatch } from '#lib/components/PointCloudViewer/types.d.ts';
 import {
     DEFAULT_PROJECTION_SETTINGS,
     type ProjectionColorMode,
@@ -511,15 +511,6 @@ function clipToImage(
         start: { x: start.x + t0 * dx, y: start.y + t0 * dy },
         end: { x: start.x + t1 * dx, y: start.y + t1 * dy }
     };
-}
-
-export function projectAnnotations(
-    annotations: readonly AnnotationView[],
-    projection: CameraProjectionView
-): ProjectedSegment[] {
-    return annotations.flatMap((annotation) =>
-        annotation.cuboid_3d_details ? projectCuboid(annotation.cuboid_3d_details, projection) : []
-    );
 }
 
 function cuboidCorners(cuboid: Cuboid3dAnnotationView): Array<[number, number, number]> {

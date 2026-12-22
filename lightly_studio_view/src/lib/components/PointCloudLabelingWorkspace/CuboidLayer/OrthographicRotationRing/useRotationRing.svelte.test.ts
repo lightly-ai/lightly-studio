@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Object3D, OrthographicCamera, Quaternion } from 'three';
 import { render } from '@testing-library/svelte';
 import { useRotationRing } from './useRotationRing.svelte';
-import RotationRingHarness from './RotationRingHarness.svelte';
+import RotationRingHarness from './RotationRingHarness.test.svelte';
 
 const mocks = vi.hoisted(() => ({
     useThrelte: vi.fn(),

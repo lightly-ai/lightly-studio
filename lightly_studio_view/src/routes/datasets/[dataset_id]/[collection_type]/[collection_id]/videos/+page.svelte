@@ -1,35 +1,35 @@
 <script lang="ts">
-    import { useVideos } from '$lib/hooks/useVideos/useVideos.svelte';
+    import { useVideos } from '#lib/hooks/useVideos/useVideos.svelte.ts';
     import { page } from '$app/state';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-    import VideoItem from '$lib/components/VideoItem/VideoItem.svelte';
-    import { useMetadataFilters } from '$lib/hooks/useMetadataFilters/useMetadataFilters';
-    import { useSelectedAnnotationsFilter } from '$lib/hooks/useAnnotationsFilter/useAnnotationsFilter';
-    import { useTags } from '$lib/hooks/useTags/useTags';
-    import { useVideoBounds } from '$lib/hooks/useVideosBounds/useVideosBounds';
-    import { buildVideoFilter, useUnannotatedSamplesFilter, useVideoFilters } from '$lib/hooks';
-    import { GridContainer } from '$lib/components/GridContainer';
-    import { Grid } from '$lib/components/Grid';
-    import { GridItem } from '$lib/components/GridItem';
-    import type { VideoFilterParams } from '$lib/hooks/useVideoFilters/useVideoFilters';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+    import VideoItem from '#lib/components/VideoItem/VideoItem.svelte';
+    import { useMetadataFilters } from '#lib/hooks/useMetadataFilters/useMetadataFilters.ts';
+    import { useSelectedAnnotationsFilter } from '#lib/hooks/useAnnotationsFilter/useAnnotationsFilter.ts';
+    import { useTags } from '#lib/hooks/useTags/useTags.ts';
+    import { useVideoBounds } from '#lib/hooks/useVideosBounds/useVideosBounds.ts';
+    import {
+        buildVideoFilter,
+        useUnannotatedSamplesFilter,
+        useVideoFilters
+    } from '#lib/hooks/index.ts';
+    import { GridContainer } from '#lib/components/GridContainer/index.ts';
+    import { Grid } from '#lib/components/Grid/index.ts';
+    import { GridItem } from '#lib/components/GridItem/index.ts';
+    import type { VideoFilterParams } from '#lib/hooks/useVideoFilters/useVideoFilters.ts';
     import { isEqual } from 'lodash-es';
     import { mergeExternalFilters, paramsWithoutExternalFilters } from './syncFilterParams';
     import { get } from 'svelte/store';
-    import { selectRangeByAnchor } from '$lib/utils/selectRangeByAnchor';
+    import { selectRangeByAnchor } from '#lib/utils/selectRangeByAnchor.ts';
     import { onMount } from 'svelte';
-    import { useScrollRestoration } from '$lib/hooks/useScrollRestoration/useScrollRestoration';
+    import { useScrollRestoration } from '#lib/hooks/useScrollRestoration/useScrollRestoration.ts';
 
     const collectionId = $derived(page.params.collection_id!);
-    const { tagsSelected } = $derived.by(() =>
-        useTags({
-            collection_id: collectionId
-        })
-    );
+    const { tagsSelected } = useTags({ collection_id: () => collectionId });
 
     const { metadataValues, categoricalMetadataValues } = useMetadataFilters();
     const { selectedAnnotationFilterIdsArray: selectedAnnotationsFilterIds } =
         useSelectedAnnotationsFilter();
-    const { videoBoundsValues } = $derived.by(() => useVideoBounds(collectionId));
+    const { videoBoundsValues } = useVideoBounds(() => collectionId);
     const { includeUnannotatedSamples } = useUnannotatedSamplesFilter();
 
     const { textEmbedding, getSelectedSampleIds, toggleSampleSelection, sampleSize } =

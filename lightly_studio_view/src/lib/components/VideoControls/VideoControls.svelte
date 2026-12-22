@@ -7,24 +7,29 @@
     import type { Snippet } from 'svelte';
     import Play from '@lucide/svelte/icons/play';
     import Pause from '@lucide/svelte/icons/pause';
-    import Volume2 from '@lucide/svelte/icons/volume-2';
-    import VolumeX from '@lucide/svelte/icons/volume-x';
     import Maximize from '@lucide/svelte/icons/maximize';
     import Minimize from '@lucide/svelte/icons/minimize';
-    import { cn } from '$lib/utils/shadcn.js';
-    import { formatDuration } from '$lib/utils';
-    import { clampPercent, timeFromClientX } from './VideoControls.helpers';
+    import { cn } from '#lib/utils/shadcn.js';
+    import { formatDuration } from '#lib/utils/index.ts';
+    import { timeFromClientX, toTrackPercent, type BufferedRange } from './VideoControls.helpers';
     import { PlaybackRateSelect } from './PlaybackRateSelect';
+    import { BufferedRanges } from './BufferedRanges';
+    import { VolumeControl } from './VolumeControl';
 
     interface VideoControlsProps {
         currentTimeS: number;
         durationS: number;
         isPlaying: boolean;
+        /** Volume from 0 to 1. */
+        volume: number;
         isMuted: boolean;
         isFullscreen: boolean;
         playbackRate: number;
+        /** Spans that the browser has downloaded, drawn as lighter bars on the track. */
+        bufferedRanges?: BufferedRange[];
         onPlayPause: () => void;
         onSeek: (timeS: number) => void;
+        onVolumeChange: (volume: number) => void;
         onToggleMute: () => void;
         onToggleFullscreen: () => void;
         onPlaybackRateChange: (rate: number) => void;
@@ -41,11 +46,14 @@
         currentTimeS,
         durationS,
         isPlaying,
+        volume,
         isMuted,
         isFullscreen,
         playbackRate,
+        bufferedRanges = [],
         onPlayPause,
         onSeek,
+        onVolumeChange,
         onToggleMute,
         onToggleFullscreen,
         onPlaybackRateChange,
@@ -63,9 +71,7 @@
     let trackEl: HTMLDivElement | null = $state(null);
     let isDragging = false;
 
-    const playedPercent = $derived(
-        durationS > 0 ? clampPercent((currentTimeS / durationS) * 100) : 0
-    );
+    const playedPercent = $derived(toTrackPercent(currentTimeS, durationS));
 
     function seekToPointer(event: PointerEvent) {
         if (!trackEl) return;
@@ -125,6 +131,7 @@
         onkeydown={handleKeyDown}
     >
         <div class="absolute top-1/2 h-1 w-full -translate-y-1/2 rounded-full bg-white/25"></div>
+        <BufferedRanges ranges={bufferedRanges} {durationS} />
         <div
             class="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-primary"
             style={`width: ${playedPercent}%;`}
@@ -157,18 +164,7 @@
 
         <PlaybackRateSelect {playbackRate} {onPlaybackRateChange} />
 
-        <button
-            type="button"
-            class={buttonClass}
-            aria-label={isMuted ? 'Unmute' : 'Mute'}
-            onclick={onToggleMute}
-        >
-            {#if isMuted}
-                <VolumeX class="size-4" />
-            {:else}
-                <Volume2 class="size-4" />
-            {/if}
-        </button>
+        <VolumeControl {volume} {isMuted} {onVolumeChange} {onToggleMute} {buttonClass} />
 
         <button
             type="button"

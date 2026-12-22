@@ -1,18 +1,18 @@
 import { untrack } from 'svelte';
 import { fromStore } from 'svelte/store';
-import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
+import { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
 import {
     getActiveTool,
     isAssistedLabelingStatus,
     useSampleDetailsToolbarContext
-} from '$lib/contexts/SampleDetailsToolbar.svelte';
-import { useAssistedLabelingStatus } from '$lib/hooks/useAssistedLabelingStatus';
-import { useLabelingModels } from '$lib/hooks';
-import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-import { useStickyClassName } from '$lib/hooks/useStickyClass/useStickyClassName.svelte';
-import { useSmartSelect } from '$lib/components/SampleDetails/SmartSelectOverlay/useSmartSelect.svelte';
-import { useFindInstances } from '$lib/components/SampleDetails/FindInstancesOverlay/useFindInstances.svelte';
-import { useLabelWithModel } from '$lib/components/SampleDetails/LabelWithModelOverlay';
+} from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
+import { useAssistedLabelingStatus } from '#lib/hooks/useAssistedLabelingStatus/index.ts';
+import { useLabelingModels } from '#lib/hooks/index.ts';
+import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+import { useStickyClassName } from '#lib/hooks/useStickyClass/useStickyClassName.svelte.ts';
+import { useSmartSelect } from '#lib/components/SampleDetails/SmartSelectOverlay/useSmartSelect.svelte.ts';
+import { useFindInstances } from '#lib/components/SampleDetails/FindInstancesOverlay/useFindInstances.svelte.ts';
+import { useLabelWithModel } from '#lib/components/SampleDetails/LabelWithModelOverlay/index.ts';
 import {
     findSelectedModel,
     getModelSaveAs,

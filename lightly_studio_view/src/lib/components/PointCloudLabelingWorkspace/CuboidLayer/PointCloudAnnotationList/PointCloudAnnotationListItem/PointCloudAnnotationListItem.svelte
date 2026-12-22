@@ -1,11 +1,15 @@
 <script lang="ts">
-    import type { CuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/domain';
-    import type { useUpdateCuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/useUpdateCuboidAnnotation';
-    import PointCloudAnnotationDetails from '$lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationDetails';
-    import AnnotationEgoDistance from '$lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationDetails/AnnotationEgoDistance';
+    import type { CuboidAnnotation } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
+    import type { useUpdateCuboidAnnotation } from '#lib/components/PointCloudLabelingWorkspace/useUpdateCuboidAnnotation/index.ts';
+    import PointCloudAnnotationDetails from '#lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationDetails/index.ts';
+    import AnnotationEgoDistance from '#lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationDetails/AnnotationEgoDistance/index.ts';
     import PointCloudAnnotationHeader from './PointCloudAnnotationHeader';
-    import { cn } from '$lib/utils';
+    import { cn } from '#lib/utils/index.ts';
     import type { ComponentProps } from 'svelte';
+    import {
+        countPointsInsideCuboid,
+        type PointBatch
+    } from '#lib/components/PointCloudViewer/index.ts';
 
     interface Props {
         /** Cuboid displayed by this row. */
@@ -44,6 +48,8 @@
         onToggleVisibility?: (cuboid: CuboidAnnotation) => void;
         /** Flat distance from the ego; omitted while the ego range is off. */
         distance?: ComponentProps<typeof AnnotationEgoDistance>;
+        /** Point cloud of the tick; the details show how many points lie inside the cuboid. */
+        pointBatch?: PointBatch;
     }
 
     let {
@@ -62,8 +68,14 @@
         isHidden = false,
         isVisibilityLocked = false,
         onToggleVisibility,
-        distance
+        distance,
+        pointBatch
     }: Props = $props();
+
+    // Only the expanded row counts, because the count visits every point.
+    const pointCount = $derived(
+        isSelected && pointBatch ? countPointsInsideCuboid(pointBatch, cuboid) : undefined
+    );
 
     function handleAnnotationChange(
         updated: Pick<CuboidAnnotation, 'center' | 'size' | 'rotation'>
@@ -106,6 +118,7 @@
                 {annotationSourceName}
                 annotation={{ ...cuboid, annotationClassName: className }}
                 {editable}
+                {pointCount}
                 {occupiedTrackIds}
                 onAnnotationChange={handleAnnotationChange}
                 {onTrackChange}

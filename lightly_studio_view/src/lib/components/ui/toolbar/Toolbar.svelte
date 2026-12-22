@@ -20,8 +20,8 @@
 </script>
 
 <script lang="ts">
-    import { ToolbarTooltip } from '$lib/components/ToolbarTooltip';
-    import { isTextInputTarget } from '$lib/utils';
+    import { ToolbarTooltip } from '#lib/components/ToolbarTooltip/index.ts';
+    import { isTextInputTarget } from '#lib/utils/index.ts';
     import { onMount, onDestroy } from 'svelte';
 
     interface Props {

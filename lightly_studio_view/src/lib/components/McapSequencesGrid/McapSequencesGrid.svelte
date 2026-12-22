@@ -1,12 +1,13 @@
 <script lang="ts">
-    import { Grid } from '$lib/components/Grid';
-    import { GridContainer } from '$lib/components/GridContainer';
-    import { GridItem } from '$lib/components/GridItem';
-    import { McapSequenceGridItem } from '$lib/components/McapSequenceGridItem';
-    import { MCAP_TILE_FIELD_GRID } from '$lib/components/TileFieldsMenu';
-    import { useGlobalStorage, useTileFields } from '$lib/hooks';
-    import { TILE_FIELD_FILENAME } from '$lib/utils';
-    import type { McapSequenceFrame } from '$lib/api/lightly_studio_local/types.gen';
+    import { Grid } from '#lib/components/Grid/index.ts';
+    import { GridContainer } from '#lib/components/GridContainer/index.ts';
+    import { GridItem } from '#lib/components/GridItem/index.ts';
+    import { McapSequenceGridItem } from '#lib/components/McapSequenceGridItem/index.ts';
+    import { MCAP_TILE_FIELD_GRID } from '#lib/components/TileFieldsMenu/index.ts';
+    import { SampleGridItemSlot } from '#lib/extensions/index.ts';
+    import { useGlobalStorage, useTileFields } from '#lib/hooks/index.ts';
+    import { getLoadedPageItems, TILE_FIELD_FILENAME } from '#lib/utils/index.ts';
+    import type { McapSequenceFrame } from '#lib/api/lightly_studio_local/types.gen.ts';
 
     interface McapSequence {
         sampleId: string;
@@ -120,6 +121,13 @@
                                 similarityScore={sequences[index].similarityScore}
                                 {width}
                                 {height}
+                            />
+                            <SampleGridItemSlot
+                                sampleId={sequences[index].sampleId}
+                                pageSampleIds={getLoadedPageItems(sequences, index).map(
+                                    (sequence) => sequence.sampleId
+                                )}
+                                {width}
                             />
                         </GridItem>
                     {/if}

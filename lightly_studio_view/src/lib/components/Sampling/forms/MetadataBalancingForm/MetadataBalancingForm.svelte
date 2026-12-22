@@ -1,11 +1,11 @@
 <script lang="ts">
-    import type { StrategyInstance, StrategyParams } from '$lib/hooks/useStrategyBuilder';
-    import TargetDistributionModeSelect from '$lib/components/Sampling/forms/TargetDistributionModeSelect/TargetDistributionModeSelect.svelte';
-    import TargetDistribution from '$lib/components/Sampling/forms/TargetDistribution/TargetDistribution.svelte';
+    import type { StrategyInstance, StrategyParams } from '#lib/hooks/useStrategyBuilder/index.ts';
+    import TargetDistributionModeSelect from '#lib/components/Sampling/forms/TargetDistributionModeSelect/TargetDistributionModeSelect.svelte';
+    import TargetDistribution from '#lib/components/Sampling/forms/TargetDistribution/TargetDistribution.svelte';
     import MetadataKeySelect from '../MetadataWeightingForm/MetadataKeySelect.svelte';
-    import StrengthField from '$lib/components/Sampling/forms/StrengthField/StrengthField.svelte';
-    import { Label } from '$lib/components/ui/label';
-    import FieldTooltip from '$lib/components/FieldTooltip/FieldTooltip.svelte';
+    import StrengthField from '#lib/components/Sampling/forms/StrengthField/StrengthField.svelte';
+    import { Label } from '#lib/components/ui/label/index.ts';
+    import FieldTooltip from '#lib/components/FieldTooltip/FieldTooltip.svelte';
 
     type MetadataBalancingParams = Extract<
         StrategyInstance,

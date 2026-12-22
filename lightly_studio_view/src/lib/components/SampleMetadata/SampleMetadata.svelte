@@ -1,6 +1,6 @@
 <script lang="ts">
-    import Segment from '$lib/components/Segment/Segment.svelte';
-    import { formatInteger } from '$lib/utils';
+    import Segment from '#lib/components/Segment/Segment.svelte';
+    import { formatInteger } from '#lib/utils/index.ts';
     import MetadataSegment from '../MetadataSegment/MetadataSegment.svelte';
 
     export type Image = {

@@ -1,2 +1,2 @@
 export { default as EditModeControls } from './EditModeControls.svelte';
-export { useEditModeControls } from './useEditModeControls';
+export { EDIT_LOCKED_REASON, useEditModeControls } from './useEditModeControls';

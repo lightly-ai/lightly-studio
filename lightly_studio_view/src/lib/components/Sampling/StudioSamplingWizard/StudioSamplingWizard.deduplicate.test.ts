@@ -6,11 +6,12 @@ import {
     nameTag,
     saveButton,
     createSampling,
-    createTag,
+    createTagWithSamples,
     previewSampling,
+    selectedSampleIdsByCollection,
     publishCount,
     trackEvent
-} from './tests/setupTests';
+} from './tests/StudioSamplingWizard.testHelpers';
 
 const distance = () => screen.getByRole('spinbutton', { name: /Minimum distance/i });
 const maximum = () => screen.getByRole('spinbutton', { name: 'Maximum images to keep' });
@@ -29,6 +30,7 @@ it('uses the entire filtered view for a blank maximum and reports the number act
     await openDeduplication();
     expect(distance()).toHaveValue(0.2);
     expect(maximum()).toHaveValue(null);
+    expect(maximum()).toHaveAccessibleDescription(/23 available.*Leave blank/);
     createSampling.mockResolvedValue({
         data: { n_samples_selected: 2, n_samples_without_embedding: 0 }
     });
@@ -48,14 +50,16 @@ it('uses the entire filtered view for a blank maximum and reports the number act
     ]);
     previewSampling.mockResolvedValue({ data: ['a', 'b'] });
     await fireEvent.click(preview());
-    await screen.findByText('Save all 2 previewed images.');
+    await screen.findByText('2 images remaining');
+    selectedSampleIdsByCollection.set({});
+    await screen.findByText('Save will use the original preview (2 images remaining).');
     expect(previewSampling.mock.lastCall![0].body).toEqual(request);
     expect(trackEvent).toHaveBeenCalledWith(
         'sampling_preview_created',
         expect.objectContaining({ goal: 'deduplicate', sample_count: 2 })
     );
     await edit(distance(), '0.0001');
-    expect(screen.queryByText('Save all 2 previewed images.')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
     await edit(maximum(), '3');
     await nameTag('Fine distance');
     await fireEvent.click(saveButton());
@@ -63,7 +67,7 @@ it('uses the entire filtered view for a blank maximum and reports the number act
     const body = createSampling.mock.lastCall![0].body;
     expect(body.n_samples_to_select).toBe(3);
     expect(body.strategies[0].stopping_condition_minimum_distance).toBe(0.0001);
-    expect(createTag).not.toHaveBeenCalled();
+    expect(createTagWithSamples).not.toHaveBeenCalled();
 });
 
 it('validates distance and optional maximum before preview and save', async () => {
@@ -104,7 +108,7 @@ it('keeps the normal count independent from the maximum and discards a pending o
     expect(previewSampling.mock.lastCall![0].signal.aborted).toBe(true);
     pending.resolve({ data: ['obsolete'] });
     await waitFor(() => expect(props.client.isMutating()).toBe(0));
-    expect(screen.queryByText(/Save all .* previewed/)).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
     await choose('Select a diverse subset');
     expect(screen.getByRole('spinbutton', { name: 'Number of images' })).toHaveValue(2);
     await choose('Remove near-duplicates');

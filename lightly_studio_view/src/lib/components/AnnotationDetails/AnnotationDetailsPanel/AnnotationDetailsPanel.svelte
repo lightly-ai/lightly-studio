@@ -1,15 +1,18 @@
 <script lang="ts">
-    import { Button, Card, CardContent } from '$lib/components';
+    import { Button, Card, CardContent } from '#lib/components/index.ts';
     import AnnotationMetadata from './AnnotationMetadata/AnnotationMetadata.svelte';
     import SegmentTags from '../../SegmentTags/SegmentTags.svelte';
-    import { type AnnotationView } from '$lib/api/lightly_studio_local';
+    import { type AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
     import type { Snippet } from 'svelte';
+    import { get } from 'svelte/store';
     import { page } from '$app/state';
-    import { useDeleteAnnotation } from '$lib/hooks/useDeleteAnnotation/useDeleteAnnotation';
-    import * as Popover from '$lib/components/ui/popover/index.js';
+    import { useDeleteAnnotation } from '#lib/hooks/useDeleteAnnotation/useDeleteAnnotation.ts';
+    import * as Popover from '#lib/components/ui/popover/index.js';
     import { toast } from 'svelte-sonner';
-    import { useAnnotationDeleteNavigation } from '$lib/hooks/useAnnotationDeleteNavigation/useAnnotationDeleteNavigation';
+    import { useAnnotationDeleteNavigation } from '#lib/hooks/useAnnotationDeleteNavigation/useAnnotationDeleteNavigation.ts';
     import { useDeleteKeyConfirmation } from './useDeleteKeyConfirmation';
+    import { useMaskEditStore } from '#lib/contexts/maskEditStore.ts';
+    import { createCardDelete } from '#lib/services/maskEditStore/index.ts';
 
     const {
         annotation,
@@ -27,16 +30,20 @@
     const { isEditingMode } = page.data.globalStorage;
 
     const { deleteAnnotation } = useDeleteAnnotation({ getCollectionId: () => collectionId });
+    const maskEditStore = useMaskEditStore();
 
     const handleDeleteAnnotation = async () => {
+        const store = maskEditStore && get(maskEditStore);
+        const sendDelete = createCardDelete({ store, collectionId, deleteAnnotation });
+        const openAnnotationId = page.params.annotationId;
         try {
-            await deleteAnnotation(annotation.sample_id, annotation.annotation_type, undefined, {
+            await sendDelete(annotation.sample_id, annotation.annotation_type, {
                 trigger: deleteTrigger
             });
 
             toast.success('Annotation deleted successfully');
 
-            gotoNextAnnotation();
+            if (page.params.annotationId === openAnnotationId) gotoNextAnnotation();
         } catch {
             toast.error('Failed to delete annotation. Please try again.');
         }
@@ -45,14 +52,12 @@
     const datasetId = $derived(page.params.dataset_id ?? page.data.datasetId);
     const collectionType = $derived(page.params.collection_type ?? page.data.collectionType);
 
-    const { gotoNextAnnotation } = $derived.by(() =>
-        useAnnotationDeleteNavigation({
-            annotationId: annotation.sample_id,
-            collectionId,
-            datasetId,
-            collectionType
-        })
-    );
+    const { gotoNextAnnotation } = useAnnotationDeleteNavigation(() => ({
+        annotationId: annotation.sample_id,
+        collectionId,
+        datasetId,
+        collectionType
+    }));
 
     let showDeleteConfirmation = $state(false);
     let deleteTrigger: 'keyboard' | 'button' = $state('button');

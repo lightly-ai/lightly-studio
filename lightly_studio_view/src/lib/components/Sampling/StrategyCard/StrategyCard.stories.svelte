@@ -2,7 +2,7 @@
     import { defineMeta } from '@storybook/addon-svelte-csf';
     import { fn } from 'storybook/test';
     import StrategyCard from './StrategyCard.svelte';
-    import type { StrategyInstance } from '$lib/hooks/useStrategyBuilder';
+    import type { StrategyInstance } from '#lib/hooks/useStrategyBuilder/index.ts';
 
     const { Story } = defineMeta({
         title: 'Components/Sampling/StrategyCard',

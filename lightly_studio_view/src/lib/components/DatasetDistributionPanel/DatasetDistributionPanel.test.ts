@@ -2,9 +2,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import DatasetDistributionPanel from './DatasetDistributionPanel.svelte';
-import { balanced, empty, longTail } from '../BarChart/fixtures';
+import { balanced, empty, longTail } from '../BarChart/BarChart.testHelpers';
 import type { DistributionSource } from './types';
-import { AnnotationCountMode, AnnotationType } from '$lib/api/lightly_studio_local/types.gen';
+import { AnnotationCountMode, AnnotationType } from '#lib/api/lightly_studio_local/types.gen.ts';
 
 const echartsMock = vi.hoisted(() => {
     const zrHandlers: Record<string, (event: { offsetX: number; offsetY: number }) => void> = {};

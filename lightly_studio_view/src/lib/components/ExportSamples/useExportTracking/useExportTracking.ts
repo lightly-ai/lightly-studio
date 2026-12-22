@@ -1,6 +1,6 @@
 import { get } from 'svelte/store';
-import { useExportDialog } from '$lib/hooks';
-import { useGlobalStorage, usePostHog } from '$lib/hooks';
+import { useExportDialog } from '#lib/hooks/index.ts';
+import { useGlobalStorage, usePostHog } from '#lib/hooks/index.ts';
 
 interface UseExportTrackingParams {
     collectionId: string;

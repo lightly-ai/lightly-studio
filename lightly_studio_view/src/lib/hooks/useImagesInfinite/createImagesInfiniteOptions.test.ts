@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { createImagesInfiniteOptions } from './createImagesInfiniteOptions';
-import { createMetadataFilters } from '$lib/hooks/useMetadataFilters/useMetadataFilters';
-import type { ImageSortFieldExpr } from '$lib/api/lightly_studio_local';
+import { createMetadataFilters } from '#lib/hooks/useMetadataFilters/useMetadataFilters.ts';
+import type { ImageSortFieldExpr } from '#lib/api/lightly_studio_local/index.ts';
 
 type Options = ReturnType<typeof createImagesInfiniteOptions>;
 type QueryFnContext = { pageParam: number; signal: AbortSignal };
@@ -13,11 +13,11 @@ const callQueryFn = (options: Options, ctx: QueryFnContext) => {
 
 const { readImagesMock } = vi.hoisted(() => ({ readImagesMock: vi.fn() }));
 
-vi.mock('$lib/api/lightly_studio_local', () => ({
+vi.mock('#lib/api/lightly_studio_local/index.ts', () => ({
     readImages: (...args: unknown[]) => readImagesMock(...args)
 }));
 
-vi.mock('$lib/hooks/useMetadataFilters/useMetadataFilters', () => ({
+vi.mock('#lib/hooks/useMetadataFilters/useMetadataFilters.ts', () => ({
     createMetadataFilters: vi.fn(() => [])
 }));
 
@@ -25,6 +25,18 @@ describe('createImagesInfiniteOptions', () => {
     beforeEach(() => {
         vi.resetAllMocks();
         readImagesMock.mockResolvedValue({ data: { data: [], total_count: 0, nextCursor: null } });
+    });
+
+    it('keys preview pages separately without restricting the candidate set', async () => {
+        const view = { collection_id: 'c', mode: 'normal' as const };
+        const preview = createImagesInfiniteOptions({ ...view, priority_sample_ids: ['b'] });
+        expect(preview.queryKey).not.toEqual(createImagesInfiniteOptions(view).queryKey);
+        await callQueryFn(preview, { pageParam: 32, signal: new AbortController().signal });
+        const { body } = readImagesMock.mock.calls[0][0];
+        expect(body.priority_sample_ids).toEqual(['b']);
+        expect(body.pagination.offset).toBe(32);
+        expect(body.sample_ids).toBeUndefined();
+        expect(body.filters.sample_filter?.sample_ids).toBeUndefined();
     });
 
     describe('query key', () => {
@@ -42,6 +54,16 @@ describe('createImagesInfiniteOptions', () => {
                 filters
             });
             expect(options.queryKey[3]).toBe(filters);
+        });
+
+        it('keys different named filter values separately', () => {
+            const keyFor = (values: string[]) =>
+                createImagesInfiniteOptions({
+                    collection_id: 'col-1',
+                    mode: 'normal',
+                    filters: { named_filters: { parity: values } }
+                }).queryKey;
+            expect(keyFor(['even'])).not.toEqual(keyFor(['odd']));
         });
 
         it('puts classifierSamples in query key for classifier mode', () => {

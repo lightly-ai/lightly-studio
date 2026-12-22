@@ -69,6 +69,40 @@ def test_add_many__basic_and_idempotent(db_session: Session) -> None:
     assert covered == {s.sample_id for s in samples}
 
 
+def test_add_many__returns_number_of_new_rows(db_session: Session) -> None:
+    collection = create_collection(session=db_session)
+    cov_id = collection_resolver.get_or_create_child_collection(
+        session=db_session,
+        collection_id=collection.collection_id,
+        sample_type=SampleType.ANNOTATION,
+    )
+    first = create_image(
+        session=db_session, collection_id=collection.collection_id, file_path_abs="/a.png"
+    )
+    second = create_image(
+        session=db_session, collection_id=collection.collection_id, file_path_abs="/b.png"
+    )
+
+    first_count = annotation_collection_coverage_resolver.add_many(
+        session=db_session, annotation_collection_id=cov_id, parent_sample_ids=[first.sample_id]
+    )
+    second_count = annotation_collection_coverage_resolver.add_many(
+        session=db_session,
+        annotation_collection_id=cov_id,
+        parent_sample_ids=[first.sample_id, second.sample_id],
+    )
+    repeated_count = annotation_collection_coverage_resolver.add_many(
+        session=db_session,
+        annotation_collection_id=cov_id,
+        parent_sample_ids=[first.sample_id, second.sample_id],
+    )
+    empty_count = annotation_collection_coverage_resolver.add_many(
+        session=db_session, annotation_collection_id=cov_id, parent_sample_ids=[]
+    )
+
+    assert (first_count, second_count, repeated_count, empty_count) == (1, 1, 0, 0)
+
+
 def test_sequence_sample_ids(db_session: Session) -> None:
     collection = create_collection(session=db_session, sample_type=SampleType.SEQUENCE)
     recording_id = recording_resolver.create(

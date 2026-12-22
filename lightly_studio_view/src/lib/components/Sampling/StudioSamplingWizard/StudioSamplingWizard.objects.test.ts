@@ -6,13 +6,12 @@ import {
     nameTag,
     saveButton,
     createSampling,
-    createTag,
-    addSampleIdsToTagId,
+    createTagWithSamples,
     previewSampling,
     previewTwo,
     trackEvent,
     setSources
-} from './tests/setupTests';
+} from './tests/StudioSamplingWizard.testHelpers';
 
 const boxes = {
     collection_id: 'boxes',
@@ -55,9 +54,9 @@ it('previews whole images across sources and saves directly with the chosen sour
     setSources([boxes, masks]);
     await previewTwo();
     await fireEvent.click(objects());
-    expect(screen.queryByText('Save all 2 previewed images.')).toBeNull();
+    expect(screen.queryByText('Preview ready')).toBeNull();
     await fireEvent.click(preview());
-    await screen.findByText('Save all 2 previewed images.');
+    await screen.findByText('Preview ready');
     const strategy = {
         strategy_name: 'subpart_diversity',
         annotation_source_id: null,
@@ -77,7 +76,7 @@ it('previews whole images across sources and saves directly with the chosen sour
     });
     await fireEvent.click(saveButton());
     await screen.findByText('Saved 2 images to Objects.');
-    expect(createTag).not.toHaveBeenCalled();
+    expect(createTagWithSamples).not.toHaveBeenCalled();
     const { sampling_result_tag_name, ...direct } = createSampling.mock.lastCall![0].body;
     expect(sampling_result_tag_name).toBe('Objects');
     expect(direct).toEqual({
@@ -85,7 +84,7 @@ it('previews whole images across sources and saves directly with the chosen sour
         strategies: [{ ...strategy, annotation_source_id: boxes.collection_id }]
     });
     await fireEvent.click(preview());
-    await screen.findByText('Save all 2 previewed images.');
+    await screen.findByText('Preview ready');
     expect(previewSampling.mock.lastCall![0].body).toEqual(direct);
 });
 
@@ -121,16 +120,16 @@ it('saves the captured whole-image IDs after the preview source disappears', asy
     await chooseSource('Ground truth');
     previewSampling.mockResolvedValue({ data: ['image-1', 'image-2'] });
     await fireEvent.click(preview());
-    await screen.findByText('Save all 2 previewed images.');
+    await screen.findByText('2 images in preview');
     setSources([]);
     await waitFor(() => expect(sourcePicker()).toHaveTextContent('Annotation source unavailable'));
     expect(preview()).toBeDisabled();
-    createTag.mockResolvedValue({ data: { tag_id: 'captured' } });
-    addSampleIdsToTagId.mockResolvedValue({ data: true });
+    createTagWithSamples.mockResolvedValue({ data: { tag_id: 'captured' } });
     await nameTag('Captured images');
     await fireEvent.click(saveButton());
     await screen.findByText('Saved 2 images to Captured images.');
-    expect(addSampleIdsToTagId.mock.lastCall![0].body).toEqual({
+    expect(createTagWithSamples.mock.lastCall![0].body).toEqual({
+        name: 'Captured images',
         sample_ids: ['image-1', 'image-2']
     });
     expect(previewSampling).toHaveBeenCalledTimes(1);

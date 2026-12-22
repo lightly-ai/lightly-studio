@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { ParameterView, RegisteredOperatorMetadata } from '$lib/api/lightly_studio_local';
-import { createOperatorFromMetadata, type Operator } from '$lib/hooks';
+import type {
+    ParameterView,
+    RegisteredOperatorMetadata
+} from '#lib/api/lightly_studio_local/index.ts';
+import { createOperatorFromMetadata, type Operator } from '#lib/hooks/index.ts';
 import ParameterCheckbox from './ParameterCheckbox.svelte';
 import ParameterInput from './ParameterInput.svelte';
 import ParameterTable from './ParameterTable/ParameterTable.svelte';
-import { column } from './fixtures';
+import { column } from './Operator.testHelpers';
 import {
     buildInitialParameters,
     getCellConfig,

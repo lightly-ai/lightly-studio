@@ -1,5 +1,5 @@
-import { AnnotationType, type AnnotationView } from '$lib/api/lightly_studio_local';
-import type { normalizedPointFromEvent } from '$lib/components/SampleDetails/useDragBox/useDragBox.helpers';
+import { AnnotationType, type AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import type { normalizedPointFromEvent } from '#lib/components/SampleDetails/useDragBox/useDragBox.helpers.ts';
 
 export type SmartSelectPoint = ReturnType<typeof normalizedPointFromEvent> & { positive: boolean };
 

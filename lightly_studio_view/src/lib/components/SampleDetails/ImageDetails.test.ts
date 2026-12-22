@@ -1,19 +1,25 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SlotRegistry } from '$lib/extensions';
-import type { Collection } from '$lib/services/types';
-import { registry } from '$lib/extensions/registry';
-import FakeSlotItem from '$lib/extensions/ExtensionSlot/FakeSlotItem.test.svelte';
+import type { SlotRegistry } from '#lib/extensions/index.ts';
+import type { Collection } from '#lib/services/types.ts';
+import { registry } from '#lib/extensions/registry.ts';
+import FakeHeaderActionsItem from '#lib/extensions/ExtensionSlot/FakeHeaderActionsItem.test.svelte';
+import FakeSlotItem from '#lib/extensions/ExtensionSlot/FakeSlotItem.test.svelte';
 import FakeSlotWrapper, {
     resetFakeSlotWrapper,
     setFakeSlotWrapper
-} from '$lib/extensions/ExtensionSlot/FakeSlotWrapper.test.svelte';
+} from '#lib/extensions/ExtensionSlot/FakeSlotWrapper.test.svelte';
 import ImageDetails from './ImageDetails.svelte';
 
 const { gotoMock } = vi.hoisted(() => ({ gotoMock: vi.fn() }));
 
-vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
+// The annotations cache needs a QueryClient, and the test has no provider.
+vi.mock('@tanstack/svelte-query', async (importOriginal) => {
+    const original = await importOriginal<typeof import('@tanstack/svelte-query')>();
+    return { ...original, useQueryClient: () => new original.QueryClient() };
+});
+vi.mock('#lib/extensions/registry.ts', () => ({ registry: {} as SlotRegistry }));
 vi.mock('$app/navigation', () => ({ goto: gotoMock, preloadData: vi.fn() }));
 vi.mock('$app/state', () => ({
     page: {
@@ -26,20 +32,20 @@ vi.mock('$app/state', () => ({
     }
 }));
 vi.mock('./SampleDetailsPanel.svelte', async () => ({
-    default: (await import('./ImageDetailsPanel.stub.svelte')).default
+    default: (await import('./ImageDetailsPanelStub.test.svelte')).default
 }));
-vi.mock('$lib/hooks/useImage/useImage', () => ({
+vi.mock('#lib/hooks/useImage/useImage.ts', () => ({
     useImage: () => ({
         image: { data: { sample: { sample_id: 'sample-1' }, width: 1, height: 1 } },
         refetch: vi.fn()
     })
 }));
-vi.mock('$lib/hooks/useAdjacentImages/useAdjacentImages', () => ({
+vi.mock('#lib/hooks/useAdjacentImages/useAdjacentImages.ts', () => ({
     useAdjacentImages: () => ({
         query: { data: { previous_sample_id: 'sample-0', next_sample_id: 'sample-2' } }
     })
 }));
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', () => ({
     useAnnotationLabelContext: () => ({ context: { isDrawing: false } })
 }));
 
@@ -54,6 +60,8 @@ describe('ImageDetails extension slots', () => {
         delete registry['sample.details.breadcrumb'];
         delete registry['sample.details.navigation'];
         delete registry['sample.details.side-panel'];
+        delete registry['sample.details.notice'];
+        delete registry['sample.details.header-actions'];
         resetFakeSlotWrapper();
         gotoMock.mockReset();
     });
@@ -80,6 +88,37 @@ describe('ImageDetails extension slots', () => {
         render(ImageDetails, { props: defaultProps });
 
         expect(screen.getByTestId('fake-slot-item')).toHaveTextContent('sample-1');
+    });
+
+    it('renders the components registered in the notice slot', () => {
+        registry['sample.details.notice'] = [FakeSlotItem];
+        render(ImageDetails, { props: defaultProps });
+
+        expect(screen.getByTestId('fake-slot-item')).toHaveTextContent('sample-1');
+    });
+
+    it('mounts the notice again for another sample', async () => {
+        registry['sample.details.notice'] = [FakeSlotItem];
+        const { rerender } = render(ImageDetails, { props: defaultProps });
+        const firstNotice = screen.getByTestId('fake-slot-item');
+
+        await rerender({ ...defaultProps, sampleId: 'sample-2' });
+
+        const secondNotice = screen.getByTestId('fake-slot-item');
+        expect(secondNotice).toHaveTextContent('sample-2');
+        expect(secondNotice).not.toBe(firstNotice);
+    });
+
+    it('renders the components registered in the header actions slot with the sample href', () => {
+        registry['sample.details.header-actions'] = [FakeHeaderActionsItem];
+        render(ImageDetails, { props: defaultProps });
+
+        const item = screen.getByTestId('fake-header-actions-item');
+        expect(item).toHaveTextContent('sample-1');
+        expect(item).toHaveAttribute(
+            'data-href',
+            '/datasets/dataset-1/images/collection-1/images/x'
+        );
     });
 
     it('sends previous and next to the hrefs of a registered navigation component', async () => {

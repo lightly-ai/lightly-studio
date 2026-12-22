@@ -1,7 +1,8 @@
-import type { CuboidBox } from '$lib/components/PointCloudLabelingWorkspace/CuboidDraft';
-import type { PointBatch } from '$lib/components/PointCloudViewer';
+import type { CuboidBox } from '#lib/components/PointCloudLabelingWorkspace/CuboidDraft/index.ts';
+import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
 import type * as Domain from '../domain';
 import type { createCuboidTransformState } from './cuboidTransformState';
+import type { SprayCuboid } from '#lib/components/PointCloudLabelingWorkspace/SprayCuboid/index.ts';
 /** Annotation rendering and editing inputs for one viewport's cuboid layer. */
 export interface CuboidLayerProps {
     /** Cuboid annotations rendered in this viewport. */
@@ -36,6 +37,8 @@ export interface CuboidLayerProps {
     onCreateCuboid?: (box: CuboidBox) => void;
     /** Reports the region whose points a cuboid draft takes in, or null without one. */
     onCuboidDraftChange?: (box: CuboidBox | null) => void;
+    /** Spray state shared by every viewport; drives the spray brush. */
+    spray?: SprayCuboid;
     /** Reports a completed gizmo transform before it is committed. */
     onCuboidTransform?: (
         payload: Parameters<ReturnType<typeof createCuboidTransformState>['commit']>[0]

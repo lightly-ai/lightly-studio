@@ -4,13 +4,13 @@ import { readable, writable } from 'svelte/store';
 import Header from './Header.svelte';
 import * as appState from '$app/state';
 import '@testing-library/jest-dom';
-import { Page } from '@sveltejs/kit';
-import type { ReversibleAction } from '$lib/hooks/useGlobalStorage';
-import type { CollectionView } from '$lib/api/lightly_studio_local';
-import { useHasEmbeddings } from '$lib/hooks/useHasEmbeddings/useHasEmbeddings';
+import { Page } from '$app/state';
+import type { ReversibleAction } from '#lib/hooks/useGlobalStorage.ts';
+import type { CollectionView } from '#lib/api/lightly_studio_local/index.ts';
+import { useHasEmbeddings } from '#lib/hooks/useHasEmbeddings/useHasEmbeddings.ts';
 
-import { useCollectionWithChildren } from '$lib/hooks/useCollection/useCollection';
-import useAuth from '$lib/hooks/useAuth/useAuth';
+import { useCollectionWithChildren } from '#lib/hooks/useCollection/useCollection.ts';
+import useAuth from '#lib/hooks/useAuth/useAuth.ts';
 import { toast } from 'svelte-sonner';
 
 vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn() } }));
@@ -19,11 +19,11 @@ const { globalStorage } = vi.hoisted(() => ({
     globalStorage: { current: {} as Record<string, unknown> }
 }));
 
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => globalStorage.current
 }));
 
-vi.mock('$lib/api/lightly_studio_local', async (importOriginal) => {
+vi.mock('#lib/api/lightly_studio_local/index.ts', async (importOriginal) => {
     const actual = await importOriginal();
     return {
         ...actual,
@@ -31,18 +31,18 @@ vi.mock('$lib/api/lightly_studio_local', async (importOriginal) => {
     };
 });
 
-vi.mock('$lib/hooks/useCollection/useCollection', () => {
+vi.mock('#lib/hooks/useCollection/useCollection.ts', () => {
     return {
         useCollection: vi.fn(),
         useCollectionWithChildren: vi.fn()
     };
 });
 
-vi.mock('$lib/hooks/useHasEmbeddings/useHasEmbeddings', () => ({
+vi.mock('#lib/hooks/useHasEmbeddings/useHasEmbeddings.ts', () => ({
     useHasEmbeddings: vi.fn()
 }));
 
-vi.mock('$lib/hooks/useAuth/useAuth', async (importOriginal) => {
+vi.mock('#lib/hooks/useAuth/useAuth.ts', async (importOriginal) => {
     const actual = await importOriginal();
     return {
         ...actual,

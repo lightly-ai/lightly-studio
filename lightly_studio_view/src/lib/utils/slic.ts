@@ -1,6 +1,6 @@
 import { getSlicEngine } from '@lightly-ai/slic';
-import { dev } from '$app/environment';
-import { PUBLIC_SAMPLES_URL } from '$env/static/public';
+import { dev } from '$app/env';
+import { PUBLIC_SAMPLES_URL } from '$app/env/public';
 
 type SlicLevel = 'coarse' | 'medium' | 'fine';
 
@@ -21,7 +21,7 @@ const stripTrailingSlash = (value = '') => value.replace(/\/+$/, '');
 
 export const getSlicComputeOptions = (level: SlicLevel) => LEVEL_CONFIG[level];
 
-export const resolveSlicImageUrl = (
+const resolveSlicImageUrl = (
     imageUrl: string,
     { isDev = dev, samplesUrl = PUBLIC_SAMPLES_URL }: { isDev?: boolean; samplesUrl?: string } = {}
 ) => {

@@ -1,8 +1,8 @@
 <script lang="ts">
     import Settings2 from '@lucide/svelte/icons/settings-2';
-    import { Button } from '$lib/components/ui/button';
+    import { Button } from '#lib/components/ui/button/index.ts';
     import type { Snippet } from 'svelte';
-    import * as Popover from '$lib/components/ui/popover';
+    import * as Popover from '#lib/components/ui/popover/index.ts';
     import ProjectionSettingsFields from './ProjectionControls/ProjectionSettingsFields.svelte';
     import type { ProjectionSettings } from './projectionSettings';
 

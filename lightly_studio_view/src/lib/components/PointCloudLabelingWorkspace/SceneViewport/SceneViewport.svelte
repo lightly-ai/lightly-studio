@@ -1,9 +1,13 @@
 <script lang="ts">
-    import type { CuboidBox } from '$lib/components/PointCloudLabelingWorkspace/CuboidDraft';
-    import { cn } from '$lib/utils';
+    import type { CuboidBox } from '#lib/components/PointCloudLabelingWorkspace/CuboidDraft/index.ts';
+    import { cn } from '#lib/utils/index.ts';
     import { resolveSceneViewportProps } from './resolveSceneViewportProps';
     import type { Snippet } from 'svelte';
-    import type { ColorMode, PointBatch, SceneViewState } from '$lib/components/PointCloudViewer';
+    import type {
+        ColorMode,
+        PointBatch,
+        SceneViewState
+    } from '#lib/components/PointCloudViewer/index.ts';
     import type {
         AnnotationClass,
         AnnotationSource,
@@ -15,6 +19,10 @@
     } from '../domain';
     import type { SourceStylesById } from '../useSourceStyles';
     import type { createCuboidTransformState } from '../CuboidLayer/cuboidTransformState';
+    import {
+        SprayBrushCursor,
+        type SprayCuboid
+    } from '#lib/components/PointCloudLabelingWorkspace/SprayCuboid/index.ts';
     interface Props {
         header?: Snippet;
         tools?: Snippet;
@@ -43,6 +51,7 @@
         onCreateCuboid?: (box: CuboidBox) => void;
         draftCuboid?: CuboidBox | null;
         onCuboidDraftChange?: (box: CuboidBox | null) => void;
+        spray?: SprayCuboid;
         onCuboidTransform?: Parameters<typeof resolveSceneViewportProps>[0]['onCuboidTransform'];
         onPreviousTick?: () => void;
         onNextTick?: () => void;
@@ -65,7 +74,9 @@
 <div
     class={cn(
         'relative h-full w-full',
-        viewportProps.activeTool === 'create-cuboid' && 'cursor-crosshair'
+        (viewportProps.activeTool === 'create-cuboid' ||
+            viewportProps.activeTool === 'spray-cuboid') &&
+            'cursor-crosshair'
     )}
     role="application"
     aria-label="Point-cloud scene viewport"
@@ -80,4 +91,11 @@
 >
     <SceneViewportCanvas />
     <SceneViewportOverlay />
+    <!-- The canvas fills this element, so the cursor and the brush share one origin. -->
+    {#if viewportProps.activeTool === 'spray-cuboid' && viewportProps.spray}
+        <SprayBrushCursor
+            radius={viewportProps.spray.brushRadius}
+            isErasing={viewportProps.spray.isErasing}
+        />
+    {/if}
 </div>

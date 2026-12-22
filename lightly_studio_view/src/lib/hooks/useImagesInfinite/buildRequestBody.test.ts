@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { GRID_PAGE_SIZE } from '$lib/constants';
-import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+import { GRID_PAGE_SIZE } from '#lib/constants.ts';
+import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
 import { buildRequestBody } from './buildRequestBody';
 
 type Params = Parameters<typeof buildRequestBody>[0];
@@ -42,6 +42,7 @@ describe('buildRequestBody', () => {
                         tag_ids: ['t1'],
                         sample_ids: ['s1'],
                         confusion_cell: cell,
+                        named_filters: { parity: ['even'] },
                         embedding_region: region,
                         dimensions: {
                             min_width: 100,
@@ -71,6 +72,7 @@ describe('buildRequestBody', () => {
                         },
                         embedding_region: region,
                         confusion_cell: cell,
+                        named_filters: { parity: ['even'] },
                         metadata_filters: [metadataFilter],
                         query_expr: queryExpr
                     }

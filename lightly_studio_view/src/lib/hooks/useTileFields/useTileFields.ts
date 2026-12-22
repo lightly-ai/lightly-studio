@@ -1,6 +1,6 @@
 import { derived, type Readable, type Writable } from 'svelte/store';
-import { useLocalStorage } from '$lib/hooks/useLocalStorage/useLocalStorage';
-import { isTileFieldId, type TileFieldId } from '$lib/utils';
+import { useLocalStorage } from '#lib/hooks/useLocalStorage/useLocalStorage.ts';
+import { isTileFieldId, type TileFieldId } from '#lib/utils/index.ts';
 
 // Stored as plain strings: localStorage holds JSON, which may also come from an older version.
 type TileFieldsByCollection = Record<string, string[]>;

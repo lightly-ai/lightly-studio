@@ -3,15 +3,21 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PointCloudWorkspaceContext } from '../provider/types';
 import type { WorkspaceOptions } from '../workspaceOptions';
 import type { useWorkspaceSceneData } from '../useWorkspaceSceneData/useWorkspaceSceneData.svelte';
-import { getTickDetailsSequenceQueryKey } from '$lib/hooks';
+import { getTickDetailsSequenceQueryKey } from '#lib/hooks/index.ts';
+import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
+import type { CuboidBox } from '../CuboidDraft';
 import { useWorkspaceEditing } from './useWorkspaceEditing.svelte';
 
 const { invalidateQueries } = vi.hoisted(() => ({ invalidateQueries: vi.fn() }));
 vi.mock('@tanstack/svelte-query', () => ({ useQueryClient: () => ({ invalidateQueries }) }));
-vi.mock('$lib/hooks', () => ({
-    useGlobalStorage: () => ({ addReversibleAction: vi.fn() }),
-    getTickDetailsSequenceQueryKey: (sequence: unknown) => ['tick-details', sequence]
-}));
+vi.mock('#lib/hooks/index.ts', async () => {
+    const { writable } = await import('svelte/store');
+    return {
+        useGlobalStorage: () => ({ addReversibleAction: vi.fn() }),
+        getTickDetailsSequenceQueryKey: (sequence: unknown) => ['tick-details', sequence],
+        useLocalStorage: <T>(_key: string, initialValue: T) => writable(initialValue)
+    };
+});
 const { captured, createCuboid } = vi.hoisted(() => ({
     captured: { onGeometryUpdated: (): Promise<unknown> => Promise.resolve() },
     createCuboid: vi.fn(async (_box: unknown, onCreated: (id: string) => Promise<void>) =>
@@ -57,13 +63,24 @@ type Cuboid = SceneData['cuboids'][number];
 
 const cuboid = (id: string, trackId: string | null) => ({ id, trackId }) as Cuboid;
 
+/** Points on the surface of a 4 x 2 x 1.5 box. */
+function createBoxSurfaceBatch(): PointBatch {
+    const positions: number[] = [];
+    for (let x = 0; x <= 4; x += 1) {
+        for (let y = 0; y <= 2; y += 1) positions.push(x, y, 0, x, y, 1.5);
+    }
+    return { positions: new Float32Array(positions), count: positions.length / 3 } as PointBatch;
+}
+
 function setup(targetSource = 'labels', cuboids: Cuboid[] = []) {
     let editing!: ReturnType<typeof useWorkspaceEditing>;
     let tickCuboids = $state(cuboids);
+    const currentTickPoints = createBoxSurfaceBatch();
     const data = {
         get cuboids() {
             return tickCuboids;
         },
+        currentTickPoints,
         annotationSourceNames: ['labels'],
         refetchAnnotationSources
     } as unknown as SceneData;
@@ -93,6 +110,12 @@ describe('useWorkspaceEditing', () => {
         expect(editing.selectedCuboidId).toBeNull();
     });
 
+    it('clears the selection when the spray tool is chosen', () => {
+        const editing = setup();
+        editing.activeTool = 'spray-cuboid';
+        expect(editing.selectedCuboidId).toBeNull();
+    });
+
     it('clears the selection when adding a track starts the create tool', () => {
         const editing = setup();
         editing.toggleAddTrack();
@@ -118,6 +141,101 @@ describe('useWorkspaceEditing', () => {
         const editing = setup('labels');
         await editing.handleCreateCuboid({ center: [0, 0, 0], size: [1, 1, 1], yaw: 0 });
         expect(refetchAnnotationSources).not.toHaveBeenCalled();
+    });
+
+    it('creates a cuboid with the create tool, selects it, and returns to select', async () => {
+        createCuboid.mockClear();
+        const editing = setup();
+        editing.activeTool = 'create-cuboid';
+        const box = { center: [0, 0, 0], size: [1, 1, 1], yaw: 0 } satisfies CuboidBox;
+
+        await editing.handleCreateCuboid(box);
+
+        expect(createCuboid).toHaveBeenCalledExactlyOnceWith(
+            box,
+            expect.any(Function),
+            false,
+            'create-cuboid'
+        );
+        expect(editing.selectedCuboidId).toBe('cuboid-2');
+        expect(editing.activeTool).toBe('select');
+    });
+
+    describe('spray', () => {
+        function setupSpray() {
+            const editing = setup();
+            editing.activeTool = 'spray-cuboid';
+            flushSync();
+            const indices = [...editing.spray.selection.mask.keys()];
+            editing.spray.selection.apply(indices, 'add', { yaw: 0, origin: [0, 0] }, 0);
+            return editing;
+        }
+
+        it('saves the preview box, selects the new cuboid, and returns to select', async () => {
+            createCuboid.mockClear();
+            refetch.mockClear();
+            const editing = setupSpray();
+            const previewBox = editing.spray.selection.previewBox;
+            expect(previewBox).not.toBeNull();
+
+            await editing.spray.save();
+
+            expect(createCuboid).toHaveBeenCalledExactlyOnceWith(
+                previewBox,
+                expect.any(Function),
+                false,
+                'spray-cuboid'
+            );
+            expect(editing.activeTool).toBe('select');
+            expect(editing.selectedCuboidId).toBe('cuboid-2');
+            expect(refetch).toHaveBeenCalledOnce();
+            expect(editing.spray.selection.count).toBe(0);
+        });
+
+        it('keeps a selection painted during a save and stays on the spray tool', async () => {
+            let finishCreate: (() => Promise<void>) | undefined;
+            createCuboid.mockImplementationOnce(
+                (_box: unknown, onCreated: (id: string) => Promise<void>) =>
+                    new Promise((resolve) => {
+                        finishCreate = async () => {
+                            await onCreated('cuboid-2');
+                            resolve(undefined);
+                        };
+                    })
+            );
+            const editing = setupSpray();
+            const pending = editing.spray.save();
+            editing.spray.clear();
+            const indices = [...editing.spray.selection.mask.keys()];
+            editing.spray.selection.apply(indices, 'add', { yaw: 0, origin: [0, 0] }, 0);
+            const count = editing.spray.selection.count;
+
+            await finishCreate!();
+            await pending;
+
+            expect(editing.activeTool).toBe('spray-cuboid');
+            expect(editing.selectedCuboidId).not.toBe('cuboid-2');
+            expect(editing.spray.selection.count).toBe(count);
+        });
+
+        it('clears the sprayed points after a save when the refresh fails', async () => {
+            const editing = setupSpray();
+            refetch.mockRejectedValueOnce(new Error('refresh failed'));
+
+            await expect(editing.spray.save()).rejects.toThrow('refresh failed');
+
+            expect(editing.spray.selection.count).toBe(0);
+        });
+
+        it('clears the sprayed points when another tool is chosen', () => {
+            const editing = setupSpray();
+            expect(editing.spray.selection.count).toBeGreaterThan(0);
+
+            editing.activeTool = 'select';
+            flushSync();
+
+            expect(editing.spray.selection.count).toBe(0);
+        });
     });
 
     it('refreshes the other ticks after a cuboid geometry update', async () => {

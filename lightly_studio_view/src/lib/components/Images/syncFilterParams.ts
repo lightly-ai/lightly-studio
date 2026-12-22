@@ -1,16 +1,22 @@
 import { omit } from 'lodash-es';
-import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite/useImagesInfinite';
-import type { NormalModeFilters } from '$lib/hooks/useImagesInfinite/types';
+import type { ImagesInfiniteParams } from '#lib/hooks/useImagesInfinite/useImagesInfinite.ts';
+import type { NormalModeFilters } from '#lib/hooks/useImagesInfinite/types.d.ts';
 
-// sample_ids, embedding_region and confusion_cell are set externally (plot selection /
-// confusion matrix), not from the component's filter controls, so they are excluded from
-// the base-params comparison and merged back instead of being overwritten.
+// sample_ids, embedding_region, confusion_cell and named_filters are set externally (plot
+// selection / confusion matrix / useNamedFilters), not from the component's filter controls,
+// so they are excluded from the base-params comparison and merged back instead of being
+// overwritten.
 export const paramsWithoutExternalFilters = (params: ImagesInfiniteParams) => {
     return {
         ...params,
         filters:
             params.mode === 'normal'
-                ? omit(params.filters, ['sample_ids', 'embedding_region', 'confusion_cell'])
+                ? omit(params.filters, [
+                      'sample_ids',
+                      'embedding_region',
+                      'confusion_cell',
+                      'named_filters'
+                  ])
                 : undefined
     };
 };
@@ -38,7 +44,7 @@ export const mergeExternalFilters = (
 
 type ExternalFilters = Pick<
     NormalModeFilters,
-    'sample_ids' | 'embedding_region' | 'confusion_cell'
+    'sample_ids' | 'embedding_region' | 'confusion_cell' | 'named_filters'
 >;
 
 const readExternalFilters = (filters: NormalModeFilters = {}): ExternalFilters => {
@@ -46,9 +52,15 @@ const readExternalFilters = (filters: NormalModeFilters = {}): ExternalFilters =
     return {
         sample_ids: sampleIds.length > 0 ? sampleIds : undefined,
         embedding_region: filters.embedding_region,
-        confusion_cell: filters.confusion_cell
+        confusion_cell: filters.confusion_cell,
+        named_filters: filters.named_filters
     };
 };
 
 const hasExternalFilters = (filters: ExternalFilters): boolean =>
-    Boolean(filters.sample_ids || filters.embedding_region || filters.confusion_cell);
+    Boolean(
+        filters.sample_ids ||
+        filters.embedding_region ||
+        filters.confusion_cell ||
+        filters.named_filters
+    );

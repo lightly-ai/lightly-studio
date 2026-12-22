@@ -1,6 +1,6 @@
 import { render, fireEvent, screen } from '@testing-library/svelte';
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { useSettings } from '$lib/hooks';
+import { useSettings } from '#lib/hooks/index.ts';
 import ToolRail from './ToolRail.svelte';
 
 const { settingsStore } = useSettings();
@@ -18,11 +18,23 @@ describe('ToolRail', () => {
         setToolShortcuts('q', 'c');
     });
 
-    it('offers only the select and create tools', () => {
+    it('offers the select, create and spray tools', () => {
         render(ToolRail);
 
         const labels = screen.getAllByRole('button').map((button) => button.ariaLabel);
-        expect(labels).toEqual(['Select cuboid', 'Create cuboid']);
+        expect(labels).toEqual(['Select cuboid', 'Create cuboid', 'Spray cuboid']);
+    });
+
+    it('shows the spray cuboid tool with its shortcut and reports it on click', async () => {
+        const onToolChange = vi.fn();
+        render(ToolRail, { props: { onToolChange } });
+        const sprayButton = screen.getByRole('button', { name: 'Spray cuboid' });
+
+        await fireEvent.pointerEnter(sprayButton.parentElement!);
+        expect(screen.getByRole('tooltip')).toHaveTextContent('Press B to spray');
+        await fireEvent.click(sprayButton);
+
+        expect(onToolChange).toHaveBeenCalledWith('spray-cuboid');
     });
 
     it('selects each tool with its default shortcut', async () => {
@@ -31,8 +43,9 @@ describe('ToolRail', () => {
 
         await fireEvent.keyDown(window, { key: 'c' });
         await fireEvent.keyDown(window, { key: 'q' });
+        await fireEvent.keyDown(window, { key: 'b' });
 
-        expect(onToolChange.mock.calls).toEqual([['create-cuboid'], ['select']]);
+        expect(onToolChange.mock.calls).toEqual([['create-cuboid'], ['select'], ['spray-cuboid']]);
     });
 
     it('uses the configured shortcut and shows it in the tooltip', async () => {

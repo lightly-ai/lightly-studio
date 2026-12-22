@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { writable } from 'svelte/store';
-import { SampleType } from '$lib/api/lightly_studio_local';
-import type { ImageFilter, ImageSortFieldExpr } from '$lib/api/lightly_studio_local/types.gen';
+import { SampleType } from '#lib/api/lightly_studio_local/index.ts';
+import type { ImageFilter, ImageSortFieldExpr } from '#lib/api/lightly_studio_local/types.gen.ts';
 import type { TextEmbedding } from '../useGlobalStorage';
 
 const useAdjacentSamplesMock = vi.fn();
@@ -10,7 +10,8 @@ const imageSortByStore = writable<ImageSortFieldExpr[] | null>(null);
 const textEmbeddingStore = writable<TextEmbedding | undefined>(undefined);
 
 vi.mock('../useAdjacentSamples/useAdjacentSamples', () => ({
-    useAdjacentSamples: (...args: unknown[]) => useAdjacentSamplesMock(...args)
+    useAdjacentSamples: (getParams: () => unknown) =>
+        useAdjacentSamplesMock({ params: getParams() })
 }));
 
 vi.mock('../useImageFilters/useImageFilters', () => ({
@@ -38,11 +39,14 @@ describe('useAdjacentImages', () => {
         });
         imageSortByStore.set(null);
         textEmbeddingStore.set({ embedding: [0.12, 0.34], queryText: 'cats' });
-        useAdjacentSamplesMock.mockReturnValue({ query: 'query-result', refetch: vi.fn() });
+        useAdjacentSamplesMock.mockReturnValue({ query: 'query-result' });
     });
 
     it('calls useAdjacentSamplesMock with image filters and text embedding and returns its result', () => {
-        const result = useAdjacentImages({ sampleId: 'sample-123', collectionId: 'collection-1' });
+        const result = useAdjacentImages(() => ({
+            sampleId: 'sample-123',
+            collectionId: 'collection-1'
+        }));
 
         expect(useAdjacentSamplesMock).toHaveBeenCalledWith({
             params: {
@@ -58,13 +62,13 @@ describe('useAdjacentImages', () => {
                 }
             }
         });
-        expect(result).toEqual({ query: 'query-result', refetch: expect.any(Function) });
+        expect(result).toEqual({ query: 'query-result' });
     });
 
     it('calls useAdjacentSamplesMock with collection_id when image filters are missing', () => {
         imageFilterStore.set(null);
 
-        useAdjacentImages({ sampleId: 'sample-789', collectionId: 'collection-1' });
+        useAdjacentImages(() => ({ sampleId: 'sample-789', collectionId: 'collection-1' }));
 
         expect(useAdjacentSamplesMock).toHaveBeenCalledWith({
             params: {
@@ -88,7 +92,7 @@ describe('useAdjacentImages', () => {
             sample_filter: { tag_ids: ['tag-1'] }
         });
 
-        useAdjacentImages({ sampleId: 'sample-456', collectionId: 'collection-2' });
+        useAdjacentImages(() => ({ sampleId: 'sample-456', collectionId: 'collection-2' }));
 
         expect(useAdjacentSamplesMock).toHaveBeenCalledWith({
             params: {
@@ -113,7 +117,7 @@ describe('useAdjacentImages', () => {
         ];
         imageSortByStore.set(sort);
 
-        useAdjacentImages({ sampleId: 'sample-123', collectionId: 'collection-1' });
+        useAdjacentImages(() => ({ sampleId: 'sample-123', collectionId: 'collection-1' }));
 
         expect(useAdjacentSamplesMock).toHaveBeenCalledWith(
             expect.objectContaining({
@@ -128,7 +132,7 @@ describe('useAdjacentImages', () => {
         textEmbeddingStore.set(undefined);
         imageSortByStore.set(null);
 
-        useAdjacentImages({ sampleId: 'sample-123', collectionId: 'collection-1' });
+        useAdjacentImages(() => ({ sampleId: 'sample-123', collectionId: 'collection-1' }));
 
         expect(useAdjacentSamplesMock).toHaveBeenCalledWith(
             expect.objectContaining({
@@ -146,7 +150,7 @@ describe('useAdjacentImages', () => {
         ];
         imageSortByStore.set(sort);
 
-        useAdjacentImages({ sampleId: 'sample-123', collectionId: 'collection-1' });
+        useAdjacentImages(() => ({ sampleId: 'sample-123', collectionId: 'collection-1' }));
 
         expect(useAdjacentSamplesMock).toHaveBeenCalledWith(
             expect.objectContaining({

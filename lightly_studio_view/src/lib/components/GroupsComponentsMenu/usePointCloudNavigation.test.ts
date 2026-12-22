@@ -23,7 +23,7 @@ describe('usePointCloudNavigation', () => {
         ).toBe(true);
         expect(gotoMock).toHaveBeenCalledWith(
             '/datasets/dataset/group/collection/mcap-sequences/sample?group_id=group',
-            { invalidateAll: true }
+            { refreshAll: true }
         );
     });
 });

@@ -1,12 +1,15 @@
 <script lang="ts">
-    import { Button } from '$lib/components';
-    import { Tooltip } from '$lib/components/ui/tooltip';
-    import { useEditModeControls } from '$lib/components/EditModeControls';
-    import { useOperatorsDialog, useSettings } from '$lib/hooks';
-    import { useSettingsDialog } from '$lib/hooks/useSettingsDialog/useSettingsDialog';
-    import useAuth from '$lib/hooks/useAuth/useAuth';
-    import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
-    import { getHistoryShortcut, isInputElement } from '$lib/utils';
+    import { Button } from '#lib/components/index.ts';
+    import { Tooltip } from '#lib/components/ui/tooltip/index.ts';
+    import {
+        EDIT_LOCKED_REASON,
+        useEditModeControls
+    } from '#lib/components/EditModeControls/index.ts';
+    import { useOperatorsDialog, useSettings } from '#lib/hooks/index.ts';
+    import { useSettingsDialog } from '#lib/hooks/useSettingsDialog/useSettingsDialog.ts';
+    import useAuth from '#lib/hooks/useAuth/useAuth.ts';
+    import { hasMinimumRole } from '#lib/hooks/useAuth/hasMinimumRole.ts';
+    import { getHistoryShortcut, isInputElement } from '#lib/utils/index.ts';
     import Check from '@lucide/svelte/icons/check';
     import Pencil from '@lucide/svelte/icons/pencil';
     import Puzzle from '@lucide/svelte/icons/puzzle';
@@ -30,6 +33,7 @@
         reversibleActions,
         redoableActions,
         isBusy,
+        isEditLocked,
         runningStep,
         setEditMode,
         undo,
@@ -118,11 +122,16 @@
                 />
             </Tooltip>
         {:else}
-            <Tooltip content="Edit annotations" position="bottom" noTriggerRole>
+            <Tooltip
+                content={$isEditLocked ? '' : 'Edit annotations'}
+                position="bottom"
+                noTriggerRole
+            >
                 <Button
                     icon={Pencil}
                     variant="ghost"
                     ariaLabel="Edit annotations"
+                    disabledReason={$isEditLocked ? EDIT_LOCKED_REASON : undefined}
                     buttonProps={{
                         onclick: () => setEditMode(true, 'click'),
                         'data-testid': 'breadcrumb-edit-button',

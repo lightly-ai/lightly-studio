@@ -1,4 +1,5 @@
-import { isTextInputTarget } from '$lib/utils/isTextInputTarget';
+import { isIgnoreShortcutsTarget } from '#lib/utils/isOverlayTarget.ts';
+import { isTextInputTarget } from '#lib/utils/isTextInputTarget.ts';
 
 export type CameraDirection = 'previous' | 'next';
 
@@ -9,6 +10,11 @@ interface CameraKeys {
 
 const MIN_CAMERAS_TO_SWITCH = 2;
 const DIGIT_KEY_PATTERN = /^[1-9]$/;
+
+// Typing in a field or in the notice must not switch cameras.
+function isIgnoredTarget(target: EventTarget | null): boolean {
+    return isTextInputTarget(target) || isIgnoreShortcutsTarget(target);
+}
 
 function hasAnyModifier(event: KeyboardEvent): boolean {
     return event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
@@ -36,7 +42,7 @@ export function getCameraKeyAction(
     event: KeyboardEvent,
     keys: CameraKeys
 ): CameraDirection | undefined {
-    if (isTextInputTarget(event.target) || hasCommandModifier(event)) return undefined;
+    if (isIgnoredTarget(event.target) || hasCommandModifier(event)) return undefined;
 
     const key = event.key.toLowerCase();
     if (key === keys.previous.toLowerCase()) return 'previous';
@@ -48,7 +54,7 @@ export function getCameraForDigit(
     event: KeyboardEvent,
     names: readonly string[]
 ): string | undefined {
-    if (isTextInputTarget(event.target) || hasAnyModifier(event)) return undefined;
+    if (isIgnoredTarget(event.target) || hasAnyModifier(event)) return undefined;
     if (!DIGIT_KEY_PATTERN.test(event.key)) return undefined;
     return names[Number(event.key) - 1];
 }

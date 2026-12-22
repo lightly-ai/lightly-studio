@@ -10,13 +10,13 @@ const mocks = vi.hoisted(() => ({
     exportCollectionCaptionsPrepare: vi.fn(),
     triggerDownload: vi.fn()
 }));
-vi.mock('$lib/api/lightly_studio_local', async (importOriginal) => ({
+vi.mock('#lib/api/lightly_studio_local/index.ts', async (importOriginal) => ({
     ...(await importOriginal()),
     exportCollectionCaptionsPrepare: mocks.exportCollectionCaptionsPrepare
 }));
 
 const imageFilterStore = writable(null);
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     useImageFilters: () => ({ imageFilter: imageFilterStore })
 }));
 

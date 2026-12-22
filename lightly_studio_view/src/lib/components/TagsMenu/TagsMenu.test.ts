@@ -4,15 +4,15 @@ import {
     createTag,
     deleteTag,
     renameTag
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { get, readable, writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import TagsMenu from './TagsMenu.svelte';
-import type { TagByFilterBody } from '$lib/api/lightly_studio_local';
-import type { TagView } from '$lib/services/types';
+import type { TagByFilterBody } from '#lib/api/lightly_studio_local/index.ts';
+import type { TagView } from '#lib/services/types.ts';
 import { toast } from 'svelte-sonner';
-import useAuth from '$lib/hooks/useAuth/useAuth';
+import useAuth from '#lib/hooks/useAuth/useAuth.ts';
 
 type SelectAllSnapshot = { filter: TagByFilterBody['filter']; size: number };
 
@@ -33,8 +33,8 @@ const mocks = vi.hoisted(() => ({
     clearTagSelected: vi.fn()
 }));
 
-vi.mock('$lib/api/lightly_studio_local', async () => {
-    const actual = await vi.importActual('$lib/api/lightly_studio_local');
+vi.mock('#lib/api/lightly_studio_local/index.ts', async () => {
+    const actual = await vi.importActual('#lib/api/lightly_studio_local/index.ts');
     return {
         ...actual,
         createTag: vi.fn(),
@@ -46,7 +46,7 @@ vi.mock('$lib/api/lightly_studio_local', async () => {
 });
 
 const activePanel = writable('none');
-vi.mock('$lib/hooks/useTags/useTags.js', () => ({
+vi.mock('#lib/hooks/useTags/useTags.js', () => ({
     useTags: vi.fn(() => ({
         tags: readable(mocks.tags),
         tagsSelected: readable(mocks.tagsSelected),
@@ -60,13 +60,15 @@ vi.mock('$lib/hooks/useTags/useTags.js', () => ({
     }))
 }));
 
-vi.mock('$lib/hooks/useInvalidateAnnotationGridQueries', () => ({
+vi.mock('#lib/hooks/useInvalidateAnnotationGridQueries/index.ts', () => ({
     useInvalidateAnnotationGridQueries: () => mocks.invalidateGridQueries
 }));
 
-vi.mock('$lib/hooks/usePostHog', () => ({ usePostHog: () => ({ trackEvent: mocks.trackEvent }) }));
+vi.mock('#lib/hooks/usePostHog.ts', () => ({
+    usePostHog: () => ({ trackEvent: mocks.trackEvent })
+}));
 
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => ({
         activePanel,
         setActivePanel: activePanel.set,
@@ -87,7 +89,7 @@ vi.mock('svelte-sonner', () => ({
     }
 }));
 
-vi.mock('$lib/hooks/useAuth/useAuth', () => ({
+vi.mock('#lib/hooks/useAuth/useAuth.ts', () => ({
     default: vi.fn()
 }));
 

@@ -1,11 +1,11 @@
 <script lang="ts">
-    import { cn } from '$lib/utils/shadcn';
+    import { cn } from '#lib/utils/shadcn.ts';
     import ChartColumn from '@lucide/svelte/icons/chart-column';
     import ChartNetwork from '@lucide/svelte/icons/chart-network';
     import Gauge from '@lucide/svelte/icons/gauge';
     import SearchCode from '@lucide/svelte/icons/search-code';
     import WandSparkles from '@lucide/svelte/icons/wand-sparkles';
-    import { Tooltip } from '$lib/components/ui/tooltip';
+    import { Tooltip } from '#lib/components/ui/tooltip/index.ts';
     import { useSidePanelTabs } from './useSidePanelTabs';
 
     interface Props {

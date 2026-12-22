@@ -1,23 +1,24 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EvaluationRunView } from '$lib/api/lightly_studio_local/types.gen';
+import type { EvaluationRunView } from '#lib/api/lightly_studio_local/types.gen.ts';
 import EvaluationRunsPanel from './EvaluationRunsPanel.svelte';
 
 vi.mock(
     './EvaluationRunItem/EvaluationRunConfusionMatrixSection/EvaluationRunConfusionMatrixSection.svelte',
     async () => {
         const module =
-            await import('./EvaluationRunItem/EvaluationRunConfusionMatrixSection/EvaluationRunConfusionMatrixSection.mock.svelte');
+            await import('./EvaluationRunItem/EvaluationRunConfusionMatrixSection/EvaluationRunConfusionMatrixSectionMock.test.svelte');
         return { default: module.default };
     }
 );
 
 vi.mock('./TriggerEvaluationDialog/TriggerEvaluationDialog.svelte', async () => {
-    const module = await import('./TriggerEvaluationDialog/TriggerEvaluationDialog.mock.svelte');
+    const module =
+        await import('./TriggerEvaluationDialog/TriggerEvaluationDialogMock.test.svelte');
     return { default: module.default };
 });
 
-vi.mock('$lib/hooks/useRecomputeEvaluationRun/useRecomputeEvaluationRun.svelte', () => ({
+vi.mock('#lib/hooks/useRecomputeEvaluationRun/useRecomputeEvaluationRun.svelte.ts', () => ({
     useRecomputeEvaluationRun: () => ({
         mutation: { isPending: false },
         recompute: vi.fn()
@@ -29,7 +30,7 @@ vi.mock('./DeleteEvaluationRun/useDeleteEvaluationRun.svelte', () => ({
 }));
 
 const auth = vi.hoisted(() => ({ role: undefined as string | undefined }));
-vi.mock('$lib/hooks/useAuth/useAuth', () => ({
+vi.mock('#lib/hooks/useAuth/useAuth.ts', () => ({
     default: () => ({
         user: auth.role ? { role: auth.role, email: `${auth.role}@example.com` } : undefined,
         isAuthenticated: !!auth.role

@@ -8,30 +8,78 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- Combine strategies in the image sampling panel with **Advanced**. Adjust their strengths and preview the selection before saving it to a tag.
-- Open the image sampling panel from **Menu > Sampling** or the **Sample** tab. Choose **Filter to this tag and sample** from a tag’s menu to start with that tag.
-- Python SDK: Find object-detection boxes with a zero or negative width or height, or outside the image, with `dataset.validate_annotations()`.
-- Python SDK: After `ls.connect()`, load existing group datasets with `GroupDataset.load_or_create` and get the component samples of a group sample with `group_sample["key"]`.
-- Python SDK: After `ls.connect()`, read the data type, the channel, and the frame of an MCAP dataset component with `get_component`.
-- Python SDK: After `ls.connect()`, load existing MCAP datasets with `McapDataset.load` and `McapDataset.load_or_create`.
-- Python SDK: After `ls.connect()`, read the metadata of each sample with `sample.metadata`.
-- Create a classification on an MCAP sequence with `POST /collections/{id}/annotations:create`, using `start_time_ns` and `end_time_ns` to set its time span.
 
-- Press Delete or Backspace on the annotation details page to delete the annotation in Edit mode. A confirmation opens first.
-- Edit polygons on the annotation details page: move, add, and delete vertices, and move and delete parts, as in the sample view.
-- Click a point in the embedding plot to open its details page.
+- Servers with several users can limit which samples a user may annotate: replace `get_sample_write_check` in `create_app`.
 - Other builds can extend the MCAP sequence workspace (timeline rows, details side panel, header) and the SceneUpdate export options, and can replace the frame marker of the SceneUpdate export.
 
 ### Changed
 
-- You can set a sampling strategy’s strength to zero. An empty strength field now prevents sampling.
-
-- Rename the **Smart select** tool to **Select object** and **Find all instances** to **Find objects**. Their pop-ups show clearer instructions and save buttons.
-
-- Python SDK: `VideoDataset.add_videos_from_path` and `CreateVideo` use hardware decoding when available. Pass `use_hardware_decoder=False` to either to use the CPU.
-- Python SDK: MCAP frame tags whose name starts with `lightly_` are no longer imported as sample tags.
+- Usage tracking in the GUI now reports failed server requests. A report has the error type and the HTTP status, but not the message, the response body or the request URL.
 
 ### Deprecated
+
+### Removed
+
+### Fixed
+
+- Segmentation mask edits no longer lose pixels when you draw quickly or switch between the brush, the eraser and SLIC.
+- When a page fails because of an error in the GUI, the error page no longer says that the API is not reachable.
+- Delete or Backspace now deletes the selected segmentation mask and a box that you just drew.
+
+### Security
+
+- Usage tracking in the GUI no longer sends browser console errors. A report of an unhandled error now has only the error type, without the message or the stack trace.
+- Usage events from the GUI no longer contain the query string and the hash of page URLs. The hash can contain a camera name from your data.
+
+## \[1.7.0\] - 2026-12-21
+
+### Added
+
+- Sampling
+    - On the image or video grid, open **Sample** or **Menu > Sampling**, or choose **Filter to this tag and sample** from a tag’s menu. Choose a goal to sample from all images or videos matching your filters, including those on pages you haven't loaded.
+    - Find samples similar to tagged examples, pick typical examples or outliers, diversify by annotated objects, remove near-duplicates, balance your subset, or favor high or low values of a numeric field. Combine strategies and adjust their strengths in **Advanced**.
+    - Preview a selection and save exactly those samples to a new tag, or save directly. Extend an existing selection while keeping the original tag unchanged.
+
+- Labeling
+    - Edit polygons on the annotation details page: move, add, and delete vertices, and move and delete parts, as in the sample view.
+    - Press Delete or Backspace on the annotation details page to delete the annotation in Edit mode. A confirmation opens first.
+    - Turn off the editor that opens next to the selected annotation in **Settings > Annotations**.
+
+- Videos
+    - In the video query editor, filter frames by `frame_number`, `frame_timestamp_pts`, `rotation_deg` and frame tags inside `frame(...)`, and filter videos by `created_at`.
+    - Set the volume of a video with the slider next to the speaker icon in the video player. Your browser remembers the volume and the mute state for the next videos.
+    - The video player shows how much of the video has loaded, as a lighter bar on the seek bar.
+
+- Evaluation and export
+    - Instance and semantic segmentation evaluation accept polygon annotations, alone or mixed with masks, including COCO polygon sources. If your sources have polygons, run segmentation evaluation again: earlier runs left them out.
+    - Python SDK: Find object-detection boxes with a zero or negative width or height, or outside the image, with `dataset.validate_annotations()`.
+
+- Python SDK with a remote server
+    - Python SDK: After `ls.connect()`, create image and video datasets and add images and videos with their annotations and captions, as you do locally. The files must be in a cloud bucket or on a path the server can read.
+    - Python SDK: After `ls.connect()`, read and change the tags, metadata, fields and annotations of samples, split a query into tags, and loop over video frames.
+    - Python SDK: After `ls.connect()`, connect a remote embedding server with `register_remote_embedder` and a remote labeling model with `ls.register_remote_labeling_model`.
+
+- Other
+    - Click a point in the embedding plot to open its details page.
+
+### Changed
+
+- Datasets
+    - BREAKING: DuckDB datasets created with an earlier version stop working. Re-index your data. Enterprise users are not affected.
+    - BREAKING: Python SDK: `ls.connect()` sends all requests to the REST API of the server and no longer gets its database or cloud credentials, so label files in a bucket need local cloud credentials. Upgrade the server and `lightly-studio` in every script environment at the same time.
+
+- Labeling
+    - Rename the **Smart select** tool to **Select object** and **Find all instances** to **Find objects**. Their pop-ups show clearer instructions and save buttons.
+    - In **Find objects**, add example boxes around objects that the description misses, and remove each box on its own.
+
+- Grid
+    - Hovering a video in the grid plays a low-resolution preview clip, so it starts sooner and loads less data, and a grid of paused videos uses less CPU. The clips use about 500 MB in `~/.cache/lightly-studio/video-previews`; set `LIGHTLY_STUDIO_VIDEO_PREVIEW_CACHE_MAX_MB` to change the size, or `LIGHTLY_STUDIO_VIDEO_PREVIEW_CACHE_DIR` to a folder that only the cache uses.
+    - Grid tile chips are easier to read. Tags come first, then the biggest class, and a dark band at the bottom keeps the filename and chips readable on bright images.
+    - The **Show on thumbnails** menu is now a **Show** button with the number of shown fields. **Reset** brings back the collection's default fields.
+
+- Other
+    - You can set a sampling strategy’s strength to zero. An empty strength field now prevents sampling.
+    - Python SDK: `VideoDataset.add_videos_from_path` and `CreateVideo` use hardware decoding when available. Pass `use_hardware_decoder=False` to either to use the CPU.
 
 ### Removed
 
@@ -39,19 +87,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Python SDK: Indexing MCAP recordings skips a recording when a file with the same name is already in the dataset, even under another path.
-- The sampling menu now tells you when example tags or annotation sources are loading or could not load.
-- Semantic segmentation evaluation no longer fails on a sample with nothing to score. The sample gets no mIoU.
-- Evaluation with an IoU threshold of 0 no longer counts a prediction and a ground truth that do not overlap as a match.
-- Polygons with a self-crossing part are filled as evaluation scores them.
-- Holding Escape on a polygon vertex or part now steps up one level only, instead of also deselecting the annotation.
-- A mask brush or eraser stroke no longer deletes the rest of the mask after a stray mouse release, for example after pressing Space during a stroke.
-- A mask brush or eraser stroke is now saved when the annotations reload during the stroke, for example on large images.
-- Undo and Redo now include annotations saved with "Smart select", "Find all instances", and "Auto-label". One Undo removes all the annotations of one save.
+- Labeling
+    - Undo and Redo now include annotations saved with **Select object**, **Find objects** and **Auto-label**. One Undo removes all the annotations of one save.
+    - A mask brush or eraser stroke is no longer lost or cut short when the mouse is released by accident, for example after pressing Space, or when the annotations reload during the stroke on large images.
+    - Holding Escape on a polygon vertex or part now steps up one level only, instead of also deselecting the annotation.
+
+- Videos
+    - Videos in cloud storage start to play sooner, and the GUI stays responsive while they play. Videos in S3 and GCS also load faster, most of all in the video details view.
+    - The video grid loads faster on PostgreSQL for datasets with many videos.
+
+- Filtering
+    - Selecting a confusion matrix cell together with other filters no longer freezes LightlyStudio on large PostgreSQL datasets.
+    - Metadata fields in the filter panel no longer jump while you click or move a slider in them, also in Safari.
+    - The image and annotation details pages now step only through the points selected in the embedding plot, and count only those.
+
+- Evaluation and export
+    - Semantic segmentation evaluation no longer fails on a sample with nothing to score. The sample gets no mIoU.
+    - Evaluation with an IoU threshold of 0 no longer counts a prediction and a ground truth that do not overlap as a match.
+    - Polygons with a self-crossing part are filled as evaluation scores them.
+
+- Python SDK
+    - Python SDK: Run `add_samples_from_*`, `add_videos_from_path` or `add_videos_from_youtube_vis` again after an interrupted ingestion to add what is missing: annotations, captions, split and directory tags, and embeddings. A second run adds nothing twice.
+    - Python SDK: Running `add_samples_from_*` again after a complete ingestion no longer marks the evaluation runs as stale. A run that adds images or annotations still marks them as stale.
+    - Python SDK: `add_samples_from_labelformat`, `add_samples_from_coco_caption` and `add_videos_from_youtube_vis` accept a cloud bucket path for the images, the captions file and the videos.
+    - Python SDK: `add_samples_from_coco` keeps the directory tags from `tag_depth` when the embedding fails.
+
+- Other
+    - The sampling menu now tells you when example tags or annotation sources are loading or could not load.
 
 ### Security
 
+- BREAKING: Other websites open in your browser can no longer read the answers of the local server. The server now refuses a request with an unknown `Host` header. To open the app at another address, for example a forwarded port, list it in `LIGHTLY_STUDIO_ALLOWED_HOSTS`. A server that listens on all network interfaces, for example with `host="0.0.0.0"` or `host="::"`, accepts any address.
+- BREAKING: Loading a classifier file can no longer run code on the server. Classifiers are now saved as `.json` files, and `.pkl` files from older versions do not load. Train the classifier again and save it.
+- The server no longer returns files from outside the web app folder for a request path that starts with `//` or has `..` in it.
+- The routes that prepare an export, compute embeddings on request, or read classifiers now name an action, so a deployment with several users can deny them by role. A custom policy must allow the new actions `export.create`, `embedding.compute` and `classifier.read` to keep these routes working. `POST /api/classifiers/get_negative_samples` now needs the existing action `classifier.write`.
 - Database errors from the server no longer show the SQL statement. The server log still has it.
+- The server log and the error reports no longer show the body and the input values of a request that is not valid, for example an API key. The error response also does not repeat the input values.
+- Usage tracking no longer reports errors from your own scripts. An error report now has only the error type and the lines in LightlyStudio code where it happened, without the message, file paths or source code.
 
 ## \[1.6.0\] - 2026-12-09
 
@@ -81,7 +153,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     - Python SDK: Get the embeddings of the images, videos or video frames of a query as a NumPy array with `query.to_embeddings()`.
     - Python SDK: Get the metadata of the samples of a query as a dictionary with `query.to_metadata()`, for example to make a pandas DataFrame.
     - Python SDK: Get the sample IDs of a query without the sample data with `query.iter_sample_ids()`.
-    - Python SDK: After `ls.connect()`, compute typicality and similarity, run sampling and evaluations, read evaluation results, export image datasets, and add or delete annotations and captions. Requests are sent again when the server is busy or cannot be reached.
+    - Python SDK: After `ls.connect()`, compute typicality and similarity, run sampling and evaluations, read evaluation results, export image, video and video frame datasets, and add or delete annotations and captions. Requests are sent again when the server is busy or cannot be reached.
 
 - Other
     - Choose what grid thumbnails show with the "Show on thumbnails" menu in the grid header: tags, annotation classes, annotation sources, metadata values or the filename on images, and the class name on annotations.

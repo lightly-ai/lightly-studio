@@ -77,15 +77,15 @@ class TestHttpMetadataTransport:
         assert isinstance(gps, GPSCoordinate)
         assert gps.as_dict() == {"lat": 1.0, "lon": 2.0}
 
-    def test_query__not_image_collection(
+    def test_query__unsupported_sample_type(
         self, media_test_client: TestClient, db_session: Session
     ) -> None:
         collection_id = create_collection(
-            session=db_session, sample_type=SampleType.VIDEO
+            session=db_session, sample_type=SampleType.ANNOTATION
         ).collection_id
         transport: MetadataTransport = HttpMetadataTransport(client=media_test_client)
 
-        with pytest.raises(ValueError, match=r"supports only image collections"):
+        with pytest.raises(ValueError, match=r"does not support samples of type annotation"):
             transport.query(collection_id=collection_id, request=SampleQueryRequest(), limit=None)
 
     def test_update__in_batches(

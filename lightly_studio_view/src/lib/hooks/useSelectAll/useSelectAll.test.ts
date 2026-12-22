@@ -32,26 +32,26 @@ vi.mock('./fetchSampleIdsForMcapSequences', () => ({
 
 // Filter hooks are mocked with writable stores the tests drive directly; `getFrameFilter`
 // is identity so the store value is the filter.
-vi.mock('$lib/hooks/useImageFilters/useImageFilters', async () => {
+vi.mock('#lib/hooks/useImageFilters/useImageFilters.ts', async () => {
     const { writable } = await import('svelte/store');
     const imageFilter = writable<unknown>(null);
     const filterParams = writable<{ mode?: string }>({ mode: 'normal' });
     return { useImageFilters: () => ({ imageFilter, filterParams }) };
 });
-vi.mock('$lib/hooks/useVideoFilters/useVideoFilters', async () => {
+vi.mock('#lib/hooks/useVideoFilters/useVideoFilters.ts', async () => {
     const { writable } = await import('svelte/store');
     const videoFilter = writable<unknown>(null);
     return { useVideoFilters: () => ({ videoFilter }) };
 });
-vi.mock('$lib/hooks/useFramesFilter/useFramesFilter', async () => {
+vi.mock('#lib/hooks/useFramesFilter/useFramesFilter.ts', async () => {
     const { writable } = await import('svelte/store');
     const filterParams = writable<unknown>(null);
     return { useFramesFilter: () => ({ filterParams }) };
 });
-vi.mock('$lib/hooks/useFramesFilter/frameFilter', () => ({
+vi.mock('#lib/hooks/useFramesFilter/frameFilter.ts', () => ({
     getFrameFilter: (params: unknown) => params
 }));
-vi.mock('$lib/hooks/useAnnotationsFilter/useAnnotationsFilter', async () => {
+vi.mock('#lib/hooks/useAnnotationsFilter/useAnnotationsFilter.ts', async () => {
     const { writable } = await import('svelte/store');
     const annotationFilter = writable<unknown>(undefined);
     return { useSelectedAnnotationsFilter: () => ({ annotationFilter }) };
@@ -63,16 +63,16 @@ import { fetchSampleIdsForImages } from './fetchSampleIdsForImages';
 import { fetchSampleIdsForVideos } from './fetchSampleIdsForVideos';
 import { fetchSampleIdsForAnnotations } from './fetchSampleIdsForAnnotations';
 import { fetchSampleIdsForMcapSequences } from './fetchSampleIdsForMcapSequences';
-import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-import { useImageFilters } from '$lib/hooks/useImageFilters/useImageFilters';
-import { useVideoFilters } from '$lib/hooks/useVideoFilters/useVideoFilters';
-import { useFramesFilter } from '$lib/hooks/useFramesFilter/useFramesFilter';
-import { useSelectedAnnotationsFilter } from '$lib/hooks/useAnnotationsFilter/useAnnotationsFilter';
-import { useMcapSequenceFilters } from '$lib/hooks/useMcapSequenceFilters/useMcapSequenceFilters';
+import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+import { useImageFilters } from '#lib/hooks/useImageFilters/useImageFilters.ts';
+import { useVideoFilters } from '#lib/hooks/useVideoFilters/useVideoFilters.ts';
+import { useFramesFilter } from '#lib/hooks/useFramesFilter/useFramesFilter.ts';
+import { useSelectedAnnotationsFilter } from '#lib/hooks/useAnnotationsFilter/useAnnotationsFilter.ts';
+import { useMcapSequenceFilters } from '#lib/hooks/useMcapSequenceFilters/useMcapSequenceFilters.ts';
 import {
     clearAnnotationPlotSelection,
     useAnnotationPlotSelection
-} from '$lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations';
+} from '#lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations.ts';
 
 const collectionId = 'collection-1';
 
@@ -236,15 +236,18 @@ describe('useSelectAll', () => {
         expect(sampleSnapshot()).toEqual({ filter: originalFilter, size: 3 });
     });
 
-    it('shows an error toast and writes nothing when the fetch fails', async () => {
+    it('shows an error toast and keeps the selection when the fetch fails', async () => {
+        storage.toggleSampleSelection('selected-before', collectionId);
         imageFilterStore().set({ filter_type: 'image', sample_filter: { tag_ids: ['t1'] } });
         vi.mocked(fetchSampleIdsForImages).mockRejectedValueOnce(new Error('network down'));
 
         await useSelectAll(collectionId, 'images').handleSelectAll();
 
         expect(toast.error).toHaveBeenCalledWith('Failed to select all samples', expect.anything());
-        // A failed fetch must not select samples or leave a snapshot behind.
-        expect(get(storage.getSelectedSampleIds(collectionId)).size).toBe(0);
+        // A failed fetch must not change the selection or leave a snapshot behind.
+        expect(get(storage.getSelectedSampleIds(collectionId))).toEqual(
+            new Set(['selected-before'])
+        );
         expect(sampleSnapshot()).toBeNull();
     });
 

@@ -4,8 +4,8 @@
         SequenceTrackView,
         TickTagView,
         TickView
-    } from '$lib/api/lightly_studio_local/types.gen';
-    import type { SequenceWorkspaceProps } from '$lib/extensions';
+    } from '#lib/api/lightly_studio_local/types.gen.ts';
+    import type { SequenceWorkspaceProps } from '#lib/extensions/index.ts';
     import TimelineContent from './TimelineContent/TimelineContent.svelte';
     import TimelineTransportControls from './TimelineTransport/TimelineTransportControls.svelte';
     import TimelineBufferStatus from './TimelineBufferStatus/TimelineBufferStatus.svelte';
