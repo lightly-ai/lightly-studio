@@ -52,7 +52,7 @@ const isErrorClassName = (type: unknown): type is string =>
  * Remove the query string and the hash from each URL in an event, before PostHog sends it.
  *
  * They can contain names from user data, for example the open camera of an MCAP sequence.
- * Values that are not URLs do not change.
+ * Values that are not URLs and compressed session replay content do not change.
  */
 export const removeUrlDetails: BeforeSendFn = (captureResult) => {
     const { properties, $set, $set_once } = captureResult;
