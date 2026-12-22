@@ -58,7 +58,9 @@ def apply_track_dimensions(
         listener=listener,
         session=session,
         annotation_ids=[
-            new.annotation_id for old, new in zip(view.before, view.after) if old != new
+            new.annotation_id
+            for old, new in zip(view.before, view.after, strict=True)
+            if old != new
         ],
     )
     return view

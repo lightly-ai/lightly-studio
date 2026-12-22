@@ -32,6 +32,8 @@
         onTrackChange?: () => Promise<void>;
         /** Gives every cuboid of the track the dimensions of this cuboid. */
         onApplyDimensions?: () => void;
+        /** True while the dimensions of a track are applied. */
+        isApplyingDimensions?: boolean;
     }
 
     let {
@@ -42,7 +44,8 @@
         occupiedTrackIds = new Set(),
         onAnnotationChange,
         onTrackChange,
-        onApplyDimensions
+        onApplyDimensions,
+        isApplyingDimensions = false
     }: Props = $props();
     const details = $derived(createAnnotationDetails({ annotation, annotationSourceName }));
     const canApplyDimensions = $derived(editable && !!annotation.trackId && !!onApplyDimensions);
@@ -76,8 +79,13 @@
         action={canApplyDimensions ? applyAction : undefined}
     />
     {#snippet applyAction()}
-        <Button variant="outline" size="sm" onclick={onApplyDimensions}>
-            Apply dimensions to track
+        <Button
+            variant="outline"
+            size="sm"
+            disabled={isApplyingDimensions}
+            onclick={onApplyDimensions}
+        >
+            {isApplyingDimensions ? 'Applying dimensions…' : 'Apply dimensions to track'}
         </Button>
     {/snippet}
     <AnnotationGeometryGroup

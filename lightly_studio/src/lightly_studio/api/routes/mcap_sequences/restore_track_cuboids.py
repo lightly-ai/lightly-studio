@@ -46,6 +46,10 @@ def restore_track_cuboids(
 ) -> RestoreTrackCuboidsView:
     """Set the track's cuboids to the geometry of a snapshot.
 
+    Use this endpoint only for the undo and the redo of an apply of track dimensions. The last
+    write wins: it overwrites the geometry, the frame ID and the interpolated flag, also when a
+    cuboid changed after the snapshot, for example by the edit of another user.
+
     Raises:
         NotFoundError: If the sequence does not belong to the dataset.
     """

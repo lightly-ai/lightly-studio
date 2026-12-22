@@ -41,6 +41,8 @@
         onTrackChange?: () => Promise<void>;
         /** Gives every cuboid of the track the dimensions of a cuboid. */
         onApplyDimensions?: (params: ApplyParams) => void;
+        /** True while the dimensions of a track are applied. */
+        isApplyingDimensions?: boolean;
         /** Deletes this cuboid annotation. */
         onDelete?: (cuboidId: string) => void;
         /** Whether the cuboid is hidden in the scene. */
@@ -68,6 +70,7 @@
         onLabelChange,
         onTrackChange,
         onApplyDimensions,
+        isApplyingDimensions = false,
         onDelete,
         isHidden = false,
         isVisibilityLocked = false,
@@ -134,6 +137,7 @@
                               annotationSourceId: cuboid.annotationSourceId
                           })
                     : undefined}
+                {isApplyingDimensions}
             />
             {#if distance}
                 <dl class="mt-3 text-diffuse-foreground">

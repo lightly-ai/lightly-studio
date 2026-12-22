@@ -53,6 +53,8 @@
         onTrackChange?: () => Promise<void>;
         /** Gives every cuboid of the track the dimensions of a cuboid. */
         onApplyDimensions?: (params: ApplyParams) => void;
+        /** True while the dimensions of a track are applied. */
+        isApplyingDimensions?: boolean;
         /** Deletes a cuboid annotation by ID. */
         onDeleteCuboid?: (cuboidId: string) => void;
         /** The source new cuboids go to. */
@@ -91,6 +93,7 @@
         onLabelChange,
         onTrackChange,
         onApplyDimensions,
+        isApplyingDimensions = false,
         onDeleteCuboid,
         isCuboidHidden,
         isSourceHidden,
@@ -150,6 +153,7 @@
                 {onLabelChange}
                 {onTrackChange}
                 {onApplyDimensions}
+                {isApplyingDimensions}
                 {onDeleteCuboid}
                 sourcePicker={onPickSource
                     ? {

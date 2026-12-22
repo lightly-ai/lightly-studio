@@ -352,6 +352,9 @@ export function useWorkspaceEditing(
         handleStartTrack,
         handleExtendTrack,
         handleApplyDimensions,
+        get isApplyingDimensions() {
+            return isApplyingDimensions();
+        },
         handleDeleteTrack,
         handleLabelChange,
         handleTrackChange,

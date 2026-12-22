@@ -42,6 +42,17 @@ describe('apply dimensions button', () => {
         expect(onApplyDimensions).toHaveBeenCalledOnce();
     });
 
+    it('disables the button while the dimensions are applied', () => {
+        renderDetails({
+            annotation: createAnnotationFixture(),
+            editable: true,
+            onApplyDimensions: vi.fn(),
+            isApplyingDimensions: true
+        });
+
+        expect(screen.getByRole('button', { name: 'Applying dimensions…' })).toBeDisabled();
+    });
+
     it('hides the button when the cuboid has no track', () => {
         renderDetails({
             annotation: { ...createAnnotationFixture(), trackId: null },

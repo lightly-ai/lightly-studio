@@ -161,6 +161,9 @@ describe('useApplyTrackDimensions', () => {
 
         expect(applied).toBe(false);
         expect(applyMutateAsync).not.toHaveBeenCalled();
+        expect(toast.error).toHaveBeenCalledWith(
+            'A cuboid could not be saved, so the dimensions were not applied.'
+        );
     });
 
     it('uses the sequence of the click when the workspace moves during a save', async () => {
@@ -357,6 +360,17 @@ describe('useApplyTrackDimensions', () => {
             restoreMutateAsync.mockRejectedValue(new Error('500'));
 
             await expect(action.execute()).rejects.toThrow();
+        });
+
+        it('warns without claiming an apply when the refresh after an undo fails', async () => {
+            const action = await applyAndGetAction();
+            onApplied.mockRejectedValue(new Error('refetch'));
+
+            await action.execute();
+
+            expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+                'Saved, but the workspace could not refresh. Please try again.'
+            );
         });
     });
 

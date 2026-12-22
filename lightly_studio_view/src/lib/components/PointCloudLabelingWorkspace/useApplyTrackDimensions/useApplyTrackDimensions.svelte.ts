@@ -45,7 +45,7 @@ export function useApplyTrackDimensions({
     const { reversibleActions, invalidateRedo, addReversibleAction, getHistoryGeneration } =
         useReversibleActions();
     const { trackEvent } = usePostHog();
-    let isApplying = false;
+    let isApplying = $state(false);
 
     async function refresh(sequence: { datasetId: string; sequenceId: string }): Promise<void> {
         // Prefetched ticks hold annotation data too, so refresh every tick of the sequence.
@@ -56,9 +56,7 @@ export function useApplyTrackDimensions({
         try {
             await onApplied();
         } catch {
-            toast.error(
-                'Dimensions applied, but the workspace could not refresh. Please try again.'
-            );
+            toast.error('Saved, but the workspace could not refresh. Please try again.');
         }
     }
 
@@ -84,7 +82,10 @@ export function useApplyTrackDimensions({
         const historyGeneration = getHistoryGeneration();
         // Pending saves write the full geometry. If they complete after the apply, they put
         // back the old size.
-        if (!(await waitForAllSaves())) return false;
+        if (!(await waitForAllSaves())) {
+            toast.error('A cuboid could not be saved, so the dimensions were not applied.');
+            return false;
+        }
         // Edits can continue while the request runs. They are newer than the apply.
         const undoStackBefore = get(reversibleActions);
         let view;

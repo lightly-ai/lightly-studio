@@ -15,7 +15,8 @@
         occupiedTrackIds,
         onAnnotationChange,
         onTrackChange,
-        onApplyDimensions
+        onApplyDimensions,
+        isApplyingDimensions
     }: Props = $props();
 </script>
 
@@ -28,5 +29,6 @@
         {onAnnotationChange}
         {onTrackChange}
         {onApplyDimensions}
+        {isApplyingDimensions}
     />
 </QueryClientProvider>
