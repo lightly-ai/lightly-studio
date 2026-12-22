@@ -1,4 +1,5 @@
 import { useSessionStorage } from '#lib/hooks/useSessionStorage/useSessionStorage.ts';
+import { watchParam, type HookParam } from '#lib/hooks/hookParam/index.ts';
 import { get, writable } from 'svelte/store';
 import {
     getFieldsBounds,
@@ -17,7 +18,7 @@ const videoBounds = useSessionStorage<VideoFieldsBoundsView | null>(
 const isInitialized = writable(false as boolean);
 
 const initializeVideoBounds = async (collection_id: string) => {
-    if (get(isInitialized)) {
+    if (!collection_id || get(isInitialized)) {
         return;
     }
 
@@ -46,10 +47,8 @@ const updateVideoBoundsValues = (data: VideoFieldsBoundsView) => {
     videoBoundsValues.set(data);
 };
 
-export const useVideoBounds = (collection_id?: string) => {
-    if (collection_id) {
-        initializeVideoBounds(collection_id);
-    }
+export const useVideoBounds = (collection_id?: HookParam<string>) => {
+    if (collection_id) watchParam(collection_id, initializeVideoBounds);
 
     return {
         videoBounds,

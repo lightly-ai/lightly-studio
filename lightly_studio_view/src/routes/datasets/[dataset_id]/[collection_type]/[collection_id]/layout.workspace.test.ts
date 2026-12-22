@@ -501,6 +501,9 @@ describe('mcap-sequences annotation counts', () => {
 });
 
 describe('mcap-sequences select all', () => {
+    const resolveParam = (param: string | (() => string)) =>
+        typeof param === 'function' ? param() : param;
+
     it('uses the mcap_sequences grid', async () => {
         setPageRoute(APP_ROUTES.mcapSequences);
 
@@ -520,7 +523,8 @@ describe('mcap-sequences select all', () => {
         await tick();
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true }));
 
-        expect(useSelectAll).toHaveBeenLastCalledWith('test-collection-id', 'mcap_sequences');
+        const params = vi.mocked(useSelectAll).mock.lastCall!.map(resolveParam);
+        expect(params).toEqual(['test-collection-id', 'mcap_sequences']);
         const { handleSelectAll } = vi.mocked(useSelectAll).mock.results.at(-1)!.value;
         expect(handleSelectAll).toHaveBeenCalledOnce();
         unmount();

@@ -29,7 +29,7 @@
     const { metadataValues, categoricalMetadataValues } = useMetadataFilters();
     const { selectedAnnotationFilterIdsArray: selectedAnnotationsFilterIds } =
         useSelectedAnnotationsFilter();
-    const { videoBoundsValues } = $derived.by(() => useVideoBounds(collectionId));
+    const { videoBoundsValues } = useVideoBounds(() => collectionId);
     const { includeUnannotatedSamples } = useUnannotatedSamplesFilter();
 
     const { textEmbedding, getSelectedSampleIds, toggleSampleSelection, sampleSize } =

@@ -60,22 +60,23 @@
     const queryClient = useQueryClient();
     const { setPluginExecuting } = useOperatorsDialog();
 
-    // The dialog stays mounted across navigation, so the hooks are created again whenever the
-    // collection or the grid changes.
+    // The dialog stays mounted across navigation, so the hooks follow the collection and the grid.
     const collectionId = $derived(page.params.collection_id!);
     const isImages = $derived(isImagesRoute(page.route.id));
     const isVideos = $derived(isVideosRoute(page.route.id));
     const isVideoFrames = $derived(isVideoFramesRoute(page.route.id));
     const { tagsSelected } = useTags({ collection_id: () => collectionId, autoLoad: false });
-    const { scopeLabel, contextFilter } = $derived.by(() => {
-        const { hasActiveFilters } = useClearAllFilters({
-            collectionId,
-            isImages,
-            isVideos,
-            isVideoFrames
-        });
-        return useOperatorContext(pageContext, tagsSelected, hasActiveFilters);
-    });
+    const { hasActiveFilters } = useClearAllFilters(() => ({
+        collectionId,
+        isImages,
+        isVideos,
+        isVideoFrames
+    }));
+    const { scopeLabel, contextFilter } = useOperatorContext(
+        pageContext,
+        tagsSelected,
+        hasActiveFilters
+    );
 
     function resetExecutionState() {
         executionError = undefined;

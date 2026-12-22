@@ -2,6 +2,7 @@ import { getMetadataInfo } from '#lib/api/lightly_studio_local/index.ts';
 import type { MetadataInfoView, MetadataFilter } from '#lib/api/lightly_studio_local/index.ts';
 import { get, writable } from 'svelte/store';
 import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+import { watchParam, type HookParam } from '#lib/hooks/hookParam/index.ts';
 import { validate as validateUUID } from 'uuid';
 import type { CategoricalMetadataValues } from '#lib/services/types.ts';
 type MetadataBounds = Record<string, { min: number; max: number }>;
@@ -89,10 +90,8 @@ export const createMetadataFilters = (
     return filters;
 };
 
-export const useMetadataFilters = (collection_id?: string) => {
-    if (collection_id) {
-        loadInitialMetadataInfo(collection_id);
-    }
+export const useMetadataFilters = (collection_id?: HookParam<string>) => {
+    if (collection_id) watchParam(collection_id, loadInitialMetadataInfo);
 
     const {
         metadataBounds,

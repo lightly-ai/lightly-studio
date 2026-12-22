@@ -1,4 +1,4 @@
-import { derived, get, readable, type Readable } from 'svelte/store';
+import { derived, get, type Readable } from 'svelte/store';
 import {
     useAnnotationCollectionsFilter,
     useFiltersClearedSignal,
@@ -16,6 +16,7 @@ import { useEmbeddingFilterForVideos } from '#lib/hooks/useEmbeddingFilter/useEm
 import { useEmbeddingFilterForAnnotations } from '#lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations.ts';
 import { useEmbeddingFilterForMcapSequences } from '#lib/hooks/useEmbeddingFilter/useEmbeddingFilterForMcapSequences.ts';
 import { getPlotSelectionCount } from '#lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection.ts';
+import { toParamGetter, toParamStore, type HookParam } from '#lib/hooks/hookParam/index.ts';
 
 type Range = { min: number; max: number };
 type RangeMap = Partial<Record<string, Range>>;
@@ -26,13 +27,20 @@ interface FilterGroup {
     clear: () => void;
 }
 
-interface UseClearAllFiltersParams {
-    collectionId: string;
+interface GridFilterGroup extends FilterGroup {
+    isShownOn: (grid: GridFlags) => boolean;
+}
+
+interface GridFlags {
     isCaptions?: boolean;
     isImages: boolean;
     isVideos: boolean;
     isVideoFrames: boolean;
     isMcapSequences?: boolean;
+}
+
+interface UseClearAllFiltersParams extends GridFlags {
+    collectionId: string;
 }
 
 interface UseClearAllFiltersReturn {
@@ -49,54 +57,72 @@ interface UseClearAllFiltersReturn {
  * the query filter and the named filters, as far as the grid shows them. The sample
  * selection is kept.
  */
-export function useClearAllFilters(params: UseClearAllFiltersParams): UseClearAllFiltersReturn {
-    const groups = useFilterGroups(params);
+export function useClearAllFilters(
+    params: HookParam<UseClearAllFiltersParams>
+): UseClearAllFiltersReturn {
+    const getParams = toParamGetter(params);
+    const groups = useFilterGroups(
+        typeof params === 'function' ? () => params().collectionId : params.collectionId
+    );
     const { signalFiltersCleared } = useFiltersClearedSignal();
     return {
         hasActiveFilters: derived(
-            groups.map((group) => group.isActive),
-            (active) => active.some(Boolean)
+            [
+                toParamStore(params),
+                derived(
+                    groups.map((group) => group.isActive),
+                    (active) => active
+                )
+            ],
+            ([$params, $active]) =>
+                groups.some((group, index) => $active[index] && group.isShownOn($params))
         ),
         clearAllFilters: () => {
-            groups.forEach((group) => group.clear());
+            const grid = getParams();
+            groups.filter((group) => group.isShownOn(grid)).forEach((group) => group.clear());
             signalFiltersCleared();
         }
     };
 }
 
-// Only the filters that the sidebar of the current grid shows.
-function useFilterGroups(params: UseClearAllFiltersParams): FilterGroup[] {
-    const { collectionId, isCaptions, isImages, isVideos, isVideoFrames, isMcapSequences } = params;
-    if (isCaptions) {
-        return [useTagAndLabelFilters(collectionId, false), useMetadataFilterGroup()];
-    }
-    const groups = [useTagAndLabelFilters(collectionId), useEmbeddingPlotFilter(collectionId)];
-    if (isImages || isVideos || isVideoFrames) groups.push(useMetadataFilterGroup());
-    if (isImages) {
-        groups.push(useDimensionsFilter(), useAnnotationSourcesFilter());
-        groups.push(useConfusionCellAndQueryFilter(collectionId));
-    }
-    if (isImages || isMcapSequences) {
-        groups.push(useNamedFilterGroup(collectionId, !!isMcapSequences));
-    }
-    if (isVideos) {
-        const { videoBounds, videoBoundsValues, updateVideoBoundsValues } = useVideoBounds();
-        groups.push(rangeFilter(videoBounds, videoBoundsValues, updateVideoBoundsValues));
-    }
-    if (isVideoFrames) {
-        const frames = useVideoFramesBounds();
-        groups.push(
-            rangeFilter(
+// Each filter has the grids whose sidebar shows it.
+function useFilterGroups(collectionId: HookParam<string>): GridFilterGroup[] {
+    const { videoBounds, videoBoundsValues, updateVideoBoundsValues } = useVideoBounds();
+    const frames = useVideoFramesBounds();
+    const isImages = (grid: GridFlags) => grid.isImages;
+    return [
+        { ...useTagAndLabelFilters(collectionId, false), isShownOn: (grid) => !!grid.isCaptions },
+        { ...useTagAndLabelFilters(collectionId), isShownOn: (grid) => !grid.isCaptions },
+        { ...useEmbeddingPlotFilter(collectionId), isShownOn: (grid) => !grid.isCaptions },
+        {
+            ...useMetadataFilterGroup(),
+            isShownOn: (grid) =>
+                !!grid.isCaptions || grid.isImages || grid.isVideos || grid.isVideoFrames
+        },
+        { ...useDimensionsFilter(), isShownOn: isImages },
+        { ...useAnnotationSourcesFilter(), isShownOn: isImages },
+        { ...useConfusionCellAndQueryFilter(collectionId), isShownOn: isImages },
+        { ...useNamedFilterGroup(collectionId, false), isShownOn: isImages },
+        {
+            ...useNamedFilterGroup(collectionId, true),
+            isShownOn: (grid) => !!grid.isMcapSequences
+        },
+        {
+            ...rangeFilter(videoBounds, videoBoundsValues, updateVideoBoundsValues),
+            isShownOn: (grid) => grid.isVideos
+        },
+        {
+            ...rangeFilter(
                 frames.videoFramesBounds,
                 frames.videoFramesBoundsValues,
                 frames.updateVideoFramesBoundsValues
-            )
-        );
-    }
-    return groups;
+            ),
+            isShownOn: (grid) => grid.isVideoFrames
+        }
+    ];
 }
 
-function useTagAndLabelFilters(collectionId: string, includeLabels = true): FilterGroup {
+function useTagAndLabelFilters(collectionId: HookParam<string>, includeLabels = true): FilterGroup {
     const storage = useGlobalStorage();
     const { tagsSelected, clearTagsSelected } = useTags({
         collection_id: collectionId,
@@ -161,9 +187,9 @@ function useAnnotationSourcesFilter(): FilterGroup {
     };
 }
 
-function useEmbeddingPlotFilter(collectionId: string): FilterGroup {
+function useEmbeddingPlotFilter(collectionId: HookParam<string>): FilterGroup {
     const { setRangeSelectionForCollection } = useGlobalStorage();
-    const collectionIdStore = readable(collectionId);
+    const collectionIdStore = toParamStore(collectionId);
     const embeddingFilters = [
         useEmbeddingFilterForImages(collectionIdStore, setRangeSelectionForCollection),
         useEmbeddingFilterForVideos(collectionIdStore, setRangeSelectionForCollection),
@@ -176,13 +202,13 @@ function useEmbeddingPlotFilter(collectionId: string): FilterGroup {
     };
 }
 
-function useConfusionCellAndQueryFilter(collectionId: string): FilterGroup {
+function useConfusionCellAndQueryFilter(collectionId: HookParam<string>): FilterGroup {
     const { filterParams, imageQueryExpression, updateConfusionCell, updateQueryExpr } =
         useImageFilters();
     const hasConfusionCell = derived(
-        filterParams,
-        ($params) =>
-            $params?.collection_id === collectionId &&
+        [filterParams, toParamStore(collectionId)],
+        ([$params, $collectionId]) =>
+            $params?.collection_id === $collectionId &&
             $params.mode === 'normal' &&
             !!$params.filters?.confusion_cell
     );
@@ -198,7 +224,10 @@ function useConfusionCellAndQueryFilter(collectionId: string): FilterGroup {
     };
 }
 
-function useNamedFilterGroup(collectionId: string, isMcapSequences: boolean): FilterGroup {
+function useNamedFilterGroup(
+    collectionId: HookParam<string>,
+    isMcapSequences: boolean
+): FilterGroup {
     const { namedFilters, clearNamedFilters } = useNamedFilters({ collectionId, isMcapSequences });
     return {
         isActive: derived(namedFilters, ($filters) => Object.keys($filters).length > 0),
