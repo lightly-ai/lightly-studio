@@ -166,10 +166,9 @@ def record_writes(session: Session, action_type: ActionType) -> Iterator[Recorde
     Name the objects of a delete with `will_delete`. Give a function, for example a `lambda`,
     when the IDs cost a query.
 
-    A service function, or other code that combines services, opens the block. Resolvers do not,
-    because they also make changes that are not reported. A block inside another block with the
-    same session joins it, also across a block with another session: the outer block gives the
-    action type and commits.
+    Services open the block, not resolvers, because resolvers also make changes that are not
+    reported. A block inside another block with the same session joins it, also across a block
+    with another session: the outer block gives the action type and commits.
 
     A recorder may lock the named objects until the transaction ends, see `WriteRecorder.record`.
     Write a named object only through the session of the block, because a write through another
