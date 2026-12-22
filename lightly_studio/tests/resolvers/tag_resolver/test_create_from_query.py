@@ -44,3 +44,19 @@ def test_create_from_query__name_conflict(db_session: Session) -> None:
     assert (
         tag_resolver.get_sample_ids_by_tag_id(session=db_session, tag_id=existing_tag.tag_id) == []
     )
+
+
+def test_create_from_query__no_samples(db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+
+    with pytest.raises(ValueError, match=r"^No samples match"):
+        tag_resolver.create_from_query(
+            session=db_session,
+            tag=TagCreate(name="new", collection_id=collection_id),
+            sample_ids_query=select(SampleTable.sample_id),
+        )
+
+    assert (
+        tag_resolver.get_by_name(session=db_session, tag_name="new", collection_id=collection_id)
+        is None
+    )

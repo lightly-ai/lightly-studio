@@ -15,7 +15,13 @@ from lightly_studio.resolvers import tag_resolver
 def create_from_query(
     session: Session, tag: TagCreate, sample_ids_query: SelectOfScalar[UUID]
 ) -> TagTable:
-    """Create a tag with the samples that the query returns, in one transaction."""
+    """Create a tag with the samples that the query returns, in one transaction.
+
+    Raises:
+        ValueError: If the query returns no samples.
+    """
+    if session.exec(sample_ids_query.limit(1)).first() is None:
+        raise ValueError("No samples match, so the tag would be empty.")
     db_tag = TagTable.model_validate(tag)
     session.add(db_tag)
     try:
