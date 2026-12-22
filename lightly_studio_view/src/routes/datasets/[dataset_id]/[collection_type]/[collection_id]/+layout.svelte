@@ -547,7 +547,7 @@
             annotationFilter: $annotationFilterStore,
             videoFramesBoundsValues: $videoFramesBoundsValues
         }),
-        enabled: isVideoFrames || isVideoFrameAnnotations
+        enabled: (isVideoFrames || isVideoFrameAnnotations) && !$allSourcesHidden
     }));
 
     const annotationCounts = $derived.by(() => {

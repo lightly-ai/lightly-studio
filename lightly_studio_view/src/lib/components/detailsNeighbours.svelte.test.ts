@@ -5,14 +5,14 @@ import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import { getAdjacentSamples } from '#lib/api/lightly_studio_local/sdk.gen.ts';
 import QueryHarness from '#lib/testing/QueryHarness.test.svelte';
-import AnnotationDetailsBreadcrumb from './AnnotationDetails/AnnotationDetailsBreadcrumb/AnnotationDetailsBreadcrumb.svelte';
-import AnnotationDetailsNavigation from './AnnotationDetails/AnnotationDetailsNavigation/AnnotationDetailsNavigation.svelte';
-import FrameDetailsBreadcrumb from './FrameDetailsBreadcrumb/FrameDetailsBreadcrumb.svelte';
-import FrameDetailsNavigation from './FrameDetailsNavigation/FrameDetailsNavigation.svelte';
-import SampleDetailsBreadcrumb from './SampleDetails/SampleDetailsBreadcrumb/SampleDetailsBreadcrumb.svelte';
-import SampleDetailsNavigation from './SampleDetails/SampleDetailsNavigation/SampleDetailsNavigation.svelte';
-import VideoDetailsBreadcrumb from './VideoDetailsBreadcrumb/VideoDetailsBreadcrumb.svelte';
-import VideoDetailsNavigation from './VideoDetailsNavigation/VideoDetailsNavigation.svelte';
+import AnnotationDetailsBreadcrumb from '#lib/components/AnnotationDetails/AnnotationDetailsBreadcrumb/AnnotationDetailsBreadcrumb.svelte';
+import AnnotationDetailsNavigation from '#lib/components/AnnotationDetails/AnnotationDetailsNavigation/AnnotationDetailsNavigation.svelte';
+import FrameDetailsBreadcrumb from '#lib/components/FrameDetailsBreadcrumb/FrameDetailsBreadcrumb.svelte';
+import FrameDetailsNavigation from '#lib/components/FrameDetailsNavigation/FrameDetailsNavigation.svelte';
+import SampleDetailsBreadcrumb from '#lib/components/SampleDetails/SampleDetailsBreadcrumb/SampleDetailsBreadcrumb.svelte';
+import SampleDetailsNavigation from '#lib/components/SampleDetails/SampleDetailsNavigation/SampleDetailsNavigation.svelte';
+import VideoDetailsBreadcrumb from '#lib/components/VideoDetailsBreadcrumb/VideoDetailsBreadcrumb.svelte';
+import VideoDetailsNavigation from '#lib/components/VideoDetailsNavigation/VideoDetailsNavigation.svelte';
 
 vi.mock('$app/state', () => import('#lib/testing/mockPage.test.svelte'));
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), preloadData: vi.fn() }));
@@ -81,6 +81,19 @@ describe('neighbours of the open sample', () => {
         await rerender({ childProps: openSample(5) });
 
         await screen.findByText(/ 5 of 9/);
+    });
+
+    it('requests no grid order while the image navigation has its own hrefs', async () => {
+        const { rerender } = render(QueryHarness, {
+            component: SampleDetailsNavigation as ComponentProps<typeof QueryHarness>['component'],
+            childProps: { ...openSample(2), hrefs: { previousHref: null, nextHref: '/next' } }
+        });
+        await screen.findByRole('button', { name: 'Next sample' });
+        expect(getAdjacentSamples).not.toHaveBeenCalled();
+
+        await rerender({ childProps: { ...openSample(2), hrefs: undefined } });
+
+        await waitFor(() => expect(getAdjacentSamples).toHaveBeenCalledOnce());
     });
 
     it.each([

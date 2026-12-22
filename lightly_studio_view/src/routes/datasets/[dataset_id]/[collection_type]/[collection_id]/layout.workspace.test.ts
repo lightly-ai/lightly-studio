@@ -15,6 +15,7 @@ import {
     useMcapSequenceFilters,
     useMetadataDistributionsBySampleTags
 } from '#lib/hooks/index.ts';
+import { useAnnotationCollectionsFilter } from '#lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter.ts';
 import { useAnnotationsFilter } from '#lib/hooks/useAnnotationsFilter/useAnnotationsFilter.ts';
 import { EMPTY_PLOT_SELECTION } from '#lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection.ts';
 import { useImageFilters } from '#lib/hooks/useImageFilters/useImageFilters.ts';
@@ -451,6 +452,20 @@ describe('video frame annotation counts', () => {
         expect(getParams()).toEqual({ collectionId: 'test-collection-id', filter: {}, enabled });
         const { setAnnotationCounts } = vi.mocked(useAnnotationsFilter).mock.results[0].value;
         expect(setAnnotationCounts.mock.calls.flat().includes(frameCounts)).toBe(enabled);
+    });
+
+    it('requests no frame counts while every annotation source is hidden', async () => {
+        vi.mocked(useAnnotationCollectionsFilter).mockReturnValueOnce({
+            selectedCollectionIds: writable([]),
+            allSourcesHidden: writable(true)
+        } as unknown as ReturnType<typeof useAnnotationCollectionsFilter>);
+        setPageRoute(APP_ROUTES.frames);
+
+        render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
+
+        const [[getParams]] = vi.mocked(useVideoFrameAnnotationCounts).mock.calls;
+        expect(getParams().enabled).toBe(false);
     });
 });
 

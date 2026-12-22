@@ -5,8 +5,11 @@ import { toast } from 'svelte-sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from '$app/state';
 import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import { getAdjacentSamples } from '#lib/api/lightly_studio_local/sdk.gen.ts';
+import type * as DeleteNavigation from '#lib/hooks/useAnnotationDeleteNavigation/useAnnotationDeleteNavigation.ts';
 import { useGlobalStorage } from '#lib/hooks/index.ts';
 import type { CardRequest, MaskEditStore } from '#lib/services/maskEditStore/index.ts';
+import QueryHarness from '#lib/testing/QueryHarness.test.svelte';
 import AnnotationDetailsPanel from './AnnotationDetailsPanel.svelte';
 
 const mocks = vi.hoisted(() => ({
@@ -27,6 +30,18 @@ vi.mock('$app/state', async () => {
         }
     };
 });
+vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
+vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    getAdjacentSamples: vi.fn().mockResolvedValue({ data: {} })
+}));
+vi.mock('#lib/contexts/SampleDetailsToolbar.svelte.ts', async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    useSampleDetailsToolbarContext: () => ({ setStatus: vi.fn() })
+}));
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', () => ({
+    useAnnotationLabelContext: () => ({ setAnnotationId: vi.fn() })
+}));
 vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('#lib/hooks/useDeleteAnnotation/useDeleteAnnotation.ts', () => ({
     useDeleteAnnotation: () => ({ deleteAnnotation: mocks.deleteAnnotation })
@@ -50,15 +65,21 @@ const annotation = {
     annotation_type: 'polygon'
 } as unknown as AnnotationView;
 
-const renderPanel = () =>
-    render(AnnotationDetailsPanel, {
-        props: {
-            annotation,
-            onUpdate: vi.fn(),
-            collectionId: 'collection',
-            children: createRawSnippet(() => ({ render: () => '<div></div>' }))
-        }
-    });
+const panelProps = {
+    annotation,
+    onUpdate: vi.fn(),
+    collectionId: 'collection',
+    children: createRawSnippet(() => ({ render: () => '<div></div>' }))
+};
+
+const renderPanel = () => render(AnnotationDetailsPanel, { props: panelProps });
+
+const useRealDeleteNavigation = async () => {
+    const actual = await vi.importActual<typeof DeleteNavigation>(
+        '#lib/hooks/useAnnotationDeleteNavigation/useAnnotationDeleteNavigation.ts'
+    );
+    mocks.useDeleteNavigation.mockImplementation(actual.useAnnotationDeleteNavigation);
+};
 
 const pressKey = (key: string, init: KeyboardEventInit = {}, target: Window | Element = window) =>
     fireEvent.keyDown(target, { key, ...init });
@@ -120,9 +141,24 @@ describe('AnnotationDetailsPanel Delete key', () => {
 
         await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
         expect(mocks.gotoNextAnnotation).not.toHaveBeenCalled();
-        expect(mocks.useDeleteNavigation.mock.lastCall?.[0]()).toMatchObject({
-            annotationId: 'other'
+    });
+
+    it('requests the neighbours of the annotation that it shows', async () => {
+        await useRealDeleteNavigation();
+        const { rerender } = render(QueryHarness, {
+            component: AnnotationDetailsPanel as never,
+            childProps: panelProps
         });
+
+        await rerender({
+            childProps: { ...panelProps, annotation: { ...annotation, sample_id: 'other' } }
+        });
+
+        await waitFor(() =>
+            expect(getAdjacentSamples).toHaveBeenLastCalledWith(
+                expect.objectContaining({ path: { sample_id: 'other' } })
+            )
+        );
     });
 
     it('sends the delete through the mask edit store', async () => {
