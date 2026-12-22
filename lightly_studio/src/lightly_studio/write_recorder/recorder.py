@@ -51,8 +51,12 @@ class RecordedWrites(Protocol):
         """Names existing objects that the next writes may update.
 
         Call it before the write, because the recorder can read the objects in this call, and
-        it can lock them until the transaction ends. An object that does not change, or does not
+        it can lock them until the next commit. An object that does not change, or does not
         exist, gives no change.
+
+        Args:
+            entity_type: The type of the objects.
+            entity_ids: The IDs, or an `IdLookup` if they cost a query.
         """
 
     def will_delete(self, entity_type: EntityType, entity_ids: Collection[UUID] | IdLookup) -> None:
@@ -61,6 +65,10 @@ class RecordedWrites(Protocol):
         Call it before the write, as `will_change`. A delete can name many objects, so the
         recorder can read them in batches. An object that stays, or does not exist, gives no
         change.
+
+        Args:
+            entity_type: The type of the objects.
+            entity_ids: The IDs, or an `IdLookup` if they cost a query.
         """
 
     def did_create(self, entity_type: EntityType, entity_ids: Collection[UUID]) -> None:
@@ -79,9 +87,12 @@ class WriteRecorder(Protocol):
         the block raises, the recorder keeps nothing and must let the error through. A block
         without changes is not kept.
 
-        A recorder may flush the session, lock the named objects until the transaction ends,
-        and read and write inside savepoints. Callers of the block write a named object only
-        through the session of the block.
+        A recorder may flush the session, lock the named objects until the next commit, and read
+        and write inside savepoints. A resolver can commit inside the block, which releases the
+        locks. Callers of the block write a named object only through the session of the block.
+
+        A write can delete and insert the rows of an object again. So a recorder copies the values
+        of the named objects and does not keep the ORM objects.
 
         If the recorder raises after the block, `record_writes` logs the error and commits the
         write without a record. The recorder flushes its changes in a savepoint, because an error
@@ -170,12 +181,13 @@ def record_writes(session: Session, action_type: ActionType) -> Iterator[Recorde
     reported. A block inside another block with the same session joins it, also across a block
     with another session: the outer block gives the action type and commits.
 
-    A recorder may lock the named objects until the transaction ends, see `WriteRecorder.record`.
+    A recorder may lock the named objects until the next commit, see `WriteRecorder.record`.
     Write a named object only through the session of the block, because a write through another
     session can wait for the lock for ever.
 
     A resolver can commit inside the block. If the block raises after that, the committed writes
-    stay and the recorder does not keep them. Check the input before the block.
+    stay and the recorder does not keep them. Check the input before the block. If a joined block
+    raises, let the outer block raise too, because the names of the joined block stay.
 
     Enter and leave the block in the same thread or task. A sync FastAPI dependency with `yield`
     does not do that.

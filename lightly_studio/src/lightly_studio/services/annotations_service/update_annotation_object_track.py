@@ -27,10 +27,10 @@ def update_annotation_object_track(
 ) -> AnnotationBaseTable:
     """Update the object track assignment of an annotation.
 
-    When ``create_new_track`` is set, a new track is created and the annotation
-    is linked to it. When the annotation is removed from a track and no other
-    annotations or child tracks remain, the track is automatically deleted. The update is one
-    write block, and the function commits it.
+    When ``create_new_track`` is set, a new track is created and the annotation is linked to it.
+    When the annotation is removed from a track and no other annotations or child tracks remain,
+    the track is automatically deleted. The update runs as one write block, see
+    `recorder.record_writes`.
 
     Args:
         session: Database session for executing the operation.

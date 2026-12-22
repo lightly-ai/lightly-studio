@@ -12,15 +12,16 @@ from lightly_studio.resolvers import annotation_resolver
 def delete_annotation(
     session: Session,
     annotation_id: UUID,
-    delete_sample: bool = True,
+    delete_sample: bool,
 ) -> None:
     """Delete an annotation and its dependent rows.
 
     Args:
         session: Database session.
         annotation_id: ID of the annotation to delete.
-        delete_sample: Whether to also delete the annotation's sample. Defaults to True.
-                      Set to False when updating an annotation (to reuse the sample).
+        delete_sample: Whether to also delete the annotation's sample. Set to False when
+            updating an annotation, to reuse the sample. Services delete annotations with
+            `delete_existing_annotations`, which reports the delete.
 
     Raises:
         ValueError: If the annotation does not exist.

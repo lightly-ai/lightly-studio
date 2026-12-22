@@ -33,7 +33,7 @@ def create_annotations(
     annotations or covers new samples. A covered sample without annotations also changes the
     evaluation result.
 
-    The create is one write block, and the function commits it.
+    The create runs as one write block, see `recorder.record_writes`.
 
     Args:
         session: Database session for executing the operation.

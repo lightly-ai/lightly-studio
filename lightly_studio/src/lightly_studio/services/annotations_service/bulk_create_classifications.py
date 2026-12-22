@@ -25,8 +25,8 @@ def bulk_create_classifications(
 ) -> BulkCreateClassificationsResult:
     """Create a classification for each sample that a query returns.
 
-    Skips the samples that already have the classification. The create is one write
-    block, and the function commits it.
+    Skips the samples that already have the classification. The create runs as one write block, see
+    `recorder.record_writes`.
 
     Args:
         session: Database session for executing the operation.

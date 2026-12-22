@@ -39,8 +39,9 @@ class AnnotationUpdate(BaseModel):
 def update_annotation(session: Session, annotation_update: AnnotationUpdate) -> AnnotationBaseTable:
     """Update an annotation.
 
-    A changed cuboid becomes manual and interpolates its track around it. The update is one
-    write block, and the function commits it.
+    A changed cuboid becomes manual and interpolates its track around it. The update runs as one
+    write block, see `recorder.record_writes`. The block does not name the interpolated cuboids
+    that the update creates or replaces.
 
     Args:
         session: Database session for executing the operation.

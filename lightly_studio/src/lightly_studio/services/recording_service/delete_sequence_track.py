@@ -21,10 +21,10 @@ def delete_sequence_track(
 ) -> int | None:
     """Delete the track's cuboids in one annotation source of the sequence.
 
-    The track record itself is removed once no annotations or child tracks refer to it.
-    A track that still has cuboids in another source or sequence is kept. Deleting
-    annotations is not one database transaction, so a failure can leave some cuboids deleted.
-    The delete of the cuboids is one write block.
+    The track record itself is removed once no annotations or child tracks refer to it. A track
+    that still has cuboids in another source or sequence is kept. Deleting annotations is not one
+    database transaction, so a failure can leave some cuboids deleted. The delete of the cuboids
+    runs as one write block, see `recorder.record_writes`.
 
     Args:
         session: The database session.

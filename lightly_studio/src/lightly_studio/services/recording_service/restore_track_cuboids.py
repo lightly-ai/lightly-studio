@@ -32,7 +32,7 @@ def restore_track_cuboids(  # noqa: PLR0913
     tick has exactly one unmatched entry and one unmatched cuboid. Other entries are skipped,
     and no cuboid is created or deleted.
 
-    The update is one write block, and the function commits it.
+    The update runs as one write block, see `recorder.record_writes`.
 
     Args:
         session: The database session.

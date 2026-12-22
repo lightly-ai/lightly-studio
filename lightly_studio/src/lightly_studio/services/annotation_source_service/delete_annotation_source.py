@@ -29,8 +29,8 @@ def delete_annotation_source(
 ) -> int:
     """Delete an annotation source, its annotations and the rows that point at it.
 
-    The delete is one write block, and the function commits it. It is not atomic,
-    see ``annotation_resolver.delete_annotations_by_ids``.
+    The delete runs as one write block, see `recorder.record_writes`. It is not atomic, see
+    ``annotation_resolver.delete_annotations_by_ids``.
 
     Args:
         session: Database session.

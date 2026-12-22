@@ -73,6 +73,8 @@ def test_update_annotations__several_updates_are_one_action(
     [action] = list_recorder.actions
     assert action.action_type == ActionType.ANNOTATION_UPDATE_GEOMETRY
     assert action.changed_ids == {EntityType.ANNOTATION: {first.sample_id, second.sample_id}}
+    # The first call names both, so that a recorder reads them in one query.
+    assert set(action.calls[0].entity_ids) == {first.sample_id, second.sample_id}
 
 
 def test_update_annotations__label_and_geometry_is_a_general_update(

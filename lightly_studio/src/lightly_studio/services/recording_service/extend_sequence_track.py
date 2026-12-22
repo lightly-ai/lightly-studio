@@ -50,9 +50,9 @@ def extend_sequence_track(  # noqa: PLR0913
     moves inward onto an interpolated cuboid makes it manual. The track is then
     interpolated around the new manual cuboids.
 
-    The update is one write block, and the function commits it. The block names
-    the deleted and the new manual cuboids. It does not name the interpolated cuboids that the
-    update creates or replaces.
+    The update runs as one write block, see `recorder.record_writes`. The block names the deleted
+    and the new manual cuboids. It does not name the interpolated cuboids that the update creates
+    or replaces.
 
     Args:
         session: The database session.

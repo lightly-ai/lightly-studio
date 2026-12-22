@@ -14,8 +14,8 @@ from lightly_studio.services import annotations_service
 def delete_annotation(session: Session, annotation_id: UUID) -> None:
     """Delete an annotation by its ID.
 
-    The delete also deletes the captions of the annotation. It is one write block, and the
-    function commits it.
+    The delete also deletes the captions of the annotation. It runs as one write block, see
+    `recorder.record_writes`.
 
     Args:
         session: Database session for executing the operation.
