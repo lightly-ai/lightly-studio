@@ -70,8 +70,10 @@ describe('usePostHog', () => {
             capture_exceptions: {
                 capture_unhandled_errors: true,
                 capture_unhandled_rejections: true,
-                capture_console_errors: true
-            }
+                capture_console_errors: false
+            },
+            enable_recording_console_log: false,
+            before_send: expect.any(Function)
         });
         expect(mockRegister).toHaveBeenCalledWith({ app_version: '1.2.3' });
     });
