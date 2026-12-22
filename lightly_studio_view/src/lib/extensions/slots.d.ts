@@ -100,7 +100,8 @@ export interface SlotProps {
     // exported WorkspaceLayoutToggles.
     'sequence.header.toggle': { sequenceId: string };
     // Add. In the SceneUpdate export tab, below the fields of the tab. setRequestQuery sets a
-    // query that the tab adds to its prepare and write requests. undefined removes it.
+    // query for this component only. Pass undefined to clear it. Prepare and write merge the
+    // queries in registration order. For duplicate keys the last component wins.
     'export.scene-update.options': {
         collectionId: string;
         scope: SceneUpdateScope;
