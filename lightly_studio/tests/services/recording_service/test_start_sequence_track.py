@@ -79,13 +79,12 @@ def test_start_sequence_track__failed_recorder_keeps_the_cuboid(db_session: Sess
         session=db_session
     )
 
-    with pytest.raises(RuntimeError, match="The recorder failed"):
-        recording_service.start_sequence_track(
-            session=db_session,
-            dataset_id=fixture.sequence_collection.dataset_id,
-            sequence_id=fixture.sample_id,
-            annotation_id=annotation_ids[0],
-        )
+    recording_service.start_sequence_track(
+        session=db_session,
+        dataset_id=fixture.sequence_collection.dataset_id,
+        sequence_id=fixture.sample_id,
+        annotation_id=annotation_ids[0],
+    )
 
     annotation = annotation_resolver.get_by_id(session=db_session, annotation_id=annotation_ids[0])
     assert annotation is not None

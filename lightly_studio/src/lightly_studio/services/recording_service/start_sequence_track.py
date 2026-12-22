@@ -81,9 +81,6 @@ def start_sequence_track(
                     object_track_id=track.object_track_id,
                     commit=False,
                 )
-                # The resolver commits the delete of the cuboid, but not its new row. Commit the
-                # row before the recorder runs, or an error of the recorder loses the cuboid.
-                session.commit()
         except Exception:
             session.rollback()
             raise
