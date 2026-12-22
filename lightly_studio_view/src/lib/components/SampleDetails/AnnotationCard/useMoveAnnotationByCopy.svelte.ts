@@ -22,8 +22,9 @@ import { toast } from 'svelte-sonner';
 
 /**
  * Moves an annotation to another annotation source by copying it there and deleting the
- * original, with undo. The copy keeps the class, type, parent sample and geometry, but not the
- * confidence. When the delete fails, the copy stays and the original is reported as still there.
+ * original, with undo. The copy keeps the class, type, parent sample, geometry and attribute
+ * values, but not the confidence. When the delete fails, the copy stays and the original is
+ * reported as still there.
  * A move that starts while another runs does nothing. The move, its undo and its redo go through
  * the mask edit store of the sample shown when the move starts.
  */
@@ -58,7 +59,12 @@ export const useMoveAnnotationByCopy = (getCollectionId: () => string) => {
             annotation_type: annotation.annotation_type,
             annotation_collection_name: sourceName,
             parent_sample_id: annotation.parent_sample_id,
-            ...buildAnnotationShapeInput(annotation)
+            ...buildAnnotationShapeInput(annotation),
+            // The copy has no object track, so it also stores the values from an earlier frame.
+            attribute_values: annotation.attribute_values?.map(({ attribute, option }) => ({
+                attribute_id: attribute.attribute_id,
+                attribute_option_id: option.attribute_option_id
+            }))
         };
         isMoving = true;
         try {
