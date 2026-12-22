@@ -29,11 +29,7 @@
 
     const { selectedAnnotationFilterIdsArray: selectedAnnotationFilterIds } =
         useSelectedAnnotationsFilter();
-    const { tagsSelected } = $derived(
-        useTags({
-            collection_id: collectionId
-        })
-    );
+    const { tagsSelected } = useTags({ collection_id: () => collectionId });
 
     const framesParams = $derived<VideoFrameFilterParams>({
         collection_id: collectionId,

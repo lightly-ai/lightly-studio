@@ -10,7 +10,7 @@ import type { TextEmbedding } from '#lib/hooks/useGlobalStorage.ts';
 const useAdjacentSamplesMock = vi.fn();
 let getRequest: () => unknown;
 const selectedAnnotationFilterIds = writable<Set<string>>(new Set());
-const tagsSelected = writable<Set<string>>(new Set());
+let tagsSelected: Record<string, Set<string>> = {};
 const textEmbedding = writable<TextEmbedding | undefined>(undefined);
 const annotationPlotRegion = writable<EmbeddingRegion | null>(null);
 const annotationPlotPickedSampleIds = writable<string[]>([]);
@@ -31,9 +31,7 @@ vi.mock('../useGlobalStorage', () => ({
 }));
 
 vi.mock('../useTags/useTags', () => ({
-    useTags: () => ({
-        tagsSelected
-    })
+    getTagsSelected: (collectionId: string) => tagsSelected[collectionId] ?? new Set()
 }));
 
 vi.mock('#lib/hooks/index.ts', () => ({
@@ -48,7 +46,7 @@ describe('useAdjacentAnnotations', () => {
         vi.clearAllMocks();
         useAdjacentSamplesMock.mockReset();
         selectedAnnotationFilterIds.set(new Set());
-        tagsSelected.set(new Set());
+        tagsSelected = {};
         textEmbedding.set(undefined);
         annotationPlotRegion.set(null);
         annotationPlotPickedSampleIds.set([]);
@@ -58,7 +56,7 @@ describe('useAdjacentAnnotations', () => {
 
     it('calls useAdjacentSamplesMock with selected labels and tags and returns its result', () => {
         selectedAnnotationFilterIds.set(new Set(['label-1', 'label-2']));
-        tagsSelected.set(new Set(['tag-1']));
+        tagsSelected = { 'col-9': new Set(['tag-1']) };
 
         const result = useAdjacentAnnotations(() => ({
             sampleId: 'ann-123',

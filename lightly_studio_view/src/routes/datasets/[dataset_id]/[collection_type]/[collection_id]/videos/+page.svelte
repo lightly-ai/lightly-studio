@@ -24,11 +24,7 @@
     import { useScrollRestoration } from '#lib/hooks/useScrollRestoration/useScrollRestoration.ts';
 
     const collectionId = $derived(page.params.collection_id!);
-    const { tagsSelected } = $derived.by(() =>
-        useTags({
-            collection_id: collectionId
-        })
-    );
+    const { tagsSelected } = useTags({ collection_id: () => collectionId });
 
     const { metadataValues, categoricalMetadataValues } = useMetadataFilters();
     const { selectedAnnotationFilterIdsArray: selectedAnnotationsFilterIds } =

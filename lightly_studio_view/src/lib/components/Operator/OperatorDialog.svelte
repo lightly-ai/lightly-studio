@@ -66,8 +66,8 @@
     const isImages = $derived(isImagesRoute(page.route.id));
     const isVideos = $derived(isVideosRoute(page.route.id));
     const isVideoFrames = $derived(isVideoFramesRoute(page.route.id));
+    const { tagsSelected } = useTags({ collection_id: () => collectionId, autoLoad: false });
     const { scopeLabel, contextFilter } = $derived.by(() => {
-        const { tagsSelected } = useTags({ collection_id: collectionId, autoLoad: false });
         const { hasActiveFilters } = useClearAllFilters({
             collectionId,
             isImages,

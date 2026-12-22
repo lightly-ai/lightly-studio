@@ -17,7 +17,7 @@
     // The collection layout loads the metadata info of the collection on screen.
     const { metadataInfo } = useMetadataFilters();
     // The tag filter loads the tags of the collection on screen.
-    const { tags } = $derived(useTags({ collection_id: collectionId, autoLoad: false }));
+    const { tags } = useTags({ collection_id: () => collectionId, autoLoad: false });
     const { collectionIdToName } = useAnnotationCollectionsFilter();
     const groups = $derived(
         getImageTileFieldGroups({

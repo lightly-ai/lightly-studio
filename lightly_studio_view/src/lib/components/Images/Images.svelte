@@ -53,11 +53,7 @@
     const { selectedAnnotationFilterIdsArray: selectedAnnotationFilterIds } =
         useSelectedAnnotationsFilter();
 
-    const { tagsSelected } = $derived.by(() =>
-        useTags({
-            collection_id
-        })
-    );
+    const { tagsSelected } = useTags({ collection_id: () => collection_id });
 
     const { dimensionsValues: dimensions } = useDimensions();
     const { includeUnannotatedSamples } = useUnannotatedSamplesFilter();
