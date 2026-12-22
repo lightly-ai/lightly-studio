@@ -2,6 +2,7 @@ import {
     addSampleIdsToTagId,
     addSamplesToTagByFilter,
     createTag,
+    createTagWithSamplesByFilter,
     deleteTag,
     renameTag
 } from '#lib/api/lightly_studio_local/index.ts';
@@ -38,6 +39,7 @@ vi.mock('#lib/api/lightly_studio_local/index.ts', async () => {
     return {
         ...actual,
         createTag: vi.fn(),
+        createTagWithSamplesByFilter: vi.fn(),
         addSampleIdsToTagId: vi.fn(),
         addSamplesToTagByFilter: vi.fn(),
         deleteTag: vi.fn(),
@@ -381,45 +383,71 @@ describe('TagsMenu', () => {
         expect(addSamplesToTagByFilter).not.toHaveBeenCalled();
     });
 
-    it('creates an annotation tag and assigns it to the selected annotations', async () => {
+    async function createNewTag(name: string) {
+        const input = screen.getByPlaceholderText('Assign tag to selection');
+        await fireEvent.focus(input);
+        await fireEvent.input(input, { target: { value: name } });
+        await fireEvent.keyDown(input, { key: 'Enter' });
+    }
+
+    it('creates an annotation tag with the selected annotations in one request', async () => {
         mocks.tags = [];
         mocks.selectedSampleAnnotationCropIds = {
             'collection-1': new Set(['annotation-1', 'annotation-2'])
         };
+        render(TagsMenu, { collection_id: 'collection-1', gridType: 'annotations' });
 
-        render(TagsMenu, {
-            props: {
-                collection_id: 'collection-1',
-                gridType: 'annotations'
-            }
+        await createNewTag('New Annotation Tag');
+
+        await waitFor(() => expect(mocks.loadTags).toHaveBeenCalled());
+        expect(createTag).toHaveBeenCalledExactlyOnceWith({
+            path: { collection_id: 'collection-1' },
+            body: { name: 'New Annotation Tag', sample_ids: ['annotation-1', 'annotation-2'] }
         });
+        expect(addSampleIdsToTagId).not.toHaveBeenCalled();
+    });
 
-        const input = screen.getByPlaceholderText('Assign tag to selection');
-        await fireEvent.focus(input);
-        await fireEvent.input(input, { target: { value: 'New Annotation Tag' } });
-        await fireEvent.keyDown(input, { key: 'Enter' });
-
-        await waitFor(() => {
-            expect(createTag).toHaveBeenCalledWith({
-                path: {
-                    collection_id: 'collection-1'
-                },
-                body: {
-                    name: 'New Annotation Tag'
-                }
-            });
+    it('creates a tag by filter when the selection is an unmodified select-all', async () => {
+        mocks.selectedSampleIdsByCollection = {
+            'collection-1': new Set(['sample-1', 'sample-2'])
+        };
+        mocks.selectAllSnapshotByCollection = {
+            'collection-1': { filter: { filter_type: 'image' }, size: 2 }
+        };
+        vi.mocked(createTagWithSamplesByFilter).mockResolvedValue({
+            data: sampleTag,
+            error: undefined,
+            request: mockRequest,
+            response: mockResponse
         });
+        render(TagsMenu, { collection_id: 'collection-1', gridType: 'images' });
 
-        expect(addSampleIdsToTagId).toHaveBeenCalledWith({
-            path: {
-                collection_id: 'collection-1',
-                tag_id: 'created-tag-id'
-            },
-            body: {
-                sample_ids: ['annotation-1', 'annotation-2']
-            }
+        await createNewTag('All');
+
+        await waitFor(() => expect(mocks.loadTags).toHaveBeenCalled());
+        expect(createTagWithSamplesByFilter).toHaveBeenCalledExactlyOnceWith({
+            path: { collection_id: 'collection-1' },
+            body: { name: 'All', filter: { filter_type: 'image' } }
         });
-        expect(mocks.loadTags).toHaveBeenCalled();
+        expect(createTag).not.toHaveBeenCalled();
+    });
+
+    it('shows a toast when the server refuses the new tag', async () => {
+        mocks.selectedSampleIdsByCollection = { 'collection-1': new Set(['sample-1']) };
+        vi.mocked(createTag).mockResolvedValue({
+            data: undefined,
+            error: { error: 'You may not change these samples.' },
+            request: mockRequest,
+            response: new Response(null, { status: 403 })
+        } as unknown as Awaited<ReturnType<typeof createTag>>);
+        render(TagsMenu, { collection_id: 'collection-1', gridType: 'images' });
+
+        await createNewTag('New');
+
+        await waitFor(() =>
+            expect(toast.error).toHaveBeenCalledWith('Failed to create tag. Please try again.')
+        );
+        expect(mocks.loadTags).not.toHaveBeenCalled();
     });
 
     it('disables tag assignment when no samples are selected', () => {
