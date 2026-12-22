@@ -29,7 +29,6 @@ ENTITY_TABLES: Mapping[EntityType, tuple[type[SQLModel], ...]] = {
 In each table, the primary key `sample_id` is the ID of the object that owns the row. An object
 has at most one row in each table. The first table holds the base row of the object.
 
-The list has no table for cuboids. The writes do not name each cuboid (see
-`EntityType.ANNOTATION`), so a reader of these tables skips the annotations whose type is
-`AnnotationType.CUBOID_3D`.
+The list has no table for cuboids yet. The writes name the cuboids that a user changes or deletes
+(see `EntityType.ANNOTATION`), but a reader of these tables does not get their geometry.
 """

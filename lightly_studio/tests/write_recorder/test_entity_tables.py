@@ -11,7 +11,7 @@ from lightly_studio.write_recorder.entity_tables import ENTITY_TABLES
 
 # Tables that point to an annotation or a caption, but do not hold its values.
 _NOT_ENTITY_TABLES = {
-    # The writes do not name each cuboid, see `ENTITY_TABLES`.
+    # The list has no table for cuboids yet, see `ENTITY_TABLES`.
     "cuboid_3d_annotation",
     # An evaluation run computes these metrics from the annotations. A user does not edit them.
     "evaluation_annotation_metric",
