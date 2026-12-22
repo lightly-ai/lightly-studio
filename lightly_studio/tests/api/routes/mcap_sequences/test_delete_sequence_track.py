@@ -46,7 +46,7 @@ def test_delete_sequence_track__sets_action_context(
     setup = sequence_track_helpers.create_track(session=db_session, tick_count=3, covered=[0, 1])
     write_recorder = _ContextRecorder()
 
-    with write_recorder_helpers.use_recorder(write_recorder):
+    with write_recorder_helpers.use_recorder(write_recorder=write_recorder):
         response = test_client.delete(
             f"/datasets/{setup.fixture.sequence_collection.dataset_id}/mcap-sequences/"
             f"{setup.fixture.sample_id}/tracks/{setup.track_id}",

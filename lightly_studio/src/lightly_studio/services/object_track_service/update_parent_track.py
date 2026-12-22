@@ -31,12 +31,20 @@ def update_parent_track(
         parent_object_track_id: The ID of the new parent track, or None to remove the parent.
 
     Returns:
-        The new track, or None if the dataset has no track with this ID.
+        The new track, or the same track if it already has this parent. None if the dataset has
+        no track with this ID.
 
     Raises:
         ValueError: If the parent track is missing or in another dataset, or if the update would
             create a cycle.
     """
+    # A recorder reads and locks the annotations that the block names, so return before the block
+    # if the update changes nothing.
+    track = object_track_resolver.get_by_id(session=session, object_track_id=object_track_id)
+    if track is None or track.dataset_id != dataset_id:
+        return None
+    if track.parent_object_track_id == parent_object_track_id:
+        return track
     with recorder.record_writes(
         session=session, action_type=ActionType.ANNOTATION_UPDATE_TRACK
     ) as writes:

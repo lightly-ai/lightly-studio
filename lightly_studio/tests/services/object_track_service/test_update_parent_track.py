@@ -81,4 +81,46 @@ def test_update_parent_track__missing_track(
     )
 
     assert track is None
-    assert [action.changed_ids for action in list_recorder.actions] == [{}]
+    assert list_recorder.actions == []
+
+
+def test_update_parent_track__other_dataset_records_nothing(
+    db_session: Session, list_recorder: ListRecorder
+) -> None:
+    collection = create_collection(session=db_session, collection_name="first")
+    other_collection = create_collection(session=db_session, collection_name="second")
+    [track_id] = object_track_resolver.create_many(
+        session=db_session,
+        tracks=[ObjectTrackCreate(object_track_number=1, dataset_id=collection.dataset_id)],
+    )
+
+    track = object_track_service.update_parent_track(
+        session=db_session,
+        dataset_id=other_collection.dataset_id,
+        object_track_id=track_id,
+        parent_object_track_id=None,
+    )
+
+    assert track is None
+    assert list_recorder.actions == []
+
+
+def test_update_parent_track__same_parent_records_nothing(
+    db_session: Session, list_recorder: ListRecorder
+) -> None:
+    collection = create_collection(session=db_session)
+    [track_id] = object_track_resolver.create_many(
+        session=db_session,
+        tracks=[ObjectTrackCreate(object_track_number=1, dataset_id=collection.dataset_id)],
+    )
+
+    track = object_track_service.update_parent_track(
+        session=db_session,
+        dataset_id=collection.dataset_id,
+        object_track_id=track_id,
+        parent_object_track_id=None,
+    )
+
+    assert track is not None
+    assert track.object_track_id == track_id
+    assert list_recorder.actions == []
