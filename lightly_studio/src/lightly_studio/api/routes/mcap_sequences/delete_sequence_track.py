@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from lightly_studio.api.dependencies import annotation_listener, authorization
 from lightly_studio.api.dependencies.annotation_listener import AnnotationListenerDep
 from lightly_studio.api.dependencies.authorization import Action
+from lightly_studio.api.dependencies.sample_write_check import SampleWriteGuardDep
 from lightly_studio.api.routes.mcap_sequences.sequence_track_path import SequenceTrackPathDep
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.errors import NotFoundError
@@ -36,12 +37,14 @@ def delete_sequence_track(
     path: SequenceTrackPathDep,
     annotation_source_id: Annotated[UUID, Query(title="Annotation source ID")],
     listener: AnnotationListenerDep,
+    write_guard: SampleWriteGuardDep,
 ) -> DeleteSequenceTrackView:
     """Delete the track's cuboids in one annotation source, and the track once it is empty.
 
     Raises:
         NotFoundError: If the sequence does not belong to the dataset.
     """
+    write_guard.check_samples(action=Action.ANNOTATION_WRITE, sample_ids=[path.sequence_id])
     tick_ids = (
         annotation_resolver.get_parent_sample_ids_by_object_track_id(
             session=session,

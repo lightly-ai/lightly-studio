@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, Path
 from lightly_studio.api.dependencies import annotation_listener, authorization
 from lightly_studio.api.dependencies.annotation_listener import AnnotationListenerDep
 from lightly_studio.api.dependencies.authorization import Action
+from lightly_studio.api.dependencies.sample_write_check import SampleWriteGuardDep
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.errors import NotFoundError
 from lightly_studio.models.annotation.object_track import (
@@ -41,14 +42,16 @@ def get_tracks(
     response_model=TrackWithClassNameView,
     dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
 )
-def update_parent_track(
+def update_parent_track(  # noqa: PLR0913
     session: SessionDep,
     dataset_id: Annotated[UUID, Path(title="Dataset ID")],
     track_id: Annotated[UUID, Path(title="Track ID")],
     body: ObjectTrackUpdate,
     listener: AnnotationListenerDep,
+    write_guard: SampleWriteGuardDep,
 ) -> TrackWithClassNameView:
     """Update an object track's parent relationship."""
+    write_guard.check_object_track_tree(object_track_id=track_id)
     track = object_track_resolver.update_parent_track(
         session=session,
         dataset_id=dataset_id,
