@@ -47,11 +47,7 @@
     const { sortByFor } = useAnnotationSortBy();
 
     // Use the collection_id for tags - tags should use the specific collection, not root
-    const { tagsSelected } = $derived(
-        useTags({
-            collection_id: collection_id
-        })
-    );
+    const { tagsSelected } = useTags({ collection_id: () => collection_id });
 
     // Access the settings store
     const { showAnnotationTextLabelsStore } = useSettings();

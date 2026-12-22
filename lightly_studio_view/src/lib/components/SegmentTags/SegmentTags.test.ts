@@ -107,6 +107,24 @@ describe('SegmentTags', () => {
         expect(screen.getByText('Sequence tags')).toBeInTheDocument();
     });
 
+    it('loads the tags of each collection only for users that can add tags', async () => {
+        const props = { tags: [], collectionId: 'collection-1', sampleId: 'sample-1' };
+        const { rerender, unmount } = render(SegmentTags, { props });
+        expect(loadTagsMock).toHaveBeenCalledTimes(1);
+        await rerender({ collectionId: 'collection-2' });
+        expect(loadTagsMock).toHaveBeenCalledTimes(2);
+        unmount();
+        loadTagsMock.mockClear();
+
+        vi.mocked(useAuth).mockReturnValue({
+            user: { role: 'viewer' },
+            token: 'token',
+            isAuthenticated: true
+        } as ReturnType<typeof useAuth>);
+        render(SegmentTags, { props });
+        expect(loadTagsMock).not.toHaveBeenCalled();
+    });
+
     it('renders all tags with their names', () => {
         const tags = [
             { tag_id: '1', name: 'Tag 1' },

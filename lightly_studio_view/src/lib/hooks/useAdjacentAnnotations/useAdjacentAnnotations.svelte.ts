@@ -3,7 +3,7 @@ import { get } from 'svelte/store';
 import { useAdjacentSamples } from '../useAdjacentSamples/useAdjacentSamples';
 import { useAnnotationPlotSelection, useAnnotationSortBy } from '#lib/hooks/index.ts';
 import { useGlobalStorage } from '../useGlobalStorage';
-import { useTags } from '../useTags/useTags';
+import { getTagsSelected } from '../useTags/useTags';
 
 export const useAdjacentAnnotations = (
     getParams: () => { sampleId: string; collectionId: string; enabled?: boolean }
@@ -15,7 +15,7 @@ export const useAdjacentAnnotations = (
     // One snapshot of the grid state for each sample, so `sortBy` always matches the request.
     const request = $derived.by(() => {
         const { sampleId, collectionId, enabled } = getParams();
-        const { tagsSelected } = useTags({ collection_id: collectionId, autoLoad: false });
+        const tagsSelected = getTagsSelected(collectionId);
         const plotPickedSampleIds = get(annotationPlotPickedSampleIds);
         const sortBy = get(textEmbedding) ? undefined : (getSortBy(collectionId) ?? undefined);
         return {
@@ -31,7 +31,7 @@ export const useAdjacentAnnotations = (
                         get(selectedAnnotationFilterIds).size > 0
                             ? Array.from(get(selectedAnnotationFilterIds))
                             : undefined,
-                    tag_ids: get(tagsSelected).size > 0 ? Array.from(get(tagsSelected)) : undefined,
+                    tag_ids: tagsSelected.size > 0 ? Array.from(tagsSelected) : undefined,
                     embedding_region: get(annotationPlotRegion) ?? undefined,
                     sample_ids: plotPickedSampleIds.length > 0 ? plotPickedSampleIds : undefined
                 },
