@@ -1,15 +1,72 @@
-import { describe, expect, it, vi } from 'vitest';
+import type { NavigationEvent } from '@sveltejs/kit';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '#lib/api/ApiError.ts';
 
+const mockCaptureException = vi.fn();
+vi.mock('#lib/hooks/usePostHog.ts', () => ({
+    captureException: (...args: unknown[]) => mockCaptureException(...args)
+}));
 vi.mock('#lib/api/registerApiErrorInterceptor.ts', () => ({
     registerApiErrorInterceptor: vi.fn()
 }));
 
 const { registerApiErrorInterceptor } = await import('#lib/api/registerApiErrorInterceptor.ts');
+const { handleError } = await import('./hooks.client');
+
+const event = {} as NavigationEvent;
 
 describe('hooks.client', () => {
     it('registers the API error interceptor', async () => {
+        vi.resetModules();
         await import('./hooks.client');
 
         expect(registerApiErrorInterceptor).toHaveBeenCalledOnce();
+    });
+});
+
+describe('handleError', () => {
+    beforeEach(() => {
+        mockCaptureException.mockClear();
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+    });
+
+    it('reports a crash', () => {
+        const error = new TypeError("Cannot read properties of undefined (reading 'fetch')");
+
+        const pageError = handleError({ kind: 'unknown', error, event });
+
+        expect(mockCaptureException).toHaveBeenCalledWith(error);
+        expect(console.error).toHaveBeenCalledWith(error);
+        expect(pageError).toEqual({ message: 'An unexpected error occurred' });
+    });
+
+    it.each([
+        ['Chrome', 'Failed to fetch'],
+        ['Chrome with the host', 'Failed to fetch (localhost:8001)'],
+        ['Firefox', 'NetworkError when attempting to fetch resource.'],
+        ['Safari', 'Load failed']
+    ])('gives status 503 for a network error in %s', (_, message) => {
+        const pageError = handleError({ kind: 'unknown', error: new TypeError(message), event });
+
+        expect(pageError).toMatchObject({ status: 503 });
+        expect(mockCaptureException).not.toHaveBeenCalled();
+    });
+
+    it('keeps the status and the message of an API error', () => {
+        const error = new ApiError('Collection not found', 404);
+
+        const pageError = handleError({ kind: 'unknown', error, event });
+
+        expect(pageError).toEqual({ status: 404, message: 'Collection not found' });
+        expect(mockCaptureException).not.toHaveBeenCalled();
+    });
+
+    it('does not report an unknown address', () => {
+        const error = { status: 404, message: 'Not Found' };
+
+        const pageError = handleError({ kind: 'framework', error, event });
+
+        expect(pageError).toBeUndefined();
+        expect(mockCaptureException).not.toHaveBeenCalled();
     });
 });

@@ -5,8 +5,9 @@ import * as sdkModule from '#lib/api/lightly_studio_local/sdk.gen.ts';
 import * as svelteKit from '@sveltejs/kit';
 import { SampleType } from '#lib/api/lightly_studio_local/index.ts';
 
-vi.mock('@sveltejs/kit', () => {
+vi.mock('@sveltejs/kit', async (importOriginal) => {
     return {
+        ...(await importOriginal<typeof import('@sveltejs/kit')>()),
         redirect: vi.fn() // Mock the redirect function
     };
 });
@@ -93,24 +94,27 @@ describe('load function', () => {
         await expect(load()).rejects.toThrow(error);
     });
 
-    it('should throw error when no collections found', async () => {
+    it('should request the collections so that an HTTP error rejects', async () => {
+        const spyReadCollections = vi
+            .spyOn(sdkModule, 'readCollections')
+            .mockRejectedValue(new Error('Bad Gateway'));
+
+        await expect(load()).rejects.toThrow('Bad Gateway');
+
+        expect(spyReadCollections).toHaveBeenCalledWith({ throwOnError: true });
+    });
+
+    it('should give a 404 when no collections found', async () => {
         vi.spyOn(sdkModule, 'readCollections').mockResolvedValue({
             data: [],
             request: undefined,
             response: undefined
         });
 
-        await expect(load()).rejects.toThrow('No datasets found');
-    });
-
-    it('should throw error when data is undefined', async () => {
-        vi.spyOn(sdkModule, 'readCollections').mockResolvedValue({
-            data: undefined,
-            request: undefined,
-            response: undefined
+        await expect(load()).rejects.toMatchObject({
+            status: 404,
+            body: { message: 'No datasets found' }
         });
-
-        await expect(load()).rejects.toThrow('No datasets found');
     });
 
     it('should throw error when no root collections exist', async () => {

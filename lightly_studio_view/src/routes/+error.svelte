@@ -9,22 +9,16 @@
     // Get the API URL from the client config
     const apiUrl = $derived(client.getConfig().baseUrl || 'http://localhost:8001/');
 
-    const CONNECTION_ERROR_KEYWORDS = ['fetch', 'connection', 'ECONNREFUSED'];
-    const SERVER_ERROR_STATUSES = [500, 503];
+    // `handleError` gives 503 for a network error. A proxy gives one of these when the API is down.
+    // Status 500 is not here: it is a crash of the page or of an API endpoint.
+    const API_UNREACHABLE_STATUSES = [502, 503, 504];
 
-    const isApiError = $derived(isApiConnectionError(page.error?.message, page.status));
-
-    function isApiConnectionError(message: string | undefined, status: number): boolean {
-        const mentionsConnection = CONNECTION_ERROR_KEYWORDS.some((keyword) =>
-            message?.includes(keyword)
-        );
-        return mentionsConnection || SERVER_ERROR_STATUSES.includes(status);
-    }
+    const isApiUnreachable = $derived(API_UNREACHABLE_STATUSES.includes(page.status));
 </script>
 
 <div class="flex min-h-screen items-center justify-center bg-background p-8">
     <div class="max-w-2xl rounded-xl border border-border bg-card p-12 text-center shadow-lg">
-        {#if isApiError}
+        {#if isApiUnreachable}
             <div class="mb-6 text-6xl">⚠️</div>
             <h1 class="mb-4 text-3xl font-bold text-foreground">Unable to Connect to API</h1>
             <p class="mb-6 text-lg text-muted-foreground">

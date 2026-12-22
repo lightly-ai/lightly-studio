@@ -6,7 +6,8 @@ import { routeHelpers } from '#lib/routes.ts';
 import { SampleType } from '#lib/api/lightly_studio_local/index.ts';
 
 vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts');
-vi.mock('@sveltejs/kit', () => ({
+vi.mock('@sveltejs/kit', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@sveltejs/kit')>()),
     redirect: vi.fn((status: number, location: string) => {
         const error = new Error('Redirect') as Error & { status: number; location: string };
         error.status = status;
@@ -121,7 +122,7 @@ describe('+layout.ts', () => {
                     collection_id: mockCollectionId
                 }
             } as LayoutLoadEvent)
-        ).rejects.toThrow('Collection');
+        ).rejects.toThrow('Not found');
     });
 
     it('should redirect when collection_type does not match sample_type', async () => {
@@ -154,7 +155,7 @@ describe('+layout.ts', () => {
         }
     });
 
-    it('should throw error when collection does not belong to dataset', async () => {
+    it('should give a 404 when collection does not belong to dataset', async () => {
         vi.mocked(readCollection).mockResolvedValueOnce({
             data: mockCollection,
             request: undefined,
@@ -176,7 +177,10 @@ describe('+layout.ts', () => {
                     collection_id: mockCollectionId
                 }
             } as LayoutLoadEvent)
-        ).rejects.toThrow('does not belong to dataset');
+        ).rejects.toMatchObject({
+            status: 404,
+            body: { message: expect.stringContaining('does not belong to dataset') }
+        });
     });
 
     it('should throw error when hierarchy fetch fails', async () => {
@@ -197,6 +201,6 @@ describe('+layout.ts', () => {
                     collection_id: mockCollectionId
                 }
             } as LayoutLoadEvent)
-        ).rejects.toThrow('Error loading collection hierarchy');
+        ).rejects.toThrow('Hierarchy fetch failed');
     });
 });
