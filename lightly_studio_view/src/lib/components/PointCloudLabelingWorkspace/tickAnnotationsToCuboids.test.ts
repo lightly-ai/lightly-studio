@@ -52,6 +52,7 @@ describe('tickAnnotationsToCuboids', () => {
                 parentTrackNumber: null,
                 parentTrackClassName: null,
                 keyframeId: null,
+                attributeValues: [],
                 center: [1, 2, 3],
                 size: [4, 5, 6],
                 rotation: [0, 0, 0, 1]
@@ -71,11 +72,38 @@ describe('tickAnnotationsToCuboids', () => {
                 parentTrackNumber: null,
                 parentTrackClassName: null,
                 keyframeId: null,
+                attributeValues: [],
                 center: [1, 2, 3],
                 size: [4, 5, 6],
                 rotation: [0, 0, 0, 1]
             }
         ]);
+    });
+
+    it('keeps the attribute values of each cuboid', () => {
+        const annotations = [
+            createAnnotation({
+                attribute_values: [
+                    {
+                        attribute: { attribute_id: 'visibility-id', name: 'visibility' },
+                        option: { attribute_option_id: 'fair-id', name: 'fair' },
+                        source: 'inherited'
+                    }
+                ]
+            }),
+            createAnnotation({ sample_id: 'annotation-2', attribute_values: null })
+        ];
+
+        const cuboids = tickAnnotationsToCuboids(annotations);
+
+        expect(cuboids[0].attributeValues).toEqual([
+            {
+                attribute: { attribute_id: 'visibility-id', name: 'visibility' },
+                option: { attribute_option_id: 'fair-id', name: 'fair' },
+                source: 'inherited'
+            }
+        ]);
+        expect(cuboids[1].attributeValues).toEqual([]);
     });
 
     it('maps parentTrackNumber from parent_object_track_number', () => {
