@@ -199,6 +199,40 @@ describe('useMoveAnnotationByCopy', () => {
         );
     });
 
+    it('keeps the attribute values, also the values from an earlier frame', async () => {
+        mocks.create.mockResolvedValue({ sample_id: 'copy' });
+
+        await moveByCopy(
+            {
+                ...box,
+                attribute_values: [
+                    {
+                        attribute: { attribute_id: 'visibility', name: 'visibility' },
+                        option: { attribute_option_id: 'good', name: 'good' },
+                        source: 'set'
+                    },
+                    {
+                        attribute: { attribute_id: 'parked', name: 'parked' },
+                        option: { attribute_option_id: 'yes', name: 'yes' },
+                        source: 'inherited'
+                    }
+                ]
+            },
+            'gt'
+        );
+
+        expect(mocks.create).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({
+                annotation_collection_name: 'gt',
+                attribute_values: [
+                    { attribute_id: 'visibility', attribute_option_id: 'good' },
+                    { attribute_id: 'parked', attribute_option_id: 'yes' }
+                ]
+            }),
+            { collectionId: 'images' }
+        );
+    });
+
     it('keeps the segmentation mask', async () => {
         mocks.create.mockResolvedValue({ sample_id: 'copy' });
         const mask: AnnotationView = {
