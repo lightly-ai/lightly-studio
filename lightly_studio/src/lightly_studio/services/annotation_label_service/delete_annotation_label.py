@@ -27,7 +27,7 @@ def delete_annotation_label(session: Session, label_id: UUID) -> None:
         NotFoundError: If the annotation class does not exist.
     """
     if annotation_label_resolver.get_by_id(session=session, label_id=label_id) is None:
-        raise NotFoundError("Annotation class not found")
+        raise NotFoundError(f"Annotation class {label_id} not found.")
     with recorder.record_writes(session=session, action_type=ActionType.ANNOTATION_DELETE_CLASS):
         annotations_service.delete_existing_annotations(
             session=session,

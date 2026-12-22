@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import functools
 from collections.abc import Sequence
 from uuid import UUID
 
@@ -22,11 +21,7 @@ from lightly_studio.write_recorder.entity_type import EntityType
 
 # The delete removes the samples of these types. It leaves the rows of the other sample type
 # tables, for example image or video, see ``collection_resolver.delete_subtree``.
-# The recorded writes name the deleted objects as these entity types.
-_ENTITY_TYPE_BY_DELETABLE_SAMPLE_TYPE = {
-    SampleType.ANNOTATION: EntityType.ANNOTATION,
-    SampleType.CAPTION: EntityType.CAPTION,
-}
+_DELETABLE_SAMPLE_TYPES = {SampleType.ANNOTATION, SampleType.CAPTION}
 
 
 def delete_annotation_source(
@@ -60,22 +55,35 @@ def delete_annotation_source(
     with recorder.record_writes(
         session=session, action_type=ActionType.ANNOTATION_DELETE_SOURCE
     ) as writes:
-        for sample_type, entity_type in _ENTITY_TYPE_BY_DELETABLE_SAMPLE_TYPE.items():
-            writes.will_delete(
-                entity_type=entity_type,
-                entity_ids=functools.partial(
-                    sample_resolver.get_ids_by_collection_ids,
-                    session=session,
-                    collection_ids=[
-                        collection.collection_id
-                        for collection in subtree
-                        if collection.sample_type == sample_type
-                    ],
-                ),
-            )
+        writes.will_delete(
+            entity_type=EntityType.ANNOTATION,
+            entity_ids=lambda: _get_sample_ids(
+                session=session, collections=subtree, sample_type=SampleType.ANNOTATION
+            ),
+        )
+        writes.will_delete(
+            entity_type=EntityType.CAPTION,
+            entity_ids=lambda: _get_sample_ids(
+                session=session, collections=subtree, sample_type=SampleType.CAPTION
+            ),
+        )
         return collection_resolver.delete_subtree(
             session=session, collection_id=source.collection_id
         )
+
+
+def _get_sample_ids(
+    session: Session, collections: Sequence[CollectionTable], sample_type: SampleType
+) -> list[UUID]:
+    """Return the IDs of the samples in the collections of the given sample type."""
+    return sample_resolver.get_ids_by_collection_ids(
+        session=session,
+        collection_ids=[
+            collection.collection_id
+            for collection in collections
+            if collection.sample_type == sample_type
+        ],
+    )
 
 
 def _get_annotation_source(
@@ -108,7 +116,7 @@ def _check_not_in_use(
     other_data_names = sorted(
         collection.name
         for collection in subtree
-        if collection.sample_type not in _ENTITY_TYPE_BY_DELETABLE_SAMPLE_TYPE
+        if collection.sample_type not in _DELETABLE_SAMPLE_TYPES
     )
     if other_data_names:
         raise AnnotationSourceInUseError(

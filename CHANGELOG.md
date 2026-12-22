@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - BREAKING: Renaming or deleting a tag through the REST API needs the new action `tag.manage` instead of `tag.write`. If you replace `get_policy`, allow the new action. Nothing changes for local use.
 - Python SDK: Deleting captions now deletes none of them when one does not exist. A remote connection checks this for each request of up to 1000 captions.
 - BREAKING: The response to deleting an annotation or a caption that does not exist now has the message in the key `error` instead of `detail`. Read `error` in API clients that show this message.
-- The response to deleting an annotation class that does not exist now says "Annotation class not found" instead of "Annotation label not found".
+- The response to deleting an annotation class that does not exist now has the ID of the class and says "Annotation class" instead of "Annotation label".
 
 ### Deprecated
 

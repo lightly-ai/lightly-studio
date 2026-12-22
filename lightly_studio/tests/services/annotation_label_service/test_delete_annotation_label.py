@@ -64,7 +64,7 @@ def test_delete_annotation_label(db_session: Session, list_recorder: ListRecorde
 def test_delete_annotation_label__missing_label_records_nothing(
     db_session: Session, list_recorder: ListRecorder
 ) -> None:
-    with pytest.raises(NotFoundError, match="Annotation class not found"):
+    with pytest.raises(NotFoundError, match=r"Annotation class 0{8}-.* not found\."):
         annotation_label_service.delete_annotation_label(
             session=db_session, label_id=UUID("00000000-0000-0000-0000-000000000001")
         )

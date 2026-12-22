@@ -31,4 +31,7 @@ has at most one row in each table. The first table holds the base row of the obj
 
 The list has no table for cuboids yet. The writes name the cuboids that a user changes or deletes
 (see `EntityType.ANNOTATION`), but a reader of these tables does not get their geometry.
+
+These tables also do not hold the annotation class, the object track, the tags and the source of
+an annotation. No `EntityType` names these objects, for example when a user deletes a class.
 """
