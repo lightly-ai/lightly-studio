@@ -3,7 +3,7 @@ import type { BeforeSendFn } from 'posthog-js';
 const EXCEPTION_EVENT = '$exception';
 const EXCEPTION_PROPERTY_PREFIX = '$exception';
 const FALLBACK_EXCEPTION_TYPE = 'Error';
-const CLASS_NAME_PATTERN = /^[A-Za-z_$][\w$]*$/;
+const ERROR_CLASS_NAME_PATTERN = /^[A-Za-z]*(Error|Exception)$/;
 
 interface ReportedException {
     type?: unknown;
@@ -33,10 +33,10 @@ export const keepOnlyExceptionTypes: BeforeSendFn = (captureResult) => {
 };
 
 const toTypeOnly = ({ type }: ReportedException) => ({
-    type: isClassName(type) ? type : FALLBACK_EXCEPTION_TYPE,
+    type: isErrorClassName(type) ? type : FALLBACK_EXCEPTION_TYPE,
     value: ''
 });
 
-// PostHog uses the `name` of a rejected plain object as the type, and that can be a file name.
-const isClassName = (type: unknown): type is string =>
-    typeof type === 'string' && CLASS_NAME_PATTERN.test(type);
+// PostHog uses the `name` of a rejected plain object as the type, and that can be a file or dataset name.
+const isErrorClassName = (type: unknown): type is string =>
+    typeof type === 'string' && ERROR_CLASS_NAME_PATTERN.test(type);

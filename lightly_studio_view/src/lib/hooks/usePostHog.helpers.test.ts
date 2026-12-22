@@ -41,16 +41,17 @@ describe('keepOnlyExceptionTypes', () => {
         );
     });
 
-    it('should replace a type that is not a class name', () => {
-        // PostHog uses the `name` of a rejected plain object as the type.
-        const event = buildEvent('$exception', {
-            $exception_list: [{ type: 'secret/image.png', value: '' }]
-        });
+    // PostHog uses the `name` of a rejected plain object as the type.
+    it.each(['secret/image.png', 'private_dataset'])(
+        'should replace the type %s, which is not an error class name',
+        (type) => {
+            const event = buildEvent('$exception', { $exception_list: [{ type, value: '' }] });
 
-        expect(keepOnlyExceptionTypes(event)?.properties).toEqual({
-            $exception_list: [{ type: 'Error', value: '' }]
-        });
-    });
+            expect(keepOnlyExceptionTypes(event)?.properties).toEqual({
+                $exception_list: [{ type: 'Error', value: '' }]
+            });
+        }
+    );
 
     it('should not change other events', () => {
         const event = buildEvent('collection_loaded', { sample_count: 100 });
