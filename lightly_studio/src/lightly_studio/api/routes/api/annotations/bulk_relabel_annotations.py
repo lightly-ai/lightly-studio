@@ -17,6 +17,7 @@ from lightly_studio.api.dependencies.annotation_listener import (
     AnnotationListenerDep,
 )
 from lightly_studio.api.dependencies.authorization import Action
+from lightly_studio.api.dependencies.sample_write_check import SampleWriteGuardDep
 from lightly_studio.api.routes.api.collection import get_and_validate_collection_id
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.models.collection import CollectionTable
@@ -68,11 +69,13 @@ def bulk_relabel_annotations(
     session: SessionDep,
     body: Annotated[BulkRelabelAnnotationsInput, Body()],
     listener: AnnotationListenerDep,
+    write_guard: SampleWriteGuardDep,
 ) -> BulkRelabelAnnotationsResult:
     """Assign an annotation class to the given annotations.
 
     IDs that do not exist are ignored.
     """
+    write_guard.check_annotations_with_object_tracks(annotation_ids=body.annotation_ids)
     return _relabel_annotations(
         session=session,
         collection_id=collection_id,
@@ -96,6 +99,7 @@ def bulk_relabel_annotations_by_filter(
     session: SessionDep,
     body: Annotated[BulkRelabelAnnotationsByFilterInput, Body()],
     listener: AnnotationListenerDep,
+    write_guard: SampleWriteGuardDep,
 ) -> BulkRelabelAnnotationsResult:
     """Assign an annotation class to the annotations of an annotation source that match a filter."""
     annotation_ids_query = grid_filter_sample_ids.build_sample_ids_query(
@@ -103,10 +107,12 @@ def bulk_relabel_annotations_by_filter(
         collection_id=collection.collection_id,
         grid_filter=body.filter,
     )
+    annotation_ids = session.exec(annotation_ids_query).all()
+    write_guard.check_annotations_with_object_tracks(annotation_ids=annotation_ids)
     return _relabel_annotations(
         session=session,
         collection_id=collection.collection_id,
-        annotation_ids=session.exec(annotation_ids_query).all(),
+        annotation_ids=annotation_ids,
         label_name=body.label_name,
         listener=listener,
     )

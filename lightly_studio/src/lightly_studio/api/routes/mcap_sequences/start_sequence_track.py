@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from lightly_studio.api.dependencies import annotation_listener, authorization
 from lightly_studio.api.dependencies.annotation_listener import AnnotationListenerDep
 from lightly_studio.api.dependencies.authorization import Action
+from lightly_studio.api.dependencies.sample_write_check import SampleWriteGuardDep
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.errors import NotFoundError
 from lightly_studio.models.annotation.object_track import ObjectTrackView
@@ -30,18 +31,20 @@ class StartSequenceTrackInput(BaseModel):
     response_model=ObjectTrackView,
     dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
 )
-def start_sequence_track(
+def start_sequence_track(  # noqa: PLR0913
     session: SessionDep,
     dataset_id: Annotated[UUID, Path(title="Dataset ID")],
     sequence_id: Annotated[UUID, Path(title="Sequence ID")],
     body: StartSequenceTrackInput,
     listener: AnnotationListenerDep,
+    write_guard: SampleWriteGuardDep,
 ) -> ObjectTrackView:
     """Create an object track from an untracked cuboid of the sequence.
 
     Raises:
         NotFoundError: If the sequence does not belong to the dataset.
     """
+    write_guard.check_samples(action=Action.ANNOTATION_WRITE, sample_ids=[sequence_id])
     track = recording_service.start_sequence_track(
         session=session,
         dataset_id=dataset_id,
