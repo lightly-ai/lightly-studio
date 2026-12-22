@@ -11,6 +11,7 @@ its write changed. The two hooks are separate, so a new annotation write calls b
 from __future__ import annotations
 
 import contextlib
+import logging
 from collections.abc import Callable, Collection, Iterator
 from contextlib import AbstractContextManager
 from contextvars import ContextVar
@@ -23,6 +24,8 @@ from typing_extensions import override  # typing.override needs Python 3.12.
 
 from lightly_studio.write_recorder.action_type import ActionType
 from lightly_studio.write_recorder.entity_type import EntityType
+
+logger = logging.getLogger(__name__)
 
 IdLookup: TypeAlias = Callable[[], Collection[UUID]]
 """A function that returns the IDs of named objects.
@@ -79,10 +82,9 @@ class WriteRecorder(Protocol):
         and read and write inside savepoints. Callers of the block write a named object only
         through the session of the block.
 
-        The recorder runs after the block, and it must not raise there. A block can commit its
-        write before the recorder adds the changes. If the recorder raises anyway, the write stays
-        and the recorder misses it. A recorder that must not stop a write flushes its changes in
-        a savepoint and handles the error there. It must not roll back the session, because that
+        If the recorder raises after the block, `record_writes` logs the error and commits the
+        write without a record. The recorder flushes its changes in a savepoint, because an error
+        outside one can also stop that commit. It must not roll back the session, because that
         also rolls back the write.
 
         Args:
@@ -176,6 +178,9 @@ def record_writes(session: Session, action_type: ActionType) -> Iterator[Recorde
     Therefore write a named object only through the session of the block. A write through
     another session can wait for the lock for ever.
 
+    A resolver can commit inside the block. If the block raises after that, the committed writes
+    stay and the recorder does not keep them. Check the input before the block.
+
     Enter and leave the block in the same thread or task. A sync FastAPI dependency with `yield`
     does not do that.
 
@@ -189,10 +194,18 @@ def record_writes(session: Session, action_type: ActionType) -> Iterator[Recorde
         yield outer_block.writes
         return
 
-    with get_recorder().record(session=session, action_type=action_type) as writes:
-        token = _active_blocks.set((*active_blocks, _ActiveBlock(session=session, writes=writes)))
-        try:
-            yield writes
-        finally:
-            _active_blocks.reset(token)
+    block_done = False
+    try:
+        with get_recorder().record(session=session, action_type=action_type) as writes:
+            block = _ActiveBlock(session=session, writes=writes)
+            token = _active_blocks.set((*active_blocks, block))
+            try:
+                yield writes
+            finally:
+                _active_blocks.reset(token)
+            block_done = True
+    except Exception:
+        if not block_done:
+            raise
+        logger.exception("The write recorder failed. The write is saved without a record.")
     session.commit()

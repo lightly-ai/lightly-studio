@@ -94,6 +94,17 @@ class ListRecorder(WriteRecorder):
         self.actions.append(action)
 
 
+class FailingRecorder(WriteRecorder):
+    """Fails after the block, whether or not the block committed its write."""
+
+    @override
+    @contextlib.contextmanager
+    def record(self, session: Session, action_type: ActionType) -> Iterator[RecordedWrites]:
+        with ListRecorder().record(session=session, action_type=action_type) as writes:
+            yield writes
+        raise RuntimeError("The recorder failed.")
+
+
 @contextlib.contextmanager
 def use_recorder(write_recorder: WriteRecorder) -> Iterator[None]:
     """Sets the recorder of the process for the block, then restores the recorder before it."""

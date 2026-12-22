@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import contextlib
+import logging
 from collections.abc import Iterator
 from uuid import UUID
 
@@ -111,6 +112,25 @@ def test_record_writes__block_raises(
         pass
     assert [action.action_type for action in list_recorder.actions] == [
         ActionType.ANNOTATION_CREATE
+    ]
+
+
+@pytest.mark.usefixtures("failing_recorder")
+def test_record_writes__recorder_raises_after_the_block(
+    db_session: Session, caplog: pytest.LogCaptureFixture
+) -> None:
+    collection = create_collection(session=db_session, collection_name="before")
+    with (
+        caplog.at_level(logging.ERROR, logger="lightly_studio.write_recorder.recorder"),
+        recorder.record_writes(session=db_session, action_type=ActionType.ANNOTATION_UPDATE),
+    ):
+        collection.name = "after"
+        db_session.add(collection)
+    db_session.rollback()
+
+    assert collection.name == "after"
+    assert [record.message for record in caplog.records] == [
+        "The write recorder failed. The write is saved without a record."
     ]
 
 
