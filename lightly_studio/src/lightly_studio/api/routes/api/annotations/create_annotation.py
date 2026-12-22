@@ -20,6 +20,7 @@ from lightly_studio.models.annotation.annotation_base import (
 )
 from lightly_studio.models.annotation.cuboid_3d import Cuboid3DCreate
 from lightly_studio.models.annotation.polygon import Polygons
+from lightly_studio.models.attribute import AttributeValueCreate
 from lightly_studio.services import annotations_service
 from lightly_studio.services.annotations_service.create_annotation import AnnotationCreateParams
 
@@ -47,6 +48,7 @@ class AnnotationCreateInput(BaseModel):
     start_time_s: float | None = None
     end_time_s: float | None = None
     cuboid_3d: Cuboid3DCreate | None = None
+    attribute_values: list[AttributeValueCreate] = []
 
 
 @create_annotation_router.post(

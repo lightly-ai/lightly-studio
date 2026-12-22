@@ -400,6 +400,38 @@ describe('useMoveAnnotationByCopy', () => {
         expect(refetch).toHaveBeenCalled();
     });
 
+    it('adds an undo that restores the set attribute values of the original', async () => {
+        mocks.create.mockResolvedValue({ sample_id: 'copy', annotation_type: 'object_detection' });
+        await moveByCopy(
+            {
+                ...box,
+                attribute_values: [
+                    {
+                        attribute: { attribute_id: 'visibility', name: 'visibility' },
+                        option: { attribute_option_id: 'good', name: 'good' },
+                        source: 'set'
+                    },
+                    {
+                        attribute: { attribute_id: 'parked', name: 'parked' },
+                        option: { attribute_option_id: 'yes', name: 'yes' },
+                        source: 'inherited'
+                    }
+                ]
+            },
+            'gt'
+        );
+        mocks.create.mockClear();
+
+        await mocks.undoActions[0].execute();
+
+        expect(mocks.create).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({
+                attribute_values: [{ attribute_id: 'visibility', attribute_option_id: 'good' }]
+            }),
+            { ...HISTORY_REQUEST, collectionId: 'images' }
+        );
+    });
+
     it('adds an undo that only deletes the copy when the original stayed', async () => {
         mocks.create.mockResolvedValue({ sample_id: 'copy', annotation_type: 'object_detection' });
         mocks.remove.mockRejectedValueOnce(new Error('offline'));
