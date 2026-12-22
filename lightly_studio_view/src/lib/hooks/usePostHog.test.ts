@@ -61,6 +61,8 @@ describe('usePostHog', () => {
     it('should initialize PostHog with correct configuration', async () => {
         const { ready } = await freshPostHog();
         await ready;
+        // Import after freshPostHog(): the module reset makes new function objects.
+        const { keepOnlyExceptionTypes, removeUrlDetails } = await import('./usePostHog.helpers');
 
         expect(mockInit).toHaveBeenCalledWith('prod-key', {
             api_host: 'https://eu.i.posthog.com',
@@ -74,7 +76,7 @@ describe('usePostHog', () => {
             },
             enable_recording_console_log: false,
             disable_capture_url_hashes: true,
-            before_send: [expect.any(Function), expect.any(Function)]
+            before_send: [keepOnlyExceptionTypes, removeUrlDetails]
         });
         expect(mockRegister).toHaveBeenCalledWith({ app_version: '1.2.3' });
     });
