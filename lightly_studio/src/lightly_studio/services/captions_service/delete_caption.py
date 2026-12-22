@@ -8,7 +8,9 @@ from sqlmodel import Session
 
 from lightly_studio.errors import NotFoundError
 from lightly_studio.resolvers import caption_resolver
-from lightly_studio.services import captions_service
+from lightly_studio.write_recorder import recorder
+from lightly_studio.write_recorder.action_type import ActionType
+from lightly_studio.write_recorder.entity_type import EntityType
 
 
 def delete_caption(session: Session, caption_id: UUID) -> None:
@@ -25,4 +27,6 @@ def delete_caption(session: Session, caption_id: UUID) -> None:
     """
     if not caption_resolver.get_existing_ids(session=session, sample_ids=[caption_id]):
         raise NotFoundError(f"Caption {caption_id} not found.")
-    captions_service.delete_captions(session=session, caption_ids=[caption_id])
+    with recorder.record_writes(session=session, action_type=ActionType.CAPTION_DELETE) as writes:
+        writes.will_delete(entity_type=EntityType.CAPTION, entity_ids=[caption_id])
+        caption_resolver.delete_many(session=session, sample_ids=[caption_id])

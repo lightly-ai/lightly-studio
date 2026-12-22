@@ -57,5 +57,13 @@ def test_delete_captions__many_missing_captions_lists_ten(db_session: Session) -
     with pytest.raises(ValueError, match="12 missing in total") as error:
         captions_service.delete_captions(session=db_session, caption_ids=missing_ids)
 
-    assert str(missing_ids[9]) in str(error.value)
-    assert str(missing_ids[10]) not in str(error.value)
+    listed_ids = [str(missing_id) for missing_id in missing_ids[:10]]
+    assert str(error.value) == f"Captions not found: {listed_ids} (12 missing in total)."
+
+
+def test_delete_captions__no_captions_records_nothing(
+    db_session: Session, list_recorder: ListRecorder
+) -> None:
+    captions_service.delete_captions(session=db_session, caption_ids=[])
+
+    assert list_recorder.actions == []

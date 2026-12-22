@@ -203,13 +203,16 @@ def test_get_by_parent_sample_ids(db_session: Session) -> None:
     assert caption_resolver.get_by_parent_sample_ids(session=db_session, parent_sample_ids=[]) == []
 
 
-@pytest.mark.parametrize("batch_size", [batching.DEFAULT_BATCH_SIZE, 1])
+@pytest.mark.parametrize(
+    ("batch_size", "expected_queries"), [(batching.DEFAULT_BATCH_SIZE, 1), (1, 2)]
+)
 def test_get_ids_by_parent_sample_ids(
-    db_session: Session, mocker: MockerFixture, batch_size: int
+    db_session: Session, mocker: MockerFixture, batch_size: int, expected_queries: int
 ) -> None:
     collection_id = create_collection(session=db_session).collection_id
     image_a = create_image(session=db_session, collection_id=collection_id, file_path_abs="/a.jpg")
     image_b = create_image(session=db_session, collection_id=collection_id, file_path_abs="/b.jpg")
+    image_c = create_image(session=db_session, collection_id=collection_id, file_path_abs="/c.jpg")
     caption_ids = caption_resolver.create_many(
         session=db_session,
         parent_collection_id=collection_id,
@@ -217,6 +220,7 @@ def test_get_ids_by_parent_sample_ids(
             CaptionCreate(parent_sample_id=image_a.sample_id, text="a1"),
             CaptionCreate(parent_sample_id=image_a.sample_id, text="a2"),
             CaptionCreate(parent_sample_id=image_b.sample_id, text="b"),
+            CaptionCreate(parent_sample_id=image_c.sample_id, text="c"),
         ],
     )
 
@@ -225,11 +229,14 @@ def test_get_ids_by_parent_sample_ids(
         batching, "batched", side_effect=lambda items: batched(items=items, batch_size=batch_size)
     )
 
-    ids_of_a = caption_resolver.get_ids_by_parent_sample_ids(
-        session=db_session, parent_sample_ids=[image_a.sample_id]
+    exec_spy = mocker.spy(db_session, "exec")
+
+    ids_of_a_and_b = caption_resolver.get_ids_by_parent_sample_ids(
+        session=db_session, parent_sample_ids=[image_a.sample_id, image_b.sample_id]
     )
 
-    assert set(ids_of_a) == {caption_ids[0], caption_ids[1]}
+    assert set(ids_of_a_and_b) == set(caption_ids[:3])
+    assert exec_spy.call_count == expected_queries
 
 
 def test_update__text(db_session: Session) -> None:
@@ -426,11 +433,14 @@ def test_get_existing_ids(db_session: Session, mocker: MockerFixture) -> None:
         batching, "batched", side_effect=lambda items: batched(items=items, batch_size=1)
     )
 
+    exec_spy = mocker.spy(db_session, "exec")
+
     existing_ids = caption_resolver.get_existing_ids(
         session=db_session, sample_ids=[a_id, b_id, image.sample_id]
     )
 
     assert existing_ids == {a_id, b_id}
+    assert exec_spy.call_count == 3
 
 
 def test_delete_many(db_session: Session, mocker: MockerFixture) -> None:

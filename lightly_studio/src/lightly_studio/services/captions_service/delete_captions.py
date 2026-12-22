@@ -28,6 +28,8 @@ def delete_captions(session: Session, caption_ids: Sequence[UUID]) -> None:
         ValueError: If a caption does not exist. The API clients rely on its status 400, so
             this is not a `NotFoundError`.
     """
+    if not caption_ids:
+        return
     missing_ids = set(caption_ids) - caption_resolver.get_existing_ids(
         session=session, sample_ids=caption_ids
     )
