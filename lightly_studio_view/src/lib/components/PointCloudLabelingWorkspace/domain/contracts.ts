@@ -1,3 +1,5 @@
+import type { AttributeValueView } from '#lib/api/lightly_studio_local/index.ts';
+
 /** A canonical position or translation: x forward, y left, z up, in meters. */
 export type Vector3 = readonly [number, number, number];
 /** An active local-to-parent rotation in unit quaternion order x, y, z, w. */
@@ -141,6 +143,8 @@ export interface CuboidAnnotation {
     readonly parentTrackClassName: string | null;
     /** Authored keyframe identity, or null for an untracked/interpolated annotation. */
     readonly keyframeId: string | null;
+    /** Attribute values set on the annotation or inherited from an earlier frame of its track. */
+    readonly attributeValues?: readonly AttributeValueView[];
     /** Cuboid centre in the canonical coordinate frame. */
     readonly center: Vector3;
     /** Positive full extents along the cuboid's local x, y, z axes (length, width, height), in meters. */
