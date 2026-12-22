@@ -78,6 +78,8 @@
                             onCuboidTransform={editing.panelCuboidTransform}
                             onLabelChange={editing.handleLabelChange}
                             onTrackChange={editing.handleTrackChange}
+                            onApplyDimensions={editing.handleApplyDimensions}
+                            isApplyingDimensions={editing.isApplyingDimensions}
                             onDeleteCuboid={presentation.isEditingMode
                                 ? editing.handleDeleteCuboid
                                 : undefined}
