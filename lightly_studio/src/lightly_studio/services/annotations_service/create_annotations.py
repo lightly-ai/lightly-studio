@@ -24,8 +24,8 @@ def create_annotations(
     session: Session,
     parent_collection_id: UUID,
     annotations: Sequence[AnnotationCreate],
-    collection_name: str | None,
-    covered_sample_ids: Sequence[UUID],
+    collection_name: str | None = None,
+    covered_sample_ids: Sequence[UUID] = (),
 ) -> list[UUID]:
     """Create annotations, record covered samples, and mark evaluation runs stale.
 
@@ -41,7 +41,7 @@ def create_annotations(
         annotations: The annotations to create.
         collection_name: The name of the annotation collection. None uses the default.
         covered_sample_ids: Parent samples to mark as covered, including samples without
-            annotations.
+            annotations. By default, the function covers no samples.
 
     Returns:
         The IDs of the new annotations, in the order of `annotations`.

@@ -142,8 +142,6 @@ class LightlyTrainObjectDetectionInferenceOperator(BaseOperator):
                 session=session,
                 parent_collection_id=collection_id,
                 annotations=annotations_to_create,
-                collection_name=None,
-                covered_sample_ids=[],
             )
 
         return OperatorResult(

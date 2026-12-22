@@ -95,7 +95,6 @@ def _create_and_interpolate(session: Session, annotation: AnnotationCreateParams
             parent_collection_id=annotation.collection_id,
             annotations=[AnnotationCreate(**annotation_data)],
             collection_name=annotation.annotation_collection_name,
-            covered_sample_ids=[],
         )
         if not new_annotation_ids:
             raise ValueError("Failed to create annotation.")

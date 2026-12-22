@@ -395,7 +395,6 @@ class LightlyTrainAutoLabelingODOperator(BaseOperator):
             parent_collection_id=context.collection_id,
             annotations=annotations_buffer,
             collection_name=collection_name,
-            covered_sample_ids=[],
         )
         total_created = len(annotations_buffer)
 
