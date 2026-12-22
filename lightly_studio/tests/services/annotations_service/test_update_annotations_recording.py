@@ -79,12 +79,13 @@ def test_update_annotations__label_and_geometry_is_a_general_update(
     db_session: Session, list_recorder: ListRecorder
 ) -> None:
     annotation = _create_mask(session=db_session)
+    annotation_id = annotation.sample_id
 
     annotations_service.update_annotations(
         session=db_session,
         annotation_updates=[
             AnnotationUpdate(
-                annotation_id=annotation.sample_id,
+                annotation_id=annotation_id,
                 collection_id=annotation.annotation_collection_id,
                 label_name="dog",
                 segmentation_mask=[0, 9],
@@ -94,7 +95,7 @@ def test_update_annotations__label_and_geometry_is_a_general_update(
 
     [action] = list_recorder.actions
     assert action.action_type == ActionType.ANNOTATION_UPDATE
-    assert action.changed_ids == {EntityType.ANNOTATION: {annotation.sample_id}}
+    assert action.changed_ids == {EntityType.ANNOTATION: {annotation_id}}
 
 
 def test_update_annotations__failed_update_records_nothing(
