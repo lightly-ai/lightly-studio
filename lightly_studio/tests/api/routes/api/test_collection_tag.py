@@ -72,6 +72,26 @@ def test_create_tag_with_samples__rejects_empty_selection(
     assert response.status_code == HTTP_STATUS_UNPROCESSABLE_ENTITY
 
 
+def test_create_tag_with_samples_by_filter(db_session: Session, test_client: TestClient) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    images = create_images(
+        db_session=db_session,
+        collection_id=collection_id,
+        images=[ImageStub(path="a.png"), ImageStub(path="b.png")],
+    )
+    url = f"/api/collections/{collection_id}/tags/with_samples_by_filter"
+    body = {"name": "all", "filter": {"filter_type": "image"}}
+
+    response = test_client.post(url, json=body)
+    duplicate = test_client.post(url, json=body)
+
+    assert response.status_code == HTTP_STATUS_CREATED
+    assert _tagged_sample_ids(session=db_session, tag_id=UUID(response.json()["tag_id"])) == {
+        image.sample_id for image in images
+    }
+    assert duplicate.status_code == HTTP_STATUS_CONFLICT
+
+
 def test_create_tag__unrelated_constraint_is_not_a_name_conflict(
     db_session: Session, test_client: TestClient, mocker: MockerFixture
 ) -> None:

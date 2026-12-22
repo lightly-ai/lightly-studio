@@ -26,6 +26,7 @@ from lightly_studio.errors import TagNameConflictError
 from lightly_studio.models.collection import CollectionTable, SampleType
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.tag import (
+    TagBase,
     TagCreate,
     TagCreateBody,
     TagCreateWithSamplesBody,
@@ -78,6 +79,41 @@ def create_tag_with_samples(
     """Create a tag and assign its initial samples in a single transaction."""
     write_guard.check_samples(action=Action.TAG_WRITE, sample_ids=body.sample_ids)
     return _create_tag(session=session, collection_id=collection.collection_id, body=body)
+
+
+class TagCreateWithSamplesByFilterBody(TagBase):
+    """Body to create a tag with every sample that a grid filter matches."""
+
+    filter: GridFilter
+
+
+@tag_router.post(
+    "/collections/{collection_id}/tags/with_samples_by_filter",
+    response_model=TagView,
+    status_code=HTTP_STATUS_CREATED,
+    dependencies=[Depends(authorization.require(action=Action.TAG_WRITE))],
+)
+def create_tag_with_samples_by_filter(
+    session: SessionDep,
+    collection: Annotated[CollectionTable, Depends(get_and_validate_collection_id)],
+    body: TagCreateWithSamplesByFilterBody,
+    write_guard: SampleWriteGuardDep,
+) -> TagTable:
+    """Create a tag with every sample that a grid filter matches, in a single transaction."""
+    checked_sample_ids_query = write_guard.check_query(
+        action=Action.TAG_WRITE,
+        sample_ids_query=build_sample_ids_query(
+            session=session, collection_id=collection.collection_id, grid_filter=body.filter
+        ),
+    )
+    tag = TagCreate(name=body.name, collection_id=collection.collection_id)
+    try:
+        return tag_resolver.create_from_query(
+            session=session, tag=tag, sample_ids_query=checked_sample_ids_query
+        )
+    except IntegrityError as exc:
+        _raise_if_name_exists(session=session, tag=tag, cause=exc)
+        raise
 
 
 @tag_router.get("/collections/{collection_id}/tags", response_model=list[TagView])
@@ -394,18 +430,19 @@ def remove_thing_ids_to_tag_id(
 def _create_tag(
     session: SessionDep, collection_id: UUID, body: TagCreateBody | TagCreateWithSamplesBody
 ) -> TagTable:
+    tag = TagCreate(name=body.name, collection_id=collection_id)
     try:
-        return tag_resolver.create(
-            session=session,
-            tag=TagCreate(name=body.name, collection_id=collection_id),
-            sample_ids=body.sample_ids,
-        )
+        return tag_resolver.create(session=session, tag=tag, sample_ids=body.sample_ids)
     except IntegrityError as exc:
-        existing_tag = tag_resolver.get_by_name(
-            session=session, tag_name=body.name, collection_id=collection_id
-        )
-        if existing_tag is None:
-            raise
+        _raise_if_name_exists(session=session, tag=tag, cause=exc)
+        raise
+
+
+def _raise_if_name_exists(session: SessionDep, tag: TagCreate, cause: IntegrityError) -> None:
+    existing_tag = tag_resolver.get_by_name(
+        session=session, tag_name=tag.name, collection_id=tag.collection_id
+    )
+    if existing_tag is not None:
         raise TagNameConflictError(
-            f"Tag with name {body.name} already exists in the collection {collection_id}."
-        ) from exc
+            f"Tag with name {tag.name} already exists in the collection {tag.collection_id}."
+        ) from cause
