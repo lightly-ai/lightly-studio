@@ -11,6 +11,7 @@ from sqlmodel import Session
 
 from lightly_studio.api.dependencies import authorization
 from lightly_studio.api.dependencies.authorization import Action
+from lightly_studio.api.dependencies.sample_write_check import SampleWriteGuardDep
 from lightly_studio.api.routes.api.collection import get_and_validate_collection_id
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.models.collection import CollectionTable
@@ -95,6 +96,7 @@ def create_sampling(
         Depends(get_and_validate_collection_id),
     ],
     request: SamplingRequest,
+    write_guard: SampleWriteGuardDep,
 ) -> SamplingResponse:
     """Create a combination sampling on the collection.
 
@@ -105,6 +107,7 @@ def create_sampling(
         session: Database session dependency.
         collection: collection to perform sampling on.
         request: Sampling parameters including sample count and tag name.
+        write_guard: Checks a write to each sample that the sampling can tag.
 
     Returns:
         A response with the number of samples left out because they have no embedding, and
@@ -117,7 +120,13 @@ def create_sampling(
     needs_new_tag = request.require_new_tag or request.expected_preselected_count is not None
     if needs_new_tag and request.sampling_result_tag_name == config.preselected_tag_name:
         raise ValueError("The result tag already exists. Choose a new name.")
-    if request.n_samples_to_select == 0:
+    is_selecting = request.n_samples_to_select > 0
+    # The candidates include the preselected samples.
+    write_guard.check_samples(
+        action=Action.TAG_WRITE,
+        sample_ids=inputs.input_sample_ids if is_selecting else inputs.preselected_sample_ids,
+    )
+    if not is_selecting:
         n_samples_selected = tag_resolver.create_result_tag(
             session=session,
             collection_id=collection.collection_id,

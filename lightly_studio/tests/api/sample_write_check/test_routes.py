@@ -28,7 +28,12 @@ from tests.api.sample_write_check.helpers import DenyAllSamples
 from tests.helpers_resolvers import create_collection, create_image
 from tests.services.recording_service import sequence_track_helpers
 
-_CHECKED_ACTIONS = {Action.ANNOTATION_WRITE, Action.CAPTION_WRITE, Action.TAG_WRITE}
+_CHECKED_ACTIONS = {
+    Action.ANNOTATION_WRITE,
+    Action.CAPTION_WRITE,
+    Action.SAMPLING_RUN,
+    Action.TAG_WRITE,
+}
 
 # The routes that check one of these actions but never write to a sample.
 _ROUTES_WITHOUT_SAMPLE_WRITES = {
@@ -39,6 +44,9 @@ _ROUTES_WITHOUT_SAMPLE_WRITES = {
     # Creates and deletes only object tracks that have no annotations.
     "POST /api/v1/object_tracks:create",
     "POST /api/v1/object_tracks:deleteEmpty",
+    # Return sample IDs and counts and save nothing.
+    "POST /api/collections/{collection_id}/sampling/preview",
+    "POST /api/collections/{collection_id}/sampling/preselection/{tag_id}",
     # Changes the tag itself, for all its samples.
     "PATCH /api/collections/{collection_id}/tags/{tag_id}",
     "DELETE /api/collections/{collection_id}/tags/{tag_id}",
@@ -232,6 +240,44 @@ _TAG_REQUESTS: list[_Request] = [
     ),
 ]
 
+_DIVERSITY = [{"strategy_name": "diversity"}]
+_SAMPLING_REQUESTS: list[_Request] = [
+    # The sampling can tag each candidate.
+    _Request(
+        "POST",
+        "/api/collections/{collection}/sampling",
+        {"n_samples_to_select": 1, "strategies": _DIVERSITY, "sampling_result_tag_name": "new"},
+        {"image", "track_image", "free_image"},
+    ),
+    # Without a selection, only the samples of the preselected tag get the new tag.
+    _Request(
+        "POST",
+        "/api/collections/{collection}/sampling",
+        {
+            "n_samples_to_select": 0,
+            "strategies": _DIVERSITY,
+            "sampling_result_tag_name": "new",
+            "preselected_tag_id": "{tag}",
+            "expected_preselected_count": 1,
+        },
+        {"image"},
+    ),
+    _Request(
+        "POST",
+        f"{_V1}/samples:runSampling",
+        {
+            "config": {
+                "collection_id": "{collection}",
+                "n_samples_to_select": 1,
+                "sampling_result_tag_name": "new",
+                "strategies": _DIVERSITY,
+            },
+            "request": {},
+        },
+        {"image", "track_image", "free_image"},
+    ),
+]
+
 
 @dataclass
 class _Setup:
@@ -405,6 +451,11 @@ def test_add_samples_to_tag_by_filter__writes_only_checked_samples(db_session: S
     assert response.status_code == HTTP_STATUS_CREATED, response.text
     db_session.refresh(tag)
     assert [sample.sample_id for sample in tag.samples] == [checked_image.sample_id]
+
+
+@pytest.mark.parametrize("request_", _SAMPLING_REQUESTS)
+def test_sampling_routes__denied(setup: _Setup, request_: _Request) -> None:
+    _assert_denied(setup=setup, request=request_, action=Action.TAG_WRITE)
 
 
 def test_sequence_track_routes__denied(

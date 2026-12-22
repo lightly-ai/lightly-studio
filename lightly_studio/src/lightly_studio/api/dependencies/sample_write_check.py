@@ -2,7 +2,7 @@
 
 A deployment replaces `get_sample_write_check` to limit the samples that a user may write to.
 The routes that write annotations, captions or the tags of samples call `SampleWriteGuardDep`
-before they write.
+before they write. The sampling routes also write tags.
 """
 
 from __future__ import annotations
@@ -57,6 +57,11 @@ class SampleWriteGuard:
         """Take the session and the check of the request."""
         self._session = session
         self._write_check = write_check
+
+    @property
+    def has_check(self) -> bool:
+        """If the deployment limits the samples that the user may write to."""
+        return self._write_check is not None
 
     def check_samples(self, action: Action, sample_ids: Collection[UUID]) -> None:
         """Check a write to `sample_ids`."""

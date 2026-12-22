@@ -1,6 +1,7 @@
 """Background jobs that compute metadata, sample and evaluate.
 
-The input of each job is the body of its v1 route with the key `collection_id` added.
+The input of each job is the body of its v1 route with the key `collection_id` added. The input of
+the sampling job can also have the checked sample IDs.
 """
 
 from __future__ import annotations
@@ -14,8 +15,9 @@ from lightly_studio.models.compute_job import (
     ComputeSimilarityBody,
     ComputeTypicalityBody,
     EvaluateBody,
-    SamplingBody,
+    SamplingJobBody,
 )
+from lightly_studio.sampling import sampling_via_db
 from lightly_studio.services import compute_metadata_service, evaluation_service, sampling_service
 
 COMPUTE_TYPICALITY = "compute_typicality"
@@ -72,9 +74,14 @@ def sampling(job_input: JobInput, _report_progress: ProgressCallback) -> JsonVal
         ValueError: If the collection is not an image collection.
         QueryExprError: If the filter or the sort uses an unknown field.
     """
-    body = SamplingBody.model_validate(job_input)
+    body = SamplingJobBody.model_validate(job_input)
     body.check_collection(collection_id=job_function.get_collection_id(job_input=job_input))
     with db_manager.session() as session:
+        if body.checked_sample_ids is not None:
+            sampling_via_db.sampling_via_database(
+                session=session, config=body.config, input_sample_ids=body.checked_sample_ids
+            )
+            return None
         sampling_service.sample_matching_images(
             session=session, config=body.config, request=body.request, limit=body.limit
         )

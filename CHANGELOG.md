@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Servers with several users can limit which samples a user may annotate, caption or tag: replace `get_sample_write_check` in `create_app`.
+- Servers with several users can limit which samples a user may annotate, caption, tag or sample from: replace `get_sample_write_check` in `create_app`.
 
 ### Changed
 
