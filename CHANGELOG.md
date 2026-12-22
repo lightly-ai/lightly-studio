@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Usage tracking in the GUI now reports failed server requests. A report has the error type and the HTTP status, but not the message or the request URL.
+- Usage tracking in the GUI now reports failed server requests. A report has the error type and the HTTP status, but not the message, the response body or the request URL.
 
 ### Deprecated
 
