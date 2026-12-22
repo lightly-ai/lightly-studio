@@ -132,7 +132,7 @@ def test_record_writes__recorder_raises_after_the_block(
 
     assert collection.name == "after"
     assert [record.message for record in caplog.records] == [
-        "The write recorder failed. The write is saved without a record."
+        "The write recorder failed, so the write has no record."
     ]
 
 

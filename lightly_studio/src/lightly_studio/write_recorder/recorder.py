@@ -76,7 +76,8 @@ class WriteRecorder(Protocol):
         """Keeps the changes of the block as one unit.
 
         After the block, the recorder can add the changes to the session. It does not commit. If
-        the block raises, the recorder keeps nothing. A block without changes is not kept.
+        the block raises, the recorder keeps nothing and must let the error through. A block
+        without changes is not kept.
 
         A recorder may flush the session, lock the named objects until the transaction ends,
         and read and write inside savepoints. Callers of the block write a named object only
@@ -84,8 +85,7 @@ class WriteRecorder(Protocol):
 
         If the recorder raises after the block, `record_writes` logs the error and commits the
         write without a record. The recorder flushes its changes in a savepoint, because an error
-        outside one can also stop that commit. It must not roll back the session, because that
-        also rolls back the write.
+        outside one can stop that commit. It must not roll back the session and so the write.
 
         Args:
             session: The session of the writes.
@@ -200,7 +200,7 @@ def record_writes(session: Session, action_type: ActionType) -> Iterator[Recorde
     except Exception:
         if not block_done:
             raise
-        logger.exception("The write recorder failed. The write is saved without a record.")
+        logger.exception("The write recorder failed, so the write has no record.")
     session.commit()
 
 
