@@ -1,4 +1,4 @@
-import { SampleType, type AnnotationUpdateInput } from '#lib/api/lightly_studio_local/index.ts';
+import type { AnnotationUpdateInput } from '#lib/api/lightly_studio_local/index.ts';
 import {
     getAnnotationWithPayloadOptions,
     readAnnotationLabelsOptions
@@ -8,33 +8,23 @@ import { toast } from 'svelte-sonner';
 import { useUpdateAnnotationsMutation } from '../useUpdateAnnotationsMutation/useUpdateAnnotationsMutation';
 import { useImageAnnotationCountsQueryKey } from '../useImageAnnotationCounts/useImageAnnotationCounts';
 
-export const useAnnotationDetails = ({
-    collectionId,
-    annotationId,
-    onUpdate
-}: {
-    collectionId: string;
-    annotationId: string;
-    onUpdate?: () => void;
-    sampleType?: SampleType;
-}) => {
-    const annotationOptions = getAnnotationWithPayloadOptions({
-        path: {
-            sample_id: annotationId
-        }
-    });
+export const useAnnotationDetails = (
+    getParams: () => { collectionId: string; annotationId: string }
+) => {
+    const getAnnotationOptions = () =>
+        getAnnotationWithPayloadOptions({ path: { sample_id: getParams().annotationId } });
     const client = useQueryClient();
 
     const { updateAnnotations } = useUpdateAnnotationsMutation({
-        getCollectionId: () => collectionId
+        getCollectionId: () => getParams().collectionId
     });
-    const annotation = createQuery(() => annotationOptions);
+    const annotation = createQuery(getAnnotationOptions);
 
     const refetch = () => {
-        client.invalidateQueries({ queryKey: annotationOptions.queryKey });
+        client.invalidateQueries({ queryKey: getAnnotationOptions().queryKey });
         client.invalidateQueries({
             queryKey: readAnnotationLabelsOptions({
-                path: { collection_id: collectionId }
+                path: { collection_id: getParams().collectionId }
             }).queryKey
         });
         client.invalidateQueries({
@@ -47,7 +37,6 @@ export const useAnnotationDetails = ({
             await updateAnnotations([input]);
             refetch();
             toast.success('Annotation updated successfully');
-            onUpdate?.();
         } catch (error: unknown) {
             toast.error('Failed to update annotation:' + (error as Error).message);
         }

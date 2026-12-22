@@ -8,6 +8,7 @@ import {
 import type { TextEmbedding } from '#lib/hooks/useGlobalStorage.ts';
 
 const useAdjacentSamplesMock = vi.fn();
+let getRequest: () => unknown;
 const selectedAnnotationFilterIds = writable<Set<string>>(new Set());
 const tagsSelected = writable<Set<string>>(new Set());
 const textEmbedding = writable<TextEmbedding | undefined>(undefined);
@@ -16,7 +17,10 @@ const annotationPlotPickedSampleIds = writable<string[]>([]);
 const getSortByMock = vi.fn<(collectionId: string) => AnnotationEvaluationMetricSortExpr | null>();
 
 vi.mock('../useAdjacentSamples/useAdjacentSamples', () => ({
-    useAdjacentSamples: (...args: unknown[]) => useAdjacentSamplesMock(...args)
+    useAdjacentSamples: (getParams: () => unknown) => {
+        getRequest = getParams;
+        return useAdjacentSamplesMock({ params: getParams() });
+    }
 }));
 
 vi.mock('../useGlobalStorage', () => ({
@@ -37,7 +41,7 @@ vi.mock('#lib/hooks/index.ts', () => ({
     useAnnotationPlotSelection: () => ({ annotationPlotRegion, annotationPlotPickedSampleIds })
 }));
 
-import { useAdjacentAnnotations } from './useAdjacentAnnotations';
+import { useAdjacentAnnotations } from './useAdjacentAnnotations.svelte';
 
 describe('useAdjacentAnnotations', () => {
     beforeEach(() => {
@@ -49,14 +53,17 @@ describe('useAdjacentAnnotations', () => {
         annotationPlotRegion.set(null);
         annotationPlotPickedSampleIds.set([]);
         getSortByMock.mockReturnValue(null);
-        useAdjacentSamplesMock.mockReturnValue({ query: 'query-result', refetch: vi.fn() });
+        useAdjacentSamplesMock.mockReturnValue({ query: 'query-result' });
     });
 
     it('calls useAdjacentSamplesMock with selected labels and tags and returns its result', () => {
         selectedAnnotationFilterIds.set(new Set(['label-1', 'label-2']));
         tagsSelected.set(new Set(['tag-1']));
 
-        const result = useAdjacentAnnotations({ sampleId: 'ann-123', collectionId: 'col-9' });
+        const result = useAdjacentAnnotations(() => ({
+            sampleId: 'ann-123',
+            collectionId: 'col-9'
+        }));
 
         expect(useAdjacentSamplesMock).toHaveBeenCalledWith({
             params: {
@@ -76,13 +83,12 @@ describe('useAdjacentAnnotations', () => {
         });
         expect(result).toEqual({
             query: 'query-result',
-            refetch: expect.any(Function),
             sortBy: undefined
         });
     });
 
     it('calls useAdjacentSamplesMock without label or tag filters when none are selected', () => {
-        useAdjacentAnnotations({ sampleId: 'ann-456', collectionId: 'col-3' });
+        useAdjacentAnnotations(() => ({ sampleId: 'ann-456', collectionId: 'col-3' }));
 
         expect(useAdjacentSamplesMock).toHaveBeenCalledWith({
             params: {
@@ -113,7 +119,7 @@ describe('useAdjacentAnnotations', () => {
         annotationPlotRegion.set(embeddingRegion);
         annotationPlotPickedSampleIds.set(['ann-1', 'ann-2']);
 
-        useAdjacentAnnotations({ sampleId: 'ann-123', collectionId: 'col-9' });
+        useAdjacentAnnotations(() => ({ sampleId: 'ann-123', collectionId: 'col-9' }));
 
         expect(useAdjacentSamplesMock).toHaveBeenCalledWith(
             expect.objectContaining({
@@ -137,7 +143,10 @@ describe('useAdjacentAnnotations', () => {
         };
         getSortByMock.mockReturnValue(sort);
 
-        const result = useAdjacentAnnotations({ sampleId: 'ann-123', collectionId: 'col-9' });
+        const result = useAdjacentAnnotations(() => ({
+            sampleId: 'ann-123',
+            collectionId: 'col-9'
+        }));
 
         expect(useAdjacentSamplesMock).toHaveBeenCalledWith(
             expect.objectContaining({
@@ -158,7 +167,10 @@ describe('useAdjacentAnnotations', () => {
         getSortByMock.mockReturnValue(sort);
         textEmbedding.set({ queryText: 'a dog', embedding: [0.1, 0.2] });
 
-        const result = useAdjacentAnnotations({ sampleId: 'ann-123', collectionId: 'col-9' });
+        const result = useAdjacentAnnotations(() => ({
+            sampleId: 'ann-123',
+            collectionId: 'col-9'
+        }));
 
         expect(useAdjacentSamplesMock).toHaveBeenCalledWith(
             expect.objectContaining({
@@ -168,5 +180,28 @@ describe('useAdjacentAnnotations', () => {
             })
         );
         expect(result.sortBy).toBeUndefined();
+    });
+
+    it('keeps the applied sort until the sample changes in place', () => {
+        const sort: AnnotationEvaluationMetricSortExpr = {
+            evaluation_run_id: 'run-1',
+            metric_name: 'iou',
+            direction: 'desc'
+        };
+        const params = $state({ sampleId: 'ann-1', collectionId: 'col-9' });
+        getSortByMock.mockReturnValue(sort);
+        const result = useAdjacentAnnotations(() => params);
+        expect(result.sortBy).toEqual(sort);
+
+        getSortByMock.mockReturnValue(null);
+        expect(result.sortBy).toEqual(sort);
+        expect(getRequest()).toMatchObject({ body: { annotation_sort_by: sort } });
+
+        params.sampleId = 'ann-2';
+        expect(result.sortBy).toBeUndefined();
+        expect(getRequest()).toMatchObject({
+            sampleId: 'ann-2',
+            body: { annotation_sort_by: undefined }
+        });
     });
 });

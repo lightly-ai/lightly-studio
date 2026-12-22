@@ -540,16 +540,19 @@
         isVideoFrameAnnotations ? (parentCollection?.collectionId ?? collectionId) : collectionId
     );
 
+    const videoFrameAnnotationCountsQuery = useVideoFrameAnnotationCounts(() => ({
+        collectionId: videoFrameCountsCollectionId,
+        filter: buildVideoFrameAnnotationCountsFilter({
+            metadataFilters,
+            annotationFilter: $annotationFilterStore,
+            videoFramesBoundsValues: $videoFramesBoundsValues
+        }),
+        enabled: (isVideoFrames || isVideoFrameAnnotations) && !$allSourcesHidden
+    }));
+
     const annotationCounts = $derived.by(() => {
         if (isVideoFrames || isVideoFrameAnnotations) {
-            return useVideoFrameAnnotationCounts({
-                collectionId: videoFrameCountsCollectionId,
-                filter: buildVideoFrameAnnotationCountsFilter({
-                    metadataFilters,
-                    annotationFilter: $annotationFilterStore,
-                    videoFramesBoundsValues: $videoFramesBoundsValues
-                })
-            });
+            return videoFrameAnnotationCountsQuery;
         }
         if (isVideos) {
             return videoAnnotationCountsQuery;

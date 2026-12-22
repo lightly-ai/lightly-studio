@@ -4,11 +4,11 @@ import { createMutation } from '@tanstack/svelte-query';
 import { toast } from 'svelte-sonner';
 import { useReversibleActions } from '#lib/hooks/useReversibleActions.ts';
 
-export const useCaption = ({ sampleId, onUpdate }: { sampleId: string; onUpdate?: () => void }) => {
+export const useCaption = (getParams: () => { sampleId: string; onUpdate?: () => void }) => {
     const captionMutation = createMutation(() => updateCaptionMutation());
     const { invalidateRedo } = useReversibleActions();
 
-    const mutateCaptionText = async (text: string): Promise<void> => {
+    const mutateCaptionText = async (sampleId: string, text: string): Promise<void> => {
         await captionMutation.mutateAsync({
             path: {
                 sample_id: sampleId
@@ -19,8 +19,9 @@ export const useCaption = ({ sampleId, onUpdate }: { sampleId: string; onUpdate?
     };
 
     const updateCaptionText = async (text: string) => {
+        const { sampleId, onUpdate } = getParams();
         try {
-            await mutateCaptionText(text);
+            await mutateCaptionText(sampleId, text);
             toast.success('Caption updated successfully');
             onUpdate?.();
         } catch (error: unknown) {

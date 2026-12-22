@@ -118,19 +118,18 @@
         annotationLabelContext.annotationId ?? sample.annotations[0]?.sample_id ?? ''
     );
 
-    const { gotoNextAnnotation } = $derived.by(() =>
-        useAnnotationDeleteNavigation({
-            annotationId: currentAnnotationId,
-            collectionId,
-            datasetId,
-            collectionType
-        })
-    );
+    const { gotoNextAnnotation } = useAnnotationDeleteNavigation(() => ({
+        annotationId: currentAnnotationId,
+        collectionId,
+        datasetId,
+        collectionType,
+        enabled: Boolean(annotationLabelContext.isOnAnnotationDetailsView && currentAnnotationId)
+    }));
 
-    const leaveDeletedAnnotation = () => {
+    const leaveDeletedAnnotation = (openAnnotationId?: string) => {
         toast.success('Annotation deleted successfully');
         if (annotationLabelContext.isOnAnnotationDetailsView) {
-            gotoNextAnnotation();
+            if (page.params.annotationId === openAnnotationId) gotoNextAnnotation();
         } else {
             setAnnotationId(null);
         }
@@ -138,12 +137,13 @@
 
     // The store shows the toasts of an invalid or failed stroke.
     const commitErase = async (pixels: PixelMask, handle: StrokeHandle, annotationId: string) => {
+        const openAnnotationId = page.params.annotationId;
         const outcome = await commitStroke.commit(
             { tool: 'eraser', mode: 'remove', pixels },
             handle,
             annotationId
         );
-        if (outcome?.kind === 'deleted') leaveDeletedAnnotation();
+        if (outcome?.kind === 'deleted') leaveDeletedAnnotation(openAnnotationId);
     };
 
     const releasePointerCapture = (e: PointerEvent) => {
