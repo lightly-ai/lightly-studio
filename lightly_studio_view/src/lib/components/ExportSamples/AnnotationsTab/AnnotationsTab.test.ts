@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AnnotationsTab from './AnnotationsTab.svelte';
-import { useVideoFilters } from '$lib/hooks';
+import { useVideoFilters } from '#lib/hooks/index.ts';
 
 const pageMock = vi.hoisted(() => ({ params: { collection_id: 'test-collection' } }));
 vi.mock('$app/state', () => ({ page: pageMock }));
@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
     exportCollectionAnnotationsPrepare: vi.fn(),
     triggerDownload: vi.fn()
 }));
-vi.mock('$lib/api/lightly_studio_local', () => ({
+vi.mock('#lib/api/lightly_studio_local/index.ts', () => ({
     exportCollectionAnnotationsPrepare: mocks.exportCollectionAnnotationsPrepare,
     SortDirection: { ASC: 'ASC', DESC: 'DESC' },
     SampleType: {
@@ -27,7 +27,7 @@ vi.mock('$lib/api/lightly_studio_local', () => ({
 }));
 
 const imageFilterStore = writable(null);
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     useImageFilters: () => ({ imageFilter: imageFilterStore }),
     useVideoFilters: vi.fn()
 }));

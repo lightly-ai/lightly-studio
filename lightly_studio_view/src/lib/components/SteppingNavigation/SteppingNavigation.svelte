@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { isOverlayTarget, isTextInputTarget } from '$lib/utils';
+    import { isOverlayTarget, isTextInputTarget } from '#lib/utils/index.ts';
 
     type SteppingNavigationProps = {
         hasPrevious: boolean;

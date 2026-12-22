@@ -1,7 +1,7 @@
 import { createInfiniteQuery, useQueryClient } from '@tanstack/svelte-query';
-import { readSamplesInfiniteOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import { readSamplesInfiniteOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import { writable } from 'svelte/store';
-import type { SampleView } from '$lib/api/lightly_studio_local/types.gen';
+import type { SampleView } from '#lib/api/lightly_studio_local/types.gen.ts';
 
 export const useSamplesInfinite = (
     getProps: () => Parameters<typeof readSamplesInfiniteOptions>[0]

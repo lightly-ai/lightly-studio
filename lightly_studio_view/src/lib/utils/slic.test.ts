@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getSlicComputeOptions, loadSuperpixelsForImage, prepareImageForSlic } from './slic';
-import { createSlicMaskEditor } from '$lib/components/SampleDetails/SampleSlicRect/createSlicMaskEditor';
+import { createSlicMaskEditor } from '#lib/components/SampleDetails/SampleSlicRect/createSlicMaskEditor.ts';
 
 describe('image preparation', () => {
     afterEach(() => {

@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { AnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
+import type { AnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
 
 // Reactive like the real context, so a selection change during a stroke reaches the component.
 export const mockAnnotationContext: AnnotationLabelContext = $state({

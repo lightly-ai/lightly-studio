@@ -1,6 +1,6 @@
 import { get } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { annotationIds } from '$lib/services/annotationIdMap';
+import { annotationIds } from '#lib/services/annotationIdMap.ts';
 import { useReversibleActions, type ReversibleAction } from './useReversibleActions';
 
 describe('useReversibleActions', () => {

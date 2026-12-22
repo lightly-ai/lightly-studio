@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { McapSequenceFilter } from '$lib/api/lightly_studio_local/types.gen';
+import type { McapSequenceFilter } from '#lib/api/lightly_studio_local/types.gen.ts';
 
-vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({
+vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', () => ({
     getMcapSequenceSampleIds: vi.fn()
 }));
 
-import { getMcapSequenceSampleIds } from '$lib/api/lightly_studio_local/sdk.gen';
+import { getMcapSequenceSampleIds } from '#lib/api/lightly_studio_local/sdk.gen.ts';
 import { fetchSampleIdsForMcapSequences } from './fetchSampleIdsForMcapSequences';
 
 type SampleIdsResult = Awaited<ReturnType<typeof getMcapSequenceSampleIds>>;

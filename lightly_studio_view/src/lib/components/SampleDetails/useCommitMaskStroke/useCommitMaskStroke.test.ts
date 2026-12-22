@@ -1,17 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { get, writable, type Writable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
-import type { AnnotationLabelTable } from '$lib/api/lightly_studio_local';
-import type { AnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-import { useGlobalStorage } from '$lib/hooks';
-import { resetPickedClassesForTests } from '$lib/hooks/useStickyClass/useStickyClass';
-import type { MaskEditStore, MaskStroke } from '$lib/services/maskEditStore';
+import type { AnnotationLabelTable } from '#lib/api/lightly_studio_local/index.ts';
+import type { AnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
+import { useGlobalStorage } from '#lib/hooks/index.ts';
+import { resetPickedClassesForTests } from '#lib/hooks/useStickyClass/useStickyClass.ts';
+import type { MaskEditStore, MaskStroke } from '#lib/services/maskEditStore/index.ts';
 import {
     createTestStore,
     flushPromises,
     maskFromBits,
     segmentation
-} from '$lib/services/maskEditStore/tests/helpers';
+} from '#lib/services/maskEditStore/tests/helpers.ts';
 import { useCommitMaskStroke } from './useCommitMaskStroke';
 
 type LabelList = Pick<AnnotationLabelTable, 'annotation_label_name'>[];
@@ -30,13 +30,13 @@ const { mocks } = vi.hoisted(() => ({
     }
 }));
 
-vi.mock('$lib/contexts/maskEditStore', () => ({
+vi.mock('#lib/contexts/maskEditStore.ts', () => ({
     useMaskEditStore: () => mocks.storeContext
 }));
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', () => ({
     useAnnotationLabelContext: () => ({ context: mocks.context })
 }));
-vi.mock('$lib/hooks/useAnnotationLabels/useAnnotationLabels', () => ({
+vi.mock('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts', () => ({
     useAnnotationLabels: () => mocks.labels
 }));
 vi.mock('svelte', async (importOriginal) => ({

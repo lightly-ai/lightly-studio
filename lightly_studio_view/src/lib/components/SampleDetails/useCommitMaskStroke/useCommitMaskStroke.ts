@@ -1,15 +1,15 @@
 import { onDestroy } from 'svelte';
 import { get, type Readable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
-import type { ReadAnnotationLabelsResponse } from '$lib/api/lightly_studio_local';
-import { useMaskEditStore } from '$lib/contexts/maskEditStore';
-import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
+import type { ReadAnnotationLabelsResponse } from '#lib/api/lightly_studio_local/index.ts';
+import { useMaskEditStore } from '#lib/contexts/maskEditStore.ts';
+import { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
 import {
     isAnnotationSourceBlocked,
     resolveStickyClass,
     useAnnotationLabels,
     useStickyClass
-} from '$lib/hooks';
+} from '#lib/hooks/index.ts';
 import type {
     MaskEditStore,
     MaskStroke,
@@ -19,7 +19,7 @@ import type {
     StrokeInput,
     StrokeOutcome,
     StrokeStart
-} from '$lib/services/maskEditStore';
+} from '#lib/services/maskEditStore/index.ts';
 
 /** From `begin`: the store current at pointer down, and its stroke start. */
 export interface StrokeHandle {

@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { AnnotationsGrid } from '$lib/components';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-    import { useTags } from '$lib/hooks/useTags/useTags';
+    import { AnnotationsGrid } from '#lib/components/index.ts';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+    import { useTags } from '#lib/hooks/useTags/useTags.ts';
 
     import { page } from '$app/state';
 

@@ -1,12 +1,15 @@
 <script lang="ts">
-    import type { CuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/domain';
-    import type { useUpdateCuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/useUpdateCuboidAnnotation';
-    import PointCloudAnnotationDetails from '$lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationDetails';
-    import AnnotationEgoDistance from '$lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationDetails/AnnotationEgoDistance';
+    import type { CuboidAnnotation } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
+    import type { useUpdateCuboidAnnotation } from '#lib/components/PointCloudLabelingWorkspace/useUpdateCuboidAnnotation/index.ts';
+    import PointCloudAnnotationDetails from '#lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationDetails/index.ts';
+    import AnnotationEgoDistance from '#lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationDetails/AnnotationEgoDistance/index.ts';
     import PointCloudAnnotationHeader from './PointCloudAnnotationHeader';
-    import { cn } from '$lib/utils';
+    import { cn } from '#lib/utils/index.ts';
     import type { ComponentProps } from 'svelte';
-    import { countPointsInsideCuboid, type PointBatch } from '$lib/components/PointCloudViewer';
+    import {
+        countPointsInsideCuboid,
+        type PointBatch
+    } from '#lib/components/PointCloudViewer/index.ts';
 
     interface Props {
         /** Cuboid displayed by this row. */

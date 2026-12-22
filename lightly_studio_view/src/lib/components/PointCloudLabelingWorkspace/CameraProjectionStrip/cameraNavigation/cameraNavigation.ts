@@ -1,5 +1,5 @@
-import { isIgnoreShortcutsTarget } from '$lib/utils/isOverlayTarget';
-import { isTextInputTarget } from '$lib/utils/isTextInputTarget';
+import { isIgnoreShortcutsTarget } from '#lib/utils/isOverlayTarget.ts';
+import { isTextInputTarget } from '#lib/utils/isTextInputTarget.ts';
 
 export type CameraDirection = 'previous' | 'next';
 

@@ -1,4 +1,4 @@
-import type { PixelMask } from '$lib/services/maskEditStore';
+import type { PixelMask } from '#lib/services/maskEditStore/index.ts';
 
 /** The selection that a mask tool checks while a stroke is active. */
 export interface SelectionState {

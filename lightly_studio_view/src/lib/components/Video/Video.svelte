@@ -1,9 +1,13 @@
 <script lang="ts">
     import { untrack } from 'svelte';
-    import { PUBLIC_VIDEOS_FRAMES_MEDIA_URL, PUBLIC_VIDEOS_MEDIA_URL } from '$env/static/public';
-    import type { FrameView, VideoFrameView, VideoView } from '$lib/api/lightly_studio_local';
-    import { getGridFrameURL, getGridThumbnailRequestSize } from '$lib/utils';
-    import { findFrame } from '$lib/utils/frame';
+    import { PUBLIC_VIDEOS_FRAMES_MEDIA_URL, PUBLIC_VIDEOS_MEDIA_URL } from '$app/env/public';
+    import type {
+        FrameView,
+        VideoFrameView,
+        VideoView
+    } from '#lib/api/lightly_studio_local/index.ts';
+    import { getGridFrameURL, getGridThumbnailRequestSize } from '#lib/utils/index.ts';
+    import { findFrame } from '#lib/utils/frame.ts';
 
     interface VideoProps {
         video: VideoView;

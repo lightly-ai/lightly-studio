@@ -1,10 +1,10 @@
 <script lang="ts">
     import type { Component, Snippet } from 'svelte';
     import type { IconProps } from '@lucide/svelte';
-    import { Button as UiButton } from '$lib/components/ui/button';
-    import type { ButtonProps, ButtonVariant } from '$lib/components/ui/button';
-    import { cn } from '$lib/utils/shadcn';
-    import { Tooltip } from '$lib/components/ui/tooltip';
+    import { Button as UiButton } from '#lib/components/ui/button/index.ts';
+    import type { ButtonProps, ButtonVariant } from '#lib/components/ui/button/index.ts';
+    import { cn } from '#lib/utils/shadcn.ts';
+    import { Tooltip } from '#lib/components/ui/tooltip/index.ts';
     import ButtonProgress from './ButtonProgress.svelte';
 
     type CollapseAt = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'never';

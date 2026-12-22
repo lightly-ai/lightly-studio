@@ -4,4 +4,4 @@ export {
     Item as SelectMenuItem,
     Group as SelectMenuGroup,
     GroupHeading as SelectMenuGroupHeading
-} from '$lib/components/ui/select';
+} from '#lib/components/ui/select/index.ts';

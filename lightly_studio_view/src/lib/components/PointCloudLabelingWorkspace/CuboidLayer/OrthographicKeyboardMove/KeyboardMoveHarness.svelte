@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { untrack } from 'svelte';
     import { useKeyboardMove } from './useKeyboardMove.svelte';
     let params: Parameters<typeof useKeyboardMove>[0] & {
         onReady?: (keyboardMove: ReturnType<typeof useKeyboardMove>) => void;
@@ -10,5 +11,5 @@
         isActive: () => params.isActive(),
         isPointerDragging: () => params.isPointerDragging()
     });
-    params.onReady?.(keyboardMove);
+    untrack(() => params.onReady?.(keyboardMove));
 </script>

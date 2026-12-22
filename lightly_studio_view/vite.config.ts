@@ -1,3 +1,4 @@
+import adapter from '@sveltejs/adapter-static';
 import { defineConfig } from 'vitest/config';
 import { loadEnv } from 'vite';
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -6,6 +7,10 @@ interface VendorChunk {
     chunkName: string;
     idPatterns: string[];
 }
+
+// SvelteKit needs its client runtime in a chunk of its own: the entry loads it with a
+// dynamic import, and the build fails when both are in one chunk.
+const SVELTEKIT_RUNTIME = 'node_modules/@sveltejs/kit/';
 
 // The first chunk with a matching pattern gets the module, so the catch-all `vendor` is last.
 const VENDOR_CHUNKS: VendorChunk[] = [
@@ -30,7 +35,24 @@ const VENDOR_CHUNKS: VendorChunk[] = [
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, process.cwd(), 'PUBLIC_');
     return {
-        plugins: [sveltekit()],
+        plugins: [
+            sveltekit({
+                compilerOptions: {
+                    // disable all warnings coming from src/lib/components/ui
+                    warningFilter: (warning) => !warning.filename?.includes('src/lib/components/ui')
+                },
+
+                adapter: adapter({
+                    // default options are shown. On some platforms
+                    // these options are set automatically — see below
+                    pages: 'build',
+                    assets: 'build',
+                    fallback: 'index.html',
+                    precompress: false,
+                    strict: true
+                })
+            })
+        ],
         server: {
             proxy: {
                 '/images': {
@@ -50,9 +72,13 @@ export default defineConfig(({ mode }) => {
                         groups: [
                             {
                                 name: (moduleId) =>
-                                    VENDOR_CHUNKS.find(({ idPatterns }) =>
-                                        idPatterns.some((pattern) => moduleId.includes(pattern))
-                                    )?.chunkName ?? null
+                                    moduleId.includes(SVELTEKIT_RUNTIME)
+                                        ? null
+                                        : (VENDOR_CHUNKS.find(({ idPatterns }) =>
+                                              idPatterns.some((pattern) =>
+                                                  moduleId.includes(pattern)
+                                              )
+                                          )?.chunkName ?? null)
                             }
                         ]
                     }

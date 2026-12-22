@@ -1,5 +1,5 @@
 <script lang="ts">
-    import SelectClassDialog from '$lib/components/SelectClassDialog/SelectClassDialog.svelte';
+    import SelectClassDialog from '#lib/components/SelectClassDialog/SelectClassDialog.svelte';
     import SampleAnnotationRect from '../SampleAnnotationRect/SampleAnnotationRect.svelte';
     import { useSlicInteraction } from './useSlicInteraction.svelte';
 

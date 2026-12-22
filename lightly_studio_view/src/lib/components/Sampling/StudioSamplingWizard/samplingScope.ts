@@ -1,6 +1,6 @@
-import type { SamplingScope } from '$lib/api/lightly_studio_local';
-import { buildRequestBody, type ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
-import type { VideoGridParams } from '$lib/hooks/useVideos';
+import type { SamplingScope } from '#lib/api/lightly_studio_local/index.ts';
+import { buildRequestBody, type ImagesInfiniteParams } from '#lib/hooks/useImagesInfinite/index.ts';
+import type { VideoGridParams } from '#lib/hooks/useVideos/index.ts';
 
 export type SamplingView = ImagesInfiniteParams | (VideoGridParams & { mode: 'video' });
 

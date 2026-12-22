@@ -1,6 +1,6 @@
-import { loadSuperpixelsForImage } from '$lib/utils/slic';
-import { maskToDataUrl } from '$lib/components/SampleAnnotation/utils';
-import parseColor from '$lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/parseColor';
+import { loadSuperpixelsForImage } from '#lib/utils/slic.ts';
+import { maskToDataUrl } from '#lib/components/SampleAnnotation/utils.ts';
+import parseColor from '#lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/parseColor.ts';
 
 interface SlicResultProps {
     imageUrl: string;

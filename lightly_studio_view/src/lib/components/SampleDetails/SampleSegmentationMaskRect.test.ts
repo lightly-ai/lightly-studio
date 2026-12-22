@@ -1,10 +1,10 @@
 import { fireEvent, render } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import type { MaskStroke } from '$lib/services/maskEditStore';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import type { MaskStroke } from '#lib/services/maskEditStore/index.ts';
 import SampleSegmentationMaskRect from './SampleSegmentationMaskRect/SampleSegmentationMaskRect.svelte';
-import { usePixelCanvases } from '$lib/testing';
+import { usePixelCanvases } from '#lib/testing/index.ts';
 import type { useCommitMaskStroke } from './useCommitMaskStroke';
 import { mockAnnotationContext } from './maskToolTestFixtures.svelte';
 
@@ -33,8 +33,8 @@ const {
     };
 });
 
-vi.mock('$lib/hooks', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/hooks')>()),
+vi.mock('#lib/hooks/index.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/hooks/index.ts')>()),
     usePostHog: () => ({ trackEvent: trackEventMock })
 }));
 
@@ -46,23 +46,23 @@ vi.mock('$app/state', () => ({
     }
 }));
 
-vi.mock('$lib/components/SampleAnnotation/utils', () => ({
+vi.mock('#lib/components/SampleAnnotation/utils.ts', () => ({
     getImageCoordsFromMouse: getImageCoordsFromMouseMock
 }));
 
-vi.mock('$lib/utils/colorConvert', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/utils/colorConvert')>()),
+vi.mock('#lib/utils/colorConvert.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/utils/colorConvert.ts')>()),
     withAlpha: withAlphaMock
 }));
 
 vi.mock(
-    '$lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/parseColor',
+    '#lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/parseColor.ts',
     () => ({
         default: vi.fn(() => ({ r: 0, g: 0, b: 255, a: 255 }))
     })
 );
 
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', async () => {
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', async () => {
     const fixtures = await import('./maskToolTestFixtures.svelte');
     return {
         useAnnotationLabelContext: () => ({
@@ -78,14 +78,14 @@ vi.mock('./useCommitMaskStroke', async (importOriginal) => ({
     useCommitMaskStroke: useCommitMaskStrokeMock
 }));
 
-vi.mock('$lib/hooks/useAnnotationLabels/useAnnotationLabels', () => ({
+vi.mock('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts', () => ({
     useAnnotationLabels: () => ({
         data: [],
         refetch: vi.fn()
     })
 }));
 
-vi.mock('$lib/hooks/useAnnotationCollections/useAnnotationCollections', () => ({
+vi.mock('#lib/hooks/useAnnotationCollections/useAnnotationCollections.ts', () => ({
     useAnnotationCollections: () => ({ data: [] })
 }));
 

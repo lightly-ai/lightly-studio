@@ -1,5 +1,5 @@
-import { useSettings } from '$lib/hooks/useSettings';
-import { isInputElement } from '$lib/utils';
+import { useSettings } from '#lib/hooks/useSettings.ts';
+import { isInputElement } from '#lib/utils/index.ts';
 import { derived, writable } from 'svelte/store';
 
 const isHidden = writable(false);

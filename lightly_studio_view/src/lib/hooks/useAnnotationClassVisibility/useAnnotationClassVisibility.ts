@@ -1,5 +1,5 @@
 import { derived, type Readable } from 'svelte/store';
-import { useSessionStorage } from '$lib/hooks/useSessionStorage/useSessionStorage';
+import { useSessionStorage } from '#lib/hooks/useSessionStorage/useSessionStorage.ts';
 
 const STORAGE_KEY = 'lightlyStudio_hidden_annotation_classes';
 

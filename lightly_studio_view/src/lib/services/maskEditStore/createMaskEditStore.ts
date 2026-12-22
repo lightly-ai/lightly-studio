@@ -1,8 +1,11 @@
 import { get, readonly, writable, type Readable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
-import { AnnotationType, type CreateAnnotationResponse } from '$lib/api/lightly_studio_local';
-import { getCreateLabelErrorMessage, HISTORY_REQUEST } from '$lib/hooks';
-import { annotationIds, createAnnotationIdMap } from '$lib/services/annotationIdMap';
+import {
+    AnnotationType,
+    type CreateAnnotationResponse
+} from '#lib/api/lightly_studio_local/index.ts';
+import { getCreateLabelErrorMessage, HISTORY_REQUEST } from '#lib/hooks/index.ts';
+import { annotationIds, createAnnotationIdMap } from '#lib/services/annotationIdMap.ts';
 import { applyStroke } from './applyStroke';
 import {
     toCardDeleteEdits,

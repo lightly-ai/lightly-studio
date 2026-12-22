@@ -7,10 +7,10 @@ import {
     isPanEnabled,
     reuseUnchangedAnnotations
 } from './SampleDetailsImageContainer.helpers';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import type { MaskEdits } from '$lib/services/maskEditStore';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import type { MaskEdits } from '#lib/services/maskEditStore/index.ts';
 import { applyMaskEdits } from '../applyMaskEdits';
-import type { ToolbarStatus } from '$lib/contexts/SampleDetailsToolbar.svelte';
+import type { ToolbarStatus } from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
 
 const params = {
     status: 'cursor' as ToolbarStatus,

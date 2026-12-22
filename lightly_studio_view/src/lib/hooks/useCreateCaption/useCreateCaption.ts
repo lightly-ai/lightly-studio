@@ -1,7 +1,10 @@
-import { type CaptionCreateInput, type CreateCaptionResponse } from '$lib/api/lightly_studio_local';
-import { createCaptionMutation } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import {
+    type CaptionCreateInput,
+    type CreateCaptionResponse
+} from '#lib/api/lightly_studio_local/index.ts';
+import { createCaptionMutation } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import { createMutation } from '@tanstack/svelte-query';
-import { useReversibleActions, type EditRequestOptions } from '$lib/hooks/useReversibleActions';
+import { useReversibleActions, type EditRequestOptions } from '#lib/hooks/useReversibleActions.ts';
 
 export const useCreateCaption = () => {
     const mutation = createMutation(() => createCaptionMutation());

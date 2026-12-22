@@ -1,4 +1,4 @@
-import { annotationIds } from '$lib/services/annotationIdMap';
+import { annotationIds } from '#lib/services/annotationIdMap.ts';
 import type { CardRequest, CardRequests, CardResults } from './cardRequests';
 import type { MaskEditStore } from './createMaskEditStore';
 

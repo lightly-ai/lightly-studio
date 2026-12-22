@@ -1,9 +1,9 @@
 import { untrack } from 'svelte';
 import { fromStore, get } from 'svelte/store';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-import { useAnnotationCollections } from '$lib/hooks/useAnnotationCollections/useAnnotationCollections';
-import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
+import { useAnnotationCollections } from '#lib/hooks/useAnnotationCollections/useAnnotationCollections.ts';
+import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
 import { listHiddenSources } from './listHiddenSources';
 import { isPickRemoved, resolveTargetSource } from './resolveTargetSource';
 

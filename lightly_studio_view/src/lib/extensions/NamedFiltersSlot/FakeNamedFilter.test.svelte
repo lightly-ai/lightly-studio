@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { SlotProps } from '$lib/extensions';
+    import type { SlotProps } from '#lib/extensions/index.ts';
 
     const { collectionId, namedFilters, setNamedFilter }: SlotProps['grid.filter-panel'] = $props();
 </script>

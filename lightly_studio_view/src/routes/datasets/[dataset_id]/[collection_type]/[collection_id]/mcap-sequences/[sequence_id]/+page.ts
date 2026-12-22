@@ -1,5 +1,5 @@
-import { SampleType } from '$lib/api/lightly_studio_local';
-import { fetchCollectionHierarchy } from '$lib/utils';
+import { SampleType } from '#lib/api/lightly_studio_local/index.ts';
+import { fetchCollectionHierarchy } from '#lib/utils/index.ts';
 import type { PageLoad } from './$types';
 
 export const load: PageLoad = async ({ params, url, parent }) => {

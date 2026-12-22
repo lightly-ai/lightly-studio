@@ -2,18 +2,18 @@ import { fireEvent, render } from '@testing-library/svelte';
 import { createRawSnippet, flushSync } from 'svelte';
 import { get, writable, type Writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import { onNavigate } from '$app/navigation';
-import { useReversibleActions } from '$lib/hooks';
+import { useReversibleActions } from '#lib/hooks/index.ts';
 import type {
     AnnotationsCache,
     MaskEdit,
     MaskEditStore,
     MaskEdits
-} from '$lib/services/maskEditStore';
+} from '#lib/services/maskEditStore/index.ts';
 
 type CreateMaskEditStoreParams = Parameters<
-    typeof import('$lib/services/maskEditStore').createMaskEditStore
+    typeof import('#lib/services/maskEditStore/index.ts').createMaskEditStore
 >[0];
 interface FakeMaskEditStore {
     params: CreateMaskEditStoreParams;
@@ -28,16 +28,16 @@ const { createdStores, forScope, refetchRootCollection, pageParams } = vi.hoiste
     pageParams: { dataset_id: 'dataset-1' }
 }));
 
-vi.mock('$lib/services/maskEditStore/createMaskEditStore', () => ({
+vi.mock('#lib/services/maskEditStore/createMaskEditStore.ts', () => ({
     createMaskEditStore: (params: CreateMaskEditStoreParams) => {
         const store = { params, destroy: vi.fn(), edits: writable<MaskEdits>(new Map()) };
         createdStores.push(store);
         return store;
     }
 }));
-vi.mock('$lib/hooks/useMaskEditApi/useMaskEditApi', () => ({ useMaskEditApi: () => forScope }));
-vi.mock('$lib/hooks/useCollection/useCollection', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/hooks/useCollection/useCollection')>()),
+vi.mock('#lib/hooks/useMaskEditApi/useMaskEditApi.ts', () => ({ useMaskEditApi: () => forScope }));
+vi.mock('#lib/hooks/useCollection/useCollection.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/hooks/useCollection/useCollection.ts')>()),
     useCollectionWithChildren: () => ({ refetch: refetchRootCollection })
 }));
 
@@ -55,8 +55,8 @@ const toggleSampleSelection = vi.fn();
 const handleEscape = vi.fn();
 const deleteWithUndo = vi.fn().mockResolvedValue(true);
 let userRole: string | undefined = 'labeler';
-vi.mock('$lib/contexts/SampleDetailsToolbar.svelte', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/contexts/SampleDetailsToolbar.svelte')>()),
+vi.mock('#lib/contexts/SampleDetailsToolbar.svelte.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/contexts/SampleDetailsToolbar.svelte.ts')>()),
     createSampleDetailsToolbarContext: () => mockToolbarContext,
     useSampleDetailsToolbarContext: () => ({
         context: mockToolbarContext,
@@ -69,13 +69,13 @@ vi.mock('$lib/contexts/SampleDetailsToolbar.svelte', async (importOriginal) => (
     })
 }));
 
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', () => ({
     createAnnotationLabelContext: (initial: Record<string, unknown>) =>
         Object.assign(mockAnnotationLabelContext, initial),
     useAnnotationLabelContext: () => ({ context: mockAnnotationLabelContext })
 }));
 
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => ({
         toggleSampleSelection,
         toggleSampleAnnotationCropSelection: vi.fn(),
@@ -96,49 +96,49 @@ vi.mock('$lib/hooks/useGlobalStorage', () => ({
     })
 }));
 
-vi.mock('$lib/hooks/useHideAnnotations', () => ({
+vi.mock('#lib/hooks/useHideAnnotations.ts', () => ({
     useHideAnnotations: () => ({ handleKeyEvent: vi.fn() })
 }));
 
-vi.mock('$lib/hooks/useAnnotationSelection/useAnnotationSelection', () => ({
+vi.mock('#lib/hooks/useAnnotationSelection/useAnnotationSelection.ts', () => ({
     useAnnotationSelection: () => ({ selectAnnotation: vi.fn() })
 }));
 
-vi.mock('$lib/hooks/useAnnotationTarget/useAnnotationTarget.svelte', () => ({
+vi.mock('#lib/hooks/useAnnotationTarget/useAnnotationTarget.svelte.ts', () => ({
     useAnnotationTarget: vi.fn()
 }));
 
-vi.mock('$lib/hooks/useDeleteAnnotationWithUndo/useDeleteAnnotationWithUndo.svelte', () => ({
+vi.mock('#lib/hooks/useDeleteAnnotationWithUndo/useDeleteAnnotationWithUndo.svelte.ts', () => ({
     useDeleteAnnotationWithUndo: () => ({ deleteWithUndo })
 }));
 
-vi.mock('$lib/hooks/useOperatorsDialog/useOperatorsDialog', () => ({
+vi.mock('#lib/hooks/useOperatorsDialog/useOperatorsDialog.ts', () => ({
     useOperatorsDialog: () => ({
         openOperatorsDialog: vi.fn(),
         isOperatorsDialogOpen: writable(false)
     })
 }));
-vi.mock('$lib/hooks/useSettingsDialog/useSettingsDialog', () => ({
+vi.mock('#lib/hooks/useSettingsDialog/useSettingsDialog.ts', () => ({
     useSettingsDialog: () => ({
         openSettingsDialog: vi.fn(),
         isSettingsDialogOpen: writable(false)
     })
 }));
-vi.mock('$lib/hooks/useSettings', () => ({
+vi.mock('#lib/hooks/useSettings.ts', () => ({
     useSettings: () => ({ settingsStore: writable({ key_toggle_edit_mode: 'e' }) })
 }));
-vi.mock('$lib/hooks/usePostHog', () => ({
+vi.mock('#lib/hooks/usePostHog.ts', () => ({
     usePostHog: () => ({ trackEvent: vi.fn() })
 }));
 
-vi.mock('$lib/hooks/useAuth/useAuth', () => ({
+vi.mock('#lib/hooks/useAuth/useAuth.ts', () => ({
     default: () => ({ user: userRole ? { role: userRole } : undefined })
 }));
 
 vi.mock('$app/navigation', () => ({ afterNavigate: vi.fn(), onNavigate: vi.fn() }));
 vi.mock('$app/state', () => ({ page: { data: {}, params: pageParams } }));
 
-vi.mock('$lib/components', async () => {
+vi.mock('#lib/components/index.ts', async () => {
     const stub = (await import('./SampleDetailsPanel.stub.svelte')).default;
     return {
         Button: stub,

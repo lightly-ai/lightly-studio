@@ -2,9 +2,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { get, writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import { useGlobalStorage } from '$lib/hooks';
-import type { CardRequest, MaskEditStore } from '$lib/services/maskEditStore';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import { useGlobalStorage } from '#lib/hooks/index.ts';
+import type { CardRequest, MaskEditStore } from '#lib/services/maskEditStore/index.ts';
 import AnnotationDetailsPanel from './AnnotationDetailsPanel.svelte';
 
 const mocks = vi.hoisted(() => ({
@@ -24,13 +24,13 @@ vi.mock('$app/state', async () => {
         }
     };
 });
-vi.mock('$lib/hooks/useDeleteAnnotation/useDeleteAnnotation', () => ({
+vi.mock('#lib/hooks/useDeleteAnnotation/useDeleteAnnotation.ts', () => ({
     useDeleteAnnotation: () => ({ deleteAnnotation: mocks.deleteAnnotation })
 }));
-vi.mock('$lib/contexts/maskEditStore', () => ({
+vi.mock('#lib/contexts/maskEditStore.ts', () => ({
     useMaskEditStore: () => mocks.maskEditStore
 }));
-vi.mock('$lib/hooks/useAnnotationDeleteNavigation/useAnnotationDeleteNavigation', () => ({
+vi.mock('#lib/hooks/useAnnotationDeleteNavigation/useAnnotationDeleteNavigation.ts', () => ({
     useAnnotationDeleteNavigation: () => ({ gotoNextAnnotation: mocks.gotoNextAnnotation })
 }));
 // These create TanStack queries or mutations, which need a query client.

@@ -2,14 +2,14 @@ import { render, screen } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 import SampleDetailsSidePanel from './SampleDetailsSidePanel.svelte';
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', () => ({
     useAnnotationLabelContext: () => ({ context: {} })
 }));
-vi.mock('$lib/components', async () => {
+vi.mock('#lib/components/index.ts', async () => {
     const stub = (await import('../SampleDetailsPanel.stub.svelte')).default;
     return { Card: stub, CardContent: stub };
 });
-vi.mock('$lib/components/SegmentTags/SegmentTags.svelte', async () => ({
+vi.mock('#lib/components/SegmentTags/SegmentTags.svelte', async () => ({
     default: (await import('../SampleDetailsPanel.stub.svelte')).default
 }));
 vi.mock('../SampleDetailsAnnotationSegment/SampleDetailsAnnotationSegment.svelte', async () => ({

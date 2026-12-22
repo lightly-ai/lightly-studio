@@ -9,8 +9,8 @@ import {
     useTags,
     useUnannotatedSamplesFilter,
     useVideoFramesBounds
-} from '$lib/hooks';
-import { useVideoBounds } from '$lib/hooks/useVideosBounds/useVideosBounds';
+} from '#lib/hooks/index.ts';
+import { useVideoBounds } from '#lib/hooks/useVideosBounds/useVideosBounds.ts';
 import { useClearAllFilters } from './useClearAllFilters';
 
 describe('useClearAllFilters', () => {

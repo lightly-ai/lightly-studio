@@ -1,7 +1,7 @@
 import { flushSync } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local/types.gen';
-import type { CloudPointFrame } from '$lib/hooks/useCloudPointFrame/types';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/types.gen.ts';
+import type { CloudPointFrame } from '#lib/hooks/useCloudPointFrame/types.d.ts';
 import type { PointCloudWorkspaceContext } from '../provider/types';
 import { useWorkspaceSceneData } from './useWorkspaceSceneData.svelte';
 
@@ -12,15 +12,15 @@ const collectionsQuery = vi.hoisted(() => ({
         refetch: () => Promise.resolve()
     }
 }));
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     useAnnotationCollections: () => collectionsQuery.current,
     useLocalStorage: () => ({ subscribe: () => () => undefined })
 }));
-vi.mock('$lib/hooks/useCustomLabelColors', async () => {
+vi.mock('#lib/hooks/useCustomLabelColors.ts', async () => {
     const { writable } = await import('svelte/store');
     return { useCustomLabelColors: () => ({ customLabelColorsStore: writable({}) }) };
 });
-vi.mock('$lib/utils', () => ({
+vi.mock('#lib/utils/index.ts', () => ({
     getColorByLabel: () => ({ color: '#00ff00' }),
     cn: () => ''
 }));

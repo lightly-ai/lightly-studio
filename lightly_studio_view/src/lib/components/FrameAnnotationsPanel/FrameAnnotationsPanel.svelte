@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { useCanCreateAnnotationClass } from '$lib/hooks';
-    import { trackClassCreatedInPicker } from '$lib/utils';
-    import { useAnnotationLabels } from '$lib/hooks/useAnnotationLabels/useAnnotationLabels';
+    import { useCanCreateAnnotationClass } from '#lib/hooks/index.ts';
+    import { trackClassCreatedInPicker } from '#lib/utils/index.ts';
+    import { useAnnotationLabels } from '#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts';
     import { Button, Segment } from '..';
     import LabelNotFound from '../LabelNotFound/LabelNotFound.svelte';
     import SampleDetailsSidePanelAnnotation from '../SampleDetails/SampleDetailsSidePanel/SampleDetailsSidePanelAnnotation/SampleDetailsSidePanelAnnotation.svelte';
@@ -9,7 +9,7 @@
     import SelectList from '../SelectList/SelectList.svelte';
     import type { ListItem } from '../SelectList/types';
     import { page } from '$app/state';
-    import { type SampleView, type VideoFrameView } from '$lib/api/lightly_studio_local';
+    import { type SampleView, type VideoFrameView } from '#lib/api/lightly_studio_local/index.ts';
     import MetadataSegment from '../MetadataSegment/MetadataSegment.svelte';
 
     type Props = {

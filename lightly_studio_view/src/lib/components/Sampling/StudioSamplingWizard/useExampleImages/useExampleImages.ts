@@ -2,7 +2,7 @@ import { createQueries, createQuery } from '@tanstack/svelte-query';
 import {
     countSamplingPreselectionOptions,
     hasEmbeddingsOptions
-} from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+} from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 
 interface UseExampleImagesParams {
     collection: () => string;

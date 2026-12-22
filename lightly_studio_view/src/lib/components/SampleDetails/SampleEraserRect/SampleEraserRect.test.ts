@@ -1,8 +1,8 @@
 import { fireEvent, render } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import type { MaskStroke } from '$lib/services/maskEditStore';
-import { usePixelCanvases } from '$lib/testing';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import type { MaskStroke } from '#lib/services/maskEditStore/index.ts';
+import { usePixelCanvases } from '#lib/testing/index.ts';
 import { mockAnnotationContext } from '../maskToolTestFixtures.svelte';
 import SampleEraserRect from './SampleEraserRect.svelte';
 
@@ -17,11 +17,11 @@ vi.mock('$app/state', () => ({ page: { params: { dataset_id: 'dataset-1' }, data
 
 vi.mock('svelte-sonner', () => ({ toast: toastMock }));
 
-vi.mock('$lib/components/SampleAnnotation/utils', () => ({
+vi.mock('#lib/components/SampleAnnotation/utils.ts', () => ({
     getImageCoordsFromMouse: getImageCoordsMock
 }));
 
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', async () => {
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', async () => {
     const fixtures = await import('../maskToolTestFixtures.svelte');
     return {
         useAnnotationLabelContext: () => ({
@@ -37,7 +37,7 @@ vi.mock('../useCommitMaskStroke', async (importOriginal) => ({
     useCommitMaskStroke: () => commitStroke
 }));
 
-vi.mock('$lib/hooks/useAnnotationDeleteNavigation/useAnnotationDeleteNavigation', () => ({
+vi.mock('#lib/hooks/useAnnotationDeleteNavigation/useAnnotationDeleteNavigation.ts', () => ({
     useAnnotationDeleteNavigation: () => ({ gotoNextAnnotation: gotoNextAnnotationMock })
 }));
 

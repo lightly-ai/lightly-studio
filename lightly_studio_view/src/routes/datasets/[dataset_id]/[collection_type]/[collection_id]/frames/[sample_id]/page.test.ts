@@ -1,11 +1,11 @@
 import { render, screen } from '@testing-library/svelte';
 import { QueryClient } from '@tanstack/svelte-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnnotationView, VideoFrameView } from '$lib/api/lightly_studio_local';
-import { getFrameByIdOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import type { SlotRegistry } from '$lib/extensions';
-import { registry } from '$lib/extensions/registry';
-import FakeSlotItem from '$lib/extensions/ExtensionSlot/FakeSlotItem.test.svelte';
+import type { AnnotationView, VideoFrameView } from '#lib/api/lightly_studio_local/index.ts';
+import { getFrameByIdOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import type { SlotRegistry } from '#lib/extensions/index.ts';
+import { registry } from '#lib/extensions/registry.ts';
+import FakeSlotItem from '#lib/extensions/ExtensionSlot/FakeSlotItem.test.svelte';
 import type { PageData } from './$types';
 
 const { queryClient } = vi.hoisted(() => ({ queryClient: { current: undefined as unknown } }));
@@ -14,17 +14,17 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@tanstack/svelte-query')>()),
     useQueryClient: () => queryClient.current
 }));
-vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
-vi.mock('$env/static/public', () => ({ PUBLIC_VIDEOS_FRAMES_MEDIA_URL: '/frames' }));
+vi.mock('#lib/extensions/registry.ts', () => ({ registry: {} as SlotRegistry }));
+vi.mock('$app/env/public', () => ({ PUBLIC_VIDEOS_FRAMES_MEDIA_URL: '/frames' }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$app/state', () => ({
     page: { params: { dataset_id: 'dataset-1', collection_type: 'videos' } }
 }));
-vi.mock('$lib/hooks', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/hooks')>()),
+vi.mock('#lib/hooks/index.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/hooks/index.ts')>()),
     useTrackSampleInspected: vi.fn()
 }));
-vi.mock('$lib/hooks/useFrame/useFrame', () => ({
+vi.mock('#lib/hooks/useFrame/useFrame.ts', () => ({
     useFrame: (getSampleId: () => string) => ({
         refetch: vi.fn(),
         videoFrame: {
@@ -36,7 +36,7 @@ vi.mock('$lib/hooks/useFrame/useFrame', () => ({
         }
     })
 }));
-vi.mock('$lib/components/SampleDetails/SampleDetailsPanel.svelte', async () => ({
+vi.mock('#lib/components/SampleDetails/SampleDetailsPanel.svelte', async () => ({
     default: (await import('./SampleDetailsPanelProbe.test.svelte')).default
 }));
 

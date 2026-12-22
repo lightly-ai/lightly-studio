@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { ComponentProps } from 'svelte';
-    import { SelectableSvgGroup } from '$lib/components';
+    import { SelectableSvgGroup } from '#lib/components/index.ts';
     import SampleAnnotation from './SampleAnnotation.svelte';
     import { getBoundingBox } from './utils';
 

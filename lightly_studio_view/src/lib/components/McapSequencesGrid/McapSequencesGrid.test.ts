@@ -2,17 +2,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { writable } from 'svelte/store';
-import { MCAP_TILE_FIELD_GRID } from '$lib/components/TileFieldsMenu';
-import { GRID_PAGE_SIZE } from '$lib/constants';
-import type { SlotRegistry } from '$lib/extensions';
-import { registry } from '$lib/extensions/registry';
-import FakeGridItem from '$lib/extensions/SampleGridItemSlot/FakeGridItem.test.svelte';
-import { useTileFields } from '$lib/hooks';
-import { TILE_FIELD_FILENAME } from '$lib/utils';
+import { MCAP_TILE_FIELD_GRID } from '#lib/components/TileFieldsMenu/index.ts';
+import { GRID_PAGE_SIZE } from '#lib/constants.ts';
+import type { SlotRegistry } from '#lib/extensions/index.ts';
+import { registry } from '#lib/extensions/registry.ts';
+import FakeGridItem from '#lib/extensions/SampleGridItemSlot/FakeGridItem.test.svelte';
+import { useTileFields } from '#lib/hooks/index.ts';
+import { TILE_FIELD_FILENAME } from '#lib/utils/index.ts';
 import McapSequencesGridTestWrapper from './McapSequencesGridTestWrapper.test.svelte';
 
-vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/extensions/registry.ts', () => ({ registry: {} as SlotRegistry }));
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => ({ sampleSize: writable({ width: 6, height: 200 }) })
 }));
 
@@ -42,7 +42,10 @@ class MockIntersectionObserver {
     constructor(private callback: IntersectionObserverCallback) {}
 
     observe(target: Element) {
-        this.callback([{ isIntersecting: true, target } as IntersectionObserverEntry], this);
+        this.callback(
+            [{ isIntersecting: true, target } as IntersectionObserverEntry],
+            this as unknown as IntersectionObserver
+        );
     }
 
     unobserve() {}

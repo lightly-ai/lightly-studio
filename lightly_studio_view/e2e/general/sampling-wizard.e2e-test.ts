@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Response } from '@playwright/test';
-import type { ImageView, TagView } from '$lib/api/lightly_studio_local';
+import type { ImageView, TagView } from '#lib/api/lightly_studio_local/index.ts';
 import { expect, test as base } from '../utils';
 import { cocoDataset } from './fixtures';
 import {

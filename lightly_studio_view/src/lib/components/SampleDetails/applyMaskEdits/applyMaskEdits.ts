@@ -1,5 +1,9 @@
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import type { AnnotationOrigin, EncodedMask, MaskEdits } from '$lib/services/maskEditStore';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import type {
+    AnnotationOrigin,
+    EncodedMask,
+    MaskEdits
+} from '#lib/services/maskEditStore/index.ts';
 
 export interface PendingMask {
     id: string;

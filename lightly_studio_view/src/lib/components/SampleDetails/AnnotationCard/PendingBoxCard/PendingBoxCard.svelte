@@ -1,9 +1,12 @@
 <script lang="ts">
     import { onDestroy } from 'svelte';
-    import { useSampleDetailsToolbarContext } from '$lib/contexts/SampleDetailsToolbar.svelte';
-    import { usePendingBoxClass, useStickyClass } from '$lib/hooks';
-    import { ClassSearchList, useClassSearchData } from '$lib/components/SampleDetails/SearchList';
-    import { isOverlayTarget, isTextInputTarget } from '$lib/utils';
+    import { useSampleDetailsToolbarContext } from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
+    import { usePendingBoxClass, useStickyClass } from '#lib/hooks/index.ts';
+    import {
+        ClassSearchList,
+        useClassSearchData
+    } from '#lib/components/SampleDetails/SearchList/index.ts';
+    import { isOverlayTarget, isTextInputTarget } from '#lib/utils/index.ts';
     import { AnnotationCardFrame } from '../AnnotationCardFrame';
     import { CardCloseButton } from '../CardCloseButton';
 

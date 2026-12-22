@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { Button } from '$lib/components';
-    import * as Dialog from '$lib/components/ui/dialog';
-    import { formatInteger, trackAnnotationClassEvent } from '$lib/utils';
+    import { Button } from '#lib/components/index.ts';
+    import * as Dialog from '#lib/components/ui/dialog/index.ts';
+    import { formatInteger, trackAnnotationClassEvent } from '#lib/utils/index.ts';
 
     interface Props {
         open: boolean;

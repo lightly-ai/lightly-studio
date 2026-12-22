@@ -1,6 +1,6 @@
 import { getContext, hasContext, setContext } from 'svelte';
 import type { Readable } from 'svelte/store';
-import type { MaskEditStore } from '$lib/services/maskEditStore';
+import type { MaskEditStore } from '#lib/services/maskEditStore/index.ts';
 
 const MASK_EDIT_STORE_KEY = 'mask-edit-store';
 

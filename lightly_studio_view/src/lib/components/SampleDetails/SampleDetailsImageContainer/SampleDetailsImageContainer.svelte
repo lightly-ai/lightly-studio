@@ -1,11 +1,11 @@
 <script lang="ts">
     import LoaderCircle from '@lucide/svelte/icons/loader-circle';
-    import { AnnotationType, type AnnotationView } from '$lib/api/lightly_studio_local';
-    import { ZoomableContainer } from '$lib/components';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-    import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
+    import { AnnotationType, type AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+    import { ZoomableContainer } from '#lib/components/index.ts';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+    import { useCustomLabelColors } from '#lib/hooks/useCustomLabelColors.ts';
     import { afterNavigate } from '$app/navigation';
-    import { useHideAnnotations } from '$lib/hooks/useHideAnnotations';
+    import { useHideAnnotations } from '#lib/hooks/useHideAnnotations.ts';
     import SampleDetailsAnnotation from '../SampleDetailsAnnotation/SampleDetailsAnnotation.svelte';
     import SampleEraserRect from '../SampleEraserRect/SampleEraserRect.svelte';
     import SampleSegmentationMaskRect from '../SampleSegmentationMaskRect/SampleSegmentationMaskRect.svelte';
@@ -18,40 +18,40 @@
         isOverlayTarget,
         isTextInputTarget,
         resolveEffectiveColorBySource
-    } from '$lib/utils';
+    } from '#lib/utils/index.ts';
     import {
         useAnnotationCollectionsFilter,
         useCustomSourceColors,
         usePolygonSave,
         useSettings,
         useStickyClassName
-    } from '$lib/hooks';
-    import { applyEditedPolygons } from '$lib/services/editedPolygon';
-    import { PolygonEditLayer } from '$lib/components/SampleDetails/PolygonEditLayer';
+    } from '#lib/hooks/index.ts';
+    import { applyEditedPolygons } from '#lib/services/editedPolygon.ts';
+    import { PolygonEditLayer } from '#lib/components/SampleDetails/PolygonEditLayer/index.ts';
     import {
         getAddPartTarget,
         PolygonDrawLayer,
         usePolygonDraft
-    } from '$lib/components/SampleDetails/PolygonDrawLayer';
-    import { isPolygonAnnotation } from '$lib/services/types';
+    } from '#lib/components/SampleDetails/PolygonDrawLayer/index.ts';
+    import { isPolygonAnnotation } from '#lib/services/types.ts';
     import { throttle } from 'lodash-es';
     import BrushToolPopUp from '../BrushToolPopUp/BrushToolPopUp.svelte';
     import SlicToolPopUp from '../SlicToolPopUp/SlicToolPopUp.svelte';
     import SampleDetailsToolbar from '../SampleDetailsToolbar/SampleDetailsToolbar.svelte';
-    import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
+    import { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
     import {
         getActiveTool,
         useSampleDetailsToolbarContext
-    } from '$lib/contexts/SampleDetailsToolbar.svelte';
-    import { getAnnotationColors, getBoundingBox } from '$lib/components/SampleAnnotation/utils';
+    } from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
+    import { getAnnotationColors, getBoundingBox } from '#lib/components/SampleAnnotation/utils.ts';
     import { onDestroy, onMount } from 'svelte';
     import { usePendingState } from '../usePendingState';
-    import { useMaskEditStore } from '$lib/contexts/maskEditStore';
+    import { useMaskEditStore } from '#lib/contexts/maskEditStore.ts';
     import { listPendingMasks } from '../applyMaskEdits';
     import { PendingMasks } from '../PendingMasks';
-    import AssistedLabelingPopUps from '$lib/components/SampleDetails/AssistedLabelingPopUps/AssistedLabelingPopUps.svelte';
-    import AssistedLabelingOverlays from '$lib/components/SampleDetails/AssistedLabelingOverlays/AssistedLabelingOverlays.svelte';
-    import { useAssistedLabelingTools } from '$lib/hooks/useAssistedLabelingTools';
+    import AssistedLabelingPopUps from '#lib/components/SampleDetails/AssistedLabelingPopUps/AssistedLabelingPopUps.svelte';
+    import AssistedLabelingOverlays from '#lib/components/SampleDetails/AssistedLabelingOverlays/AssistedLabelingOverlays.svelte';
+    import { useAssistedLabelingTools } from '#lib/hooks/useAssistedLabelingTools/index.ts';
     import {
         CROSSHAIR_TOOLS,
         canClearSelectionOnCanvasClick,
@@ -62,8 +62,8 @@
         reuseUnchangedAnnotations
     } from './SampleDetailsImageContainer.helpers';
     import { getPreviewMaskOpacity } from '../previewMaskOpacity';
-    import { AnnotationCardLayer } from '$lib/components/SampleDetails/AnnotationCard';
-    import { DisplayAdjustmentsPopover } from '$lib/components/DisplayAdjustmentsPopover';
+    import { AnnotationCardLayer } from '#lib/components/SampleDetails/AnnotationCard/index.ts';
+    import { DisplayAdjustmentsPopover } from '#lib/components/DisplayAdjustmentsPopover/index.ts';
 
     type SampleDetailsImageContainerProps = {
         sample: {

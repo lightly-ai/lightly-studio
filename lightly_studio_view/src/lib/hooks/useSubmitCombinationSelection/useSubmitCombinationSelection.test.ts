@@ -1,10 +1,10 @@
-import { createSampling } from '$lib/api/lightly_studio_local/sdk.gen';
+import { createSampling } from '#lib/api/lightly_studio_local/sdk.gen.ts';
 import { get, writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSubmitCombinationSelection } from './useSubmitCombinationSelection';
-import { ApiError } from '$lib/api/ApiError';
+import { ApiError } from '#lib/api/ApiError.ts';
 
-vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({
+vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', () => ({
     createSampling: vi.fn()
 }));
 
@@ -13,7 +13,7 @@ vi.mock('svelte-sonner', () => ({
 }));
 
 const mockTrackEvent = vi.fn();
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     usePostHog: () => ({ trackEvent: mockTrackEvent })
 }));
 

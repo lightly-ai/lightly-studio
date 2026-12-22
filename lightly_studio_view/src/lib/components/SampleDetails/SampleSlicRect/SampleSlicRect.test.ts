@@ -1,6 +1,6 @@
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import type { ComponentProps } from 'svelte';
 import type { useCommitMaskStroke } from '../useCommitMaskStroke';
 import { mockAnnotationContext } from '../maskToolTestFixtures.svelte';
@@ -60,19 +60,19 @@ vi.mock('$app/state', () => ({
     page: { params: { dataset_id: 'dataset-1' } }
 }));
 
-vi.mock('$lib/components/SampleAnnotation/utils', () => ({
+vi.mock('#lib/components/SampleAnnotation/utils.ts', () => ({
     getImageCoordsFromMouse: getImageCoordsFromMouseMock,
     maskToDataUrl: () => 'data:image/png;base64,mock'
 }));
 
 vi.mock(
-    '$lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/parseColor',
+    '#lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/parseColor.ts',
     () => ({
         default: vi.fn(() => ({ r: 0, g: 0, b: 255, a: 255 }))
     })
 );
 
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', async () => {
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', async () => {
     const fixtures = await import('../maskToolTestFixtures.svelte');
     return {
         useAnnotationLabelContext: () => ({
@@ -83,7 +83,7 @@ vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', async () => {
     };
 });
 
-vi.mock('$lib/contexts/SampleDetailsToolbar.svelte', () => ({
+vi.mock('#lib/contexts/SampleDetailsToolbar.svelte.ts', () => ({
     useSampleDetailsToolbarContext: () => ({
         context: mockToolbarContext,
         setSlicStatus(status: 'idle' | 'computing' | 'ready' | 'error') {
@@ -92,8 +92,8 @@ vi.mock('$lib/contexts/SampleDetailsToolbar.svelte', () => ({
     })
 }));
 
-vi.mock('$lib/hooks', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/hooks')>()),
+vi.mock('#lib/hooks/index.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/hooks/index.ts')>()),
     useAnnotationLabels: () => ({ data: [] })
 }));
 
@@ -102,7 +102,7 @@ vi.mock('../useCommitMaskStroke', async (importOriginal) => ({
     useCommitMaskStroke: useCommitMaskStrokeMock
 }));
 
-vi.mock('$lib/utils/slic', () => ({
+vi.mock('#lib/utils/slic.ts', () => ({
     loadSuperpixelsForImage: loadSuperpixelsForImageMock
 }));
 

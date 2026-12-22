@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { get, writable, type Writable } from 'svelte/store';
-import type { TextEmbedding } from '$lib/hooks/useGlobalStorage';
+import type { TextEmbedding } from '#lib/hooks/useGlobalStorage.ts';
 import { useSearchEmbedding } from './useSearchEmbedding';
 
 type Store<T> = {
@@ -44,7 +44,7 @@ vi.mock('svelte-sonner', () => ({
     toast: { error: mocks.toastError }
 }));
 
-vi.mock('$lib/hooks/useImageUpload/useImageUpload', () => ({
+vi.mock('#lib/hooks/useImageUpload/useImageUpload.ts', () => ({
     useImageUpload: (options: unknown) => {
         mocks.useImageUploadOptions = options;
         return {
@@ -58,7 +58,7 @@ vi.mock('$lib/hooks/useImageUpload/useImageUpload', () => ({
     }
 }));
 
-vi.mock('$lib/hooks/useTextEmbedding/useTextEmbedding', () => ({
+vi.mock('#lib/hooks/useTextEmbedding/useTextEmbedding.ts', () => ({
     useTextEmbedding: (options: unknown) => {
         mocks.useTextEmbeddingOptions = options;
         return {

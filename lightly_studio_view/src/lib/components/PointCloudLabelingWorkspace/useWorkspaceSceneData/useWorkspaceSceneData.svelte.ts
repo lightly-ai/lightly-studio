@@ -1,9 +1,9 @@
 import { fromStore } from 'svelte/store';
-import { useAnnotationCollections } from '$lib/hooks';
-import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
-import { getColorByLabel } from '$lib/utils';
+import { useAnnotationCollections } from '#lib/hooks/index.ts';
+import { useCustomLabelColors } from '#lib/hooks/useCustomLabelColors.ts';
+import { getColorByLabel } from '#lib/utils/index.ts';
 import { tickAnnotationsToClasses, tickAnnotationsToCuboids } from '../tickAnnotationsToCuboids';
-import { getCurrentTickPoints } from '$lib/components/PointCloudLabelingWorkspace/SprayCuboid';
+import { getCurrentTickPoints } from '#lib/components/PointCloudLabelingWorkspace/SprayCuboid/index.ts';
 import type { PointCloudWorkspaceContext } from '../provider/types';
 import type { WorkspaceOptions } from '../workspaceOptions';
 import { mapSourceStylesToIds, setSourceStyleDataset, useSourceStyles } from '../useSourceStyles';

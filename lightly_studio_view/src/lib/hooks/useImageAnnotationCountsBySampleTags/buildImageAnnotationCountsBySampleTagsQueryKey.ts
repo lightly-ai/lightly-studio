@@ -1,5 +1,5 @@
-import { countImageAnnotationsBySampleTagsQueryKey } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import { useImageAnnotationCountsQueryKey } from '$lib/hooks/useImageAnnotationCounts/useImageAnnotationCounts';
+import { countImageAnnotationsBySampleTagsQueryKey } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import { useImageAnnotationCountsQueryKey } from '#lib/hooks/useImageAnnotationCounts/useImageAnnotationCounts.ts';
 import { buildImageAnnotationCountsBySampleTagsRequest } from './buildImageAnnotationCountsBySampleTagsRequest';
 
 export function buildImageAnnotationCountsBySampleTagsQueryKey(

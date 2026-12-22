@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createAnnotationFixture } from '$lib/components/PointCloudLabelingWorkspace/domain/fixtures';
+import { createAnnotationFixture } from '#lib/components/PointCloudLabelingWorkspace/domain/fixtures.ts';
 import {
     groupAnnotationsBySource,
     groupAnnotationsWithEmptySources,

@@ -1,5 +1,5 @@
 import { omit } from 'lodash-es';
-import type { buildVideoFilter } from '$lib/hooks';
+import type { buildVideoFilter } from '#lib/hooks/index.ts';
 
 type VideoFilterParams = NonNullable<Parameters<typeof buildVideoFilter>[0]>;
 

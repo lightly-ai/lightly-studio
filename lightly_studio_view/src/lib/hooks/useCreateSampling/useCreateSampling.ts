@@ -1,10 +1,10 @@
-import { createSampling } from '$lib/api/lightly_studio_local/sdk.gen';
+import { createSampling } from '#lib/api/lightly_studio_local/sdk.gen.ts';
 import { get, readonly, writable, type Readable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
-import type { TagView } from '$lib/services/types';
-import type { SamplingRequest } from '$lib/api/lightly_studio_local/types.gen';
-import type { BalancingMode } from '$lib/components/Sampling/balancingMode';
-import { getErrorMessage } from '$lib/api/ApiError';
+import type { TagView } from '#lib/services/types.ts';
+import type { SamplingRequest } from '#lib/api/lightly_studio_local/types.gen.ts';
+import type { BalancingMode } from '#lib/components/Sampling/balancingMode.ts';
+import { getErrorMessage } from '#lib/api/ApiError.ts';
 
 interface UseCreateSamplingParams {
     tags: Readable<TagView[]>;

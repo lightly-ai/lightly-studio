@@ -1,20 +1,20 @@
 <script lang="ts">
     import { onDestroy, untrack } from 'svelte';
-    import type { AnnotationView } from '$lib/api/lightly_studio_local';
-    import { getImageCoordsFromMouse } from '$lib/components/SampleAnnotation/utils';
-    import { withAlpha } from '$lib/utils';
-    import parseColor from '$lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/parseColor';
+    import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+    import { getImageCoordsFromMouse } from '#lib/components/SampleAnnotation/utils.ts';
+    import { withAlpha } from '#lib/utils/index.ts';
+    import parseColor from '#lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/parseColor.ts';
     import {
         useSelectClassDialog,
         useSegmentationMaskPreview,
         getBrushCursor,
         useAnnotationLabels,
         useAnnotationLabelContext
-    } from '$lib/hooks';
+    } from '#lib/hooks/index.ts';
     import { page } from '$app/state';
-    import { usePostHog } from '$lib/hooks';
+    import { usePostHog } from '#lib/hooks/index.ts';
     import SampleAnnotationRect from '../SampleAnnotationRect/SampleAnnotationRect.svelte';
-    import SelectClassDialog from '$lib/components/SelectClassDialog/SelectClassDialog.svelte';
+    import SelectClassDialog from '#lib/components/SelectClassDialog/SelectClassDialog.svelte';
     import {
         keepsStroke,
         useCommitMaskStroke,

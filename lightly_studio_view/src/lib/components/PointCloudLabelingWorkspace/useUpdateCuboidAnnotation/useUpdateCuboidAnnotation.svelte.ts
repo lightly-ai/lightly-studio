@@ -1,14 +1,14 @@
-import { useUpdateAnnotationsMutation } from '$lib/hooks';
+import { useUpdateAnnotationsMutation } from '#lib/hooks/index.ts';
 import { toast } from 'svelte-sonner';
 import type {
     AnnotationUpdateInput,
     AnnotationView,
     Cuboid3dCreate
-} from '$lib/api/lightly_studio_local';
-import type { CuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/domain';
-import type { EditRequestOptions, ReversibleAction } from '$lib/hooks/useReversibleActions';
-import { addCuboidGeometryChangeToUndoStack } from '$lib/services/addCuboidGeometryChangeToUndoStack';
-import type { AnnotationIdMap } from '$lib/services/annotationIdMap';
+} from '#lib/api/lightly_studio_local/index.ts';
+import type { CuboidAnnotation } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
+import type { EditRequestOptions, ReversibleAction } from '#lib/hooks/useReversibleActions.ts';
+import { addCuboidGeometryChangeToUndoStack } from '#lib/services/addCuboidGeometryChangeToUndoStack.ts';
+import type { AnnotationIdMap } from '#lib/services/annotationIdMap.ts';
 
 interface Params {
     getCollectionId: () => string | undefined;

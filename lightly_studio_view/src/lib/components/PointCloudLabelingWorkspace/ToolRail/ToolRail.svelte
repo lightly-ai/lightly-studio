@@ -2,8 +2,8 @@
     import Box from '@lucide/svelte/icons/box';
     import MousePointer2 from '@lucide/svelte/icons/mouse-pointer-2';
     import SprayCan from '@lucide/svelte/icons/spray-can';
-    import { Toolbar, type ToolbarItem } from '$lib/components/ui/toolbar';
-    import { useSettings } from '$lib/hooks';
+    import { Toolbar, type ToolbarItem } from '#lib/components/ui/toolbar/index.ts';
+    import { useSettings } from '#lib/hooks/index.ts';
     import type { WorkspaceTool } from '../domain';
     import { isSceneNavigationKey } from '../SceneViewport/sceneNavigationInput';
 

@@ -1,7 +1,7 @@
 import { onDestroy } from 'svelte';
 import { get } from 'svelte/store';
 import { onNavigate } from '$app/navigation';
-import type { MaskEditStore } from '$lib/services/maskEditStore';
+import type { MaskEditStore } from '#lib/services/maskEditStore/index.ts';
 
 const BUSY_CURSOR_DELAY_MS = 150;
 

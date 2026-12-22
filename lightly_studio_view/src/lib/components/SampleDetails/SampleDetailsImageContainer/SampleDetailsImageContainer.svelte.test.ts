@@ -2,17 +2,17 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import { get, readable, writable } from 'svelte/store';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import type { SampleDetailsToolbarContext } from '$lib/contexts/SampleDetailsToolbar.svelte';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import type { SampleDetailsToolbarContext } from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
 import {
     useAnnotationCollectionsFilter,
     useCustomLabelColors,
     useGlobalStorage,
     usePendingBoxClass,
     usePolygonSelection
-} from '$lib/hooks';
-import { getColorByLabel, type PolygonParts, type PolygonPoint } from '$lib/utils';
-import { usePolygonDraft } from '$lib/components/SampleDetails/PolygonDrawLayer';
+} from '#lib/hooks/index.ts';
+import { getColorByLabel, type PolygonParts, type PolygonPoint } from '#lib/utils/index.ts';
+import { usePolygonDraft } from '#lib/components/SampleDetails/PolygonDrawLayer/index.ts';
 import SampleDetailsImageContainer from './SampleDetailsImageContainer.svelte';
 
 const enforceColoringByClassStore = writable(false);
@@ -40,7 +40,7 @@ vi.mock('$app/state', () => ({
     page: { params: { dataset_id: 'dataset-1', collection_type: 'images' } }
 }));
 // The Polygon tool creates annotations with the sticky class.
-vi.mock('$lib/hooks', async (importOriginal) => ({
+vi.mock('#lib/hooks/index.ts', async (importOriginal) => ({
     ...((await importOriginal()) as object),
     useStickyClassName: () => ({ current: 'car' }),
     useAnnotationLabels: () => ({
@@ -52,16 +52,16 @@ vi.mock('$lib/hooks', async (importOriginal) => ({
     useDeleteAnnotation: () => ({ deleteAnnotation: vi.fn() }),
     useCollectionWithChildren: () => ({ refetch: vi.fn() })
 }));
-vi.mock('$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation', () => ({
+vi.mock('#lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation.ts', () => ({
     useUpdateAnnotationsMutation: () => ({ updateAnnotations })
 }));
-vi.mock('$lib/hooks/usePostHog', () => ({ usePostHog: () => ({ trackEvent: vi.fn() }) }));
+vi.mock('#lib/hooks/usePostHog.ts', () => ({ usePostHog: () => ({ trackEvent: vi.fn() }) }));
 // The toolbar of Edit mode waits for the superpixel engine.
 vi.mock('@lightly-ai/slic', () => ({ getSlicEngine: () => new Promise(() => {}) }));
-vi.mock('$lib/components/SampleDetails/AnnotationCard/useAnnotationCardActions.svelte', () => ({
+vi.mock('#lib/components/SampleDetails/AnnotationCard/useAnnotationCardActions.svelte.ts', () => ({
     useAnnotationCardActions: () => ({ sources: { data: [] } })
 }));
-vi.mock('$lib/hooks/useSettings', () => ({
+vi.mock('#lib/hooks/useSettings.ts', () => ({
     useSettings: () => ({
         enforceColoringByClassStore,
         showAnnotationCardStore,
@@ -74,36 +74,36 @@ vi.mock('$lib/hooks/useSettings', () => ({
         showBoundingBoxesForSegmentationStore: writable(true)
     })
 }));
-vi.mock('$lib/hooks/useAnnotation/useAnnotation', () => ({
+vi.mock('#lib/hooks/useAnnotation/useAnnotation.ts', () => ({
     useAnnotation: (getParams: () => { annotationId: string }) => ({
         annotation: { data: annotations.find((a) => a.sample_id === getParams().annotationId) },
         updateAnnotation: vi.fn()
     })
 }));
-vi.mock('$lib/hooks/useDeleteAnnotationWithUndo/useDeleteAnnotationWithUndo.svelte', () => ({
+vi.mock('#lib/hooks/useDeleteAnnotationWithUndo/useDeleteAnnotationWithUndo.svelte.ts', () => ({
     useDeleteAnnotationWithUndo: () => ({ deleteWithUndo })
 }));
-vi.mock('$lib/hooks/useAnnotationLabels/useAnnotationLabels', () => ({
+vi.mock('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts', () => ({
     useAnnotationLabels: () => ({ data: undefined })
 }));
-vi.mock('$lib/hooks/useAssistedLabelingStatus', () => ({
+vi.mock('#lib/hooks/useAssistedLabelingStatus/index.ts', () => ({
     useAssistedLabelingStatus: () => ({ disabledReason: null })
 }));
-vi.mock('$lib/components/SampleDetails/SmartSelectOverlay/useSmartSelect.svelte', () => ({
+vi.mock('#lib/components/SampleDetails/SmartSelectOverlay/useSmartSelect.svelte.ts', () => ({
     useSmartSelect: () => ({ clear: vi.fn() })
 }));
-vi.mock('$lib/components/SampleDetails/FindInstancesOverlay/useFindInstances.svelte', () => ({
+vi.mock('#lib/components/SampleDetails/FindInstancesOverlay/useFindInstances.svelte.ts', () => ({
     useFindInstances: () => ({ clear: vi.fn() })
 }));
-vi.mock('$lib/hooks/useLabelingModels', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/hooks/useLabelingModels')>()),
+vi.mock('#lib/hooks/useLabelingModels/index.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/hooks/useLabelingModels/index.ts')>()),
     useLabelingModels: () => ({ models: [], isAvailable: false })
 }));
-vi.mock('$lib/components/SampleDetails/LabelWithModelOverlay/useLabelWithModel.svelte', () => ({
+vi.mock('#lib/components/SampleDetails/LabelWithModelOverlay/useLabelWithModel.svelte.ts', () => ({
     useLabelWithModel: () => ({ clear: vi.fn() })
 }));
 // jsdom lacks the SVG matrix operations used to keep labels the same size while zooming.
-vi.mock('$lib/components/ZoomableContainer/unscale', () => ({ unscale: vi.fn() }));
+vi.mock('#lib/components/ZoomableContainer/unscale.ts', () => ({ unscale: vi.fn() }));
 
 // jsdom doesn't implement SVGAnimatedRect, so the d3 zoom transition of the auto-focus on the
 // annotation details page crashes when it reads SVGSVGElement.viewBox.baseVal.

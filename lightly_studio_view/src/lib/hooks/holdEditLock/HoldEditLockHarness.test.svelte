@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { EditLock } from '$lib/hooks/useEditLock/useEditLock';
+    import type { EditLock } from '#lib/hooks/useEditLock/useEditLock.ts';
     import { holdEditLock } from './holdEditLock.svelte';
 
     interface Props {

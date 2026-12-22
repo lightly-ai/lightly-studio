@@ -1,6 +1,6 @@
 import { createQuery } from '@tanstack/svelte-query';
-import { getTickEgoPositionOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import type { TickEgoPositionView } from '$lib/api/lightly_studio_local/types.gen';
+import { getTickEgoPositionOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import type { TickEgoPositionView } from '#lib/api/lightly_studio_local/types.gen.ts';
 import { keepPreviousTickPosition } from './keepPreviousTickPosition';
 
 interface UseEgoPositionParams {

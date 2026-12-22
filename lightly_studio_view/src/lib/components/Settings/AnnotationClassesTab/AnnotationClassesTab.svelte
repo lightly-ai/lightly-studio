@@ -1,9 +1,9 @@
 <script lang="ts">
-    import { trackAnnotationClassEvent } from '$lib/utils';
+    import { trackAnnotationClassEvent } from '#lib/utils/index.ts';
     import { page } from '$app/state';
     import type { SettingsDialogState } from '../settingsDialogState.svelte';
     import { AnnotationClassList } from './AnnotationClassList';
-    import { NameListSearchInput } from '$lib/components/Settings/NameList';
+    import { NameListSearchInput } from '#lib/components/Settings/NameList/index.ts';
     import { AnnotationClassesStatus } from './AnnotationClassesStatus';
     import { searchAnnotationClasses } from './AnnotationClassesTab.helpers';
     import { useAnnotationClasses } from './useAnnotationClasses';

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Select } from '$lib/components/Select';
+    import { Select } from '#lib/components/Select/index.ts';
     import type { SettingsDialogState } from '../settingsDialogState.svelte';
     import { SettingsFieldRow } from '../SettingsFieldRow';
     import { SettingsGroup } from '../SettingsGroup';

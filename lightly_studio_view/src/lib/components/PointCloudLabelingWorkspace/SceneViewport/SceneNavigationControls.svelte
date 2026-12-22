@@ -5,7 +5,7 @@
     import ArrowUp from '@lucide/svelte/icons/arrow-up';
     import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
     import RotateCw from '@lucide/svelte/icons/rotate-cw';
-    import { type SceneNavigationAction } from '$lib/components/PointCloudViewer';
+    import { type SceneNavigationAction } from '#lib/components/PointCloudViewer/index.ts';
     import { useNavigationHighlight } from './useNavigationHighlight/useNavigationHighlight.svelte';
 
     /** Inputs and callbacks for scene navigation controls. */

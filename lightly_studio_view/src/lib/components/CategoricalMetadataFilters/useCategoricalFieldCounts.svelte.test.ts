@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MetadataValueCountsFilter } from '$lib/hooks';
+import type { MetadataValueCountsFilter } from '#lib/hooks/index.ts';
 import { useCategoricalFieldCounts } from './useCategoricalFieldCounts.svelte';
 
 const collectionId = '123e4567-e89b-42d3-a456-426614174000';
 
 const queryMock = vi.hoisted(() => vi.fn());
-vi.mock('$lib/hooks', () => ({ useCategoricalMetadataDistribution: queryMock }));
+vi.mock('#lib/hooks/index.ts', () => ({ useCategoricalMetadataDistribution: queryMock }));
 
 type DistributionOptions = {
     collectionId: string;

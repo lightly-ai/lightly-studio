@@ -3,8 +3,8 @@
     import { QueryClientProvider } from '@tanstack/svelte-query';
     import type { ComponentProps } from 'svelte';
     import { expect, fn } from 'storybook/test';
-    import { client } from '$lib/api/lightly_studio_local/client.gen';
-    import { useGlobalStorage } from '$lib/hooks';
+    import { client } from '#lib/api/lightly_studio_local/client.gen.ts';
+    import { useGlobalStorage } from '#lib/hooks/index.ts';
     import SamplingActions from './SamplingActions.svelte';
 
     const sampleIds = ['first', 'second'];

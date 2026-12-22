@@ -1,18 +1,25 @@
 import { onDestroy, untrack } from 'svelte';
 import { get, readonly, writable, type Readable } from 'svelte/store';
-import { AnnotationType, type CreateAnnotationResponse } from '$lib/api/lightly_studio_local';
-import { setMaskEditStoreContext } from '$lib/contexts/maskEditStore';
-import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-import { useCollectionWithChildren, useMaskEditApi, useReversibleActions } from '$lib/hooks';
+import {
+    AnnotationType,
+    type CreateAnnotationResponse
+} from '#lib/api/lightly_studio_local/index.ts';
+import { setMaskEditStoreContext } from '#lib/contexts/maskEditStore.ts';
+import { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
+import {
+    useCollectionWithChildren,
+    useMaskEditApi,
+    useReversibleActions
+} from '#lib/hooks/index.ts';
 import {
     createMaskEditStore,
     MASK_EDIT_UNDO_GROUP_ID,
     type AnnotationsCache,
     type MaskEditStore
-} from '$lib/services/maskEditStore';
-import { ANNOTATION_DUPLICATE_GROUP_ID } from '$lib/services/addAnnotationCreateToUndoStack';
-import { ANNOTATION_DELETE_GROUP_ID } from '$lib/services/addAnnotationDeleteToUndoStack';
-import { ANNOTATION_MOVE_GROUP_ID } from '$lib/services/addAnnotationMoveToUndoStack';
+} from '#lib/services/maskEditStore/index.ts';
+import { ANNOTATION_DUPLICATE_GROUP_ID } from '#lib/services/addAnnotationCreateToUndoStack.ts';
+import { ANNOTATION_DELETE_GROUP_ID } from '#lib/services/addAnnotationDeleteToUndoStack.ts';
+import { ANNOTATION_MOVE_GROUP_ID } from '#lib/services/addAnnotationMoveToUndoStack.ts';
 
 // The undo groups whose entries send their requests through the store.
 const STORE_UNDO_GROUP_IDS = [

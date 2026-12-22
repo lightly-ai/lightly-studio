@@ -1,4 +1,4 @@
-import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
+import { useCustomLabelColors } from '#lib/hooks/useCustomLabelColors.ts';
 import { getColorByLabel } from './getColorByLabel';
 
 afterEach(() => {

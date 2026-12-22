@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { AnnotationType, type AnnotationView } from '$lib/api/lightly_studio_local';
-    import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-    import { useGlobalStorage, usePendingBoxClass, useSettings } from '$lib/hooks';
+    import { AnnotationType, type AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+    import { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
+    import { useGlobalStorage, usePendingBoxClass, useSettings } from '#lib/hooks/index.ts';
     import AnnotationCard from '../AnnotationCard.svelte';
     import { PendingBoxCard } from '../PendingBoxCard';
 

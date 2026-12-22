@@ -1,6 +1,6 @@
 import { get } from 'svelte/store';
-import { useAnnotationLabelContext, useSettings } from '$lib/hooks';
-import { stepUpPolygonSelection, type PolygonSelection } from '$lib/utils';
+import { useAnnotationLabelContext, useSettings } from '#lib/hooks/index.ts';
+import { stepUpPolygonSelection, type PolygonSelection } from '#lib/utils/index.ts';
 
 interface UsePolygonEscapeKeyParams {
     getSelection: () => PolygonSelection;

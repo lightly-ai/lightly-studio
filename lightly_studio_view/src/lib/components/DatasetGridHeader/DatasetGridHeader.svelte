@@ -5,15 +5,15 @@
         GridHeader,
         ImageOrderBy,
         VideoOrderBy
-    } from '$lib/components';
-    import GridHeaderSelectAllButton from '$lib/components/GridHeaderSelectAllButton/GridHeaderSelectAllButton.svelte';
+    } from '#lib/components/index.ts';
+    import GridHeaderSelectAllButton from '#lib/components/GridHeaderSelectAllButton/GridHeaderSelectAllButton.svelte';
     import {
         ANNOTATION_TILE_FIELD_GRID,
         annotationTileFieldsKey,
         ImageTileFieldsMenu,
         MCAP_TILE_FIELD_GRID,
         TileFieldsMenu
-    } from '$lib/components/TileFieldsMenu';
+    } from '#lib/components/TileFieldsMenu/index.ts';
 
     type SearchImage = { name: string; previewUrl: string };
 

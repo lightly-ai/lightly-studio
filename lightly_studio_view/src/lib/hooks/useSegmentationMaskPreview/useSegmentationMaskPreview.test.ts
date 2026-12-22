@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSegmentationMaskPreview } from './useSegmentationMaskPreview';
-import { usePixelCanvases } from '$lib/testing';
+import { usePixelCanvases } from '#lib/testing/index.ts';
 
 type ScheduledFrame = {
     id: number;

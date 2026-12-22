@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { AnnotationItem, Spinner } from '$lib/components';
+    import { AnnotationItem, Spinner } from '#lib/components/index.ts';
     import type { Thumbnail, ThumbnailResolver } from './thumbnailUrlResolver';
 
     const PREVIEW_SIZE = 128;

@@ -4,8 +4,8 @@
         type AnnotationWithPayloadView,
         type ImageAnnotationView,
         type VideoFrameAnnotationView
-    } from '$lib/api/lightly_studio_local';
-    import { getSimilarityColor } from '$lib/utils';
+    } from '#lib/api/lightly_studio_local/index.ts';
+    import { getSimilarityColor } from '#lib/utils/index.ts';
     import AnnotationImageGridItem from '../AnnotationImageGridItem/AnnotationImageGridItem.svelte';
     import AnnotationVideoFrameGridItem from '../AnnotationVideoFrameGridItem/AnnotationVideoFrameGridItem.svelte';
     import type { CropWindow } from '../AnnotationItem/renderCropObjectUrl';

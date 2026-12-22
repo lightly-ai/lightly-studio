@@ -1,22 +1,22 @@
 import { get } from 'svelte/store';
-import type { AnnotationCreateInput, AnnotationView } from '$lib/api/lightly_studio_local';
-import { useMaskEditStore } from '$lib/contexts/maskEditStore';
+import type { AnnotationCreateInput, AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import { useMaskEditStore } from '#lib/contexts/maskEditStore.ts';
 import {
     useAnnotationCollections,
     useAnnotationLabels,
     useCreateAnnotation,
     useDeleteAnnotation,
     useGlobalStorage
-} from '$lib/hooks';
-import { addAnnotationMoveToUndoStack } from '$lib/services/addAnnotationMoveToUndoStack';
-import { annotationIds } from '$lib/services/annotationIdMap';
-import { buildAnnotationShapeInput } from '$lib/services/buildAnnotationShapeInput';
+} from '#lib/hooks/index.ts';
+import { addAnnotationMoveToUndoStack } from '#lib/services/addAnnotationMoveToUndoStack.ts';
+import { annotationIds } from '#lib/services/annotationIdMap.ts';
+import { buildAnnotationShapeInput } from '#lib/services/buildAnnotationShapeInput.ts';
 import {
     createCardDelete,
     sendCardRequest,
     sendCardRequests,
     type MaskEditStore
-} from '$lib/services/maskEditStore';
+} from '#lib/services/maskEditStore/index.ts';
 import { toast } from 'svelte-sonner';
 
 /**

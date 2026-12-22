@@ -6,7 +6,7 @@ import {
     type SuperpixelMaskEditor,
     type SuperpixelStrokePreview
 } from '@lightly-ai/slic';
-import type { PixelMask } from '$lib/services/maskEditStore';
+import type { PixelMask } from '#lib/services/maskEditStore/index.ts';
 import { traceSlicStroke } from './traceSlicStroke';
 
 interface SlicMaskEditorProps {

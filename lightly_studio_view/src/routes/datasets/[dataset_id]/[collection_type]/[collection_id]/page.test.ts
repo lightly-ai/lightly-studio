@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { SampleType } from '$lib/api/lightly_studio_local';
-import { routeHelpers } from '$lib/routes';
+import { SampleType } from '#lib/api/lightly_studio_local/index.ts';
+import { routeHelpers } from '#lib/routes.ts';
 import type { PageLoadEvent } from './$types';
 import { load } from './+page';
 

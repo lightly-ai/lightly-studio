@@ -1,8 +1,8 @@
 <script lang="ts">
     import { untrack } from 'svelte';
-    import { type AnnotationWithPayloadView } from '$lib/api/lightly_studio_local';
-    import { useSettings } from '$lib/hooks';
-    import SampleValueBadge from '$lib/components/SampleValueBadge/SampleValueBadge.svelte';
+    import { type AnnotationWithPayloadView } from '#lib/api/lightly_studio_local/index.ts';
+    import { useSettings } from '#lib/hooks/index.ts';
+    import SampleValueBadge from '#lib/components/SampleValueBadge/SampleValueBadge.svelte';
     import { getThumbnailUrl, getSampleDimensions } from './getThumbnailData';
     import type { CropWindow } from '../AnnotationItem/renderCropObjectUrl';
 

@@ -1,8 +1,8 @@
 <script lang="ts">
     import { page } from '$app/state';
-    import { Logo } from '$lib/components';
-    import { EditModeControls } from '$lib/components/EditModeControls';
-    import { hasMinimumRole, useAuth } from '$lib/hooks';
+    import { Logo } from '#lib/components/index.ts';
+    import { EditModeControls } from '#lib/components/EditModeControls/index.ts';
+    import { hasMinimumRole, useAuth } from '#lib/hooks/index.ts';
 
     // The app header is outside the fullscreen element, so the browser does not show it.
     // This bar shows the app header controls that labeling needs in fullscreen.

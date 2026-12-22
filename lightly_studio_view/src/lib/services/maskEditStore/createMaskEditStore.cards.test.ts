@@ -1,9 +1,9 @@
 import { get } from 'svelte/store';
 import { toast } from 'svelte-sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { encodeBinaryMaskToRLE } from '$lib/components/SampleAnnotation/utils';
-import { useReversibleActions } from '$lib/hooks';
-import { annotationIds } from '$lib/services/annotationIdMap';
+import { encodeBinaryMaskToRLE } from '#lib/components/SampleAnnotation/utils.ts';
+import { useReversibleActions } from '#lib/hooks/index.ts';
+import { annotationIds } from '#lib/services/annotationIdMap.ts';
 import {
     createTestStore,
     createUnloadedTestStore,

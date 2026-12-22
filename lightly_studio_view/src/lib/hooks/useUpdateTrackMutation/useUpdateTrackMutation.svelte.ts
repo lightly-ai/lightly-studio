@@ -1,5 +1,5 @@
-import { updateParentTrackMutation } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import { useReversibleActions } from '$lib/hooks/useReversibleActions';
+import { updateParentTrackMutation } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import { useReversibleActions } from '#lib/hooks/useReversibleActions.ts';
 import { createMutation } from '@tanstack/svelte-query';
 
 interface Params {

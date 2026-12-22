@@ -1,7 +1,7 @@
 <script lang="ts">
     import { untrack } from 'svelte';
-    import Segment from '$lib/components/Segment/Segment.svelte';
-    import { formatMetadataValue } from '$lib/utils';
+    import Segment from '#lib/components/Segment/Segment.svelte';
+    import { formatMetadataValue } from '#lib/utils/index.ts';
     import MetadataCategorySelector from './MetadataCategorySelector.svelte';
 
     type MetadataDict = {

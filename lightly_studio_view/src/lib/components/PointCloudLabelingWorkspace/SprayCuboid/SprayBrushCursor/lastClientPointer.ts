@@ -1,4 +1,4 @@
-import type { ScreenPoint } from '$lib/components/PointCloudLabelingWorkspace/CuboidDraft';
+import type { ScreenPoint } from '#lib/components/PointCloudLabelingWorkspace/CuboidDraft/index.ts';
 
 let lastClientPointer: ScreenPoint | null = null;
 

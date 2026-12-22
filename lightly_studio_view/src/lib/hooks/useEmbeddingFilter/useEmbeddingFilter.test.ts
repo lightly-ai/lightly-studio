@@ -4,10 +4,10 @@ import { useHiddenFilters } from './useHiddenFilters';
 import { useEmbeddingFilterForImages } from './useEmbeddingFilterForImages';
 import { useEmbeddingFilterForVideos } from './useEmbeddingFilterForVideos';
 import { clearPlotSelectionCount, setPlotSelectionCount } from './useEmbeddingPlotSelection';
-import { useImageFilters } from '$lib/hooks/useImageFilters/useImageFilters';
-import { useVideoFilters } from '$lib/hooks/useVideoFilters/useVideoFilters';
+import { useImageFilters } from '#lib/hooks/useImageFilters/useImageFilters.ts';
+import { useVideoFilters } from '#lib/hooks/useVideoFilters/useVideoFilters.ts';
 
-vi.mock('$lib/hooks/useMetadataFilters/useMetadataFilters', () => ({
+vi.mock('#lib/hooks/useMetadataFilters/useMetadataFilters.ts', () => ({
     createMetadataFilters: vi.fn(() => [])
 }));
 

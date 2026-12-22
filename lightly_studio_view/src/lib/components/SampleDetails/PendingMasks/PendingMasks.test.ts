@@ -1,10 +1,10 @@
 import { render } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { IMAGE_ADJUSTMENT_DEFAULTS } from '$lib/constants';
-import { useCustomLabelColors, useGlobalStorage } from '$lib/hooks';
-import { useHideAnnotations } from '$lib/hooks/useHideAnnotations';
-import { getColorByLabel, stripAlpha } from '$lib/utils';
+import { IMAGE_ADJUSTMENT_DEFAULTS } from '#lib/constants.ts';
+import { useCustomLabelColors, useGlobalStorage } from '#lib/hooks/index.ts';
+import { useHideAnnotations } from '#lib/hooks/useHideAnnotations.ts';
+import { getColorByLabel, stripAlpha } from '#lib/utils/index.ts';
 import { mockAnnotationContext } from '../maskToolTestFixtures.svelte';
 import PendingMasks from './PendingMasks.svelte';
 
@@ -14,7 +14,7 @@ const rasterizedMask = (segmentation: number[], colorFill: string) =>
 
 // The RLE rasterisation needs a real canvas.
 vi.mock(
-    '$lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/calculateBinaryMaskFromRLE',
+    '#lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/calculateBinaryMaskFromRLE.ts',
     () => ({
         default: (segmentation: number[], _width: number, colorFill: string) => ({
             dataUrl: rasterizedMask(segmentation, colorFill),
@@ -22,11 +22,11 @@ vi.mock(
         })
     })
 );
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', async () => {
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', async () => {
     const fixtures = await import('../maskToolTestFixtures.svelte');
     return { useAnnotationLabelContext: () => ({ context: fixtures.mockAnnotationContext }) };
 });
-vi.mock('$lib/hooks/useHideAnnotations', async () => {
+vi.mock('#lib/hooks/useHideAnnotations.ts', async () => {
     const { writable } = await import('svelte/store');
     const isHidden = writable(false);
     return { useHideAnnotations: () => ({ isHidden }) };

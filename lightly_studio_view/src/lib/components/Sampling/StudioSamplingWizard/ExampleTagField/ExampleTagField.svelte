@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { Select } from '$lib/components/Select';
-    import { Button } from '$lib/components/ui/button';
+    import { Select } from '#lib/components/Select/index.ts';
+    import { Button } from '#lib/components/ui/button/index.ts';
     import type { ExampleTagState } from './useExampleTag';
 
     interface Props {

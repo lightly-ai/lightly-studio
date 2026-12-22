@@ -1,8 +1,11 @@
 <script lang="ts">
-    import { Label } from '$lib/components/ui/label';
-    import FieldTooltip from '$lib/components/FieldTooltip/FieldTooltip.svelte';
-    import type { MetadataWeightingParams, StrategyParams } from '$lib/hooks/useStrategyBuilder';
-    import { StrengthField } from '$lib/components/Sampling/forms/StrengthField';
+    import { Label } from '#lib/components/ui/label/index.ts';
+    import FieldTooltip from '#lib/components/FieldTooltip/FieldTooltip.svelte';
+    import type {
+        MetadataWeightingParams,
+        StrategyParams
+    } from '#lib/hooks/useStrategyBuilder/index.ts';
+    import { StrengthField } from '#lib/components/Sampling/forms/StrengthField/index.ts';
     import MetadataKeySelect from './MetadataKeySelect.svelte';
     interface Props {
         params: MetadataWeightingParams;

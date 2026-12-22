@@ -5,7 +5,7 @@
     import {
         provideImagePreviewOrder,
         type ImagePreviewOrder
-    } from '$lib/contexts/ImagePreviewOrder';
+    } from '#lib/contexts/ImagePreviewOrder.ts';
     let {
         client,
         onPreviewOrder,

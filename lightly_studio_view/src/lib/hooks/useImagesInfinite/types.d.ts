@@ -5,9 +5,9 @@ import type {
     ReadImagesRequest,
     SampleFilter,
     ImageSortFieldExpr
-} from '$lib/api/lightly_studio_local';
-import type { DimensionBounds } from '$lib/services/loadDimensionBounds';
-import type { CategoricalMetadataValues, MetadataValues } from '$lib/services/types';
+} from '#lib/api/lightly_studio_local/index.ts';
+import type { DimensionBounds } from '#lib/services/loadDimensionBounds.ts';
+import type { CategoricalMetadataValues, MetadataValues } from '#lib/services/types.ts';
 
 export interface ClassifierSamples {
     positiveSampleIds: string[];

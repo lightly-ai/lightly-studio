@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { MetadataCategoricalFilter } from '$lib/components/MetadataCategoricalFilter';
-    import type { useCategoricalFieldCounts } from '$lib/components/CategoricalMetadataFilters';
-    import type { CategoricalMetadataValue } from '$lib/services/types';
+    import { MetadataCategoricalFilter } from '#lib/components/MetadataCategoricalFilter/index.ts';
+    import type { useCategoricalFieldCounts } from '#lib/components/CategoricalMetadataFilters/index.ts';
+    import type { CategoricalMetadataValue } from '#lib/services/types.ts';
     import { MetadataFilterItem } from './MetadataFilterItem';
     import {
         formatRangeSummary,

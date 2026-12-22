@@ -1,5 +1,5 @@
 import type { SuperpixelMaskEditor } from '@lightly-ai/slic';
-import type { PixelMask } from '$lib/services/maskEditStore';
+import type { PixelMask } from '#lib/services/maskEditStore/index.ts';
 
 interface SlicStrokeProps {
     getEditor: () => SuperpixelMaskEditor | null;

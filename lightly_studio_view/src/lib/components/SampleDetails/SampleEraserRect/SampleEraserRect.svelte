@@ -2,13 +2,13 @@
     import { page } from '$app/state';
     import { onDestroy, untrack } from 'svelte';
     import { toast } from 'svelte-sonner';
-    import type { AnnotationView } from '$lib/api/lightly_studio_local';
-    import { getImageCoordsFromMouse } from '$lib/components/SampleAnnotation/utils';
-    import parseColor from '$lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/parseColor';
-    import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-    import { useAnnotationDeleteNavigation } from '$lib/hooks/useAnnotationDeleteNavigation/useAnnotationDeleteNavigation';
-    import { getBrushCursor, useSegmentationMaskPreview } from '$lib/hooks';
-    import type { PixelMask } from '$lib/services/maskEditStore';
+    import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+    import { getImageCoordsFromMouse } from '#lib/components/SampleAnnotation/utils.ts';
+    import parseColor from '#lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/parseColor.ts';
+    import { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
+    import { useAnnotationDeleteNavigation } from '#lib/hooks/useAnnotationDeleteNavigation/useAnnotationDeleteNavigation.ts';
+    import { getBrushCursor, useSegmentationMaskPreview } from '#lib/hooks/index.ts';
+    import type { PixelMask } from '#lib/services/maskEditStore/index.ts';
     import SampleAnnotationRect from '../SampleAnnotationRect/SampleAnnotationRect.svelte';
     import {
         keepsStroke,

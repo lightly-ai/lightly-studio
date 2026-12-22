@@ -1,7 +1,7 @@
 <script module lang="ts">
     import type { Readable } from 'svelte/store';
-    import type { AnnotationView } from '$lib/api/lightly_studio_local';
-    import type { MaskEditStore } from '$lib/services/maskEditStore';
+    import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+    import type { MaskEditStore } from '#lib/services/maskEditStore/index.ts';
 
     /** The mask edit store that the last mounted probe got by context, and the annotations it got. */
     export const probedStore: {
@@ -14,7 +14,7 @@
 </script>
 
 <script lang="ts">
-    import { useMaskEditStore } from '$lib/contexts/maskEditStore';
+    import { useMaskEditStore } from '#lib/contexts/maskEditStore.ts';
 
     interface Props {
         sample: { annotations: AnnotationView[] };

@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { Input } from '$lib/components/ui/input';
-    import { Label } from '$lib/components/ui/label';
-    import FieldTooltip from '$lib/components/FieldTooltip/FieldTooltip.svelte';
+    import { Input } from '#lib/components/ui/input/index.ts';
+    import { Label } from '#lib/components/ui/label/index.ts';
+    import FieldTooltip from '#lib/components/FieldTooltip/FieldTooltip.svelte';
 
     interface Props {
         strength: number;

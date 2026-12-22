@@ -84,7 +84,6 @@ jobs:
             'lightly_studio_view/public/**/*',
             'lightly_studio_view/src/**/*',
             'lightly_studio_view/static/**/*',
-            'lightly_studio_view/svelte.config.js',
             'lightly_studio_view/tailwind.config.ts',
             'lightly_studio_view/tsconfig.json',
             'lightly_studio_view/vite.config.ts',

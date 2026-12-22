@@ -1,5 +1,8 @@
 <script lang="ts">
-    import type { AnnotationView, ImageAnnotationView } from '$lib/api/lightly_studio_local';
+    import type {
+        AnnotationView,
+        ImageAnnotationView
+    } from '#lib/api/lightly_studio_local/index.ts';
 
     interface Props {
         annotation: AnnotationView;

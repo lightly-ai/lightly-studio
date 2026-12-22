@@ -1,7 +1,7 @@
 import { fromStore } from 'svelte/store';
-import type { ColorMode } from '$lib/components/PointCloudViewer';
-import { useGlobalStorage } from '$lib/hooks';
-import { useSessionStorage } from '$lib/hooks/useSessionStorage/useSessionStorage';
+import type { ColorMode } from '#lib/components/PointCloudViewer/index.ts';
+import { useGlobalStorage } from '#lib/hooks/index.ts';
+import { useSessionStorage } from '#lib/hooks/useSessionStorage/useSessionStorage.ts';
 import type { PanelDock } from '../PanelDockToggle';
 
 /** Owns scene display preferences and editing availability. */

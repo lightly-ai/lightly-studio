@@ -1,5 +1,5 @@
 <script module lang="ts">
-    import type { AnnotationsCache } from '$lib/services/maskEditStore';
+    import type { AnnotationsCache } from '#lib/services/maskEditStore/index.ts';
 
     /** The annotations cache that the last mounted probe got. */
     export const probedCache: { current: AnnotationsCache | undefined } = { current: undefined };

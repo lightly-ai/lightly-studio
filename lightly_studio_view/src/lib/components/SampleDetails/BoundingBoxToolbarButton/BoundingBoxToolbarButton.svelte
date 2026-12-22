@@ -1,6 +1,6 @@
 <script lang="ts">
-    import VectorSquareIcon from '$lib/components/VectorSquareIcon/VectorSquareIcon.svelte';
-    import { useSampleDetailsToolbarContext } from '$lib/contexts/SampleDetailsToolbar.svelte';
+    import VectorSquareIcon from '#lib/components/VectorSquareIcon/VectorSquareIcon.svelte';
+    import { useSampleDetailsToolbarContext } from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
 
     type Props = { onclick: () => void };
 

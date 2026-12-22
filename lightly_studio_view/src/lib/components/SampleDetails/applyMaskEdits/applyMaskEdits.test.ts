@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import type { MaskEdit, MaskEdits } from '$lib/services/maskEditStore';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import type { MaskEdit, MaskEdits } from '#lib/services/maskEditStore/index.ts';
 import { applyMaskEdits, listPendingMasks } from './applyMaskEdits';
 
 const maskAnnotation = (sampleId: string): AnnotationView => ({

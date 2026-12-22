@@ -1,4 +1,4 @@
-import type { StrategyInstance } from '$lib/hooks/useStrategyBuilder';
+import type { StrategyInstance } from '#lib/hooks/useStrategyBuilder/index.ts';
 import {
     exampleTagIds,
     numericFieldNames,
@@ -8,7 +8,7 @@ import {
 import { getAbortSignal, untrack } from 'svelte';
 import { fromStore } from 'svelte/store';
 import { useSelectionExtension } from './useSelectionExtension/useSelectionExtension';
-import { buildSamplingRequest, useTags } from '$lib/hooks';
+import { buildSamplingRequest, useTags } from '#lib/hooks/index.ts';
 import type { PanelGoal } from '../samplingGoals';
 import { useExampleImages } from './useExampleImages';
 import { useExampleTag } from './ExampleTagField/useExampleTag';

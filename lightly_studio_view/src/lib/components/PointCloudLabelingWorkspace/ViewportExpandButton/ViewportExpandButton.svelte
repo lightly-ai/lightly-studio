@@ -1,7 +1,7 @@
 <script lang="ts">
     import Maximize2 from '@lucide/svelte/icons/maximize-2';
     import Minimize2 from '@lucide/svelte/icons/minimize-2';
-    import { Button } from '$lib/components';
+    import { Button } from '#lib/components/index.ts';
 
     /** Inputs and callbacks for viewport expand button. */
     interface Props {

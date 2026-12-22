@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { FrameView } from '$lib/api/lightly_studio_local';
+    import type { FrameView } from '#lib/api/lightly_studio_local/index.ts';
 
     let {
         src,

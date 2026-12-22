@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import type { CollectionView } from '$lib/api/lightly_studio_local';
+import type { CollectionView } from '#lib/api/lightly_studio_local/index.ts';
 import { test, expect } from '../utils';
 import { youtubeVisVideosDataset } from './fixtures/youtubeVisVideosDataset';
 

@@ -1,8 +1,8 @@
 import { derived, get, writable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
-import { useEditLock } from '$lib/hooks';
-import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-import { usePostHog } from '$lib/hooks/usePostHog';
+import { useEditLock } from '#lib/hooks/index.ts';
+import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+import { usePostHog } from '#lib/hooks/usePostHog.ts';
 
 export type EditModeTrigger = 'click' | 'keyboard_shortcut';
 /** Why the edit button is disabled while the edit lock is not open. */

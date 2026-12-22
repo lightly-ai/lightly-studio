@@ -7,17 +7,17 @@ import {
     type AnnotationView,
     type AnnotationWithPayloadView,
     type ImageAnnotationView
-} from '$lib/api/lightly_studio_local';
-import type { TileFieldId } from '$lib/utils';
+} from '#lib/api/lightly_studio_local/index.ts';
+import type { TileFieldId } from '#lib/utils/index.ts';
 import AnnotationTile from './AnnotationTile.svelte';
 
-vi.mock('$lib/components/GridItem', async () => {
+vi.mock('#lib/components/GridItem/index.ts', async () => {
     const { default: MockGridItem } = await import('../../GridItem/GridItem.mock.svelte');
     return { GridItem: MockGridItem };
 });
 
-vi.mock('$lib/components', async (importOriginal) => {
-    const actual = await importOriginal<typeof import('$lib/components')>();
+vi.mock('#lib/components/index.ts', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('#lib/components/index.ts')>();
     const { default: MockAnnotationsGridItem } =
         await import('../AnnotationsGridItem/AnnotationsGridItem.mock.svelte');
     const { default: MockSelectableBox } =

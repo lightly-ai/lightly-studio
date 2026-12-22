@@ -1,17 +1,21 @@
 import { useQueryClient } from '@tanstack/svelte-query';
-import { AnnotationType, type AnnotationCreateInput } from '$lib/api/lightly_studio_local';
+import { AnnotationType, type AnnotationCreateInput } from '#lib/api/lightly_studio_local/index.ts';
 import {
     readAnnotationCollectionsOptions,
     readAnnotationLabelsOptions
-} from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+} from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import {
     useCreateAnnotation,
     useCreateLabel,
     useDeleteAnnotation,
     useUpdateAnnotationsMutation
-} from '$lib/hooks';
-import { buildAnnotationRestoreInput, createLabelIdLookup } from '$lib/services';
-import type { AnnotationOrigin, EncodedMask, MaskEditApi } from '$lib/services/maskEditStore';
+} from '#lib/hooks/index.ts';
+import { buildAnnotationRestoreInput, createLabelIdLookup } from '#lib/services/index.ts';
+import type {
+    AnnotationOrigin,
+    EncodedMask,
+    MaskEditApi
+} from '#lib/services/maskEditStore/index.ts';
 
 interface MaskEditScope {
     collectionId: string;

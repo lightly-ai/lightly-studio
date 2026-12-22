@@ -1,15 +1,15 @@
 import { render, waitFor } from '@testing-library/svelte';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { loadSuperpixelsForImage } from '$lib/utils/slic';
-import { maskToDataUrl } from '$lib/components/SampleAnnotation/utils';
+import { loadSuperpixelsForImage } from '#lib/utils/slic.ts';
+import { maskToDataUrl } from '#lib/components/SampleAnnotation/utils.ts';
 import SlicResultHarness from './SlicResultHarness.svelte';
 
-vi.mock('$lib/utils/slic', () => ({ loadSuperpixelsForImage: vi.fn() }));
-vi.mock('$lib/components/SampleAnnotation/utils', () => ({
+vi.mock('#lib/utils/slic.ts', () => ({ loadSuperpixelsForImage: vi.fn() }));
+vi.mock('#lib/components/SampleAnnotation/utils.ts', () => ({
     maskToDataUrl: vi.fn(() => 'data:image/png;base64,boundaries')
 }));
 vi.mock(
-    '$lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/parseColor',
+    '#lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/parseColor.ts',
     () => ({ default: () => ({ r: 0, g: 0, b: 255, a: 255 }) })
 );
 const result = {

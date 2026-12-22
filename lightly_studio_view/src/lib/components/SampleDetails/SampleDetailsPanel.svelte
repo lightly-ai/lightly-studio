@@ -6,15 +6,15 @@
         CardContent,
         SampleDetailsSidePanel,
         SidePanelToggleButton
-    } from '$lib/components';
+    } from '#lib/components/index.ts';
     import BreadcrumbHeaderActions from './BreadcrumbHeaderActions/BreadcrumbHeaderActions.svelte';
-    import Separator from '$lib/components/ui/separator/separator.svelte';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-    import { useHideAnnotations } from '$lib/hooks/useHideAnnotations';
+    import Separator from '#lib/components/ui/separator/separator.svelte';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+    import { useHideAnnotations } from '#lib/hooks/useHideAnnotations.ts';
     import { untrack, type Snippet } from 'svelte';
     import { get } from 'svelte/store';
 
-    import { cn } from '$lib/utils/shadcn';
+    import { cn } from '#lib/utils/shadcn.ts';
     import { getAnnotations } from '../SampleAnnotation/utils';
     import Spinner from '../Spinner/Spinner.svelte';
     import {
@@ -23,22 +23,22 @@
         type CaptionView,
         type CollectionViewWithCount,
         type TagTable
-    } from '$lib/api/lightly_studio_local';
+    } from '#lib/api/lightly_studio_local/index.ts';
     import SampleDetailsSelectableBox from './SampleDetailsSelectableBox/SampleDetailsSelectableBox.svelte';
     import SampleDetailsImageContainer from './SampleDetailsImageContainer/SampleDetailsImageContainer.svelte';
-    import { createAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-    import { DEFAULT_BRUSH_SIZE } from '$lib/contexts/brushSize';
+    import { createAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
+    import { DEFAULT_BRUSH_SIZE } from '#lib/contexts/brushSize.ts';
     import {
         createSampleDetailsToolbarContext,
         isAssistedLabelingStatus,
         useSampleDetailsToolbarContext
-    } from '$lib/contexts/SampleDetailsToolbar.svelte';
-    import { useAnnotationSelection } from '$lib/hooks/useAnnotationSelection/useAnnotationSelection';
-    import { useAnnotationTarget, useDeleteAnnotationWithUndo } from '$lib/hooks';
-    import useAuth from '$lib/hooks/useAuth/useAuth';
-    import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
-    import { isDeleteKey, isOverlayTarget, isTextInputTarget } from '$lib/utils';
-    import type { AnnotationsCache } from '$lib/services/maskEditStore';
+    } from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
+    import { useAnnotationSelection } from '#lib/hooks/useAnnotationSelection/useAnnotationSelection.ts';
+    import { useAnnotationTarget, useDeleteAnnotationWithUndo } from '#lib/hooks/index.ts';
+    import useAuth from '#lib/hooks/useAuth/useAuth.ts';
+    import { hasMinimumRole } from '#lib/hooks/useAuth/hasMinimumRole.ts';
+    import { isDeleteKey, isOverlayTarget, isTextInputTarget } from '#lib/utils/index.ts';
+    import type { AnnotationsCache } from '#lib/services/maskEditStore/index.ts';
     import { provideMaskEditStore } from './provideMaskEditStore';
     import { useWaitForMaskEdits } from './useWaitForMaskEdits';
     import { applyMaskEdits } from './applyMaskEdits';

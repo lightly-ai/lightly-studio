@@ -8,7 +8,7 @@ import {
 } from 'three';
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { computeCameraPlacement } from './pointCloudUtils';
-import type { CuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/domain';
+import type { CuboidAnnotation } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
 
 /** World direction from the target to the camera, and the screen up direction, of each view. */
 const ORTHOGRAPHIC_VIEWS = {

@@ -1,9 +1,9 @@
 import { writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import { HISTORY_REQUEST, type ReversibleAction } from '$lib/hooks/useReversibleActions';
-import { annotationIds } from '$lib/services/annotationIdMap';
-import type { CardRequest, MaskEditStore, MaskEdits } from '$lib/services/maskEditStore';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import { HISTORY_REQUEST, type ReversibleAction } from '#lib/hooks/useReversibleActions.ts';
+import { annotationIds } from '#lib/services/annotationIdMap.ts';
+import type { CardRequest, MaskEditStore, MaskEdits } from '#lib/services/maskEditStore/index.ts';
 import { applyMaskEdits } from '../applyMaskEdits';
 import { useMoveAnnotationByCopy } from './useMoveAnnotationByCopy.svelte';
 
@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
     undoActions: [] as ReversibleAction[],
     maskEditStore: undefined as unknown
 }));
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     useAnnotationLabels: () => ({
         get data() {
             return mocks.labels;
@@ -35,7 +35,7 @@ vi.mock('$lib/hooks', () => ({
         addReversibleAction: (action: ReversibleAction) => mocks.undoActions.push(action)
     })
 }));
-vi.mock('$lib/contexts/maskEditStore', () => ({
+vi.mock('#lib/contexts/maskEditStore.ts', () => ({
     useMaskEditStore: () => mocks.maskEditStore
 }));
 vi.mock('svelte-sonner', () => ({ toast: { error: mocks.error } }));

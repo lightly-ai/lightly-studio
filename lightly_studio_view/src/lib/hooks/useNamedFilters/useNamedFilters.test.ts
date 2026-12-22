@@ -1,6 +1,6 @@
 import { get } from 'svelte/store';
 import { describe, expect, it } from 'vitest';
-import { useImageFilters, useMcapSequenceFilters, useNamedFilters } from '$lib/hooks';
+import { useImageFilters, useMcapSequenceFilters, useNamedFilters } from '#lib/hooks/index.ts';
 
 const showImages = (collectionId: string) =>
     useImageFilters().updateFilterParams({ collection_id: collectionId, mode: 'normal' });

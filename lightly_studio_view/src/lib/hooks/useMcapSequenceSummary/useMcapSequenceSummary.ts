@@ -1,5 +1,5 @@
-import { getSummaryOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import type { McapSequenceSummary } from '$lib/api/lightly_studio_local/types.gen';
+import { getSummaryOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import type { McapSequenceSummary } from '#lib/api/lightly_studio_local/types.gen.ts';
 import { createQuery, useQueryClient, type CreateQueryResult } from '@tanstack/svelte-query';
 
 export const useMcapSequenceSummary = ({

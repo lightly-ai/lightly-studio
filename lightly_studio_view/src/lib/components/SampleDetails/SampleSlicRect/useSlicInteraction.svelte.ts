@@ -1,9 +1,9 @@
 import { onDestroy, untrack } from 'svelte';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import { getImageCoordsFromMouse } from '$lib/components/SampleAnnotation/utils';
-import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-import { useSampleDetailsToolbarContext } from '$lib/contexts/SampleDetailsToolbar.svelte';
-import { useAnnotationLabels, useSelectClassDialog } from '$lib/hooks';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import { getImageCoordsFromMouse } from '#lib/components/SampleAnnotation/utils.ts';
+import { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
+import { useSampleDetailsToolbarContext } from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
+import { useAnnotationLabels, useSelectClassDialog } from '#lib/hooks/index.ts';
 import { useSlicResult } from './useSlicResult.svelte';
 import { useSlicPreview } from './useSlicPreview.svelte';
 import type { SuperpixelMaskEditor, SuperpixelStrokePreview } from '@lightly-ai/slic';

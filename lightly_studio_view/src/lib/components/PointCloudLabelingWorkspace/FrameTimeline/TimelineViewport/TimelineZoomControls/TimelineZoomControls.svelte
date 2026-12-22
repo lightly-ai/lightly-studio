@@ -2,7 +2,7 @@
     import Maximize from '@lucide/svelte/icons/maximize';
     import Minus from '@lucide/svelte/icons/minus';
     import Plus from '@lucide/svelte/icons/plus';
-    import { Button } from '$lib/components';
+    import { Button } from '#lib/components/index.ts';
     import { getTimelineViewport } from '../useTimelineViewport.svelte';
 
     /** Buttons to zoom the timeline in, out, or back to showing every frame. */

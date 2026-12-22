@@ -2,14 +2,14 @@ import type {
     AnnotationCreateInput,
     AnnotationView,
     CreateAnnotationResponse
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 import {
     HISTORY_REQUEST,
     type EditRequestOptions,
     type ReversibleAction,
     type ReversibleActionCallback
-} from '$lib/hooks/useReversibleActions';
-import { annotationIds } from '$lib/services/annotationIdMap';
+} from '#lib/hooks/useReversibleActions.ts';
+import { annotationIds } from '#lib/services/annotationIdMap.ts';
 
 export const ANNOTATION_CREATE_GROUP_ID = 'annotation-create';
 export const ANNOTATION_DUPLICATE_GROUP_ID = 'annotation-duplicate';

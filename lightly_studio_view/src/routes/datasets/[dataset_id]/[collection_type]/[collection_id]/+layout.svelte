@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { browser } from '$app/environment';
+    import { browser } from '$app/env';
     import { page } from '$app/state';
     import {
         Button,
@@ -12,21 +12,21 @@
         SelectionPill,
         ShowFiltersButton,
         TagsMenu
-    } from '$lib/components';
-    import { Tooltip } from '$lib/components/ui/tooltip';
-    import { SidePanelTabs } from '$lib/components';
-    import Separator from '$lib/components/ui/separator/separator.svelte';
+    } from '#lib/components/index.ts';
+    import { Tooltip } from '#lib/components/ui/tooltip/index.ts';
+    import { SidePanelTabs } from '#lib/components/index.ts';
+    import Separator from '#lib/components/ui/separator/separator.svelte';
     import Filter from '@lucide/svelte/icons/filter';
     import GripVertical from '@lucide/svelte/icons/grip-vertical';
     import PanelLeftClose from '@lucide/svelte/icons/panel-left-close';
     import { onDestroy, onMount } from 'svelte';
     import { afterNavigate } from '$app/navigation';
     import { get, toStore } from 'svelte/store';
-    import { Header } from '$lib/components';
-    import MenuDialogHost from '$lib/components/Header/MenuDialogHost.svelte';
+    import { Header } from '#lib/components/index.ts';
+    import MenuDialogHost from '#lib/components/Header/MenuDialogHost.svelte';
 
-    import { useHasEmbeddings } from '$lib/hooks/useHasEmbeddings/useHasEmbeddings';
-    import { useHideAnnotations } from '$lib/hooks/useHideAnnotations';
+    import { useHasEmbeddings } from '#lib/hooks/useHasEmbeddings/useHasEmbeddings.ts';
+    import { useHideAnnotations } from '#lib/hooks/useHideAnnotations.ts';
     import {
         setAnnotationClasses,
         setAnnotationSourceDataset,
@@ -34,11 +34,11 @@
         useMcapSequenceFilters,
         useUnannotatedSampleCount,
         useUnannotatedSamplesFilter
-    } from '$lib/hooks';
-    import { useAnnotationLabels } from '$lib/hooks/useAnnotationLabels/useAnnotationLabels';
-    import { useAnnotationsFilter } from '$lib/hooks/useAnnotationsFilter/useAnnotationsFilter';
-    import AnnotationCollectionsMenu from '$lib/components/AnnotationCollectionsMenu/AnnotationCollectionsMenu.svelte';
-    import { useDimensions } from '$lib/hooks/useDimensions/useDimensions';
+    } from '#lib/hooks/index.ts';
+    import { useAnnotationLabels } from '#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts';
+    import { useAnnotationsFilter } from '#lib/hooks/useAnnotationsFilter/useAnnotationsFilter.ts';
+    import AnnotationCollectionsMenu from '#lib/components/AnnotationCollectionsMenu/AnnotationCollectionsMenu.svelte';
+    import { useDimensions } from '#lib/hooks/useDimensions/useDimensions.ts';
     import {
         isAnnotationDetailsRoute,
         isAnnotationsRoute,
@@ -53,59 +53,62 @@
         isGroupsRoute,
         isGroupDetailsRoute,
         isVideoDetailsRoute
-    } from '$lib/routes';
-    import type { GridType } from '$lib/types';
-    import type { CategoricalMetadataValue } from '$lib/services/types';
-    import type { MetadataValueCountsFilter } from '$lib/hooks';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage.js';
-    import QueryControl from '$lib/components/QueryControl/QueryControl.svelte';
+    } from '#lib/routes.ts';
+    import type { GridType } from '#lib/types.ts';
+    import type { CategoricalMetadataValue } from '#lib/services/types.ts';
+    import type { MetadataValueCountsFilter } from '#lib/hooks/index.ts';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.js';
+    import QueryControl from '#lib/components/QueryControl/QueryControl.svelte';
     import { PaneGroup, Pane, PaneResizer } from 'paneforge';
-    import { useVideoAnnotationCounts } from '$lib/hooks/useVideoAnnotationsCount/useVideoAnnotationsCount.js';
+    import { useVideoAnnotationCounts } from '#lib/hooks/useVideoAnnotationsCount/useVideoAnnotationsCount.js';
     import {
         createMetadataFilters,
         useMetadataFilters
-    } from '$lib/hooks/useMetadataFilters/useMetadataFilters.js';
-    import { useVideoFrameAnnotationCounts } from '$lib/hooks/useVideoFrameAnnotationsCount/useVideoFrameAnnotationsCount.js';
-    import { useVideoFramesBounds } from '$lib/hooks/useVideoFramesBounds/useVideoFramesBounds.js';
-    import { useVideoBounds } from '$lib/hooks/useVideosBounds/useVideosBounds.js';
-    import { useImageFilters } from '$lib/hooks/useImageFilters/useImageFilters';
-    import { useVideoFilters } from '$lib/hooks/useVideoFilters/useVideoFilters';
-    import { AnnotationCountMode, SampleType } from '$lib/api/lightly_studio_local/types.gen';
-    import type { AnnotationsFilter } from '$lib/api/lightly_studio_local/types.gen';
-    import { useAnnotationCollectionsFilter } from '$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter';
-    import type { CategoryCount } from '$lib/components/BarChart';
+    } from '#lib/hooks/useMetadataFilters/useMetadataFilters.js';
+    import { useVideoFrameAnnotationCounts } from '#lib/hooks/useVideoFrameAnnotationsCount/useVideoFrameAnnotationsCount.js';
+    import { useVideoFramesBounds } from '#lib/hooks/useVideoFramesBounds/useVideoFramesBounds.js';
+    import { useVideoBounds } from '#lib/hooks/useVideosBounds/useVideosBounds.js';
+    import { useImageFilters } from '#lib/hooks/useImageFilters/useImageFilters.ts';
+    import { useVideoFilters } from '#lib/hooks/useVideoFilters/useVideoFilters.ts';
+    import { AnnotationCountMode, SampleType } from '#lib/api/lightly_studio_local/types.gen.ts';
+    import type { AnnotationsFilter } from '#lib/api/lightly_studio_local/types.gen.ts';
+    import { useAnnotationCollectionsFilter } from '#lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter.ts';
+    import type { CategoryCount } from '#lib/components/BarChart/index.ts';
     import { selectCategoricalMetadataKeys } from './metadataDistributionSource';
     import { buildImageAnnotationCountsFilter } from './imageAnnotationCountsFilter';
     import { buildVideoAnnotationCountsFilter } from './videoAnnotationCountsFilter';
-    import { buildVideoFrameAnnotationCountsFilter } from '$lib/utils/buildAnnotationCountsFilters';
-    import EmbeddingSelectionFilterItem from '$lib/components/EmbeddingSelectionFilterItem/EmbeddingSelectionFilterItem.svelte';
-    import ConfusionCellFilterItem from '$lib/components/ConfusionCellFilterItem';
-    import ClearAllFiltersButton from '$lib/components/ClearAllFiltersButton';
-    import { NamedFiltersSlot } from '$lib/extensions';
+    import { buildVideoFrameAnnotationCountsFilter } from '#lib/utils/buildAnnotationCountsFilters.ts';
+    import EmbeddingSelectionFilterItem from '#lib/components/EmbeddingSelectionFilterItem/EmbeddingSelectionFilterItem.svelte';
+    import ConfusionCellFilterItem from '#lib/components/ConfusionCellFilterItem/index.ts';
+    import ClearAllFiltersButton from '#lib/components/ClearAllFiltersButton/index.ts';
+    import { NamedFiltersSlot } from '#lib/extensions/index.ts';
     import {
         useSelectionSummary,
         useImageAnnotationCounts,
         usePostHog,
         useFeatureFlags,
         useSeedAnnotationSourceFilter
-    } from '$lib/hooks';
-    import { useSelectAll } from '$lib/hooks/useSelectAll/useSelectAll';
+    } from '#lib/hooks/index.ts';
+    import { useSelectAll } from '#lib/hooks/useSelectAll/useSelectAll.ts';
     import { isEditableTarget, isSelectAllShortcut } from './selectAllShortcut';
     import { gridTypeOfRoute } from './gridTypeOfRoute';
-    import { shutdownMaskRendererPool } from '$lib/workers/maskRendererPool';
-    import { GRID_IMAGE_SEARCH_DROP_EVENT, type GridItemDragData } from '$lib/components/GridItem';
-    import { readAnnotationEmbedding } from '$lib/api/lightly_studio_local/sdk.gen';
-    import { useSearchEmbedding } from '$lib/hooks/useSearchEmbedding/useSearchEmbedding';
-    import { useEvaluationRuns } from '$lib/hooks/useEvaluationRuns/useEvaluationRuns';
-    import { clearAnnotationPlotSelection } from '$lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations';
-    import { EMPTY_PLOT_SELECTION } from '$lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection';
-    import { useCreateClassifiersPanel } from '$lib/hooks/useClassifiers/useCreateClassifiersPanel';
-    import { useRefineClassifiersPanel } from '$lib/hooks/useClassifiers/useRefineClassifiersPanel';
-    import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
+    import { shutdownMaskRendererPool } from '#lib/workers/maskRendererPool.ts';
+    import {
+        GRID_IMAGE_SEARCH_DROP_EVENT,
+        type GridItemDragData
+    } from '#lib/components/GridItem/index.ts';
+    import { readAnnotationEmbedding } from '#lib/api/lightly_studio_local/sdk.gen.ts';
+    import { useSearchEmbedding } from '#lib/hooks/useSearchEmbedding/useSearchEmbedding.ts';
+    import { useEvaluationRuns } from '#lib/hooks/useEvaluationRuns/useEvaluationRuns.ts';
+    import { clearAnnotationPlotSelection } from '#lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations.ts';
+    import { EMPTY_PLOT_SELECTION } from '#lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection.ts';
+    import { useCreateClassifiersPanel } from '#lib/hooks/useClassifiers/useCreateClassifiersPanel.ts';
+    import { useRefineClassifiersPanel } from '#lib/hooks/useClassifiers/useRefineClassifiersPanel.ts';
+    import { hasMinimumRole } from '#lib/hooks/useAuth/hasMinimumRole.ts';
     import { isPanelVisible } from './panelVisibility';
-    import { useOnboarding } from '$lib/hooks';
-    import { getLightlyEnterpriseSession } from '$lib/hooks/useAuth/getLightlyEnterpriseSession/getLightlyEnterpriseSession';
-    import { provideImagePreviewOrder } from '$lib/contexts/ImagePreviewOrder';
+    import { useOnboarding } from '#lib/hooks/index.ts';
+    import { getLightlyEnterpriseSession } from '#lib/hooks/useAuth/getLightlyEnterpriseSession/getLightlyEnterpriseSession.ts';
+    import { provideImagePreviewOrder } from '#lib/contexts/ImagePreviewOrder.ts';
     const { data, children } = $props();
     provideImagePreviewOrder();
     const {
@@ -887,7 +890,7 @@
 
                         <Pane defaultSize={35} minSize={25} class="flex min-h-0 flex-col">
                             {#if $activePanel === 'sampling' && supportsSampling}
-                                {#await import('$lib/components/Sampling/StudioSamplingWizard/StudioSamplingWizard.svelte') then { default: StudioSamplingWizard }}
+                                {#await import('#lib/components/Sampling/StudioSamplingWizard/StudioSamplingWizard.svelte') then { default: StudioSamplingWizard }}
                                     {#key collectionId}
                                         <StudioSamplingWizard
                                             {collectionId}
@@ -914,7 +917,7 @@
                                     {/key}
                                 {/await}
                             {:else if $activePanel === 'evaluationRuns' && supportsEvaluation}
-                                {#await import('$lib/components/EvaluationRunsPanel/EvaluationRunsPanel.svelte') then { default: EvaluationRunsPanel }}
+                                {#await import('#lib/components/EvaluationRunsPanel/EvaluationRunsPanel.svelte') then { default: EvaluationRunsPanel }}
                                     <EvaluationRunsPanel
                                         onClose={() => setActivePanel('none')}
                                         {evaluationRuns}
@@ -925,7 +928,7 @@
                                     />
                                 {/await}
                             {:else if $activePanel === 'embeddingPlot' && hasMediaWithEmbeddings}
-                                {#await import('$lib/components/PlotPanel/PlotPanel.svelte') then { default: PlotPanel }}
+                                {#await import('#lib/components/PlotPanel/PlotPanel.svelte') then { default: PlotPanel }}
                                     <!-- PlotPanel captures collectionId at mount; remount it when
                                      switching collections (e.g. images <-> annotations tab). -->
                                     {#key collectionId}
@@ -933,7 +936,7 @@
                                     {/key}
                                 {/await}
                             {:else if $activePanel === 'queryEditor' && supportsQuery}
-                                {#await import('$lib/components/QueryEditorPanel/QueryEditorPanel.svelte') then { default: QueryEditorPanel }}
+                                {#await import('#lib/components/QueryEditorPanel/QueryEditorPanel.svelte') then { default: QueryEditorPanel }}
                                     {#key collectionId}
                                         <QueryEditorPanel
                                             {collectionId}
@@ -1004,12 +1007,12 @@
                 </div>
             {/if}
             {#if hasEmbeddings && $isCreateClassifiersPanelOpen}
-                {#await import('$lib/components/FewShotClassifier/CreateClassifierDialog.svelte') then { default: CreateClassifierDialog }}
+                {#await import('#lib/components/FewShotClassifier/CreateClassifierDialog.svelte') then { default: CreateClassifierDialog }}
                     <CreateClassifierDialog />
                 {/await}
             {/if}
             {#if hasEmbeddings && $isRefineClassifiersPanelOpen}
-                {#await import('$lib/components/FewShotClassifier/RefineClassifierDialog.svelte') then { default: RefineClassifierDialog }}
+                {#await import('#lib/components/FewShotClassifier/RefineClassifierDialog.svelte') then { default: RefineClassifierDialog }}
                     <RefineClassifierDialog />
                 {/await}
             {/if}

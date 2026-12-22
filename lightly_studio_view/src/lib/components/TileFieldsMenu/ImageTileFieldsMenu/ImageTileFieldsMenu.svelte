@@ -1,5 +1,9 @@
 <script lang="ts">
-    import { useAnnotationCollectionsFilter, useMetadataFilters, useTags } from '$lib/hooks';
+    import {
+        useAnnotationCollectionsFilter,
+        useMetadataFilters,
+        useTags
+    } from '#lib/hooks/index.ts';
     import { getImageTileFieldGroups, IMAGE_TILE_FIELD_GRID } from '../tileFieldGroups';
     import TileFieldsMenu from '../TileFieldsMenu.svelte';
 

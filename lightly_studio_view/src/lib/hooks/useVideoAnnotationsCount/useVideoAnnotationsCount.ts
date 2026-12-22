@@ -1,11 +1,11 @@
 import { createQuery } from '@tanstack/svelte-query';
-import { countVideoFrameAnnotationsByVideoCollectionOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import { countVideoFrameAnnotationsByVideoCollectionOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import type {
     AnnotationType,
     CountVideoFrameAnnotationsByVideoCollectionResponse,
     ReadVideoCountAnnotationsRequest,
     VideoFilter
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 
 interface VideoAnnotationCountsParams {
     collectionId: string;

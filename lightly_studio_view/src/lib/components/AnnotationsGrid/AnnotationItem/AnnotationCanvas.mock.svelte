@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { SourceCrop } from '$lib/workers/maskRendererUtils';
+    import type { SourceCrop } from '#lib/workers/maskRendererUtils.ts';
 
     interface CanvasAnnotation {
         annotation_type?: string;

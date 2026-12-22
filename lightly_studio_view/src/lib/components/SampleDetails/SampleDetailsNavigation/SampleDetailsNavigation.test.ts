@@ -27,13 +27,13 @@ vi.mock('$app/state', () => ({
     page: mockPage
 }));
 
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', () => ({
     useAnnotationLabelContext: () => ({
         context: { isDrawing: false }
     })
 }));
 
-vi.mock('$lib/hooks/useAdjacentImages/useAdjacentImages', () => ({
+vi.mock('#lib/hooks/useAdjacentImages/useAdjacentImages.ts', () => ({
     useAdjacentImages: useAdjacentImagesMock
 }));
 
