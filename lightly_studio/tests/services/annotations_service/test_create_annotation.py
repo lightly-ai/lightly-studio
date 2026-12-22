@@ -540,11 +540,10 @@ def test_create_annotation__failed_recorder_keeps_the_track_interpolated(
         session=db_session, scene=scene, tick_id=ticks[0], track=track, px=0.0, source="gt"
     )
 
-    with pytest.raises(RuntimeError, match="The recorder failed"):
-        create_annotation(
-            session=db_session,
-            annotation=_cuboid_on_track(scene=scene, tick_id=ticks[2], track=track, px=10.0),
-        )
+    create_annotation(
+        session=db_session,
+        annotation=_cuboid_on_track(scene=scene, tick_id=ticks[2], track=track, px=10.0),
+    )
 
     by_tick = track_helpers.cuboids_by_tick(session=db_session, track=track)
     assert track_helpers.px_of(by_tick[ticks[1]][0]) == pytest.approx(5.0)

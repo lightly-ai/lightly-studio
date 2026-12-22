@@ -88,7 +88,6 @@ def create_annotation(session: Session, annotation: AnnotationCreateParams) -> A
             if not new_annotation_ids:
                 raise ValueError("Failed to create annotation.")
             writes.did_create(entity_type=EntityType.ANNOTATION, entity_ids=new_annotation_ids)
-            # In the block, so a failed recorder does not stop the interpolation.
             if annotation.object_track_id is not None:
                 object_track_service.interpolate_around_cuboid(
                     session=session, annotation_id=new_annotation_ids[0]
