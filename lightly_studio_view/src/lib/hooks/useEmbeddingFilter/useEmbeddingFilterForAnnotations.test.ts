@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { get, writable } from 'svelte/store';
-import type { EmbeddingRegion } from '$lib/api/lightly_studio_local';
+import type { EmbeddingRegion } from '#lib/api/lightly_studio_local/index.ts';
 import {
     clearAnnotationPlotSelection,
     useAnnotationPlotSelection,

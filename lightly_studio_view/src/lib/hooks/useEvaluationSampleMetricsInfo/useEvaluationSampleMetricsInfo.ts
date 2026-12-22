@@ -1,5 +1,5 @@
-import { getEvaluationSampleMetricsInfoOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import type { EvaluationRunMetricsInfoView } from '$lib/api/lightly_studio_local/types.gen';
+import { getEvaluationSampleMetricsInfoOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import type { EvaluationRunMetricsInfoView } from '#lib/api/lightly_studio_local/types.gen.ts';
 import { createQuery, type CreateQueryResult } from '@tanstack/svelte-query';
 
 interface UseEvaluationSampleMetricsInfoParams {

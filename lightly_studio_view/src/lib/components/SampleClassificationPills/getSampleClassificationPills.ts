@@ -1,5 +1,5 @@
-import { AnnotationType, type AnnotationView } from '$lib/api/lightly_studio_local';
-import { resolveEffectiveColorBySource } from '$lib/utils';
+import { AnnotationType, type AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import { resolveEffectiveColorBySource } from '#lib/utils/index.ts';
 
 interface GetSampleClassificationPillsParams {
     annotations: AnnotationView[];

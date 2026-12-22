@@ -8,14 +8,14 @@ import {
     useTags,
     useUnannotatedSamplesFilter,
     useVideoFramesBounds
-} from '$lib/hooks';
-import { useDimensions } from '$lib/hooks/useDimensions/useDimensions';
-import { useVideoBounds } from '$lib/hooks/useVideosBounds/useVideosBounds';
-import { useEmbeddingFilterForImages } from '$lib/hooks/useEmbeddingFilter/useEmbeddingFilterForImages';
-import { useEmbeddingFilterForVideos } from '$lib/hooks/useEmbeddingFilter/useEmbeddingFilterForVideos';
-import { useEmbeddingFilterForAnnotations } from '$lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations';
-import { useEmbeddingFilterForMcapSequences } from '$lib/hooks/useEmbeddingFilter/useEmbeddingFilterForMcapSequences';
-import { getPlotSelectionCount } from '$lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection';
+} from '#lib/hooks/index.ts';
+import { useDimensions } from '#lib/hooks/useDimensions/useDimensions.ts';
+import { useVideoBounds } from '#lib/hooks/useVideosBounds/useVideosBounds.ts';
+import { useEmbeddingFilterForImages } from '#lib/hooks/useEmbeddingFilter/useEmbeddingFilterForImages.ts';
+import { useEmbeddingFilterForVideos } from '#lib/hooks/useEmbeddingFilter/useEmbeddingFilterForVideos.ts';
+import { useEmbeddingFilterForAnnotations } from '#lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations.ts';
+import { useEmbeddingFilterForMcapSequences } from '#lib/hooks/useEmbeddingFilter/useEmbeddingFilterForMcapSequences.ts';
+import { getPlotSelectionCount } from '#lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection.ts';
 
 type Range = { min: number; max: number };
 type RangeMap = Partial<Record<string, Range>>;

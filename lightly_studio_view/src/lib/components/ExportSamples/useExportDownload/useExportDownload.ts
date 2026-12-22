@@ -1,4 +1,4 @@
-import { getErrorMessage } from '$lib/api/ApiError';
+import { getErrorMessage } from '#lib/api/ApiError.ts';
 import { writable, type Readable } from 'svelte/store';
 
 interface UseExportDownloadReturn {

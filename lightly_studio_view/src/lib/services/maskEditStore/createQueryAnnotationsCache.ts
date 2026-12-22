@@ -4,7 +4,7 @@ import {
     type QueryClient,
     type QueryKey
 } from '@tanstack/svelte-query';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import type { AnnotationsCache } from './types';
 
 /**

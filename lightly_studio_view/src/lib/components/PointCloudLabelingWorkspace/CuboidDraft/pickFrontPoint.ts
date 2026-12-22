@@ -1,6 +1,6 @@
 import type { Camera } from 'three';
-import type { PointBatch } from '$lib/components/PointCloudViewer';
-import type { Vector3 } from '$lib/components/PointCloudLabelingWorkspace/domain';
+import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
+import type { Vector3 } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
 import type { ScreenPoint } from './cuboidDraft';
 import { forEachPoint } from './forEachPoint';
 import { createScreenProjection, type ViewportRect } from './screenProjection';

@@ -1,10 +1,10 @@
 <script lang="ts">
     import ChevronDown from '@lucide/svelte/icons/chevron-down';
     import type { ComponentProps } from 'svelte';
-    import { Button } from '$lib/components/ui/button';
-    import * as Popover from '$lib/components/ui/popover';
-    import { MultiSelectList } from '$lib/components/MultiSelectList';
-    import { cn } from '$lib/utils';
+    import { Button } from '#lib/components/ui/button/index.ts';
+    import * as Popover from '#lib/components/ui/popover/index.ts';
+    import { MultiSelectList } from '#lib/components/MultiSelectList/index.ts';
+    import { cn } from '#lib/utils/index.ts';
 
     type ListProps = ComponentProps<typeof MultiSelectList>;
 

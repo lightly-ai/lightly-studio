@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { SlotProps } from '$lib/extensions';
+    import type { SlotProps } from '#lib/extensions/index.ts';
 
     const { sampleId, pageSampleIds, width }: SlotProps['sample.grid.item'] = $props();
 </script>

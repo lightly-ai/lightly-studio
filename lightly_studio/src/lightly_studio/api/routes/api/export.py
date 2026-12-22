@@ -181,7 +181,10 @@ def export_collection_stats(
     )
 
 
-@export_router.post("/export/prepare")
+@export_router.post(
+    "/export/prepare",
+    dependencies=[Depends(authorization.require(action=Action.EXPORT_CREATE))],
+)
 def export_collection_prepare(
     collection: Annotated[
         CollectionTable,
@@ -214,7 +217,10 @@ def export_collection_prepare(
     return ExportKeyResponse(export_key=export.export_key)
 
 
-@export_router.post("/export/youtube-vis/prepare")
+@export_router.post(
+    "/export/youtube-vis/prepare",
+    dependencies=[Depends(authorization.require(action=Action.EXPORT_CREATE))],
+)
 def export_collection_youtube_vis_prepare(
     collection: Annotated[
         CollectionTable,
@@ -250,7 +256,10 @@ def export_collection_youtube_vis_prepare(
     return ExportKeyResponse(export_key=export.export_key)
 
 
-@export_router.post("/export/annotations/prepare")
+@export_router.post(
+    "/export/annotations/prepare",
+    dependencies=[Depends(authorization.require(action=Action.EXPORT_CREATE))],
+)
 def export_collection_annotations_prepare(
     collection: Annotated[
         CollectionTable,
@@ -327,7 +336,10 @@ def export_collection_scene_update_options(
     )
 
 
-@export_router.post("/export/scene-update/prepare")
+@export_router.post(
+    "/export/scene-update/prepare",
+    dependencies=[Depends(authorization.require(action=Action.EXPORT_CREATE))],
+)
 def export_collection_scene_update_prepare(
     collection: Annotated[
         CollectionTable,
@@ -439,7 +451,10 @@ def export_collection_scene_update_write(
     return ExportSceneUpdateWriteResponse(uris=uris)
 
 
-@export_router.post("/export/captions/prepare")
+@export_router.post(
+    "/export/captions/prepare",
+    dependencies=[Depends(authorization.require(action=Action.EXPORT_CREATE))],
+)
 def export_collection_captions_prepare(
     collection: Annotated[
         CollectionTable,

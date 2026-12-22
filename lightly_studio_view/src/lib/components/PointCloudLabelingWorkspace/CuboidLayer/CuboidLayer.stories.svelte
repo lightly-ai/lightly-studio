@@ -4,8 +4,8 @@
     import { Canvas, T } from '@threlte/core';
     import { OrbitControls } from '@threlte/extras';
     import * as THREE from 'three';
-    import { createAnnotationFixture } from '$lib/components/PointCloudLabelingWorkspace/domain/fixtures';
-    import { createCuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/domain';
+    import { createAnnotationFixture } from '#lib/components/PointCloudLabelingWorkspace/domain/fixtures.ts';
+    import { createCuboidAnnotation } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
     import CuboidLayer from './CuboidLayer.svelte';
     import { createCuboidTransformState } from './cuboidTransformState';
 

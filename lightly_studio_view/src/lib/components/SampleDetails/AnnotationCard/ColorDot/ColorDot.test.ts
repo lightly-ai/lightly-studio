@@ -1,8 +1,8 @@
 import { render, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it } from 'vitest';
-import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
-import { useCustomSourceColors } from '$lib/hooks/useCustomSourceColors';
-import { ColorDot } from '$lib/extensions';
+import { useCustomLabelColors } from '#lib/hooks/useCustomLabelColors.ts';
+import { useCustomSourceColors } from '#lib/hooks/useCustomSourceColors/index.ts';
+import { ColorDot } from '#lib/extensions/index.ts';
 
 const RED = '#ff0000';
 const BLUE = '#0000ff';

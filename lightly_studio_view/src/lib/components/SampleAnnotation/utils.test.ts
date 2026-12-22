@@ -1,5 +1,5 @@
 import { vi, beforeEach, afterEach } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import {
     computeBoundingBoxFromMask,
     getAnnotationColors,
@@ -10,8 +10,8 @@ import {
     interpolateLineBetweenPoints,
     polygonPartToSvgPath,
     rleToSvgPath
-} from '$lib/components/SampleAnnotation/utils';
-import { getColorByLabel, getColorBySource, withAlpha } from '$lib/utils';
+} from '#lib/components/SampleAnnotation/utils.ts';
+import { getColorByLabel, getColorBySource, withAlpha } from '#lib/utils/index.ts';
 
 describe('SampleAnnotationUtils', () => {
     it('returns the rounded box of a polygon annotation', () => {

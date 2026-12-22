@@ -1,19 +1,22 @@
 <script lang="ts">
-    import { Logo } from '$lib/components';
-    import { useHasEmbeddings } from '$lib/hooks/useHasEmbeddings/useHasEmbeddings';
-    import { useSettings } from '$lib/hooks/useSettings';
-    import { getHistoryShortcut, isInputElement } from '$lib/utils';
+    import { Logo } from '#lib/components/index.ts';
+    import { useHasEmbeddings } from '#lib/hooks/useHasEmbeddings/useHasEmbeddings.ts';
+    import { useSettings } from '#lib/hooks/useSettings.ts';
+    import { getHistoryShortcut, isInputElement } from '#lib/utils/index.ts';
     import { page } from '$app/state';
     import NavigationMenu from '../NavigationMenu/NavigationMenu.svelte';
-    import { isImagesRoute, isMcapSequencesRoute, isVideosRoute } from '$lib/routes';
+    import { isImagesRoute, isMcapSequencesRoute, isVideosRoute } from '#lib/routes.ts';
     import { get } from 'svelte/store';
-    import Menu from '$lib/components/Header/Menu.svelte';
-    import type { CollectionView } from '$lib/api/lightly_studio_local';
-    import { useCollectionWithChildren } from '$lib/hooks/useCollection/useCollection';
-    import UserAvatar from '$lib/components/UserAvatar/UserAvatar.svelte';
-    import useAuth from '$lib/hooks/useAuth/useAuth';
-    import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
-    import { EditModeControls, useEditModeControls } from '$lib/components/EditModeControls';
+    import Menu from '#lib/components/Header/Menu.svelte';
+    import type { CollectionView } from '#lib/api/lightly_studio_local/index.ts';
+    import { useCollectionWithChildren } from '#lib/hooks/useCollection/useCollection.ts';
+    import UserAvatar from '#lib/components/UserAvatar/UserAvatar.svelte';
+    import useAuth from '#lib/hooks/useAuth/useAuth.ts';
+    import { hasMinimumRole } from '#lib/hooks/useAuth/hasMinimumRole.ts';
+    import {
+        EditModeControls,
+        useEditModeControls
+    } from '#lib/components/EditModeControls/index.ts';
 
     interface Props {
         collection: CollectionView;

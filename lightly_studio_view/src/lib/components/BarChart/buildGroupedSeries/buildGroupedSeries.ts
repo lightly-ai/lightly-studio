@@ -1,4 +1,4 @@
-import { CHART_EMPHASIS } from '$lib/utils';
+import { CHART_EMPHASIS } from '#lib/utils/index.ts';
 import type { CategoryCount, CategoryCountSeries } from '../types';
 
 export const categoryKey = (item: CategoryCount) => item.id ?? item.label;

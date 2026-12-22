@@ -2,7 +2,7 @@
     import { createAnnotationDetails } from './pointCloudAnnotationDetails';
     import { useAnnotationDetailsEditing } from './useAnnotationDetailsEditing.svelte';
     import AnnotationGeometryGroup from './AnnotationGeometryGroup';
-    import { Typography } from '$lib/components/Typography';
+    import { Typography } from '#lib/components/Typography/index.ts';
     import AnnotationTrackDetails from './AnnotationTrackDetails';
 
     type AnnotationInput = Parameters<typeof createAnnotationDetails>[0]['annotation'] & {

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { createImagesInfiniteOptions } from './createImagesInfiniteOptions';
-import { createMetadataFilters } from '$lib/hooks/useMetadataFilters/useMetadataFilters';
-import type { ImageSortFieldExpr } from '$lib/api/lightly_studio_local';
+import { createMetadataFilters } from '#lib/hooks/useMetadataFilters/useMetadataFilters.ts';
+import type { ImageSortFieldExpr } from '#lib/api/lightly_studio_local/index.ts';
 
 type Options = ReturnType<typeof createImagesInfiniteOptions>;
 type QueryFnContext = { pageParam: number; signal: AbortSignal };
@@ -13,11 +13,11 @@ const callQueryFn = (options: Options, ctx: QueryFnContext) => {
 
 const { readImagesMock } = vi.hoisted(() => ({ readImagesMock: vi.fn() }));
 
-vi.mock('$lib/api/lightly_studio_local', () => ({
+vi.mock('#lib/api/lightly_studio_local/index.ts', () => ({
     readImages: (...args: unknown[]) => readImagesMock(...args)
 }));
 
-vi.mock('$lib/hooks/useMetadataFilters/useMetadataFilters', () => ({
+vi.mock('#lib/hooks/useMetadataFilters/useMetadataFilters.ts', () => ({
     createMetadataFilters: vi.fn(() => [])
 }));
 

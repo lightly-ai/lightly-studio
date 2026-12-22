@@ -2,8 +2,8 @@ import type {
     Bounds3,
     CameraMode,
     Vector3
-} from '$lib/components/PointCloudLabelingWorkspace/domain';
-import { computeGroundPlaneLayout } from '$lib/components/PointCloudLabelingWorkspace/GroundPlane/groundPlaneLayout';
+} from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
+import { computeGroundPlaneLayout } from '#lib/components/PointCloudLabelingWorkspace/GroundPlane/groundPlaneLayout.ts';
 
 /** Defines creation plane shared by this module. */
 interface CreationPlane {

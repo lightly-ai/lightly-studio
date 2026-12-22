@@ -4,16 +4,16 @@ import type {
     AnnotationLabelTable,
     AnnotationView,
     CreateAnnotationResponse
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 import {
     HISTORY_REQUEST,
     type EditRequestOptions,
     type ReversibleAction
-} from '$lib/hooks/useReversibleActions';
-import { annotationIds } from '$lib/services/annotationIdMap';
-import { buildAnnotationRestoreInput } from '$lib/services/buildAnnotationRestoreInput';
+} from '#lib/hooks/useReversibleActions.ts';
+import { annotationIds } from '#lib/services/annotationIdMap.ts';
+import { buildAnnotationRestoreInput } from '#lib/services/buildAnnotationRestoreInput.ts';
 
-const ANNOTATION_DELETE_GROUP_ID = 'annotation-delete';
+export const ANNOTATION_DELETE_GROUP_ID = 'annotation-delete';
 
 export const addAnnotationDeleteToUndoStack = ({
     annotation,

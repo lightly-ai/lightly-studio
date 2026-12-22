@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { writable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
-import { AnnotationClassNotAvailableError } from '$lib/hooks/useCreateLabel/useCreateLabel';
-import type { CuboidBox } from '$lib/components/PointCloudLabelingWorkspace/CuboidDraft';
+import { AnnotationClassNotAvailableError } from '#lib/hooks/useCreateLabel/useCreateLabel.ts';
+import type { CuboidBox } from '#lib/components/PointCloudLabelingWorkspace/CuboidDraft/index.ts';
 import { useCreateCuboidAnnotation } from './useCreateCuboidAnnotation.svelte';
 type Params = Parameters<typeof useCreateCuboidAnnotation>[0];
 
@@ -30,10 +30,10 @@ const {
     useGlobalStorage: vi.fn()
 }));
 
-vi.mock('$lib/hooks', async () => {
+vi.mock('#lib/hooks/index.ts', async () => {
     const { writable } = await import('svelte/store');
     const { AnnotationClassNotAvailableError, getCreateLabelErrorMessage } =
-        await import('$lib/hooks/useCreateLabel/useCreateLabel');
+        await import('#lib/hooks/useCreateLabel/useCreateLabel.ts');
     return {
         AnnotationClassNotAvailableError,
         getCreateLabelErrorMessage,

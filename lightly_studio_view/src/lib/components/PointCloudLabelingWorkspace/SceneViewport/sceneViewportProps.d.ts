@@ -1,6 +1,10 @@
-import type { CuboidBox } from '$lib/components/PointCloudLabelingWorkspace/CuboidDraft';
+import type { CuboidBox } from '#lib/components/PointCloudLabelingWorkspace/CuboidDraft/index.ts';
 import type { Snippet } from 'svelte';
-import type { ColorMode, PointBatch, SceneViewState } from '$lib/components/PointCloudViewer';
+import type {
+    ColorMode,
+    PointBatch,
+    SceneViewState
+} from '#lib/components/PointCloudViewer/index.ts';
 import type {
     AnnotationClass,
     AnnotationSource,
@@ -14,7 +18,7 @@ import type { SourceStylesById } from '../useSourceStyles';
 import type { createCuboidTransformState } from '../CuboidLayer/cuboidTransformState';
 import type { CuboidLayerProps } from '../CuboidLayer/cuboidLayerProps';
 import type { EgoRange } from '../EgoRange';
-import type { SprayCuboid } from '$lib/components/PointCloudLabelingWorkspace/SprayCuboid';
+import type { SprayCuboid } from '#lib/components/PointCloudLabelingWorkspace/SprayCuboid/index.ts';
 /** Rendering inputs and interaction callbacks for a reusable scene viewport. */
 export interface SceneViewportProps {
     /** Optional header rendered inside the viewport focus boundary. */

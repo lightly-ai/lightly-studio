@@ -4,7 +4,7 @@
     import type { ComponentProps } from 'svelte';
     import { readable } from 'svelte/store';
     import { fn } from 'storybook/test';
-    import { createStrategyInstance, isStrategyInstanceValid } from '$lib/hooks';
+    import { createStrategyInstance, isStrategyInstanceValid } from '#lib/hooks/index.ts';
     import WizardAdvanced from './WizardAdvanced.svelte';
 
     const tagList = {

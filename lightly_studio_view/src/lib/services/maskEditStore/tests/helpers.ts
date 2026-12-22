@@ -1,10 +1,13 @@
 import { vi } from 'vitest';
-import type { AnnotationView, CreateAnnotationResponse } from '$lib/api/lightly_studio_local';
-import type { EditRequestOptions } from '$lib/hooks';
+import type {
+    AnnotationView,
+    CreateAnnotationResponse
+} from '#lib/api/lightly_studio_local/index.ts';
+import type { EditRequestOptions } from '#lib/hooks/index.ts';
 import {
     decodeRLEToBinaryMask,
     encodeBinaryMaskToRLE
-} from '$lib/components/SampleAnnotation/utils';
+} from '#lib/components/SampleAnnotation/utils.ts';
 import { createMaskEditStore, type MaskEditStore, type StrokeInput } from '../createMaskEditStore';
 import type {
     AnnotationOrigin,

@@ -2,16 +2,17 @@ import type {
     AnnotationCreateInput,
     AnnotationView,
     CreateAnnotationResponse
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 import {
     HISTORY_REQUEST,
     type EditRequestOptions,
     type ReversibleAction,
     type ReversibleActionCallback
-} from '$lib/hooks/useReversibleActions';
-import { annotationIds } from '$lib/services/annotationIdMap';
+} from '#lib/hooks/useReversibleActions.ts';
+import { annotationIds } from '#lib/services/annotationIdMap.ts';
 
 export const ANNOTATION_CREATE_GROUP_ID = 'annotation-create';
+export const ANNOTATION_DUPLICATE_GROUP_ID = 'annotation-duplicate';
 
 export const addAnnotationCreateToUndoStack = ({
     annotation,
@@ -21,7 +22,8 @@ export const addAnnotationCreateToUndoStack = ({
     onUndo,
     onDelete,
     redoWith,
-    description = 'Create annotation'
+    description = 'Create annotation',
+    groupId = ANNOTATION_CREATE_GROUP_ID
 }: {
     annotation: AnnotationView;
     addReversibleAction: (action: ReversibleAction) => void;
@@ -46,6 +48,8 @@ export const addAnnotationCreateToUndoStack = ({
     };
     /** The name of the action that the undo reverts. */
     description?: string;
+    /** The undo group of the entry. */
+    groupId?: string;
 }) => {
     const execute = async () => {
         await deleteAnnotation(
@@ -66,7 +70,7 @@ export const addAnnotationCreateToUndoStack = ({
         execute,
         ...(redo && { redo }),
         timestamp: new Date(),
-        groupId: ANNOTATION_CREATE_GROUP_ID
+        groupId
     });
 };
 

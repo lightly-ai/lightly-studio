@@ -1,7 +1,7 @@
 import { tick } from 'svelte';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
-import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
-import type { ImagePreviewOrder } from '$lib/contexts/ImagePreviewOrder';
+import type { ImagesInfiniteParams } from '#lib/hooks/useImagesInfinite/index.ts';
+import type { ImagePreviewOrder } from '#lib/contexts/ImagePreviewOrder.ts';
 import {
     StudioSamplingWizard,
     props,

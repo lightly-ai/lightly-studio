@@ -1,4 +1,4 @@
-import type { ClassSetSelection } from '$lib/components/ClassSetConfig';
+import type { ClassSetSelection } from '#lib/components/ClassSetConfig/index.ts';
 import type { ClassSortOption } from '../topNMatrix';
 
 /** How the visible class set is chosen (Voxel51-style configure dialog). */

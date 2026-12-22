@@ -23,7 +23,7 @@ import type {
     AndExpr,
     OrExpr,
     NotExpr
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 
 function createParser(): LangiumParser {
     const shared = inject(

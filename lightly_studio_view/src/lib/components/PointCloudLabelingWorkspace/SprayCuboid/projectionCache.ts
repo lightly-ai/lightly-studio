@@ -1,10 +1,10 @@
 import type { Camera } from 'three';
-import type { PointBatch } from '$lib/components/PointCloudViewer';
+import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
 import {
     createScreenProjection,
     forEachPoint,
     type ViewportRect
-} from '$lib/components/PointCloudLabelingWorkspace/CuboidDraft';
+} from '#lib/components/PointCloudLabelingWorkspace/CuboidDraft/index.ts';
 
 const FLOATS_PER_POINT = 3;
 

@@ -1,19 +1,19 @@
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import {
     isObjectDetectionAnnotation,
     isPolygonAnnotation,
     isSegmentationMaskAnnotation,
     type Annotation
-} from '$lib/services/types';
-import type { CustomColor } from '$lib/hooks/createCustomColorStore';
-import type { BoundingBox } from '$lib/types';
+} from '#lib/services/types.ts';
+import type { CustomColor } from '#lib/hooks/createCustomColorStore/index.ts';
+import type { BoundingBox } from '#lib/types.ts';
 import {
     getColorByLabel,
     getColorBySource,
     MIN_POLYGON_PART_VERTICES,
     withAlpha,
     type PolygonPart
-} from '$lib/utils';
+} from '#lib/utils/index.ts';
 
 export function getBoundingBox(annotation: Annotation): BoundingBox {
     let boundingBox: BoundingBox | null | undefined;

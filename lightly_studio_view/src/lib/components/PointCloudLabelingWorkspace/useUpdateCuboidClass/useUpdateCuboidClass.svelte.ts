@@ -1,11 +1,11 @@
 import { useQueryClient } from '@tanstack/svelte-query';
 import { toast } from 'svelte-sonner';
-import { getTickDetailsSequenceQueryKey, useUpdateAnnotationsMutation } from '$lib/hooks';
-import { readAnnotationLabelsOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import type { AnnotationUpdateInput, AnnotationView } from '$lib/api/lightly_studio_local';
-import type { EditRequestOptions, ReversibleAction } from '$lib/hooks/useReversibleActions';
-import { addAnnotationLabelChangeToUndoStack } from '$lib/services/addAnnotationLabelChangeToUndoStack';
-import type { AnnotationIdMap } from '$lib/services/annotationIdMap';
+import { getTickDetailsSequenceQueryKey, useUpdateAnnotationsMutation } from '#lib/hooks/index.ts';
+import { readAnnotationLabelsOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import type { AnnotationUpdateInput, AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import type { EditRequestOptions, ReversibleAction } from '#lib/hooks/useReversibleActions.ts';
+import { addAnnotationLabelChangeToUndoStack } from '#lib/services/addAnnotationLabelChangeToUndoStack.ts';
+import type { AnnotationIdMap } from '#lib/services/annotationIdMap.ts';
 
 interface Params {
     getCollectionId: () => string | undefined;

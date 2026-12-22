@@ -1,24 +1,24 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { writable } from 'svelte/store';
-import * as hooks from '$lib/hooks';
-import { createAnnotationFixture } from '$lib/components/PointCloudLabelingWorkspace/domain/fixtures';
+import * as hooks from '#lib/hooks/index.ts';
+import { createAnnotationFixture } from '#lib/components/PointCloudLabelingWorkspace/domain/fixtures.ts';
 import {
     createCuboidAnnotation,
     type CuboidAnnotation
-} from '$lib/components/PointCloudLabelingWorkspace/domain';
-import type { SlotRegistry } from '$lib/extensions';
-import { registry } from '$lib/extensions/registry';
-import FakeSlotItem from '$lib/extensions/ExtensionSlot/FakeSlotItem.test.svelte';
+} from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
+import type { SlotRegistry } from '#lib/extensions/index.ts';
+import { registry } from '#lib/extensions/registry.ts';
+import FakeSlotItem from '#lib/extensions/ExtensionSlot/FakeSlotItem.test.svelte';
 import PointCloudRightSidePanel from './PointCloudRightSidePanel.svelte';
 
-vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
+vi.mock('#lib/extensions/registry.ts', () => ({ registry: {} as SlotRegistry }));
 
 beforeEach(() => {
     delete registry['sample.details.side-panel'];
 });
 
-vi.mock('$lib/hooks/useAuth/useAuth', () => ({
+vi.mock('#lib/hooks/useAuth/useAuth.ts', () => ({
     default: vi.fn(() => ({ user: undefined }))
 }));
 

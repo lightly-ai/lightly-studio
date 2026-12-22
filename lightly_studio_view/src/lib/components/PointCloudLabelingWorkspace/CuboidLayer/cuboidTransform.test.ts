@@ -7,7 +7,7 @@ import {
     getCuboidGizmoOptions,
     restoreTransformSnapshot
 } from './cuboidTransform';
-import type { CuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/domain';
+import type { CuboidAnnotation } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
 
 function fakeObj(
     position: [number, number, number] = [0, 0, 0],

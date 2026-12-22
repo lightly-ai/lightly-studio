@@ -1,10 +1,10 @@
-import type { AnnotationUpdateInput } from '$lib/api/lightly_studio_local';
+import type { AnnotationUpdateInput } from '#lib/api/lightly_studio_local/index.ts';
 import {
     HISTORY_REQUEST,
     type EditRequestOptions,
     type ReversibleAction
-} from '$lib/hooks/useReversibleActions';
-import { annotationIds } from '$lib/services/annotationIdMap';
+} from '#lib/hooks/useReversibleActions.ts';
+import { annotationIds } from '#lib/services/annotationIdMap.ts';
 
 const ANNOTATION_LABEL_CHANGE_GROUP_ID = 'annotation-label-change';
 

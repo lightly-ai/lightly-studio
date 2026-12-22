@@ -1,8 +1,8 @@
-import type { Embeddings2dStatus } from '$lib/api/lightly_studio_local';
+import type { Embeddings2dStatus } from '#lib/api/lightly_studio_local/index.ts';
 import {
     get2dEmbeddingsStatusOptions,
     get2dEmbeddingsStatusQueryKey
-} from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+} from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import { createQuery, useQueryClient, type CreateQueryResult } from '@tanstack/svelte-query';
 
 export function useEmbeddingPlotStatus(

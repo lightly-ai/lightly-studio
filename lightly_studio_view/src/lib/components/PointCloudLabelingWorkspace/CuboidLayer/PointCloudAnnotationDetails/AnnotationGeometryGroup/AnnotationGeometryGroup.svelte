@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { Input } from '$lib/components/ui/input';
-    import { Typography } from '$lib/components/Typography';
+    import { Input } from '#lib/components/ui/input/index.ts';
+    import { Typography } from '#lib/components/Typography/index.ts';
     import type { useAnnotationDetailsEditing } from '../useAnnotationDetailsEditing.svelte';
 
     type Editing = ReturnType<typeof useAnnotationDetailsEditing>;

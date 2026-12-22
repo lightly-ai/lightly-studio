@@ -9,10 +9,12 @@ from uuid import UUID
 
 import numpy as np
 import pyarrow as pa
-from fastapi import APIRouter, HTTPException, Path, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Response
 from pyarrow import ipc
 from pydantic import BaseModel, Field
 
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.routes.api.embedding_coloring import ColorBy, build_color_data
 from lightly_studio.api.routes.api.status import HTTP_STATUS_BAD_REQUEST, HTTP_STATUS_NOT_FOUND
 from lightly_studio.database.db_manager import SessionDep
@@ -61,7 +63,10 @@ class Embeddings2DStatus(BaseModel):
     )
 
 
-@embeddings2d_router.post("/collections/{collection_id}/embeddings2d/default")
+@embeddings2d_router.post(
+    "/collections/{collection_id}/embeddings2d/default",
+    dependencies=[Depends(authorization.require(action=Action.EMBEDDING_COMPUTE))],
+)
 def get_2d_embeddings(
     session: SessionDep,
     collection_id: Annotated[UUID, Path(title="Collection Id")],

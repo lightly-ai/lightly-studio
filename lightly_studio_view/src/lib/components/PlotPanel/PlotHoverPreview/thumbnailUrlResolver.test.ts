@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createThumbnailResolver } from './thumbnailUrlResolver';
 
-vi.mock('$env/static/public', () => ({
+vi.mock('$app/env/public', () => ({
     PUBLIC_LIGHTLY_STUDIO_API_URL: 'https://example.com/',
     PUBLIC_SAMPLES_URL: 'https://example.com/images',
     PUBLIC_VIDEOS_FRAMES_MEDIA_URL: 'https://example.com/frames'
@@ -11,7 +11,7 @@ vi.mock('$env/static/public', () => ({
 const getVideoById = vi.hoisted(() => vi.fn());
 const getAnnotation = vi.hoisted(() => vi.fn());
 const listMcapSequences = vi.hoisted(() => vi.fn());
-vi.mock('$lib/api/lightly_studio_local', () => ({
+vi.mock('#lib/api/lightly_studio_local/index.ts', () => ({
     getVideoById,
     getAnnotation,
     listMcapSequences

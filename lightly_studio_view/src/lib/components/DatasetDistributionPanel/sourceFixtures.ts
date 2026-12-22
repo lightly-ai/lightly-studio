@@ -1,13 +1,13 @@
-import type { CategoryCount } from '$lib/components/BarChart';
-import type { CategoricalMetadataBucket } from '$lib/hooks/useCategoricalMetadataDistribution/types';
-import type { CategoricalMetadataValue } from '$lib/services/types';
-import { MISSING_CATEGORICAL_VALUE, OTHER_CATEGORICAL_VALUE } from '$lib/services/types';
+import type { CategoryCount } from '#lib/components/BarChart/index.ts';
+import type { CategoricalMetadataBucket } from '#lib/hooks/useCategoricalMetadataDistribution/types.ts';
+import type { CategoricalMetadataValue } from '#lib/services/types.ts';
+import { MISSING_CATEGORICAL_VALUE, OTHER_CATEGORICAL_VALUE } from '#lib/services/types.ts';
 import type { DistributionSource } from './types';
-import { longTail } from '$lib/components/BarChart/fixtures';
+import { longTail } from '#lib/components/BarChart/fixtures.ts';
 import {
     normal as numericConfidence,
     skewed as numericBrightness
-} from '$lib/components/Histogram/fixtures';
+} from '#lib/components/Histogram/fixtures.ts';
 
 /**
  * Prototype fixtures showing how the distribution panel generalises beyond

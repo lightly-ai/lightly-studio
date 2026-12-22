@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { OrthographicCamera, PerspectiveCamera } from 'three';
-import type { PointBatch } from '$lib/components/PointCloudViewer';
+import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
 import { createProjectionCache } from './projectionCache';
 
 const viewport = { left: 0, top: 0, width: 400, height: 400 };

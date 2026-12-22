@@ -1,5 +1,5 @@
 import { redirect } from '@sveltejs/kit';
-import { routeHelpers } from '$lib/routes';
+import { routeHelpers } from '#lib/routes.ts';
 import type { PageLoad } from './$types';
 
 export const load: PageLoad = async () => {

@@ -1,9 +1,9 @@
 <script lang="ts">
-    import DatasetDistributionPanel from '$lib/components/DatasetDistributionPanel/DatasetDistributionPanel.svelte';
-    import type { DistributionSource } from '$lib/components/DatasetDistributionPanel';
-    import type { CategoryCount } from '$lib/components/BarChart';
-    import { AnnotationCountMode } from '$lib/api/lightly_studio_local/types.gen';
-    import { useAnnotationCollectionsFilter, useVideoFilters } from '$lib/hooks';
+    import DatasetDistributionPanel from '#lib/components/DatasetDistributionPanel/DatasetDistributionPanel.svelte';
+    import type { DistributionSource } from '#lib/components/DatasetDistributionPanel/index.ts';
+    import type { CategoryCount } from '#lib/components/BarChart/index.ts';
+    import { AnnotationCountMode } from '#lib/api/lightly_studio_local/types.gen.ts';
+    import { useAnnotationCollectionsFilter, useVideoFilters } from '#lib/hooks/index.ts';
     import { buildDistributionSources } from '../distributionSources';
     import { buildVideoDistributionFilters } from './videoDistributionFilters';
     import { useVideoClassDistributionSource } from './useVideoClassDistributionSource.svelte';

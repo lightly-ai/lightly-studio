@@ -1,4 +1,4 @@
-import type { CollectionView } from '$lib/api/lightly_studio_local';
+import type { CollectionView } from '#lib/api/lightly_studio_local/index.ts';
 
 type NamedCollection = Pick<CollectionView, 'collection_id' | 'name'>;
 

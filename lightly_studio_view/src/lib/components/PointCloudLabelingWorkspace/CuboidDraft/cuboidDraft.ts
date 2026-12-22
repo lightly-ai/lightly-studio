@@ -1,4 +1,7 @@
-import type { CameraMode, Vector3 } from '$lib/components/PointCloudLabelingWorkspace/domain';
+import type {
+    CameraMode,
+    Vector3
+} from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
 
 /** Pointer travel in screen pixels from which a press counts as a drag. */
 const DRAG_THRESHOLD_PX = 4;

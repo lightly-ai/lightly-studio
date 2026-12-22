@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import EvaluationRunConfusionMatrixSection from './EvaluationRunConfusionMatrixSection.svelte';
-import { coco80Classes, small3Classes } from '$lib/components/ConfusionMatrix/fixtures';
+import { coco80Classes, small3Classes } from '#lib/components/ConfusionMatrix/fixtures.ts';
 
 const queryState = vi.hoisted(() => ({
     isLoading: false,
@@ -36,12 +36,12 @@ vi.mock('$app/state', () => ({
     page: { params: { dataset_id: 'ds-1', collection_id: 'images-1' } }
 }));
 
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     useEvaluationConfusionMatrix: vi.fn(() => queryState),
     usePostHog: vi.fn(() => ({ trackEvent, init: vi.fn() }))
 }));
 
-vi.mock('$lib/hooks/useImageFilters/useImageFilters', () => ({
+vi.mock('#lib/hooks/useImageFilters/useImageFilters.ts', () => ({
     useImageFilters: vi.fn(() => filtersMock)
 }));
 

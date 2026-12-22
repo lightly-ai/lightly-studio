@@ -2,9 +2,12 @@
     import { T } from '@threlte/core';
     import { interactivity } from '@threlte/extras';
     import * as THREE from 'three';
-    import type { Bounds3, CameraMode } from '$lib/components/PointCloudLabelingWorkspace/domain';
-    import type { PointBatch } from '$lib/components/PointCloudViewer';
-    import { getPointCloudFrameColors } from '$lib/components/PointCloudViewer/getPointCloudFrameColors';
+    import type {
+        Bounds3,
+        CameraMode
+    } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
+    import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
+    import { getPointCloudFrameColors } from '#lib/components/PointCloudViewer/getPointCloudFrameColors.ts';
     import type { CuboidBox } from './cuboidDraft';
     import CuboidDraftPreview from './CuboidDraftPreview.svelte';
     import CuboidDraftTarget from './CuboidDraftTarget.svelte';

@@ -4,7 +4,7 @@ import {
     readAnnotationCollectionsQueryKey,
     readAnnotationLabelsQueryKey,
     readCollectionHierarchyQueryKey
-} from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+} from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import { useBulkDeleteAnnotations } from './useBulkDeleteAnnotations';
 
 const mocks = vi.hoisted(() => ({
@@ -21,21 +21,21 @@ vi.mock('@tanstack/svelte-query', () => ({
     useQueryClient: () => ({ invalidateQueries: mocks.invalidateQueries })
 }));
 
-vi.mock('$lib/api/lightly_studio_local', () => ({
+vi.mock('#lib/api/lightly_studio_local/index.ts', () => ({
     bulkDeleteAnnotations: mocks.bulkDeleteAnnotations,
     bulkDeleteAnnotationsByFilter: mocks.bulkDeleteAnnotationsByFilter
 }));
 
-vi.mock('$lib/hooks/useReversibleActions', () => ({
+vi.mock('#lib/hooks/useReversibleActions.ts', () => ({
     useReversibleActions: () => ({ invalidateRedo: mocks.invalidateRedo })
 }));
-vi.mock('$lib/hooks/useImageAnnotationCounts/useImageAnnotationCounts', () => ({
+vi.mock('#lib/hooks/useImageAnnotationCounts/useImageAnnotationCounts.ts', () => ({
     useImageAnnotationCountsQueryKey: mocks.countsQueryKey
 }));
-vi.mock('$lib/hooks/useInvalidateAnnotationGridQueries', () => ({
+vi.mock('#lib/hooks/useInvalidateAnnotationGridQueries/index.ts', () => ({
     useInvalidateAnnotationGridQueries: () => mocks.invalidateAnnotationGridQueries
 }));
-vi.mock('$lib/hooks/useEvaluationRuns/useEvaluationRuns', () => ({
+vi.mock('#lib/hooks/useEvaluationRuns/useEvaluationRuns.ts', () => ({
     useInvalidateEvaluationRunsQueries: () => mocks.invalidateEvaluationRunsQueries
 }));
 

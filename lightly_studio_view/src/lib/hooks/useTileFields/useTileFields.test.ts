@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { get } from 'svelte/store';
-import type { TileFieldId } from '$lib/utils';
+import type { TileFieldId } from '#lib/utils/index.ts';
 import { useTileFields } from './useTileFields';
 
 const DEFAULTS: TileFieldId[] = ['classifications'];

@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { Checkbox } from '$lib/components/ui/checkbox';
-    import { cn } from '$lib/utils';
+    import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
+    import { cn } from '#lib/utils/index.ts';
     import X from '@lucide/svelte/icons/x';
     import type { Snippet } from 'svelte';
 

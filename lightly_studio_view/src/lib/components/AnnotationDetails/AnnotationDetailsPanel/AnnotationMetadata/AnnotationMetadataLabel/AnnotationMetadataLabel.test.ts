@@ -3,25 +3,25 @@ import { readable } from 'svelte/store';
 import { describe, expect, it, vi } from 'vitest';
 import AnnotationMetadataLabel from './AnnotationMetadataLabel.svelte';
 
-vi.mock('$lib/hooks/useAnnotation/useAnnotation', () => ({
+vi.mock('#lib/hooks/useAnnotation/useAnnotation.ts', () => ({
     useAnnotation: () => ({ updateAnnotation: vi.fn(), refetch: vi.fn() })
 }));
 
-vi.mock('$lib/hooks/useAnnotationLabels/useAnnotationLabels', () => ({
+vi.mock('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts', () => ({
     useAnnotationLabels: () => ({
         data: [{ annotation_label_name: 'car' }, { annotation_label_name: 'pedestrian' }]
     })
 }));
 
-vi.mock('$lib/hooks/useAuth/useAuth', () => ({
+vi.mock('#lib/hooks/useAuth/useAuth.ts', () => ({
     default: () => ({ user: { role: 'editor' } })
 }));
 
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => ({ addReversibleAction: vi.fn() })
 }));
 
-vi.mock('$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation', () => ({
+vi.mock('#lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation.ts', () => ({
     useUpdateAnnotationsMutation: () => ({ updateAnnotations: vi.fn() })
 }));
 

@@ -1,4 +1,4 @@
-"""The routes that any user may call, because they only read data.
+"""The routes that any user may call, because they only read data and cost little compute.
 
 Each other route names the action that it does, with `authorization.require`. A test checks that
 each route of the app is in this list or names an action.
@@ -14,11 +14,6 @@ OPEN_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/api/annotate/status"),
         ("GET", "/api/annotation_labels/{label_id}"),
         ("GET", "/api/capabilities"),
-        ("GET", "/api/classifiers/get_all_classifiers"),
-        ("POST", "/api/classifiers/get_negative_samples"),
-        ("GET", "/api/classifiers/{classifier_id}/sample_history"),
-        ("GET", "/api/classifiers/{classifier_id}/samples_to_refine"),
-        ("POST", "/api/classifiers/{classifier_id}/save_classifier_to_file"),
         ("GET", "/api/collections"),
         ("GET", "/api/collections/overview"),
         ("GET", "/api/collections/{collection_id}"),
@@ -34,17 +29,11 @@ OPEN_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/api/collections/{collection_id}/annotations/{sample_id}/embedding"),
         ("GET", "/api/collections/{collection_id}/captions/{sample_id}"),
         ("GET", "/api/collections/{collection_id}/dataset"),
-        ("POST", "/api/collections/{collection_id}/embeddings2d/default"),
         ("GET", "/api/collections/{collection_id}/embeddings2d/status"),
         ("GET", "/api/collections/{collection_id}/evaluation/metrics/annotation/info"),
-        ("POST", "/api/collections/{collection_id}/export/annotations/prepare"),
-        ("POST", "/api/collections/{collection_id}/export/captions/prepare"),
         ("GET", "/api/collections/{collection_id}/export/download/{export_key}"),
-        ("POST", "/api/collections/{collection_id}/export/prepare"),
         ("POST", "/api/collections/{collection_id}/export/scene-update/options"),
-        ("POST", "/api/collections/{collection_id}/export/scene-update/prepare"),
         ("POST", "/api/collections/{collection_id}/export/stats"),
-        ("POST", "/api/collections/{collection_id}/export/youtube-vis/prepare"),
         ("POST", "/api/collections/{collection_id}/groups"),
         ("GET", "/api/collections/{collection_id}/has_embeddings"),
         ("GET", "/api/collections/{collection_id}/hierarchy"),
@@ -80,7 +69,6 @@ OPEN_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/api/datasets/{dataset_id}/tracks"),
         ("GET", "/api/features"),
         ("GET", "/api/groups/{group_id}/components"),
-        ("POST", "/api/image_embedding/from_file/for_collection/{collection_id}"),
         ("GET", "/api/images/{sample_id}"),
         ("GET", "/api/operators"),
         ("GET", "/api/operators/{operator_id}/parameters"),
@@ -99,7 +87,6 @@ OPEN_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/api/v1/collections/{collection_id}/evaluation_runs/{run_id}/confusion_matrix"),
         ("GET", "/api/v1/collections/{collection_id}/evaluation_runs/{run_id}/metrics"),
         ("GET", "/api/v1/collections/{collection_id}/evaluation_runs/{run_id}/sample_metrics"),
-        ("POST", "/api/v1/collections/{collection_id}/exports"),
         ("GET", "/api/v1/collections/{collection_id}/exports/{export_key}"),
         ("GET", "/api/v1/collections/{collection_id}/mcap_components"),
         ("POST", "/api/v1/collections/{collection_id}/metadata:query"),

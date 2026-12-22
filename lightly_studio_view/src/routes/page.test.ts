@@ -1,9 +1,9 @@
 // src/routes/+page.test.ts
 import { load } from './+page';
 import { vi } from 'vitest';
-import * as sdkModule from '$lib/api/lightly_studio_local/sdk.gen';
+import * as sdkModule from '#lib/api/lightly_studio_local/sdk.gen.ts';
 import * as svelteKit from '@sveltejs/kit';
-import { SampleType } from '$lib/api/lightly_studio_local';
+import { SampleType } from '#lib/api/lightly_studio_local/index.ts';
 
 vi.mock('@sveltejs/kit', () => {
     return {

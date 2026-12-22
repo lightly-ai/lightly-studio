@@ -4,7 +4,7 @@
     import Pencil from '@lucide/svelte/icons/pencil';
     import Redo2 from '@lucide/svelte/icons/redo-2';
     import Undo2 from '@lucide/svelte/icons/undo-2';
-    import { Button } from '$lib/components';
+    import { Button } from '#lib/components/index.ts';
     import { EDIT_LOCKED_REASON, useEditModeControls } from './useEditModeControls';
 
     /** Inputs for the undo and edit-mode buttons. */

@@ -1,4 +1,4 @@
-import type { BoundingBox } from '$lib/types';
+import type { BoundingBox } from '#lib/types.ts';
 import { drag } from 'd3-drag';
 
 const MIN_SIZE = 1;

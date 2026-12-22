@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
-import { useImageUpload } from '$lib/hooks';
+import { useImageUpload } from '#lib/hooks/index.ts';
 import { createMutation } from '@tanstack/svelte-query';
 
 const { mutateMock, embedImageFromFileMutationMock } = vi.hoisted(() => ({
@@ -8,7 +8,7 @@ const { mutateMock, embedImageFromFileMutationMock } = vi.hoisted(() => ({
     embedImageFromFileMutationMock: vi.fn(() => ({}))
 }));
 
-vi.mock('$lib/api/lightly_studio_local/@tanstack/svelte-query.gen', () => ({
+vi.mock('#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts', () => ({
     embedImageFromFileMutation: embedImageFromFileMutationMock,
     countImageAnnotationsByCollectionOptions: vi.fn(() => ({})),
     countImageAnnotationsByCollectionQueryKey: vi.fn(() => [])

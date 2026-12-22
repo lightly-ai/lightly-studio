@@ -1,7 +1,7 @@
 <script lang="ts">
     /// <reference types="svelte/elements" />
     import type { SVGAttributes } from 'svelte/elements';
-    import { isInputElement } from '$lib/utils';
+    import { isInputElement } from '#lib/utils/index.ts';
 
     type SampleAnnotationRectProps = {
         sample: {

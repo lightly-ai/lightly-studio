@@ -6,7 +6,7 @@
 <script lang="ts">
     import ImageIcon from '@lucide/svelte/icons/image';
     import X from '@lucide/svelte/icons/x';
-    import { cn } from '$lib/utils';
+    import { cn } from '#lib/utils/index.ts';
 
     interface Props {
         name: string;

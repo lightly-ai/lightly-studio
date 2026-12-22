@@ -1,9 +1,9 @@
 <script lang="ts">
     import { untrack } from 'svelte';
-    import type { EvaluationRunView } from '$lib/api/lightly_studio_local';
-    import { Button } from '$lib/components';
-    import * as Dialog from '$lib/components/ui/dialog';
-    import { useRecomputeEvaluationRun } from '$lib/hooks';
+    import type { EvaluationRunView } from '#lib/api/lightly_studio_local/index.ts';
+    import { Button } from '#lib/components/index.ts';
+    import * as Dialog from '#lib/components/ui/dialog/index.ts';
+    import { useRecomputeEvaluationRun } from '#lib/hooks/index.ts';
     import MatchingSettingsFields from '../TriggerEvaluationDialog/MatchingSettingsFields.svelte';
     import EvaluationRunSummary from '../EvaluationRunItem/EvaluationRunSummary/EvaluationRunSummary.svelte';
 

@@ -1,11 +1,11 @@
-import type { CategoricalMetadataValue } from '$lib/services/types';
+import type { CategoricalMetadataValue } from '#lib/services/types.ts';
 import { fromStore } from 'svelte/store';
-import type { VideoFilter } from '$lib/api/lightly_studio_local';
+import type { VideoFilter } from '#lib/api/lightly_studio_local/index.ts';
 import {
     useCategoricalMetadataDistribution,
     useMetadataFilters,
     useNumericMetadataDistribution
-} from '$lib/hooks';
+} from '#lib/hooks/index.ts';
 import {
     selectHistogramRange,
     toggleCategoricalValue,

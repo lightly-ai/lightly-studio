@@ -1,11 +1,11 @@
 import { croppableAnnotationSources } from '../croppableAnnotationSources';
 import { createQuery } from '@tanstack/svelte-query';
-import { getMetadataInfoOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import { getMetadataInfoOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import {
     useAnnotationCollections,
     useAnnotationLabels,
     useCategoricalMetadataDistribution
-} from '$lib/hooks';
+} from '#lib/hooks/index.ts';
 
 export function useStrategyFields(getCollectionId: () => string) {
     const annotationLabelsQuery = useAnnotationLabels(() => ({ collectionId: getCollectionId() }));

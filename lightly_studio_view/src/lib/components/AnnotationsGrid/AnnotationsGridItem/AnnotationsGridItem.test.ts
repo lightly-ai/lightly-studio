@@ -6,8 +6,8 @@ import {
     type AnnotationWithPayloadView,
     type ImageAnnotationView,
     type VideoFrameAnnotationView
-} from '$lib/api/lightly_studio_local';
-import { getSimilarityColor } from '$lib/utils';
+} from '#lib/api/lightly_studio_local/index.ts';
+import { getSimilarityColor } from '#lib/utils/index.ts';
 import AnnotationsGridItem from './AnnotationsGridItem.svelte';
 
 // Stub the heavy child components so the test exercises only the dispatch and

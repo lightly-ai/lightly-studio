@@ -1,6 +1,6 @@
 <script lang="ts">
-    import type { SequenceTrackView, TickView } from '$lib/api/lightly_studio_local/types.gen';
-    import { getColorByLabel } from '$lib/utils';
+    import type { SequenceTrackView, TickView } from '#lib/api/lightly_studio_local/types.gen.ts';
+    import { getColorByLabel } from '#lib/utils/index.ts';
     import { TimelineLane, getTimelineViewport } from '../../TimelineViewport';
     import { buildTrackRuns } from '../buildTrackRuns';
     import { getTrackExtent } from '../trackExtension';

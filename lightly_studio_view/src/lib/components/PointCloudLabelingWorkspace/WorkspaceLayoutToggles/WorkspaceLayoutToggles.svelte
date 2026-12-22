@@ -1,8 +1,8 @@
 <script lang="ts">
     import type { Component } from 'svelte';
     import type { IconProps } from '@lucide/svelte';
-    import { Button } from '$lib/components';
-    import { cn } from '$lib/utils';
+    import { Button } from '#lib/components/index.ts';
+    import { cn } from '#lib/utils/index.ts';
 
     export interface LayoutToggle {
         id: string;

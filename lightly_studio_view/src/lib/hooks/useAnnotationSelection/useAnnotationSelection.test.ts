@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { AnnotationType } from '$lib/api/lightly_studio_local';
+import { AnnotationType } from '#lib/api/lightly_studio_local/index.ts';
 import { useAnnotationSelection } from './useAnnotationSelection';
 
 const mockSampleDetailsToolbarContext = {
@@ -13,7 +13,7 @@ const mockAnnotationLabelContext = {
     lastCreatedAnnotationId: 'prev-id' as string | null
 };
 
-vi.mock('$lib/contexts/SampleDetailsToolbar.svelte', () => ({
+vi.mock('#lib/contexts/SampleDetailsToolbar.svelte.ts', () => ({
     useSampleDetailsToolbarContext: () => ({
         context: mockSampleDetailsToolbarContext,
         setStatus(status: 'cursor' | 'brush' | 'slic' | 'smart-select') {
@@ -22,7 +22,7 @@ vi.mock('$lib/contexts/SampleDetailsToolbar.svelte', () => ({
     })
 }));
 
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', () => ({
     useAnnotationLabelContext: () => ({
         context: mockAnnotationLabelContext,
         setAnnotationId(id: string | null) {

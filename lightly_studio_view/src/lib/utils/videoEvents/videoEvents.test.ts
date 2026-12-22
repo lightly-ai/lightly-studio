@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import { toVideoEvents, assignEventLanes, type VideoEvent } from './videoEvents';
 
 function makeAnnotation(overrides: Partial<AnnotationView>): AnnotationView {

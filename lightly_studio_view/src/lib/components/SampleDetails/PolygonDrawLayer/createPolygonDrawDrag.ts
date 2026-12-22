@@ -1,5 +1,5 @@
 import { drag, type DragBehavior } from 'd3-drag';
-import type { PolygonPoint } from '$lib/utils';
+import type { PolygonPoint } from '#lib/utils/index.ts';
 import {
     doesTraceClose,
     isClosingClick,

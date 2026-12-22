@@ -1,8 +1,8 @@
 import { fromStore } from 'svelte/store';
 import { untrack } from 'svelte';
-import { useMcapTickPrefetchScheduler } from '$lib/hooks';
-import { useSessionStorage } from '$lib/hooks/useSessionStorage/useSessionStorage';
-import { getMcapTickPrefetchRange } from '$lib/hooks/useMcapTickDetailsPrefetch/getMcapTickPrefetchRange';
+import { useMcapTickPrefetchScheduler } from '#lib/hooks/index.ts';
+import { useSessionStorage } from '#lib/hooks/useSessionStorage/useSessionStorage.ts';
+import { getMcapTickPrefetchRange } from '#lib/hooks/useMcapTickDetailsPrefetch/getMcapTickPrefetchRange.ts';
 import { usePointCloudTickNavigation } from '../usePointCloudTickNavigation.svelte';
 import type { PointCloudWorkspaceContext } from '../provider/types';
 import type { WorkspaceOptions } from '../workspaceOptions';

@@ -1,6 +1,6 @@
 import { getSlicEngine } from '@lightly-ai/slic';
-import { dev } from '$app/environment';
-import { PUBLIC_SAMPLES_URL } from '$env/static/public';
+import { dev } from '$app/env';
+import { PUBLIC_SAMPLES_URL } from '$app/env/public';
 
 type SlicLevel = 'coarse' | 'medium' | 'fine';
 

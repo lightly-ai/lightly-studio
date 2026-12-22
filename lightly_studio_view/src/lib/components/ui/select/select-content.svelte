@@ -2,8 +2,8 @@
 	import { Select as SelectPrimitive, type WithoutChild } from "bits-ui";
 	import SelectScrollUpButton from "./select-scroll-up-button.svelte";
 	import SelectScrollDownButton from "./select-scroll-down-button.svelte";
-	import { cn } from "$lib/utils/shadcn.js";
-	import { usePortalTarget } from "$lib/contexts/PortalTarget";
+	import { cn } from "#lib/utils/shadcn.js";
+	import { usePortalTarget } from "#lib/contexts/PortalTarget.ts";
 
 	let {
 		ref = $bindable(null),

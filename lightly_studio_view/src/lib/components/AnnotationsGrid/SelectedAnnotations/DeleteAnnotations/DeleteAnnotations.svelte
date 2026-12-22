@@ -1,8 +1,8 @@
 <script lang="ts">
     import { page } from '$app/state';
-    import { useBulkDeleteAnnotations, useGlobalStorage } from '$lib/hooks';
-    import useAuth from '$lib/hooks/useAuth/useAuth';
-    import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
+    import { useBulkDeleteAnnotations, useGlobalStorage } from '#lib/hooks/index.ts';
+    import useAuth from '#lib/hooks/useAuth/useAuth.ts';
+    import { hasMinimumRole } from '#lib/hooks/useAuth/hasMinimumRole.ts';
     import { get } from 'svelte/store';
     import { toast } from 'svelte-sonner';
     import DeleteAnnotationsDialog from '../DeleteAnnotationsDialog/DeleteAnnotationsDialog.svelte';

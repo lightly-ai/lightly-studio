@@ -4,7 +4,7 @@ import {
     buildImageAnnotationCountsRequest,
     useImageAnnotationCountsQueryKey
 } from './useImageAnnotationCounts';
-import { AnnotationCountMode, AnnotationType } from '$lib/api/lightly_studio_local/types.gen';
+import { AnnotationCountMode, AnnotationType } from '#lib/api/lightly_studio_local/types.gen.ts';
 
 describe('buildImageAnnotationCountsRequest', () => {
     it('includes count_mode in the request body when countMode is provided', () => {

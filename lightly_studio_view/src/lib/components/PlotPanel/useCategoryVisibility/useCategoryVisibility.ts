@@ -1,5 +1,5 @@
 import { derived, get, type Readable, type Writable } from 'svelte/store';
-import { usePostHog } from '$lib/hooks';
+import { usePostHog } from '#lib/hooks/index.ts';
 import type { PlotColorByType } from '../PlotColorByPopover/usePlotColorByType/usePlotColorByType';
 import {
     EXCLUDED_LEGEND_KEY,

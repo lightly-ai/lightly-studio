@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OrthographicCamera, PerspectiveCamera, type Camera } from 'three';
 import { render } from '@testing-library/svelte';
-import type { PointBatch } from '$lib/components/PointCloudViewer';
-import type { CameraMode } from '$lib/components/PointCloudLabelingWorkspace/domain';
+import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
+import type { CameraMode } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
 import { useCuboidDraft } from './useCuboidDraft.svelte';
 import CuboidDraftHarness from './CuboidDraftHarness.svelte';
 

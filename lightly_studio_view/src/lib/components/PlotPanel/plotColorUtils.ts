@@ -1,4 +1,4 @@
-import { getColorByLabel, oklchHueWheelColor } from '$lib/utils';
+import { getColorByLabel, oklchHueWheelColor } from '#lib/utils/index.ts';
 import {
     EXCLUDED_BY_FILTERS_CATEGORY,
     HIDDEN_CATEGORY,

@@ -3,7 +3,7 @@ import { infiniteQueryOptions } from '@tanstack/svelte-query';
 import {
     readAnnotationsWithPayload,
     type AnnotationWithPayloadAndCountView
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 import type { AnnotationsInfiniteParams, AnnotationsInfiniteQueryKey } from './types';
 
 const DEFAULT_PAGE_LIMIT = 100;

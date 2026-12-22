@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { ModelAnnotationPreview } from '$lib/api/lightly_studio_local';
+    import type { ModelAnnotationPreview } from '#lib/api/lightly_studio_local/index.ts';
 
     const FONT_SIZE = 12;
     const PADDING = 3;

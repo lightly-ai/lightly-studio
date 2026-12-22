@@ -1,4 +1,4 @@
-import { readCollections } from '$lib/api/lightly_studio_local/sdk.gen';
+import { readCollections } from '#lib/api/lightly_studio_local/sdk.gen.ts';
 import { redirect } from '@sveltejs/kit';
 
 export const load = async () => {

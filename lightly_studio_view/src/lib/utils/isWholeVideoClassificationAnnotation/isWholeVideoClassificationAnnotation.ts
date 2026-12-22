@@ -1,4 +1,4 @@
-import { AnnotationType, type AnnotationView } from '$lib/api/lightly_studio_local';
+import { AnnotationType, type AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 
 /**
  * Returns true for classification annotations that apply to the whole video

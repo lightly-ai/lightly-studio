@@ -1,4 +1,4 @@
-import type { TickData } from '$lib/hooks/useTickData/fetchTickData';
+import type { TickData } from '#lib/hooks/useTickData/fetchTickData.ts';
 import { mergeCloudPointFrames } from './mergeCloudPointFrames';
 import type { CloudPointFrame } from './types';
 

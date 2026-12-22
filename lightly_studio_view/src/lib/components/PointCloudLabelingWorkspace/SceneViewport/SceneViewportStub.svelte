@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { ComponentProps, Snippet } from 'svelte';
     import type SceneViewport from './SceneViewport.svelte';
-    import type { CuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/domain';
+    import type { CuboidAnnotation } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
 
     /** Minimal renderer retaining workspace content without creating a WebGL canvas. */
     interface Props {

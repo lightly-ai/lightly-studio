@@ -1,14 +1,14 @@
 import {
     bulkRelabelAnnotations,
     bulkRelabelAnnotationsByFilter
-} from '$lib/api/lightly_studio_local';
-import { readAnnotationLabelsQueryKey } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+} from '#lib/api/lightly_studio_local/index.ts';
+import { readAnnotationLabelsQueryKey } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import {
     useImageAnnotationCountsQueryKey,
     useInvalidateAnnotationGridQueries,
     useInvalidateEvaluationRunsQueries,
     usePostHog
-} from '$lib/hooks';
+} from '#lib/hooks/index.ts';
 import { useQueryClient } from '@tanstack/svelte-query';
 import { readonly, writable, type Readable } from 'svelte/store';
 

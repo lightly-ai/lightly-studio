@@ -1,6 +1,6 @@
 import { omit } from 'lodash-es';
-import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite/useImagesInfinite';
-import type { NormalModeFilters } from '$lib/hooks/useImagesInfinite/types';
+import type { ImagesInfiniteParams } from '#lib/hooks/useImagesInfinite/useImagesInfinite.ts';
+import type { NormalModeFilters } from '#lib/hooks/useImagesInfinite/types.d.ts';
 
 // sample_ids, embedding_region, confusion_cell and named_filters are set externally (plot
 // selection / confusion matrix / useNamedFilters), not from the component's filter controls,

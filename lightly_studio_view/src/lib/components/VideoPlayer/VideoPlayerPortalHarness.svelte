@@ -1,6 +1,6 @@
 <script lang="ts">
     import { untrack } from 'svelte';
-    import { providePortalTarget, type PortalTarget } from '$lib/contexts/PortalTarget';
+    import { providePortalTarget, type PortalTarget } from '#lib/contexts/PortalTarget.ts';
     import VideoPlayer from './VideoPlayer.svelte';
 
     interface Props {

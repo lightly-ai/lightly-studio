@@ -10,10 +10,10 @@
     import type {
         CuboidAnnotation,
         CameraMode
-    } from '$lib/components/PointCloudLabelingWorkspace/domain';
+    } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
     import type { SceneViewState } from '../sceneViewState';
     import { usePointCloudCamera } from './usePointCloudCamera/usePointCloudCamera.svelte';
-    import { getCameraRgbColors } from '$lib/components/PointCloudLabelingWorkspace/useCameraRgbColors';
+    import { getCameraRgbColors } from '#lib/components/PointCloudLabelingWorkspace/useCameraRgbColors/index.ts';
     interface Props {
         batch: PointBatch;
         clippingPlanes?: Plane[];

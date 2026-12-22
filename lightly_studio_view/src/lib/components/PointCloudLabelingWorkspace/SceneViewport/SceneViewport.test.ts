@@ -15,19 +15,19 @@ const transforms = {
 };
 
 vi.mock('@threlte/core', () => ({ Canvas: () => {} }));
-vi.mock('$lib/components/PointCloudViewer', () => ({ PointCloudScene: () => {} }));
+vi.mock('#lib/components/PointCloudViewer/index.ts', () => ({ PointCloudScene: () => {} }));
 vi.mock('./RotationCursor/RotationCursor.svelte', () => ({ default: () => {} }));
 vi.mock('./SceneNavigationControls.svelte', () => ({ default: () => {} }));
-vi.mock('$lib/components/PointCloudLabelingWorkspace/CuboidLayer/CuboidLayer.svelte', () => ({
+vi.mock('#lib/components/PointCloudLabelingWorkspace/CuboidLayer/CuboidLayer.svelte', () => ({
     default: () => {}
 }));
-vi.mock('$lib/components/PointCloudLabelingWorkspace/OriginAxes/OriginAxes.svelte', () => ({
+vi.mock('#lib/components/PointCloudLabelingWorkspace/OriginAxes/OriginAxes.svelte', () => ({
     default: () => {}
 }));
-vi.mock('$lib/components/PointCloudLabelingWorkspace/EgoRange/EgoRangeRing.svelte', () => ({
+vi.mock('#lib/components/PointCloudLabelingWorkspace/EgoRange/EgoRangeRing.svelte', () => ({
     default: () => {}
 }));
-vi.mock('$lib/components/PointCloudLabelingWorkspace/EgoRange/EgoDistanceLine.svelte', () => ({
+vi.mock('#lib/components/PointCloudLabelingWorkspace/EgoRange/EgoDistanceLine.svelte', () => ({
     default: () => {}
 }));
 

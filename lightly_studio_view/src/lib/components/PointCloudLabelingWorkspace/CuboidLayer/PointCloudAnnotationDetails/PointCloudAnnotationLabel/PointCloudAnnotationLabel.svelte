@@ -1,11 +1,11 @@
 <script lang="ts">
-    import { useCanCreateAnnotationClass } from '$lib/hooks';
-    import { trackClassCreatedInPicker } from '$lib/utils';
-    import { useAnnotationLabels } from '$lib/hooks';
-    import { SelectList } from '$lib/components/SelectList';
-    import type { ListItem } from '$lib/components/SelectList/types';
-    import LabelNotFound from '$lib/components/LabelNotFound/LabelNotFound.svelte';
-    import { getSelectionItems } from '$lib/components/SelectList/getSelectionItems';
+    import { useCanCreateAnnotationClass } from '#lib/hooks/index.ts';
+    import { trackClassCreatedInPicker } from '#lib/utils/index.ts';
+    import { useAnnotationLabels } from '#lib/hooks/index.ts';
+    import { SelectList } from '#lib/components/SelectList/index.ts';
+    import type { ListItem } from '#lib/components/SelectList/types.ts';
+    import LabelNotFound from '#lib/components/LabelNotFound/LabelNotFound.svelte';
+    import { getSelectionItems } from '#lib/components/SelectList/getSelectionItems.ts';
 
     interface Props {
         collectionId: string;

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CreateQueryResult } from '@tanstack/svelte-query';
 import * as tanstackQuery from '@tanstack/svelte-query';
-import type { TickDetailView } from '$lib/api/lightly_studio_local/types.gen';
+import type { TickDetailView } from '#lib/api/lightly_studio_local/types.gen.ts';
 import { render } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import type { useTickDetails } from './useTickDetails';

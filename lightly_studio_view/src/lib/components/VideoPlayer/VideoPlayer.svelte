@@ -20,13 +20,13 @@
      */
     import { untrack, type Snippet } from 'svelte';
     import type { HTMLVideoAttributes } from 'svelte/elements';
-    import { cn } from '$lib/utils/shadcn.js';
+    import { cn } from '#lib/utils/shadcn.js';
     import { MEDIA_ERROR_MESSAGES } from './errors';
     import VideoControls from '../VideoControls/VideoControls.svelte';
     import VideoEventTimeline from '../VideoEventTimeline/VideoEventTimeline.svelte';
     import { useVideoPlayback } from './useVideoPlayback.svelte';
-    import type { VideoEvent } from '$lib/utils';
-    import { providePortalTarget, usePortalTarget } from '$lib/contexts/PortalTarget';
+    import type { VideoEvent } from '#lib/utils/index.ts';
+    import { providePortalTarget, usePortalTarget } from '#lib/contexts/PortalTarget.ts';
 
     interface VideoPlayerProps {
         /**

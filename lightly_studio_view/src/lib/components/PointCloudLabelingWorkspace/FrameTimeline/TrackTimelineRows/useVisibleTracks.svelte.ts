@@ -1,4 +1,4 @@
-import type { SequenceTrackView } from '$lib/api/lightly_studio_local/types.gen';
+import type { SequenceTrackView } from '#lib/api/lightly_studio_local/types.gen.ts';
 import { getDefaultTrackKeys, getTrackKey, selectVisibleTracks } from './visibleTracks';
 
 interface Params {

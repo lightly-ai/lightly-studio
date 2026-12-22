@@ -1,28 +1,39 @@
 <script lang="ts">
-    import { PUBLIC_VIDEOS_FRAMES_MEDIA_URL } from '$env/static/public';
+    import { PUBLIC_VIDEOS_FRAMES_MEDIA_URL } from '$app/env/public';
     import type { PageData } from './$types';
-    import { type SampleView } from '$lib/api/lightly_studio_local';
+    import { type SampleView } from '#lib/api/lightly_studio_local/index.ts';
+    import { getFrameByIdOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+    import { useQueryClient } from '@tanstack/svelte-query';
+    import { createQueryAnnotationsCache } from '#lib/services/maskEditStore/index.ts';
     import { goto } from '$app/navigation';
-    import { routeHelpers } from '$lib/routes';
-    import FrameDetailsBreadcrumb from '$lib/components/FrameDetailsBreadcrumb/FrameDetailsBreadcrumb.svelte';
-    import { useFrame } from '$lib/hooks/useFrame/useFrame';
-    import FrameDetailsSegment from '$lib/components/frames/FrameDetailsSegment/FrameDetailsSegment.svelte';
-    import SampleDetailsPanel from '$lib/components/SampleDetails/SampleDetailsPanel.svelte';
-    import { SampleDetailsPageContainer } from '$lib/components';
-    import MetadataSegment from '$lib/components/MetadataSegment/MetadataSegment.svelte';
+    import { routeHelpers } from '#lib/routes.ts';
+    import FrameDetailsBreadcrumb from '#lib/components/FrameDetailsBreadcrumb/FrameDetailsBreadcrumb.svelte';
+    import { useFrame } from '#lib/hooks/useFrame/useFrame.ts';
+    import FrameDetailsSegment from '#lib/components/frames/FrameDetailsSegment/FrameDetailsSegment.svelte';
+    import SampleDetailsPanel from '#lib/components/SampleDetails/SampleDetailsPanel.svelte';
+    import { SampleDetailsPageContainer } from '#lib/components/index.ts';
+    import MetadataSegment from '#lib/components/MetadataSegment/MetadataSegment.svelte';
     import { page } from '$app/state';
-    import ViewVideoButton from '$lib/components/ViewVideoButton/ViewVideoButton.svelte';
-    import FrameDetailsNavigation from '$lib/components/FrameDetailsNavigation/FrameDetailsNavigation.svelte';
-    import { useTrackSampleInspected } from '$lib/hooks';
-    import { isVideoFramesRoute } from '$lib/routes';
+    import ViewVideoButton from '#lib/components/ViewVideoButton/ViewVideoButton.svelte';
+    import FrameDetailsNavigation from '#lib/components/FrameDetailsNavigation/FrameDetailsNavigation.svelte';
+    import { useTrackSampleInspected } from '#lib/hooks/index.ts';
+    import { isVideoFramesRoute } from '#lib/routes.ts';
     import { toFrameDetailsSample } from './toFrameDetailsSample';
-    import { ExtensionSlot } from '$lib/extensions';
+    import { ExtensionSlot } from '#lib/extensions/index.ts';
 
     const { data }: { data: PageData } = $props();
     const { collection_id, sampleId } = $derived(data);
 
     useTrackSampleInspected(() => collection_id, 'video_frame', isVideoFramesRoute);
     const { refetch, videoFrame } = useFrame(() => sampleId);
+    const queryClient = useQueryClient();
+    const annotationsCache = $derived(
+        createQueryAnnotationsCache(
+            queryClient,
+            getFrameByIdOptions({ path: { sample_id: sampleId } }),
+            (frame) => frame.sample.annotations ?? []
+        )
+    );
 
     const sample = $derived(videoFrame.data);
 
@@ -47,6 +58,7 @@
             {sampleId}
             sampleURL={`${PUBLIC_VIDEOS_FRAMES_MEDIA_URL}/${sample.sample_id}`}
             sample={sampleItem}
+            {annotationsCache}
             {refetch}
             {handleEscape}
         >

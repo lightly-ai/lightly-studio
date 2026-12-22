@@ -1,7 +1,7 @@
 import { goto } from '$app/navigation';
-import { routeHelpers } from '$lib/routes';
-import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-import { useSampleDetailsToolbarContext } from '$lib/contexts/SampleDetailsToolbar.svelte';
+import { routeHelpers } from '#lib/routes.ts';
+import { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
+import { useSampleDetailsToolbarContext } from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
 import { useAdjacentAnnotations } from '../useAdjacentAnnotations/useAdjacentAnnotations';
 
 export function useAnnotationDeleteNavigation({
@@ -33,7 +33,7 @@ export function useAnnotationDeleteNavigation({
                     collectionType,
                     annotationId: nextAnnotationId
                 }),
-                { invalidateAll: true }
+                { refreshAll: true }
             );
         } else {
             goto(routeHelpers.toAnnotations(datasetId, collectionType, collectionId));

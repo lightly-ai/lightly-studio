@@ -3,7 +3,7 @@
         SequenceTrackView,
         TickTagView,
         TickView
-    } from '$lib/api/lightly_studio_local/types.gen';
+    } from '#lib/api/lightly_studio_local/types.gen.ts';
     import TimelineTracks from '../TimelineTracks/TimelineTracks.svelte';
     import TrackTimelineRows from '../TrackTimelineRows/TrackTimelineRows.svelte';
     import { getTimelineViewport } from '../TimelineViewport';

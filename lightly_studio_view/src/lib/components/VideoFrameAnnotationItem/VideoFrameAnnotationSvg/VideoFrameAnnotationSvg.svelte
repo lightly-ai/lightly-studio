@@ -1,11 +1,11 @@
 <script lang="ts">
-    import { useHideAnnotations } from '$lib/hooks/useHideAnnotations';
-    import { useAnnotationClassVisibility, useSettings } from '$lib/hooks';
+    import { useHideAnnotations } from '#lib/hooks/useHideAnnotations.ts';
+    import { useAnnotationClassVisibility, useSettings } from '#lib/hooks/index.ts';
     import { type ComponentProps } from 'svelte';
-    import { SampleAnnotation } from '$lib/components';
+    import { SampleAnnotation } from '#lib/components/index.ts';
     import type { SampleImageObjectFit } from '../../SampleImage/types';
-    import type { AnnotationView } from '$lib/api/lightly_studio_local';
-    import { shouldShowBoundingBoxForAnnotation } from '$lib/utils/shouldShowBoundingBoxForAnnotation';
+    import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+    import { shouldShowBoundingBoxForAnnotation } from '#lib/utils/shouldShowBoundingBoxForAnnotation.ts';
     import type { PrerenderedAnnotation } from '../VideoFrameAnnotationItem.svelte';
 
     interface Props {

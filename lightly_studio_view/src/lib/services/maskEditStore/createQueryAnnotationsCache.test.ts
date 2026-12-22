@@ -1,11 +1,11 @@
 import { QueryClient } from '@tanstack/svelte-query';
 import { describe, expect, it, vi } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import {
     getAnnotationWithPayloadOptions,
     getFrameByIdOptions,
     readImageOptions
-} from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+} from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import { createQueryAnnotationsCache } from './createQueryAnnotationsCache';
 import { segmentation } from './tests/helpers';
 

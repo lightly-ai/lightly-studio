@@ -1,6 +1,6 @@
 import { untrack } from 'svelte';
 import { fromStore, get } from 'svelte/store';
-import { useGlobalStorage } from '$lib/hooks';
+import { useGlobalStorage } from '#lib/hooks/index.ts';
 import {
     isCuboidPickRemoved,
     resolveCuboidTargetSource,

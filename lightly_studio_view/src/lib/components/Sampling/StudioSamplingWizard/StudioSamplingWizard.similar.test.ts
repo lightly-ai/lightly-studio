@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { onTestFinished } from 'vitest';
-import type { PreselectionCounts } from '$lib/api/lightly_studio_local';
+import type { PreselectionCounts } from '#lib/api/lightly_studio_local/index.ts';
 import {
     StudioSamplingWizard,
     props,
@@ -19,7 +19,7 @@ import {
     trackEvent,
     setAllSelectedSampleIds
 } from './tests/setupTests';
-import { countSamplingPreselectionOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import { countSamplingPreselectionOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 
 async function chooseSimilar() {
     await fireEvent.click(screen.getByRole('button', { name: /Change goal/ }));

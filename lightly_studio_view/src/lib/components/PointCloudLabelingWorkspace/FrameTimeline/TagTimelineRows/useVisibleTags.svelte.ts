@@ -1,4 +1,4 @@
-import type { TickTagView } from '$lib/api/lightly_studio_local/types.gen';
+import type { TickTagView } from '#lib/api/lightly_studio_local/types.gen.ts';
 import { getDefaultTagIds, selectVisibleTags } from './visibleTags';
 
 interface Params {

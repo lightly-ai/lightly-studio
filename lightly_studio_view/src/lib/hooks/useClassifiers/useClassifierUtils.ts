@@ -1,15 +1,15 @@
-import type { AnnotatedSamples } from '$lib/services/types';
+import type { AnnotatedSamples } from '#lib/services/types.ts';
 import { page } from '$app/state';
 import { get, writable, type Readable } from 'svelte/store';
-import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-import { triggerDownloadBlob } from '$lib/utils';
+import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+import { triggerDownloadBlob } from '#lib/utils/index.ts';
 import {
     getNegativeSamples,
     saveClassifierToFile,
     loadClassifierFromBuffer,
     updateClassifiersAnnotations,
     trainClassifier as trainClassifierApi
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 
 interface PrepareSamplesResponse {
     positiveSampleIds: string[];

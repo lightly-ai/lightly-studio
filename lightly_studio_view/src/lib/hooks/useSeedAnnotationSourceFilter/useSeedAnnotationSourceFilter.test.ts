@@ -7,11 +7,11 @@ const mocks = vi.hoisted(() => ({
     seedSelectionIfNeeded: vi.fn()
 }));
 
-vi.mock('$lib/hooks/useAnnotationCollections/useAnnotationCollections', () => ({
+vi.mock('#lib/hooks/useAnnotationCollections/useAnnotationCollections.ts', () => ({
     useAnnotationCollections: vi.fn(() => ({ data: mocks.collections }))
 }));
 
-vi.mock('$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter', () => ({
+vi.mock('#lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter.ts', () => ({
     useAnnotationCollectionsFilter: vi.fn(() => ({
         seedSelectionIfNeeded: mocks.seedSelectionIfNeeded
     }))

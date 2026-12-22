@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
-    import { NewAnnotationSourceInput } from '$lib/components/AnnotationSource';
+    import { NewAnnotationSourceInput } from '#lib/components/AnnotationSource/index.ts';
     import type { SourcePicker } from '../pointCloudAnnotationList';
 
     interface Props {

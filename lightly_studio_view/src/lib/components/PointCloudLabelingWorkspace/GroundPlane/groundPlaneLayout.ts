@@ -1,4 +1,4 @@
-import type { Bounds3, Vector3 } from '$lib/components/PointCloudLabelingWorkspace/domain';
+import type { Bounds3, Vector3 } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
 
 interface GroundPlaneLayout {
     /** Grid origin in world coordinates, slightly below the lowest point. */

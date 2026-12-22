@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/svelte';
 import { OrthographicCamera, PerspectiveCamera } from 'three';
-import type { PointBatch } from '$lib/components/PointCloudViewer';
+import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
 import SprayBrushTarget from './SprayBrushTarget.svelte';
 import { createSpraySelection } from '../spraySelection.svelte';
 import type { SprayCuboid } from '../useSprayCuboid';

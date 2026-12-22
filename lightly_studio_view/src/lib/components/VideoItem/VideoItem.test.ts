@@ -1,10 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { getAllFrames, type VideoView } from '$lib/api/lightly_studio_local';
+import { getAllFrames, type VideoView } from '#lib/api/lightly_studio_local/index.ts';
 import VideoItem from './VideoItem.svelte';
 
-vi.mock('$lib/api/lightly_studio_local', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/api/lightly_studio_local')>()),
+vi.mock('#lib/api/lightly_studio_local/index.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/api/lightly_studio_local/index.ts')>()),
     getAllFrames: vi.fn()
 }));
 vi.mock('../Video/Video.svelte', async () => ({
@@ -13,10 +13,10 @@ vi.mock('../Video/Video.svelte', async () => ({
 vi.mock('../VideoFrameAnnotationItem/VideoFrameAnnotationItem.svelte', async () => ({
     default: (await import('./Empty.mock.svelte')).default
 }));
-vi.mock('$lib/components/SampleClassificationPills/SampleClassificationPills.svelte', async () => ({
+vi.mock('#lib/components/SampleClassificationPills/SampleClassificationPills.svelte', async () => ({
     default: (await import('./Empty.mock.svelte')).default
 }));
-vi.mock('$env/static/public', () => ({ PUBLIC_VIDEOS_MEDIA_URL: '/videos/media' }));
+vi.mock('$app/env/public', () => ({ PUBLIC_VIDEOS_MEDIA_URL: '/videos/media' }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$app/state', () => ({ page: { params: {} } }));
 

@@ -1,4 +1,4 @@
-import { SampleType, type VideoFrameAdjacentFilter } from '$lib/api/lightly_studio_local';
+import { SampleType, type VideoFrameAdjacentFilter } from '#lib/api/lightly_studio_local/index.ts';
 import { get } from 'svelte/store';
 import { useAdjacentSamples } from '../useAdjacentSamples/useAdjacentSamples';
 import { useFramesFilter } from '../useFramesFilter/useFramesFilter';

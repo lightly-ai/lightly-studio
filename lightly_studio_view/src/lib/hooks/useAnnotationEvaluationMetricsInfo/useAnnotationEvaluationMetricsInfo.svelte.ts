@@ -1,5 +1,5 @@
-import { getEvaluationAnnotationMetricsInfoOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import type { EvaluationRunAnnotationMetricsInfoView } from '$lib/api/lightly_studio_local/types.gen';
+import { getEvaluationAnnotationMetricsInfoOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import type { EvaluationRunAnnotationMetricsInfoView } from '#lib/api/lightly_studio_local/types.gen.ts';
 import { createQuery, type CreateQueryResult } from '@tanstack/svelte-query';
 
 interface UseAnnotationEvaluationMetricsInfoParams {

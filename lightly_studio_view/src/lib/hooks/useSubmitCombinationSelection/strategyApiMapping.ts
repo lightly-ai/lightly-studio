@@ -1,9 +1,9 @@
-import type { SamplingRequest } from '$lib/api/lightly_studio_local/types.gen';
+import type { SamplingRequest } from '#lib/api/lightly_studio_local/types.gen.ts';
 import type {
     ClassBalancingTargetDistributionMode,
     ClassBalancingTargetRow,
     StrategyInstance
-} from '$lib/hooks/useStrategyBuilder';
+} from '#lib/hooks/useStrategyBuilder/index.ts';
 
 function toApiTargetDistribution(params: {
     target_distribution_mode: ClassBalancingTargetDistributionMode;
