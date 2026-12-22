@@ -12,6 +12,8 @@ const IGNORE_SUFFIXES = [
     '.test.ts',
     '.test.js',
     '.test.svelte',
+    '.testHelpers.ts',
+    '.testHelpers.svelte.ts',
     '.spec.ts',
     '.spec.js',
     '.spec.svelte',

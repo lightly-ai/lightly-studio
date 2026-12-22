@@ -16,13 +16,19 @@
 <script lang="ts">
     import GripVertical from '@lucide/svelte/icons/grip-vertical';
     import { Pane, PaneGroup, PaneResizer } from 'paneforge';
-    import { balanced, empty, longLabels, longTail, many80Classes } from '../BarChart/fixtures';
+    import {
+        balanced,
+        empty,
+        longLabels,
+        longTail,
+        many80Classes
+    } from '../BarChart/BarChart.testHelpers';
     import {
         categoricalMetadataSources,
         exampleSources,
         mixedSources,
         numericMetadataSources
-    } from './sourceFixtures';
+    } from './distributionSources.testHelpers';
 </script>
 
 {#snippet sidePanel(args)}

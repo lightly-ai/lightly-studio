@@ -1,7 +1,7 @@
 import { flushSync } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createCuboidAnnotation } from '../domain';
-import { createAnnotationFixture } from '../domain/fixtures';
+import { createAnnotationFixture } from '../domain/domain.testHelpers';
 import { useAnnotationVisibility } from './useAnnotationVisibility.svelte';
 
 const cuboid = createAnnotationFixture();

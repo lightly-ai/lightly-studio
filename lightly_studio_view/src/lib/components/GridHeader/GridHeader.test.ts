@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { writable } from 'svelte/store';
-import GridHeaderTest from './GridHeaderTest.test.svelte';
+import GridHeaderTest from './GridHeaderTestWrapper.test.svelte';
 import '@testing-library/jest-dom';
 
 vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({

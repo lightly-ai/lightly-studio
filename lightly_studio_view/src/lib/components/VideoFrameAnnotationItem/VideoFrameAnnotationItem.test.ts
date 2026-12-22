@@ -4,7 +4,7 @@ import type { VideoFrameView } from '#lib/api/lightly_studio_local/index.ts';
 import VideoFrameAnnotationItem from './VideoFrameAnnotationItem.svelte';
 
 vi.mock('..', async () => {
-    const module = await import('./SampleAnnotations.mock.svelte');
+    const module = await import('./SampleAnnotationsMock.test.svelte');
     return { SampleAnnotations: module.default };
 });
 

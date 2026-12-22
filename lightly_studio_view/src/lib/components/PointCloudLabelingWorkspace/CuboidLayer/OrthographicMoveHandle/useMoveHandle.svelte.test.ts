@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Object3D, OrthographicCamera } from 'three';
 import { render } from '@testing-library/svelte';
 import { useMoveHandle } from './useMoveHandle.svelte';
-import MoveHandleHarness from './MoveHandleHarness.svelte';
+import MoveHandleHarness from './MoveHandleHarness.test.svelte';
 
 const mocks = vi.hoisted(() => ({
     useThrelte: vi.fn(),

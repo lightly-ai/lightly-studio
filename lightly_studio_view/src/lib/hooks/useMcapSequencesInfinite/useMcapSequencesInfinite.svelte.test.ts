@@ -5,7 +5,7 @@ import { render } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { get } from 'svelte/store';
 import type { useMcapSequencesInfinite } from './';
-import UseMcapSequencesInfiniteHarness from './UseMcapSequencesInfiniteHarness.svelte';
+import UseMcapSequencesInfiniteHarness from './UseMcapSequencesInfiniteHarness.test.svelte';
 
 describe('useMcapSequencesInfinite', () => {
     const invalidateQueries = vi.fn();

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render } from '@testing-library/svelte';
 import { readonly, writable } from 'svelte/store';
 import SceneViewport from './SceneViewport.svelte';
-import SceneViewportGroupHarness from './SceneViewportGroupHarness.svelte';
+import SceneViewportGroupHarness from './SceneViewportGroupHarness.test.svelte';
 
 const transforms = {
     annotations: readonly(writable([])),

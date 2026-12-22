@@ -5,7 +5,7 @@ import { QueryClient } from '@tanstack/svelte-query';
 import { get2dEmbeddingsStatusQueryKey } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import { get2dEmbeddingsStatus } from '#lib/api/lightly_studio_local/sdk.gen.ts';
 import { useRefetchEmbeddingPlotStatus, type useEmbeddingPlotStatus } from '#lib/hooks/index.ts';
-import UseEmbeddingPlotStatusTest from './UseEmbeddingPlotStatus.test.svelte';
+import UseEmbeddingPlotStatusTest from './UseEmbeddingPlotStatusHarness.test.svelte';
 
 vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', async (importOriginal) => ({
     ...(await importOriginal<object>()),

@@ -7,7 +7,7 @@ import { createOperatorFromMetadata, type Operator } from '#lib/hooks/index.ts';
 import ParameterCheckbox from './ParameterCheckbox.svelte';
 import ParameterInput from './ParameterInput.svelte';
 import ParameterTable from './ParameterTable/ParameterTable.svelte';
-import { column } from './fixtures';
+import { column } from './Operator.testHelpers';
 import {
     buildInitialParameters,
     getCellConfig,

@@ -2,7 +2,7 @@ import { render, waitFor } from '@testing-library/svelte';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { loadSuperpixelsForImage } from '#lib/utils/slic.ts';
 import { maskToDataUrl } from '#lib/components/SampleAnnotation/utils.ts';
-import SlicResultHarness from './SlicResultHarness.svelte';
+import SlicResultHarness from './SlicResultHarness.test.svelte';
 
 vi.mock('#lib/utils/slic.ts', () => ({ loadSuperpixelsForImage: vi.fn() }));
 vi.mock('#lib/components/SampleAnnotation/utils.ts', () => ({
