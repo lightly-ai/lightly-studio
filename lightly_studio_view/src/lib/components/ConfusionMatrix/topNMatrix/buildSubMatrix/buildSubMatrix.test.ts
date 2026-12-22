@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { NO_GROUND_TRUTH_ROW_LABEL, NO_PREDICTION_COL_LABEL } from '../../types';
 import { buildSubMatrix } from './buildSubMatrix';
 import { OTHER_LABEL } from '../constants/constants';
-import { small3Classes } from '../../fixtures';
+import { small3Classes } from '../../ConfusionMatrix.testHelpers';
 
 const total = small3Classes.counts.flat().reduce((a, b) => a + b, 0);
 

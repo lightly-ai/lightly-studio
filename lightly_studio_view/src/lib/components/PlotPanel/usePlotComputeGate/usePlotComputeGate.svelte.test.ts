@@ -9,7 +9,7 @@ import {
     disposeMountedGates,
     mountGate,
     type StatusQueryStub
-} from './usePlotComputeGate.testFixtures.svelte';
+} from './usePlotComputeGate.testHelpers.svelte';
 import { resetComputeTracking } from './usePlotComputeGate.svelte';
 
 const mocks = vi.hoisted(() => ({

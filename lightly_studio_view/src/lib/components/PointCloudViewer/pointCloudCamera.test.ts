@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Box3, Euler, OrthographicCamera, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { fitCameraToBounds, fitCameraToCuboid, followCuboidWithCamera } from './pointCloudCamera';
-import { createAnnotationFixture } from '#lib/components/PointCloudLabelingWorkspace/domain/fixtures.ts';
+import { createAnnotationFixture } from '#lib/components/PointCloudLabelingWorkspace/domain/domain.testHelpers.ts';
 
 describe('fitCameraToBounds', () => {
     it('does nothing when camera is undefined', () => {

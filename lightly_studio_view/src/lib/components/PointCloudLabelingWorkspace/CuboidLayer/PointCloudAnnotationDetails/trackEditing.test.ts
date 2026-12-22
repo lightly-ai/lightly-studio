@@ -5,8 +5,8 @@ import type { ComponentProps } from 'svelte';
 import { getTracksQueryKey } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TrackWithClassNameView } from '#lib/api/lightly_studio_local/index.ts';
-import { createAnnotationFixture } from '#lib/components/PointCloudLabelingWorkspace/domain/fixtures.ts';
-import TrackEditingHarness from './TrackEditingHarness.svelte';
+import { createAnnotationFixture } from '#lib/components/PointCloudLabelingWorkspace/domain/domain.testHelpers.ts';
+import TrackEditingHarness from './TrackEditingHarness.test.svelte';
 
 const { updateAnnotations, updateParentTrack, refetchTracks } = vi.hoisted(() => ({
     updateAnnotations: vi.fn(),

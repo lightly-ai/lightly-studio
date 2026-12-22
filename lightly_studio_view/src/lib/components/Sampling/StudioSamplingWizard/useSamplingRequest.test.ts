@@ -1,6 +1,10 @@
 import { render, waitFor } from '@testing-library/svelte';
 import { createStrategyInstance } from '#lib/hooks/useStrategyBuilder/index.ts';
-import { props, countSamplingPreselection, sampleTags } from './tests/setupTests';
+import {
+    props,
+    countSamplingPreselection,
+    sampleTags
+} from './tests/StudioSamplingWizard.testHelpers';
 import SamplingRequestHarness from './SamplingRequestHarness.test.svelte';
 
 function setup(retained?: string) {

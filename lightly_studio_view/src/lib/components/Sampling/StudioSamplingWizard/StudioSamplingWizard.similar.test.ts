@@ -18,7 +18,7 @@ import {
     publishCount,
     trackEvent,
     setAllSelectedSampleIds
-} from './tests/setupTests';
+} from './tests/StudioSamplingWizard.testHelpers';
 import { countSamplingPreselectionOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 
 async function chooseSimilar() {

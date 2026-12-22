@@ -14,8 +14,8 @@ vi.mock('#lib/hooks/useImageFilters/useImageFilters.ts', () => ({
 
 vi.mock('..', async () => {
     const [{ default: SampleAnnotations }, { default: SampleImage }] = await Promise.all([
-        import('./SampleAnnotations.mock.svelte'),
-        import('./Empty.mock.svelte')
+        import('./SampleAnnotationsMock.test.svelte'),
+        import('./EmptyMock.test.svelte')
     ]);
     return { SampleAnnotations, SampleImage };
 });

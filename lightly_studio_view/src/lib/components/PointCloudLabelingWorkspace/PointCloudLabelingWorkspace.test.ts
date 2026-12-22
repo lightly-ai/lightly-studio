@@ -63,7 +63,7 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) => ({
 }));
 
 vi.mock('./SceneViewport/SceneViewport.svelte', async () => ({
-    default: (await import('./SceneViewport/SceneViewportStub.svelte')).default
+    default: (await import('./SceneViewport/SceneViewportStub.test.svelte')).default
 }));
 
 // The workspace mounts the camera projection strip, which reads the tick details

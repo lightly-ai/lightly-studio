@@ -3,7 +3,7 @@ import { QueryClient } from '@tanstack/svelte-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { splitDataset } from '#lib/api/lightly_studio_local/sdk.gen.ts';
 import { toast } from 'svelte-sonner';
-import DatasetSplitHarness from './DatasetSplitHarness.svelte';
+import DatasetSplitHarness from './DatasetSplitHarness.test.svelte';
 
 const { loadTags, imageFilter, videoFilter, filteredSampleCount, tags } = await vi.hoisted(
     async () => {

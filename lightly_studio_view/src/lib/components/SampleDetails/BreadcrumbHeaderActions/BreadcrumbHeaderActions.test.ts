@@ -5,7 +5,7 @@ import '@testing-library/jest-dom';
 import { useEditLock } from '#lib/hooks/useEditLock/useEditLock.ts';
 import type { ReversibleAction } from '#lib/hooks/useReversibleActions.ts';
 import BreadcrumbHeaderActions from './BreadcrumbHeaderActions.svelte';
-import { TEST_EDIT_LOCK_HOLDER } from '#lib/hooks/useEditLock/testEditLockHolder.ts';
+import { TEST_EDIT_LOCK_HOLDER } from '#lib/hooks/useEditLock/editLockHolder.testHelpers.ts';
 
 const mocks = vi.hoisted(() => ({
     setIsEditingMode: vi.fn(),

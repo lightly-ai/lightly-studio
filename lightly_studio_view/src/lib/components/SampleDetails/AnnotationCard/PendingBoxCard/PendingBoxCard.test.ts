@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
 import { useRecentClasses } from '#lib/hooks/index.ts';
 import { usePendingBoxClass } from '#lib/hooks/usePendingBoxClass/usePendingBoxClass.ts';
-import { fakeLayer } from '../AnnotationCardFrame/fakeLayer.testFixtures';
+import { fakeLayer } from '../AnnotationCardFrame/fakeLayer.testHelpers';
 import PendingBoxCard from './PendingBoxCard.svelte';
 
 const pickClass = vi.hoisted(() => vi.fn());

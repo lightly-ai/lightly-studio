@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render } from '@testing-library/svelte';
 import { tick } from 'svelte';
-import ZoomableContainerTestWrapper from './ZoomableContainerTestWrapper.svelte';
+import ZoomableContainerTestWrapper from './ZoomableContainerTestWrapper.test.svelte';
 
 class MockResizeObserver {
     observe() {}
