@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from uuid import UUID
 
 from sqlmodel import Session, col, delete, select
@@ -141,7 +141,9 @@ def get_by_parent_sample_ids(
     )
 
 
-def get_ids_by_parent_sample_ids(session: Session, parent_sample_ids: Sequence[UUID]) -> list[UUID]:
+def get_ids_by_parent_sample_ids(
+    session: Session, parent_sample_ids: Collection[UUID]
+) -> list[UUID]:
     """Get the IDs of the captions of samples, in no order.
 
     Args:

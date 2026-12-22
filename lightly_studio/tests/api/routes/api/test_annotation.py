@@ -12,11 +12,12 @@ from lightly_studio.api.routes.api.status import (
 )
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.tag import TagTable
-from lightly_studio.resolvers import collection_resolver
+from lightly_studio.resolvers import caption_resolver, collection_resolver
 from tests.conftest import AnnotationsTestData
 from tests.helpers_resolvers import (
     create_annotation,
     create_annotation_label,
+    create_caption,
     create_collection,
     create_embedding_model,
     create_image,
@@ -160,6 +161,27 @@ def test_delete_annotation(
     )
     assert delete_response.status_code == HTTP_STATUS_NOT_FOUND
     assert delete_response.json() == {"error": f"Annotation {annotation_id} not found."}
+
+
+def test_delete_annotation__deletes_its_caption(
+    test_client: TestClient,
+    db_session: Session,
+    collection_id: UUID,
+    annotations_test_data: AnnotationsTestData,
+) -> None:
+    annotation = annotations_test_data.annotations[0]
+    caption_id = create_caption(
+        session=db_session,
+        collection_id=annotation.annotation_collection_id,
+        parent_sample_id=annotation.sample_id,
+    ).sample_id
+
+    response = test_client.delete(
+        f"/api/collections/{collection_id}/annotations/{annotation.sample_id}"
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    assert caption_resolver.get_by_ids(session=db_session, sample_ids=[caption_id]) == []
 
 
 def test_read_annotations_with_payload(

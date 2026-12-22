@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection
 from uuid import UUID
 
 from sqlmodel import Session, col, select
@@ -11,7 +11,7 @@ from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable
 from lightly_studio.utils import batching
 
 
-def get_ids_by_label_ids(session: Session, annotation_label_ids: Sequence[UUID]) -> list[UUID]:
+def get_ids_by_label_ids(session: Session, annotation_label_ids: Collection[UUID]) -> list[UUID]:
     """Get the IDs of the annotations with the given labels, in no order.
 
     Args:

@@ -48,6 +48,7 @@ from lightly_studio.resolvers.annotation_resolver.get_by_id_with_payload import 
 from lightly_studio.resolvers.annotation_resolver.get_cuboid_frame_ids_by_sequence_ids import (
     get_cuboid_frame_ids_by_sequence_ids,
 )
+from lightly_studio.resolvers.annotation_resolver.get_existing_ids import get_existing_ids
 from lightly_studio.resolvers.annotation_resolver.get_ids_by_label_ids import get_ids_by_label_ids
 from lightly_studio.resolvers.annotation_resolver.get_ids_by_object_track_ids import (
     get_ids_by_object_track_ids,
@@ -128,6 +129,7 @@ __all__ = [
     "get_by_id_with_payload",
     "get_by_ids",
     "get_cuboid_frame_ids_by_sequence_ids",
+    "get_existing_ids",
     "get_ids_by_label_ids",
     "get_ids_by_object_track_ids",
     "get_label_ids_by_sample_ids",

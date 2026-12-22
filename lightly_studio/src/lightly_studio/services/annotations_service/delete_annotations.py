@@ -25,8 +25,9 @@ def delete_annotations(session: Session, annotation_ids: Sequence[UUID]) -> None
     Raises:
         NotFoundError: If an annotation does not exist.
     """
-    found = annotation_resolver.get_by_ids(session=session, annotation_ids=annotation_ids)
-    missing_ids = set(annotation_ids) - {annotation.sample_id for annotation in found}
+    missing_ids = set(annotation_ids) - annotation_resolver.get_existing_ids(
+        session=session, annotation_ids=annotation_ids
+    )
     if missing_ids:
         raise NotFoundError(f"Annotations not found: {sorted(str(id_) for id_ in missing_ids)}")
     annotations_service.delete_existing_annotations(session=session, annotation_ids=annotation_ids)

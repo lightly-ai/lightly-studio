@@ -1030,7 +1030,7 @@ class TestClassifierManager:
         mocker.patch.object(RandomForest, "predict", return_value=[[0.9, 0.1]])
         list_recorder = ListRecorder()
 
-        with helpers.use_recorder(list_recorder):
+        with helpers.use_recorder(write_recorder=list_recorder):
             for _ in range(2):
                 classifier_manager.run_classifier(
                     session=db_session,

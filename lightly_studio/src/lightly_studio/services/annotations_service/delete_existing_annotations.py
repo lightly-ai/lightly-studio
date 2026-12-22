@@ -34,7 +34,10 @@ def delete_existing_annotations(session: Session, annotation_ids: Sequence[UUID]
         writes.will_delete(
             entity_type=EntityType.CAPTION,
             entity_ids=lambda: caption_resolver.get_ids_by_parent_sample_ids(
-                session=session, parent_sample_ids=annotation_ids
+                session=session,
+                parent_sample_ids=annotation_resolver.get_existing_ids(
+                    session=session, annotation_ids=annotation_ids
+                ),
             ),
         )
         return annotation_resolver.delete_annotations_by_ids(
