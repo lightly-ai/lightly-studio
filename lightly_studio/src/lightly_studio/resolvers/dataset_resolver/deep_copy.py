@@ -43,6 +43,11 @@ from lightly_studio.models.annotation_collection_coverage import (
     AnnotationCollectionCoverageTable,
 )
 from lightly_studio.models.annotation_label import AnnotationLabelTable
+from lightly_studio.models.attribute import (
+    AttributeOptionTable,
+    AttributeTable,
+    AttributeValueTable,
+)
 from lightly_studio.models.caption import CaptionTable
 from lightly_studio.models.collection import CollectionTable
 from lightly_studio.models.collection_embedding_model import CollectionEmbeddingModelTable
@@ -89,6 +94,8 @@ _MAP_RECORDING = "deep_copy_map_recording"
 _MAP_ANNOTATION_LABEL = "deep_copy_map_annotation_label"
 _MAP_EMBEDDING_MODEL = "deep_copy_map_embedding_model"
 _MAP_EVALUATION_RUN = "deep_copy_map_evaluation_run"
+_MAP_ATTRIBUTE = "deep_copy_map_attribute"
+_MAP_ATTRIBUTE_OPTION = "deep_copy_map_attribute_option"
 
 
 def deep_copy(
@@ -121,7 +128,7 @@ def deep_copy(
     # 1. New dataset row (parents must exist before their FK children).
     session.exec(insert(_table(DatasetTable)).values(dataset_id=new_dataset_id))
 
-    # 2. Build the id maps. The 7 entities below have new ids referenced by other tables.
+    # 2. Build the id maps. The 9 entities below have new ids referenced by other tables.
     _build_id_maps(session=session, old_dataset_id=dataset_id)
 
     # 3. Copy each table with a single INSERT ... SELECT, in FK dependency order
@@ -137,6 +144,7 @@ def deep_copy(
     _copy_recordings(session=session, new_dataset_id=new_dataset_id)
     _copy_object_tracks(session=session, new_dataset_id=new_dataset_id)
     _copy_annotation_labels(session=session, new_dataset_id=new_dataset_id)
+    _copy_attribute_definitions(session=session, new_dataset_id=new_dataset_id)
     _copy_embedding_models(session=session, new_dataset_id=new_dataset_id, now=now)
     _copy_labeling_models(
         session=session, old_dataset_id=dataset_id, new_dataset_id=new_dataset_id, now=now
@@ -161,6 +169,7 @@ def deep_copy(
 
     _copy_sample_embeddings(session=session)
     _copy_metadata(session=session, now=now)
+    _copy_attribute_values(session=session, now=now)
     _copy_evaluation_sample_metrics(session=session)
     _copy_evaluation_annotation_metrics(session=session)
     _copy_evaluation_class_metrics(session=session)
@@ -245,6 +254,19 @@ def _build_id_maps(session: Session, old_dataset_id: UUID) -> None:
         source_table="evaluation_run",
         id_column="id",
         where_sql=f"gt_annotation_collection_id IN (SELECT old_id FROM {_MAP_COLLECTION})",
+    )
+    _create_id_map(
+        session=session,
+        source_table="attribute",
+        id_column="attribute_id",
+        where_sql="dataset_id = :old_dataset_id",
+        params=dataset_params,
+    )
+    _create_id_map(
+        session=session,
+        source_table="attribute_option",
+        id_column="attribute_option_id",
+        where_sql=f"attribute_id IN (SELECT old_id FROM {_MAP_ATTRIBUTE})",
     )
 
 
@@ -499,6 +521,54 @@ def _copy_annotation_labels(session: Session, new_dataset_id: UUID) -> None:
     _copy_table(
         session=session,
         target=AnnotationLabelTable,
+        source=src,
+        from_clause=from_clause,
+        overrides=overrides,
+    )
+
+
+def _copy_attribute_definitions(session: Session, new_dataset_id: UUID) -> None:
+    """Copy the attributes with their options."""
+    _copy_attributes(session=session, new_dataset_id=new_dataset_id)
+    _copy_attribute_options(session=session)
+
+
+def _copy_attributes(session: Session, new_dataset_id: UUID) -> None:
+    """Copy attributes, remapping dataset_id.
+
+    ``created_at`` is copied verbatim, because it gives the display order of the attributes.
+    """
+    src = _table(AttributeTable).alias("src")
+    map_attribute = _map(_MAP_ATTRIBUTE)
+    from_clause = src.join(map_attribute, map_attribute.c.old_id == src.c["attribute_id"])
+    overrides = {
+        "attribute_id": map_attribute.c.new_id,
+        "dataset_id": literal(new_dataset_id),
+    }
+    _copy_table(
+        session=session,
+        target=AttributeTable,
+        source=src,
+        from_clause=from_clause,
+        overrides=overrides,
+    )
+
+
+def _copy_attribute_options(session: Session) -> None:
+    """Copy attribute options, remapping attribute_id."""
+    src = _table(AttributeOptionTable).alias("src")
+    map_option = _map(_MAP_ATTRIBUTE_OPTION)
+    map_attribute = _map(_MAP_ATTRIBUTE)
+    from_clause = src.join(map_option, map_option.c.old_id == src.c["attribute_option_id"]).join(
+        map_attribute, map_attribute.c.old_id == src.c["attribute_id"]
+    )
+    overrides = {
+        "attribute_option_id": map_option.c.new_id,
+        "attribute_id": map_attribute.c.new_id,
+    }
+    _copy_table(
+        session=session,
+        target=AttributeOptionTable,
         source=src,
         from_clause=from_clause,
         overrides=overrides,
@@ -802,6 +872,32 @@ def _copy_metadata(session: Session, now: datetime) -> None:
     _copy_table(
         session=session,
         target=SampleMetadataTable,
+        source=src,
+        from_clause=from_clause,
+        overrides=overrides,
+    )
+
+
+def _copy_attribute_values(session: Session, now: datetime) -> None:
+    """Copy attribute values, remapping sample_id, attribute_id and attribute_option_id."""
+    src = _table(AttributeValueTable).alias("src")
+    map_sample = _map(_MAP_SAMPLE)
+    map_attribute = _map(_MAP_ATTRIBUTE)
+    map_option = _map(_MAP_ATTRIBUTE_OPTION)
+    from_clause = (
+        src.join(map_sample, map_sample.c.old_id == src.c["sample_id"])
+        .join(map_attribute, map_attribute.c.old_id == src.c["attribute_id"])
+        .join(map_option, map_option.c.old_id == src.c["attribute_option_id"])
+    )
+    overrides = {
+        "sample_id": map_sample.c.new_id,
+        "attribute_id": map_attribute.c.new_id,
+        "attribute_option_id": map_option.c.new_id,
+        "created_at": literal(now),
+    }
+    _copy_table(
+        session=session,
+        target=AttributeValueTable,
         source=src,
         from_clause=from_clause,
         overrides=overrides,

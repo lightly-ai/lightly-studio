@@ -16,6 +16,11 @@ from lightly_studio.models.annotation_collection_coverage import (
 from lightly_studio.models.annotation_label import (
     AnnotationLabelTable,  # noqa: F401, required for SQLModel to work properly
 )
+from lightly_studio.models.attribute import (
+    AttributeOptionTable,  # noqa: F401, required for SQLModel to work properly
+    AttributeTable,  # noqa: F401, required for SQLModel to work properly
+    AttributeValueTable,  # noqa: F401, required for SQLModel to work properly
+)
 from lightly_studio.models.collection import (
     CollectionTable,  # noqa: F401, required for SQLModel to work properly
 )

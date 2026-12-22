@@ -10,6 +10,11 @@ from sqlmodel import Session, col, select
 from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationType
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.models.annotation.polygon import PolygonAnnotationTable
+from lightly_studio.models.attribute import (
+    AttributeOptionTable,
+    AttributeTable,
+    AttributeValueTable,
+)
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.evaluation_annotation_metric import EvaluationAnnotationMetricCreate
 from lightly_studio.models.evaluation_class_metric import EvaluationClassMetricCreate
@@ -988,3 +993,44 @@ def test_delete_dataset__with_labeling_model(db_session: Session) -> None:
         session=db_session, dataset_id=other_dataset_id
     )
     assert [labeling_model.model_id for labeling_model in kept] == ["car-detector"]
+
+
+def test_delete_dataset__with_attributes(db_session: Session) -> None:
+    dataset = create_collection(session=db_session, collection_name="to_delete")
+    other = create_collection(session=db_session, collection_name="to_keep")
+    image = create_image(session=db_session, collection_id=dataset.collection_id)
+    label = create_annotation_label(session=db_session, root_collection_id=dataset.collection_id)
+    (annotation,) = create_annotations(
+        session=db_session,
+        collection_id=dataset.collection_id,
+        annotations=[
+            AnnotationDetails(
+                sample_id=image.sample_id, annotation_label_id=label.annotation_label_id
+            )
+        ],
+    )
+    parked = AttributeTable(dataset_id=dataset.dataset_id, name="parked")
+    other_parked = AttributeTable(dataset_id=other.dataset_id, name="parked")
+    db_session.add(parked)
+    db_session.add(other_parked)
+    db_session.commit()
+    other_parked_id = other_parked.attribute_id
+    yes = AttributeOptionTable(attribute_id=parked.attribute_id, name="yes", position=0)
+    other_yes = AttributeOptionTable(attribute_id=other_parked_id, name="yes", position=0)
+    db_session.add(yes)
+    db_session.add(other_yes)
+    db_session.commit()
+    db_session.add(
+        AttributeValueTable(
+            sample_id=annotation.sample_id,
+            attribute_id=parked.attribute_id,
+            attribute_option_id=yes.attribute_option_id,
+        )
+    )
+    db_session.commit()
+
+    dataset_resolver.delete_dataset(session=db_session, dataset_id=dataset.dataset_id)
+
+    assert db_session.exec(select(AttributeTable.attribute_id)).all() == [other_parked_id]
+    assert db_session.exec(select(AttributeOptionTable.attribute_id)).all() == [other_parked_id]
+    assert db_session.exec(select(AttributeValueTable)).all() == []

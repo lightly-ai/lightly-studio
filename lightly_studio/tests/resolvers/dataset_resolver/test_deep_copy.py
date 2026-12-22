@@ -11,6 +11,11 @@ from lightly_studio.models.annotation.object_detection import ObjectDetectionAnn
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.models.annotation.polygon import PolygonAnnotationTable
 from lightly_studio.models.annotation.segmentation import SegmentationAnnotationTable
+from lightly_studio.models.attribute import (
+    AttributeOptionTable,
+    AttributeTable,
+    AttributeValueTable,
+)
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.evaluation_annotation_metric import EvaluationAnnotationMetricCreate
 from lightly_studio.models.evaluation_class_metric import EvaluationClassMetricCreate
@@ -1505,3 +1510,103 @@ def test_deep_copy__with_evaluation_annotation_metrics(db_session: Session) -> N
 
     # Assert - original run metrics are untouched
     assert len(original_metrics) == 2
+
+
+def test_deep_copy__with_attributes(db_session: Session) -> None:
+    original = create_collection(session=db_session, collection_name="original")
+    image = create_image(session=db_session, collection_id=original.collection_id)
+    label = create_annotation_label(session=db_session, root_collection_id=original.collection_id)
+    (annotation,) = create_annotations(
+        session=db_session,
+        collection_id=original.collection_id,
+        annotations=[
+            AnnotationDetails(
+                sample_id=image.sample_id, annotation_label_id=label.annotation_label_id
+            )
+        ],
+    )
+    visibility = AttributeTable(dataset_id=original.dataset_id, name="visibility")
+    db_session.add(visibility)
+    db_session.commit()
+    fair = AttributeOptionTable(attribute_id=visibility.attribute_id, name="fair", position=0)
+    good = AttributeOptionTable(attribute_id=visibility.attribute_id, name="good", position=1)
+    db_session.add(fair)
+    db_session.add(good)
+    db_session.commit()
+    db_session.add(
+        AttributeValueTable(
+            sample_id=annotation.sample_id,
+            attribute_id=visibility.attribute_id,
+            attribute_option_id=good.attribute_option_id,
+        )
+    )
+    db_session.commit()
+
+    copied = dataset_resolver.deep_copy(
+        session=db_session, dataset_id=original.dataset_id, copy_name="copied"
+    )
+
+    copied_visibility = db_session.exec(
+        select(AttributeTable).where(col(AttributeTable.dataset_id) == copied.dataset_id)
+    ).one()
+    assert copied_visibility.attribute_id != visibility.attribute_id
+    assert copied_visibility.name == "visibility"
+    assert copied_visibility.created_at == visibility.created_at
+
+    copied_fair, copied_good = db_session.exec(
+        select(AttributeOptionTable)
+        .where(col(AttributeOptionTable.attribute_id) == copied_visibility.attribute_id)
+        .order_by(col(AttributeOptionTable.position))
+    ).all()
+    assert (copied_fair.name, copied_fair.position) == ("fair", 0)
+    assert (copied_good.name, copied_good.position) == ("good", 1)
+    assert copied_good.attribute_option_id != good.attribute_option_id
+
+    (copied_annotation,) = annotation_resolver.get_all(
+        session=db_session,
+        filters=AnnotationsFilter(collection_ids=[copied.children[0].collection_id]),
+    ).annotations
+    copied_value = db_session.exec(
+        select(AttributeValueTable).where(
+            col(AttributeValueTable.attribute_id) == copied_visibility.attribute_id
+        )
+    ).one()
+    assert copied_value.sample_id == copied_annotation.sample_id
+    assert copied_value.attribute_option_id == copied_good.attribute_option_id
+
+    # The original keeps its own value.
+    original_value = db_session.exec(
+        select(AttributeValueTable).where(
+            col(AttributeValueTable.attribute_id) == visibility.attribute_id
+        )
+    ).one()
+    assert original_value.sample_id == annotation.sample_id
+    assert original_value.attribute_option_id == good.attribute_option_id
+
+
+def test_deep_copy__with_attributes_without_values(db_session: Session) -> None:
+    original = create_collection(session=db_session, collection_name="original")
+    other = create_collection(session=db_session, collection_name="other")
+    parked = AttributeTable(dataset_id=original.dataset_id, name="parked")
+    other_attribute = AttributeTable(dataset_id=other.dataset_id, name="visibility")
+    db_session.add(parked)
+    db_session.add(other_attribute)
+    db_session.commit()
+    db_session.add(AttributeOptionTable(attribute_id=parked.attribute_id, name="yes", position=0))
+    db_session.commit()
+
+    copied = dataset_resolver.deep_copy(
+        session=db_session, dataset_id=original.dataset_id, copy_name="copied"
+    )
+
+    copied_attribute = db_session.exec(
+        select(AttributeTable).where(col(AttributeTable.dataset_id) == copied.dataset_id)
+    ).one()
+    copied_option = db_session.exec(
+        select(AttributeOptionTable).where(
+            col(AttributeOptionTable.attribute_id) == copied_attribute.attribute_id
+        )
+    ).one()
+    assert copied_attribute.name == "parked"
+    assert copied_option.name == "yes"
+    assert db_session.exec(select(AttributeValueTable)).all() == []

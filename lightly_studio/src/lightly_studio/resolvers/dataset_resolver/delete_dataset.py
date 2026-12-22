@@ -34,6 +34,11 @@ from lightly_studio.models.annotation_collection_coverage import (
     AnnotationCollectionCoverageTable,
 )
 from lightly_studio.models.annotation_label import AnnotationLabelTable
+from lightly_studio.models.attribute import (
+    AttributeOptionTable,
+    AttributeTable,
+    AttributeValueTable,
+)
 from lightly_studio.models.caption import CaptionTable
 from lightly_studio.models.collection import CollectionTable
 from lightly_studio.models.collection_embedding_model import CollectionEmbeddingModelTable
@@ -125,6 +130,7 @@ def delete_dataset(
     # 3. Sample attachments.
     _delete_sample_embeddings(session=session, dataset_id=dataset_id)
     _delete_sample_metadata(session=session, dataset_id=dataset_id)
+    _delete_attribute_values(session=session, dataset_id=dataset_id)
     _delete_captions(session=session, dataset_id=dataset_id)
     # Must precede videos (VideoFrameTable.parent_sample_id -> VideoTable).
     _delete_video_frames(session=session, dataset_id=dataset_id)
@@ -149,6 +155,8 @@ def delete_dataset(
     # 5. Samples and collection/dataset-scoped entities.
     _delete_samples(session=session, dataset_id=dataset_id)
     _delete_recordings(session=session, dataset_id=dataset_id)
+    _delete_attribute_options(session=session, dataset_id=dataset_id)
+    _delete_attributes(session=session, dataset_id=dataset_id)
     _delete_annotation_labels(session=session, dataset_id=dataset_id)
     _delete_tags(session=session, dataset_id=dataset_id)
     # Must precede embedding_model and collections (FKs to both, deleted below and in step 6).
@@ -241,6 +249,16 @@ def _delete_sample_metadata(session: Session, dataset_id: UUID) -> None:
     session.exec(
         delete(SampleMetadataTable).where(
             col(SampleMetadataTable.sample_id).in_(_sample_ids_subquery(dataset_id))
+        ),
+        execution_options=_DELETE_EXECUTION_OPTIONS,
+    )
+
+
+def _delete_attribute_values(session: Session, dataset_id: UUID) -> None:
+    """Delete attribute values for the dataset's samples."""
+    session.exec(
+        delete(AttributeValueTable).where(
+            col(AttributeValueTable.sample_id).in_(_sample_ids_subquery(dataset_id))
         ),
         execution_options=_DELETE_EXECUTION_OPTIONS,
     )
@@ -443,6 +461,27 @@ def _delete_samples(session: Session, dataset_id: UUID) -> None:
     """Delete samples belonging to the dataset's collections."""
     session.exec(
         delete(SampleTable).where(col(SampleTable.sample_id).in_(_sample_ids_subquery(dataset_id))),
+        execution_options=_DELETE_EXECUTION_OPTIONS,
+    )
+
+
+def _delete_attribute_options(session: Session, dataset_id: UUID) -> None:
+    """Delete the options of the dataset's attributes."""
+    attribute_ids = select(AttributeTable.attribute_id).where(
+        col(AttributeTable.dataset_id) == dataset_id
+    )
+    session.exec(
+        delete(AttributeOptionTable).where(
+            col(AttributeOptionTable.attribute_id).in_(attribute_ids)
+        ),
+        execution_options=_DELETE_EXECUTION_OPTIONS,
+    )
+
+
+def _delete_attributes(session: Session, dataset_id: UUID) -> None:
+    """Delete attributes for the dataset."""
+    session.exec(
+        delete(AttributeTable).where(col(AttributeTable.dataset_id) == dataset_id),
         execution_options=_DELETE_EXECUTION_OPTIONS,
     )
 
