@@ -2,17 +2,19 @@
 
 from __future__ import annotations
 
-from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Path
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies import annotation_listener, authorization
+from lightly_studio.api.dependencies.annotation_listener import AnnotationListenerDep
 from lightly_studio.api.dependencies.authorization import Action
+from lightly_studio.api.routes.mcap_sequences.sequence_track_path import SequenceTrackPathDep
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.errors import NotFoundError
 from lightly_studio.models.mcap_sequence_tracks import TrackCuboidSnapshot
+from lightly_studio.resolvers import annotation_resolver
 from lightly_studio.services import recording_service
 
 restore_track_cuboids_router = APIRouter()
@@ -38,10 +40,9 @@ class RestoreTrackCuboidsView(BaseModel):
 )
 def restore_track_cuboids(
     session: SessionDep,
-    dataset_id: Annotated[UUID, Path(title="Dataset ID")],
-    sequence_id: Annotated[UUID, Path(title="Sequence ID")],
-    track_id: Annotated[UUID, Path(title="Object track ID")],
+    path: SequenceTrackPathDep,
     body: RestoreTrackCuboidsInput,
+    listener: AnnotationListenerDep,
 ) -> RestoreTrackCuboidsView:
     """Set the track's cuboids to the geometry of a snapshot.
 
@@ -50,12 +51,24 @@ def restore_track_cuboids(
     """
     restored = recording_service.restore_track_cuboids(
         session=session,
-        dataset_id=dataset_id,
-        sequence_id=sequence_id,
-        track_id=track_id,
+        dataset_id=path.dataset_id,
+        sequence_id=path.sequence_id,
+        track_id=path.track_id,
         annotation_source_id=body.annotation_source_id,
         cuboids=body.cuboids,
     )
     if restored is None:
-        raise NotFoundError(f"MCAP sequence {sequence_id} not found in dataset {dataset_id}.")
+        raise NotFoundError(
+            f"MCAP sequence {path.sequence_id} not found in dataset {path.dataset_id}."
+        )
+    if restored > 0 and annotation_listener.listens(listener=listener):
+        # The service can restore a recreated cuboid that has none of the snapshot IDs, so
+        # this reports the ticks of all cuboids of the track.
+        tick_ids = annotation_resolver.get_parent_sample_ids_by_object_track_id(
+            session=session,
+            object_track_id=path.track_id,
+            annotation_collection_id=body.annotation_source_id,
+            sequence_id=path.sequence_id,
+        )
+        annotation_listener.notify(listener=listener, session=session, sample_ids=tick_ids)
     return RestoreTrackCuboidsView(restored_count=restored)

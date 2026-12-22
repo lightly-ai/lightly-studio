@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
-from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Path
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies import annotation_listener, authorization
+from lightly_studio.api.dependencies.annotation_listener import AnnotationListenerDep
 from lightly_studio.api.dependencies.authorization import Action
+from lightly_studio.api.routes.mcap_sequences.sequence_track_path import SequenceTrackPathDep
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.errors import NotFoundError
 from lightly_studio.models.mcap_sequence_tracks import TrackDimensionsView
@@ -32,10 +33,9 @@ class ApplyTrackDimensionsInput(BaseModel):
 )
 def apply_track_dimensions(
     session: SessionDep,
-    dataset_id: Annotated[UUID, Path(title="Dataset ID")],
-    sequence_id: Annotated[UUID, Path(title="Sequence ID")],
-    track_id: Annotated[UUID, Path(title="Object track ID")],
+    path: SequenceTrackPathDep,
     body: ApplyTrackDimensionsInput,
+    listener: AnnotationListenerDep,
 ) -> TrackDimensionsView:
     """Give every cuboid of the track the dimensions of the source cuboid.
 
@@ -44,12 +44,21 @@ def apply_track_dimensions(
     """
     view = recording_service.apply_track_dimensions(
         session=session,
-        dataset_id=dataset_id,
-        sequence_id=sequence_id,
-        track_id=track_id,
+        dataset_id=path.dataset_id,
+        sequence_id=path.sequence_id,
+        track_id=path.track_id,
         source_annotation_id=body.source_annotation_id,
         annotation_source_id=body.annotation_source_id,
     )
     if view is None:
-        raise NotFoundError(f"MCAP sequence {sequence_id} not found in dataset {dataset_id}.")
+        raise NotFoundError(
+            f"MCAP sequence {path.sequence_id} not found in dataset {path.dataset_id}."
+        )
+    annotation_listener.notify_annotations(
+        listener=listener,
+        session=session,
+        annotation_ids=[
+            new.annotation_id for old, new in zip(view.before, view.after) if old != new
+        ],
+    )
     return view
