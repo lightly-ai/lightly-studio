@@ -119,8 +119,8 @@
     });
 
     // The active annotation label/tag filter, mirroring what the annotations grid applies.
-    const { annotationFilter: selectedAnnotationsFilter } = $derived.by(() =>
-        useSelectedAnnotationsFilter(collectionId)
+    const { annotationFilter: selectedAnnotationsFilter } = useSelectedAnnotationsFilter(
+        () => collectionId
     );
 
     // Prepare filter for embeddings API - use VideoFilter for videos, ImageFilter for images

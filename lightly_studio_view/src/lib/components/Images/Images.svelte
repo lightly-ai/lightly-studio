@@ -61,9 +61,7 @@
         useAnnotationCollectionsFilter();
     // Without sources, every image is unannotated, so the "No annotations" filter matches all.
     const filtersUnannotatedImages = $derived($includeUnannotatedSamples && !$allSourcesHidden);
-    const { metadataValues, categoricalMetadataValues } = $derived.by(() =>
-        useMetadataFilters(collection_id)
-    );
+    const { metadataValues, categoricalMetadataValues } = useMetadataFilters(() => collection_id);
 
     const {
         getCollectionVersion,
