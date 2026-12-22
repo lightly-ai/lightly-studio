@@ -56,6 +56,8 @@ class Action(ActionBase):
     """Can change file paths. Give it only to trusted roles."""
     SAMPLING_RUN = "sampling.run"
     SETTINGS_WRITE = "settings.write"
+    TAG_MANAGE = "tag.manage"
+    """Renames or deletes a tag, which changes it for all its samples."""
     TAG_WRITE = "tag.write"
 
 
