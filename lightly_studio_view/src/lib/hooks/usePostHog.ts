@@ -6,7 +6,7 @@ import { getAnalyticsConfig } from '#lib/api/lightly_studio_local/sdk.gen.ts';
 // make the two modules import each other.
 import { useFeatureFlags } from '#lib/hooks/useFeatureFlags/useFeatureFlags.ts';
 import { get } from 'svelte/store';
-import { keepOnlyExceptionTypes } from './usePostHog.helpers';
+import { keepOnlyExceptionTypes, removeUrlDetails } from './usePostHog.helpers';
 
 // The backend reports this only while LIGHTLY_STUDIO_ANALYTICS_ENABLED is set, so one variable
 // opts out of tracking in both the Python package and here.
@@ -43,7 +43,9 @@ async function startInit(): Promise<boolean> {
             capture_console_errors: false
         },
         enable_recording_console_log: false,
-        before_send: keepOnlyExceptionTypes
+        // Requests for feature flags contain page URLs but do not go through before_send.
+        disable_capture_url_hashes: true,
+        before_send: [keepOnlyExceptionTypes, removeUrlDetails]
     });
     posthog.register({ app_version: version });
     initialized = true;
