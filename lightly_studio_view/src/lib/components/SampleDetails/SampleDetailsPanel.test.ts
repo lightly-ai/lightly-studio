@@ -188,6 +188,7 @@ describe('SampleDetailsPanel keyboard shortcuts', () => {
         mockAnnotationLabelContext.annotationId = null;
         mockAnnotationLabelContext.isOnAnnotationDetailsView = false;
         mockAnnotationLabelContext.isDrawing = false;
+        mockAnnotationLabelContext.isMovingAnnotation = false;
         isEditingMode.set(false);
         userRole = 'labeler';
     });
@@ -516,6 +517,29 @@ describe('SampleDetailsPanel keyboard shortcuts', () => {
 
             expect(deleteWithUndo).not.toHaveBeenCalled();
         });
+
+        it('does nothing while an annotation is moved or resized', async () => {
+            mockToolbarContext.status = 'bounding-box';
+            renderWithSelectedAnnotation();
+            mockAnnotationLabelContext.isMovingAnnotation = true;
+
+            await fireEvent.keyDown(window, { key: 'Delete' });
+
+            expect(deleteWithUndo).not.toHaveBeenCalled();
+        });
+
+        it.each(['smart-select', 'find-instances', 'label-with-model'])(
+            'does nothing while panning from the %s tool',
+            async (tool) => {
+                mockToolbarContext.status = 'drag';
+                mockToolbarContext.panFrom = tool;
+                renderWithSelectedAnnotation();
+
+                await fireEvent.keyDown(window, { key: 'Delete' });
+
+                expect(deleteWithUndo).not.toHaveBeenCalled();
+            }
+        );
     });
 });
 
@@ -798,6 +822,7 @@ describe('SampleDetailsPanel mask edits', () => {
         mockAnnotationLabelContext.annotationId = null;
         mockAnnotationLabelContext.isOnAnnotationDetailsView = false;
         mockAnnotationLabelContext.isDrawing = false;
+        mockAnnotationLabelContext.isMovingAnnotation = false;
         isEditingMode.set(false);
         userRole = 'labeler';
     });
