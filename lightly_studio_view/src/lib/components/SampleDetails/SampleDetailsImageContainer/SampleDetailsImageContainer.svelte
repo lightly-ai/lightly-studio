@@ -123,7 +123,7 @@
     let polygonDrawLayer: ReturnType<typeof PolygonDrawLayer> | null = $state(null);
     const { draft: polygonDraft, isShiftHeld } = usePolygonDraft();
     const { isPending, handlePendingChange } = usePendingState();
-    const isSavingIndicatorShown = useDelayedFlag(() => $isPending, SAVE_FEEDBACK_DELAY_MS);
+    const isSavingIndicatorShown = useDelayedFlag(isPending, SAVE_FEEDBACK_DELAY_MS);
     const maskEditStore = useMaskEditStore();
     const isMaskEditStoreBusy = $derived($maskEditStore?.isBusy);
     // Finish and SLIC wait until the mask edits are saved.
@@ -433,7 +433,7 @@
     {#snippet zoomPanelRightContent()}
         <div class="flex items-center gap-2">
             <DisplayAdjustmentsPopover />
-            {#if isSavingIndicatorShown.current}
+            {#if $isSavingIndicatorShown}
                 <div
                     class="pointer-events-auto inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-muted/80 px-2.5 text-sm text-muted-foreground shadow-md backdrop-blur-sm"
                     data-testid="finish-brush-loading-indicator"

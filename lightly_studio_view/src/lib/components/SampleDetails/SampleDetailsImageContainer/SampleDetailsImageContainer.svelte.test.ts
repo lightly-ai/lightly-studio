@@ -14,6 +14,7 @@ import {
 import { getColorByLabel, type PolygonParts, type PolygonPoint } from '#lib/utils/index.ts';
 import { usePolygonDraft } from '#lib/components/SampleDetails/PolygonDrawLayer/index.ts';
 import SampleDetailsImageContainer from './SampleDetailsImageContainer.svelte';
+import { SAVE_FEEDBACK_DELAY_MS } from '../saveFeedbackDelay';
 
 const enforceColoringByClassStore = writable(false);
 const showAnnotationCardStore = writable(true);
@@ -218,7 +219,7 @@ describe('SampleDetailsImageContainer', () => {
         });
         expect(screen.queryByTestId('finish-brush-loading-indicator')).not.toBeInTheDocument();
 
-        vi.advanceTimersByTime(150);
+        vi.advanceTimersByTime(SAVE_FEEDBACK_DELAY_MS);
         flushSync();
         expect(screen.getByTestId('finish-brush-loading-indicator')).toBeInTheDocument();
 
