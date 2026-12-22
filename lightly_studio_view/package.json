@@ -33,6 +33,7 @@
     "test:unit:changed": "vitest --run --changed"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@hey-api/openapi-ts": "^0.99.0",
     "@lucide/svelte": "^0.482.0",
     "@playwright/test": "^1.64.1",
@@ -50,7 +51,6 @@
     "@types/d3-selection": "^3.0.11",
     "@types/d3-transition": "^3.0.9",
     "@types/d3-zoom": "^3.0.8",
-    "@types/eslint": "^9.6.0",
     "@types/jest": "^29.5.14",
     "@types/lodash-es": "^4.17.12",
     "@types/three": "^0.185.4",
@@ -82,9 +82,6 @@
   },
   "dependencies": {
     "@lightly-ai/slic": "0.3.0",
-    "@tailwindcss/aspect-ratio": "^0.4.2",
-    "@tailwindcss/container-queries": "^0.1.1",
-    "@tailwindcss/forms": "^0.5.9",
     "@tanstack/svelte-query": "^6.1.29",
     "@threlte/core": "^8.6.0",
     "@threlte/extras": "^9.21.1",

@@ -21,9 +21,6 @@ vi.mock('./SceneNavigationControls.svelte', () => ({ default: () => {} }));
 vi.mock('#lib/components/PointCloudLabelingWorkspace/CuboidLayer/CuboidLayer.svelte', () => ({
     default: () => {}
 }));
-vi.mock('#lib/components/PointCloudLabelingWorkspace/GroundPlane/GroundPlane.svelte', () => ({
-    default: () => {}
-}));
 vi.mock('#lib/components/PointCloudLabelingWorkspace/OriginAxes/OriginAxes.svelte', () => ({
     default: () => {}
 }));

@@ -8,9 +8,9 @@ import {
 import type { ProjectedPoints } from './projectionCache';
 
 /** Depth in metres behind the nearest point under the brush that the brush still takes. */
-export const DEPTH_BAND = 2;
+const DEPTH_BAND = 2;
 /** Radius in metres around the nearest point under the brush that is searched for the ground. */
-export const SPRAY_GROUND_SEARCH_RADIUS = 4;
+const SPRAY_GROUND_SEARCH_RADIUS = 4;
 
 const FLOATS_PER_POINT = 3;
 

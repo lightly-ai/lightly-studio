@@ -1,6 +1,7 @@
 <script lang="ts">
+    import { getContext } from 'svelte';
+    import { POINT_CLOUD_WORKSPACE_CONTEXT_KEY } from './contextKey';
     import { createPointCloudWorkspaceContext } from './createPointCloudWorkspaceContext';
-    import { usePointCloudWorkspaceContext } from './usePointCloudWorkspaceContext';
     import type { PointCloudWorkspaceContext } from './types';
 
     interface Props {
@@ -16,7 +17,7 @@
 
     // create then use in the same component: setContext registers it, getContext reads it back.
     const created = createPointCloudWorkspaceContext(() => ({ datasetId, sequenceId }));
-    const used = usePointCloudWorkspaceContext();
+    const used = getContext<PointCloudWorkspaceContext>(POINT_CLOUD_WORKSPACE_CONTEXT_KEY);
 
     $effect(() => {
         onReady({ created, used });

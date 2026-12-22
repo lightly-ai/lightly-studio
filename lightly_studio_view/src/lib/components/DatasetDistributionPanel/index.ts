@@ -1,4 +1,3 @@
-export { default as DatasetDistributionPanel } from './DatasetDistributionPanel.svelte';
 export {
     buildCategoricalComparisonBuckets,
     buildCategoricalComparisonSeries

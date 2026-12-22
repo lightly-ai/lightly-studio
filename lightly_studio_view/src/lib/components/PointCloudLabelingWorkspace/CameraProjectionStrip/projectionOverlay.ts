@@ -513,15 +513,6 @@ function clipToImage(
     };
 }
 
-export function projectAnnotations(
-    annotations: readonly AnnotationView[],
-    projection: CameraProjectionView
-): ProjectedSegment[] {
-    return annotations.flatMap((annotation) =>
-        annotation.cuboid_3d_details ? projectCuboid(annotation.cuboid_3d_details, projection) : []
-    );
-}
-
 function cuboidCorners(cuboid: Cuboid3dAnnotationView): Array<[number, number, number]> {
     const half = [cuboid.sx / 2, cuboid.sy / 2, cuboid.sz / 2] as const;
     const quaternion = [cuboid.qx, cuboid.qy, cuboid.qz, cuboid.qw] as const;
