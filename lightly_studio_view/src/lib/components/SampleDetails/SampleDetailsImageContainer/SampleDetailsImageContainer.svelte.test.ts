@@ -145,7 +145,10 @@ describe('SampleDetailsImageContainer', () => {
             value: () => ({ x: 0, y: 0, width: 30, height: 12 })
         });
     });
-    afterEach(() => Reflect.deleteProperty(SVGElement.prototype, 'getBBox'));
+    afterEach(() => {
+        Reflect.deleteProperty(SVGElement.prototype, 'getBBox');
+        vi.useRealTimers();
+    });
 
     const renderContainer = (annotationLabelContext: Record<string, unknown> = {}) =>
         render(SampleDetailsImageContainer, {
@@ -202,7 +205,8 @@ describe('SampleDetailsImageContainer', () => {
         );
     });
 
-    it('shows the saving state while the mask edit store is busy', () => {
+    it('shows the saving state while the mask edit store stays busy', () => {
+        vi.useFakeTimers();
         const isBusy = writable(true);
         render(SampleDetailsImageContainer, {
             props: defaultProps,
@@ -212,11 +216,14 @@ describe('SampleDetailsImageContainer', () => {
                 ['mask-edit-store', readable({ isBusy })]
             ])
         });
+        expect(screen.queryByTestId('finish-brush-loading-indicator')).not.toBeInTheDocument();
+
+        vi.advanceTimersByTime(150);
+        flushSync();
         expect(screen.getByTestId('finish-brush-loading-indicator')).toBeInTheDocument();
 
         isBusy.set(false);
         flushSync();
-
         expect(screen.queryByTestId('finish-brush-loading-indicator')).not.toBeInTheDocument();
     });
 
