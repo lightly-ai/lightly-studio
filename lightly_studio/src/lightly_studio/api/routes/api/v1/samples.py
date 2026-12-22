@@ -231,7 +231,11 @@ def v1_run_sampling(
         request=body.request,
         limit=body.limit,
         checked_sample_ids=_get_checked_sample_ids(
-            session=session, collection_id=collection_id, body=body, write_guard=write_guard
+            session=session,
+            collection_id=collection_id,
+            request=body.request,
+            limit=body.limit,
+            write_guard=write_guard,
         ),
     )
     return jobs.start_job(
@@ -240,7 +244,11 @@ def v1_run_sampling(
 
 
 def _get_checked_sample_ids(
-    session: Session, collection_id: UUID, body: SamplingBody, write_guard: SampleWriteGuard
+    session: Session,
+    collection_id: UUID,
+    request: SampleQueryRequest,
+    limit: int | None,
+    write_guard: SampleWriteGuard,
 ) -> list[UUID] | None:
     """Check a tag write to the matching samples. The job runs later and has no user to check."""
     if not write_guard.has_check:
@@ -249,8 +257,8 @@ def _get_checked_sample_ids(
         session=session,
         collection_id=collection_id,
         sample_type=SampleType.IMAGE,
-        request=body.request,
-        limit=body.limit,
+        request=request,
+        limit=limit,
     )
     write_guard.check_samples(action=Action.TAG_WRITE, sample_ids=sample_ids)
     return sample_ids
