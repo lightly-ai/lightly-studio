@@ -21,7 +21,7 @@ from lightly_studio.api.routes.api.status import (
 )
 from lightly_studio.api.routes.api.validators import Paginated
 from lightly_studio.database.db_manager import SessionDep
-from lightly_studio.errors import TagNameConflictError
+from lightly_studio.errors import NotFoundError, TagNameConflictError
 from lightly_studio.models.collection import CollectionTable, SampleType
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.tag import (
@@ -105,15 +105,7 @@ def read_tag(
     tag_id: Annotated[UUID, Path(title="Tag Id")],
 ) -> TagTable:
     """Retrieve a single tag from the database."""
-    tag = tag_resolver.get_by_id(session=session, tag_id=tag_id)
-    if not tag:
-        raise HTTPException(
-            status_code=HTTP_STATUS_NOT_FOUND,
-            detail=f"""
-            Tag with id {tag_id} for collection {collection.collection_id} not found.
-            """,
-        )
-    return tag
+    return _get_tag(session=session, collection_id=collection.collection_id, tag_id=tag_id)
 
 
 @tag_router.patch(
@@ -132,6 +124,7 @@ def rename_tag(
     body: TagRenameBody,
 ) -> TagTable:
     """Rename an existing tag."""
+    _get_tag(session=session, collection_id=collection.collection_id, tag_id=tag_id)
     try:
         tag = tag_resolver.rename(
             session=session,
@@ -139,10 +132,7 @@ def rename_tag(
             new_name=body.name,
         )
         if not tag:
-            raise HTTPException(
-                status_code=HTTP_STATUS_NOT_FOUND,
-                detail=f"Tag with id {tag_id} not found.",
-            )
+            raise NotFoundError(f"Tag {tag_id} not found.")
     except IntegrityError as e:
         session.rollback()
         raise HTTPException(
@@ -161,16 +151,16 @@ def rename_tag(
 )
 def delete_tag(
     session: SessionDep,
-    # collection_id is needed for the generator
-    collection_id: Annotated[  # noqa: ARG001
+    collection_id: Annotated[
         UUID,
         Path(title="collection Id", description="The ID of the collection"),
     ],
     tag_id: Annotated[UUID, Path(title="Tag Id")],
 ) -> dict[str, str]:
     """Delete a tag from the database."""
+    _get_tag(session=session, collection_id=collection_id, tag_id=tag_id)
     if not tag_resolver.delete(session=session, tag_id=tag_id):
-        raise HTTPException(status_code=HTTP_STATUS_NOT_FOUND, detail="tag not found")
+        raise NotFoundError(f"Tag {tag_id} not found.")
     return {"status": "deleted"}
 
 
@@ -358,22 +348,28 @@ def _validate_split_filter(collection: CollectionTable, grid_filter: GridFilter 
 )
 def remove_thing_ids_to_tag_id(
     session: SessionDep,
+    collection_id: Annotated[
+        UUID,
+        Path(title="collection Id", description="The ID of the collection"),
+    ],
     tag_id: UUID,
     body: SampleIdsBody,
 ) -> bool:
     """Add thing_ids to a tag_id."""
-    tag = tag_resolver.get_by_id(session=session, tag_id=tag_id)
-    if not tag:
-        raise HTTPException(
-            status_code=HTTP_STATUS_NOT_FOUND,
-            detail=f"Tag {tag_id} not found, can't remove samples.",
-        )
+    _get_tag(session=session, collection_id=collection_id, tag_id=tag_id)
 
     sample_ids = body.sample_ids if body.sample_ids else []
     tag_resolver.remove_sample_ids_from_tag_id(
         session=session, tag_id=tag_id, sample_ids=sample_ids
     )
     return True
+
+
+def _get_tag(session: SessionDep, collection_id: UUID, tag_id: UUID) -> TagTable:
+    tag = tag_resolver.get_by_id(session=session, tag_id=tag_id)
+    if tag is None or tag.collection_id != collection_id:
+        raise NotFoundError(f"Tag {tag_id} not found in collection {collection_id}.")
+    return tag
 
 
 def _create_tag(
