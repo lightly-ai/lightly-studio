@@ -12,6 +12,7 @@ from sqlmodel import Field, select
 
 from lightly_studio.api.dependencies import authorization
 from lightly_studio.api.dependencies.authorization import Action
+from lightly_studio.api.dependencies.sample_write_check import SampleWriteGuardDep
 from lightly_studio.api.routes.api.collection import get_and_validate_collection_id
 from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_CONFLICT,
@@ -55,8 +56,10 @@ def create_tag(
         Depends(get_and_validate_collection_id),
     ],
     body: TagCreateBody,
+    write_guard: SampleWriteGuardDep,
 ) -> TagTable:
     """Create a new tag in the database."""
+    write_guard.check_samples(action=Action.TAG_WRITE, sample_ids=body.sample_ids)
     return _create_tag(session=session, collection_id=collection.collection_id, body=body)
 
 
@@ -70,8 +73,10 @@ def create_tag_with_samples(
     session: SessionDep,
     collection: Annotated[CollectionTable, Depends(get_and_validate_collection_id)],
     body: TagCreateWithSamplesBody,
+    write_guard: SampleWriteGuardDep,
 ) -> TagTable:
     """Create a tag and assign its initial samples in a single transaction."""
+    write_guard.check_samples(action=Action.TAG_WRITE, sample_ids=body.sample_ids)
     return _create_tag(session=session, collection_id=collection.collection_id, body=body)
 
 
@@ -194,6 +199,7 @@ def add_sample_ids_to_tag_id(
     ],
     tag_id: UUID,
     body: SampleIdsBody,
+    write_guard: SampleWriteGuardDep,
 ) -> bool:
     """Add sample_ids to a tag_id."""
     tag = tag_resolver.get_by_id(session=session, tag_id=tag_id)
@@ -210,6 +216,7 @@ def add_sample_ids_to_tag_id(
         )
 
     sample_ids = body.sample_ids if body.sample_ids else []
+    write_guard.check_samples(action=Action.TAG_WRITE, sample_ids=sample_ids)
     tag_resolver.add_sample_ids_to_tag_id(session=session, tag_id=tag_id, sample_ids=sample_ids)
     return True
 
@@ -237,6 +244,7 @@ def add_samples_to_tag_by_filter(
     ],
     tag_id: Annotated[UUID, Path(title="Tag Id")],
     body: TagByFilterBody,
+    write_guard: SampleWriteGuardDep,
 ) -> bool:
     """Tag every sample a grid filter matches.
 
@@ -258,8 +266,11 @@ def add_samples_to_tag_by_filter(
     sample_ids_query = build_sample_ids_query(
         session=session, collection_id=collection_id, grid_filter=body.filter
     )
+    checked_sample_ids_query = write_guard.check_query(
+        action=Action.TAG_WRITE, sample_ids_query=sample_ids_query
+    )
     tag_resolver.add_samples_to_tag_from_query(
-        session=session, tag_id=tag_id, sample_ids_query=sample_ids_query
+        session=session, tag_id=tag_id, sample_ids_query=checked_sample_ids_query
     )
     return True
 
@@ -300,6 +311,7 @@ def split_dataset(
         Depends(get_and_validate_collection_id),
     ],
     body: SplitDatasetBody,
+    write_guard: SampleWriteGuardDep,
 ) -> list[SplitDatasetResult]:
     """Randomly partition matching image or video samples into new tags."""
     try:
@@ -322,6 +334,7 @@ def split_dataset(
                     )
                 )
             )
+        write_guard.check_samples(action=Action.TAG_WRITE, sample_ids=sample_ids)
         counts = tag_resolver.split_samples(
             session=session,
             collection_id=collection.collection_id,
@@ -360,6 +373,7 @@ def remove_thing_ids_to_tag_id(
     session: SessionDep,
     tag_id: UUID,
     body: SampleIdsBody,
+    write_guard: SampleWriteGuardDep,
 ) -> bool:
     """Add thing_ids to a tag_id."""
     tag = tag_resolver.get_by_id(session=session, tag_id=tag_id)
@@ -370,6 +384,7 @@ def remove_thing_ids_to_tag_id(
         )
 
     sample_ids = body.sample_ids if body.sample_ids else []
+    write_guard.check_samples(action=Action.TAG_WRITE, sample_ids=sample_ids)
     tag_resolver.remove_sample_ids_from_tag_id(
         session=session, tag_id=tag_id, sample_ids=sample_ids
     )

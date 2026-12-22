@@ -1,7 +1,8 @@
 """The check of the samples that a request writes to, and its default.
 
 A deployment replaces `get_sample_write_check` to limit the samples that a user may write to.
-The routes that check `Action.ANNOTATION_WRITE` call `SampleWriteGuardDep` before they write.
+The routes that write annotations, captions or the tags of samples call `SampleWriteGuardDep`
+before they write.
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ from lightly_studio.api.dependencies.authorization import Action, ActionBase
 from lightly_studio.database import db_array
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.models.sample import SampleTable
-from lightly_studio.resolvers import annotation_resolver, object_track_resolver
+from lightly_studio.resolvers import annotation_resolver, caption_resolver, object_track_resolver
 
 
 class SampleWriteCheck(Protocol):
@@ -27,9 +28,10 @@ class SampleWriteCheck(Protocol):
     def check(self, session: Session, action: ActionBase, sample_ids: Collection[UUID]) -> None:
         """Raise `ForbiddenError` if the user may not do `action` on each of the samples.
 
-        `sample_ids` is not empty and has no duplicates. For annotations it has the parent
-        samples. An ID that does not exist can also be in it. The routes call this method before
-        they write.
+        `sample_ids` is not empty and has no duplicates. For annotations and captions it has the
+        parent samples. A tag or a caption can also be on an annotation, so a sample ID can be
+        the ID of an annotation. An ID that does not exist can also be in it. The routes call
+        this method before they write.
 
         Decide for a sequence as a whole. A write to an object track can also change other groups
         of the same sequence, and the call then has only the sequence or the changed group.
@@ -123,6 +125,17 @@ class SampleWriteGuard:
                 | object_track_resolver.get_descendant_ids(
                     session=self._session, object_track_id=object_track_id
                 ),
+            )
+
+    def check_captions(self, caption_ids: Collection[UUID]) -> None:
+        """Check a write to captions. IDs that do not exist are ignored."""
+        if self._write_check is not None:
+            captions = caption_resolver.get_by_ids(
+                session=self._session, sample_ids=list(caption_ids)
+            )
+            self.check_samples(
+                action=Action.CAPTION_WRITE,
+                sample_ids=[caption.parent_sample_id for caption in captions],
             )
 
 
