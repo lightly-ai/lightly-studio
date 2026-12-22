@@ -157,9 +157,6 @@ def resolve_ids(entity_ids: Collection[UUID] | IdLookup) -> Collection[UUID]:
 def record_writes(session: Session, action_type: ActionType) -> Iterator[RecordedWrites]:
     """Reports the writes of the block to the recorder, then commits the session.
 
-    A block inside another block with the same session does not commit, also when a block with
-    another session is between them. See below.
-
     The block names the objects that it touches on the yielded writes:
 
         with record_writes(session=session, action_type=...) as writes:
@@ -171,12 +168,12 @@ def record_writes(session: Session, action_type: ActionType) -> Iterator[Recorde
 
     A service function, or other code that combines services, opens the block. Resolvers do not,
     because they also make changes that are not reported. A block inside another block with the
-    same session joins it: the outer block gives the action type and commits.
+    same session joins it, also across a block with another session: the outer block gives the
+    action type and commits.
 
-    The recorder decides what it does with the named objects. A recorder may flush the session,
-    lock the named objects until the transaction ends, and read and write inside savepoints.
-    Therefore write a named object only through the session of the block. A write through
-    another session can wait for the lock for ever.
+    A recorder may lock the named objects until the transaction ends, see `WriteRecorder.record`.
+    Write a named object only through the session of the block, because a write through another
+    session can wait for the lock for ever.
 
     A resolver can commit inside the block. If the block raises after that, the committed writes
     stay and the recorder does not keep them. Check the input before the block.
@@ -188,24 +185,31 @@ def record_writes(session: Session, action_type: ActionType) -> Iterator[Recorde
         session: The session of the writes.
         action_type: The kind of the write block.
     """
-    active_blocks = _active_blocks.get()
-    outer_block = next((block for block in active_blocks if block.session is session), None)
+    outer_block = next((block for block in _active_blocks.get() if block.session is session), None)
     if outer_block is not None:
         yield outer_block.writes
         return
 
     block_done = False
     try:
-        with get_recorder().record(session=session, action_type=action_type) as writes:
-            block = _ActiveBlock(session=session, writes=writes)
-            token = _active_blocks.set((*active_blocks, block))
-            try:
-                yield writes
-            finally:
-                _active_blocks.reset(token)
+        with (
+            get_recorder().record(session=session, action_type=action_type) as writes,
+            _activate_block(block=_ActiveBlock(session=session, writes=writes)),
+        ):
+            yield writes
             block_done = True
     except Exception:
         if not block_done:
             raise
         logger.exception("The write recorder failed. The write is saved without a record.")
     session.commit()
+
+
+@contextlib.contextmanager
+def _activate_block(block: _ActiveBlock) -> Iterator[None]:
+    """Lets the blocks inside this one find `block`."""
+    token = _active_blocks.set((*_active_blocks.get(), block))
+    try:
+        yield
+    finally:
+        _active_blocks.reset(token)

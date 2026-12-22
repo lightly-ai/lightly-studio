@@ -726,7 +726,7 @@ def _delete_self_referential_table(session: Session, table: sqlalchemy.Table) ->
 def list_recorder() -> Generator[ListRecorder, None, None]:
     """Sets a `ListRecorder` as the recorder for the test."""
     list_recorder = ListRecorder()
-    with helpers.use_recorder(list_recorder):
+    with helpers.use_recorder(write_recorder=list_recorder):
         yield list_recorder
 
 
@@ -734,5 +734,5 @@ def list_recorder() -> Generator[ListRecorder, None, None]:
 def failing_recorder() -> Generator[FailingRecorder, None, None]:
     """Sets a `FailingRecorder` as the recorder for the test."""
     failing_recorder = FailingRecorder()
-    with helpers.use_recorder(failing_recorder):
+    with helpers.use_recorder(write_recorder=failing_recorder):
         yield failing_recorder

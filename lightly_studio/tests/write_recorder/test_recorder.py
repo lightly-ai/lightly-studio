@@ -86,7 +86,9 @@ def test_record_writes(db_session: Session, list_recorder: ListRecorder) -> None
 def test_record_writes__commits_what_the_recorder_adds(db_session: Session) -> None:
     collection = create_collection(session=db_session, collection_name="before")
     with (
-        helpers.use_recorder(_RenamingRecorder(collection=collection, new_name="after")),
+        helpers.use_recorder(
+            write_recorder=_RenamingRecorder(collection=collection, new_name="after")
+        ),
         recorder.record_writes(session=db_session, action_type=ActionType.ANNOTATION_CREATE),
     ):
         pass
@@ -239,7 +241,7 @@ def test_record_writes__without_recorder_runs_the_block(db_session: Session) -> 
     collection = create_collection(session=db_session, collection_name="before")
 
     with (
-        helpers.use_recorder(NoRecorder()),
+        helpers.use_recorder(write_recorder=NoRecorder()),
         recorder.record_writes(
             session=db_session, action_type=ActionType.ANNOTATION_UPDATE
         ) as writes,
