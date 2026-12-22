@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from enum import Enum
 from uuid import UUID, uuid4
 
+from pydantic import BaseModel
 from sqlalchemy import UniqueConstraint
 from sqlmodel import Field, SQLModel
 
@@ -73,3 +75,40 @@ class AttributeValueTable(SQLModel, table=True):
         foreign_key="attribute_option.attribute_option_id", index=True
     )
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class AttributeOptionView(BaseModel):
+    """An option of an attribute in API responses."""
+
+    attribute_option_id: UUID
+    name: str
+
+
+class AttributeView(BaseModel):
+    """An attribute in API responses."""
+
+    attribute_id: UUID
+    name: str
+
+
+class AttributeWithOptions(AttributeView):
+    """An attribute with its options in display order."""
+
+    options: list[AttributeOptionView]
+
+
+class AttributeValueSource(str, Enum):
+    """Where the value of an attribute on an annotation comes from."""
+
+    SET = "set"
+    """The value is stored on the annotation."""
+    INHERITED = "inherited"
+    """The value is stored on an earlier frame of the same object track."""
+
+
+class AttributeValueView(BaseModel):
+    """The effective value of an attribute on an annotation in API responses."""
+
+    attribute: AttributeView
+    option: AttributeOptionView
+    source: AttributeValueSource

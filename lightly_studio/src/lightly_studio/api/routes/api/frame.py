@@ -26,12 +26,14 @@ from lightly_studio.models.video import (
     VideoView,
 )
 from lightly_studio.resolvers import video_frame_resolver
+from lightly_studio.resolvers.video_frame_resolver import load_options
 from lightly_studio.resolvers.video_frame_resolver.video_frame_filter import (
     VideoFrameFilter,
 )
 from lightly_studio.resolvers.video_resolver.count_video_frame_annotations_by_collection import (
     CountAnnotationsView,
 )
+from lightly_studio.services import attribute_service
 
 frame_router = APIRouter(prefix="/collections/{video_frame_collection_id}/frame", tags=["frame"])
 
@@ -152,10 +154,20 @@ def get_frame_by_id(
     Raises:
         NotFoundError: If no video frame has the sample ID.
     """
-    result = video_frame_resolver.get_by_id(session=session, sample_id=sample_id)
+    result = video_frame_resolver.get_by_id(
+        session=session,
+        sample_id=sample_id,
+        load_option=load_options.annotation_detail_load_options(),
+    )
     if result is None:
         raise NotFoundError(f"Video frame {sample_id} not found.")
-    return _build_video_frame_view(result)
+    view = _build_video_frame_view(result)
+    annotations = attribute_service.add_values_to_views(
+        session=session, annotations=view.sample.annotations
+    )
+    return view.model_copy(
+        update={"sample": view.sample.model_copy(update={"annotations": annotations})}
+    )
 
 
 @frame_router.post("/annotations/count", response_model=list[CountAnnotationsView])

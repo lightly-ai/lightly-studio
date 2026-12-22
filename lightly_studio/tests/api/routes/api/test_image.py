@@ -519,6 +519,15 @@ def test_get_image_histograms__unknown_field_returns_422(
     assert response.status_code == 422
 
 
+def test_read_image__unknown_image(test_client: TestClient) -> None:
+    image_id = uuid4()
+
+    response = test_client.get(f"/api/images/{image_id}")
+
+    assert response.status_code == 404
+    assert response.json() == {"error": f"Image {image_id} does not exist."}
+
+
 def test_read_image__batched_annotation_details(
     test_client: TestClient, db_session: Session, mocker: MockerFixture
 ) -> None:
@@ -545,6 +554,9 @@ def test_read_image__batched_annotation_details(
     image = image_resolver.get_by_id(session=db_session, sample_id=image_id)
     assert image is not None
     expected = ImageView.from_image_table(image=image).model_dump(mode="json")
+    # Only the details response has attribute values.
+    expected["annotations"][0]["attribute_values"] = []
+    expected["annotations"][1]["attribute_values"] = []
     db_session.expunge_all()
 
     connection = db_session.connection()

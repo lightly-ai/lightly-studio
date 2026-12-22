@@ -53,7 +53,7 @@ from lightly_studio.resolvers.annotations import annotation_metric_sort
 from lightly_studio.resolvers.annotations.annotations_filter import (
     AnnotationsFilter,
 )
-from lightly_studio.services import annotations_service
+from lightly_studio.services import annotations_service, attribute_service
 from lightly_studio.services.annotations_service.update_annotation import (
     AnnotationUpdate,
 )
@@ -393,9 +393,11 @@ def get_annotation(
     parent_track_class_names = parent_track_lookup.fetch_parent_track_class_names(
         session=session, annotations=[annotation]
     )
-    return AnnotationView.from_annotation_table(
+    view = AnnotationView.from_annotation_table(
         annotation=annotation, parent_track_class_names=parent_track_class_names
     )
+    [view_with_values] = attribute_service.add_values_to_views(session=session, annotations=[view])
+    return view_with_values
 
 
 @annotations_router.delete(
@@ -431,4 +433,10 @@ def get_annotation_with_payload(
     sample_id: Annotated[UUID, Path(title="Annotation ID")],
 ) -> AnnotationDetailsWithPayloadView | None:
     """Retrieve an existing annotation with payload from the database."""
-    return annotation_resolver.get_by_id_with_payload(session=session, sample_id=sample_id)
+    details = annotation_resolver.get_by_id_with_payload(session=session, sample_id=sample_id)
+    if details is None:
+        return None
+    [annotation] = attribute_service.add_values_to_views(
+        session=session, annotations=[details.annotation]
+    )
+    return details.model_copy(update={"annotation": annotation})
