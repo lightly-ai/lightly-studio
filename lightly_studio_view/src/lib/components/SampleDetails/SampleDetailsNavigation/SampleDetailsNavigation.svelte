@@ -18,12 +18,11 @@
     const collectionType = $derived(page.params.collection_type!);
     const collectionId = $derived(page.params.collection_id!);
 
-    const { query: sampleAdjacentQuery } = $derived(
-        useAdjacentImages({
-            sampleId: page.params.sampleId!,
-            collectionId
-        })
-    );
+    const { query: sampleAdjacentQuery } = useAdjacentImages(() => ({
+        sampleId: page.params.sampleId!,
+        collectionId,
+        enabled: !hrefs
+    }));
 
     const nextURL = $derived.by(() => {
         if (sampleAdjacentQuery.data?.next_sample_id) {

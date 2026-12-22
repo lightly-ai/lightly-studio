@@ -5,7 +5,7 @@ import SampleDetailsNavigation from './SampleDetailsNavigation.svelte';
 const { gotoMock, preloadDataMock, useAdjacentImagesMock, mockPage } = vi.hoisted(() => ({
     gotoMock: vi.fn(),
     preloadDataMock: vi.fn(),
-    useAdjacentImagesMock: vi.fn(() => ({
+    useAdjacentImagesMock: vi.fn<(getParams: () => { enabled?: boolean }) => object>(() => ({
         query: { data: { previous_sample_id: 'sample-2', next_sample_id: 'sample-4' } }
     })),
     mockPage: {
@@ -62,7 +62,7 @@ describe('SampleDetailsNavigation', () => {
 
         expect(gotoMock).toHaveBeenCalledExactlyOnceWith('/other-previous');
         expect(queryByRole('button', { name: 'Next sample' })).not.toBeInTheDocument();
-        // The grid order query is derived lazily, so it does not run while hrefs replace it.
-        expect(useAdjacentImagesMock).not.toHaveBeenCalled();
+        // The grid order query does not run while hrefs replace it.
+        expect(useAdjacentImagesMock.mock.lastCall?.[0]().enabled).toBe(false);
     });
 });

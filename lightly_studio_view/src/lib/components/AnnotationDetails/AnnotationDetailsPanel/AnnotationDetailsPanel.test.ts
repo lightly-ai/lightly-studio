@@ -1,7 +1,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { get, writable } from 'svelte/store';
+import { toast } from 'svelte-sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { page } from '$app/state';
 import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import { useGlobalStorage } from '#lib/hooks/index.ts';
 import type { CardRequest, MaskEditStore } from '#lib/services/maskEditStore/index.ts';
@@ -11,6 +13,7 @@ const mocks = vi.hoisted(() => ({
     isEditingMode: { current: undefined as unknown },
     deleteAnnotation: vi.fn(),
     gotoNextAnnotation: vi.fn(),
+    useDeleteNavigation: vi.fn(),
     maskEditStore: undefined as unknown
 }));
 
@@ -24,6 +27,7 @@ vi.mock('$app/state', async () => {
         }
     };
 });
+vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('#lib/hooks/useDeleteAnnotation/useDeleteAnnotation.ts', () => ({
     useDeleteAnnotation: () => ({ deleteAnnotation: mocks.deleteAnnotation })
 }));
@@ -31,7 +35,7 @@ vi.mock('#lib/contexts/maskEditStore.ts', () => ({
     useMaskEditStore: () => mocks.maskEditStore
 }));
 vi.mock('#lib/hooks/useAnnotationDeleteNavigation/useAnnotationDeleteNavigation.ts', () => ({
-    useAnnotationDeleteNavigation: () => ({ gotoNextAnnotation: mocks.gotoNextAnnotation })
+    useAnnotationDeleteNavigation: mocks.useDeleteNavigation
 }));
 // These create TanStack queries or mutations, which need a query client.
 vi.mock('../../SegmentTags/SegmentTags.svelte', async () => ({
@@ -69,6 +73,8 @@ describe('AnnotationDetailsPanel Delete key', () => {
         isSampleDetailsSidePanelCollapsed.set(true);
         mocks.deleteAnnotation.mockReset().mockResolvedValue(undefined);
         mocks.gotoNextAnnotation.mockReset();
+        mocks.useDeleteNavigation.mockReturnValue({ gotoNextAnnotation: mocks.gotoNextAnnotation });
+        page.params.annotationId = 'annotation';
         mocks.maskEditStore = undefined;
         (mocks.isEditingMode.current as ReturnType<typeof writable<boolean>>).set(true);
     });
@@ -97,6 +103,26 @@ describe('AnnotationDetailsPanel Delete key', () => {
             trigger: 'keyboard'
         });
         await waitFor(() => expect(isConfirmationOpen()).toBe(false));
+    });
+
+    it('stays on the annotation that is open when the delete ends', async () => {
+        let finishDelete: () => void = () => {};
+        mocks.deleteAnnotation.mockReturnValue(
+            new Promise<void>((resolve) => (finishDelete = resolve))
+        );
+        const { rerender } = renderPanel();
+        await pressKey('Delete');
+        await fireEvent.click(await screen.findByTestId('confirm-delete-annotation'));
+
+        page.params.annotationId = 'other';
+        await rerender({ annotation: { ...annotation, sample_id: 'other' } });
+        finishDelete();
+
+        await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
+        expect(mocks.gotoNextAnnotation).not.toHaveBeenCalled();
+        expect(mocks.useDeleteNavigation.mock.lastCall?.[0]()).toMatchObject({
+            annotationId: 'other'
+        });
     });
 
     it('sends the delete through the mask edit store', async () => {

@@ -14,7 +14,7 @@
     import SquareDashed from '@lucide/svelte/icons/square-dashed';
     import type { Collection } from '#lib/services/types.ts';
     import { page } from '$app/state';
-    import { useAdjacentAnnotations } from '#lib/hooks/useAdjacentAnnotations/useAdjacentAnnotations.ts';
+    import { useAdjacentAnnotations } from '#lib/hooks/useAdjacentAnnotations/useAdjacentAnnotations.svelte.ts';
 
     const {
         rootCollection
@@ -27,12 +27,10 @@
     const collectionType = $derived(page.params.collection_type!);
     const collectionId = $derived(page.params.collection_id!);
 
-    const { query: sampleAdjacentQuery } = $derived(
-        useAdjacentAnnotations({
-            sampleId: page.params.annotationId!,
-            collectionId: collectionId
-        })
-    );
+    const { query: sampleAdjacentQuery } = useAdjacentAnnotations(() => ({
+        sampleId: page.params.annotationId!,
+        collectionId
+    }));
 
     const samplePosition = $derived(sampleAdjacentQuery.data?.current_sample_position ?? 0);
     const totalCount = $derived(sampleAdjacentQuery.data?.total_count ?? 0);

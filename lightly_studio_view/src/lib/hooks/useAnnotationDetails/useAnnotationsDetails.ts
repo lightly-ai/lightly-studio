@@ -1,4 +1,4 @@
-import { SampleType, type AnnotationUpdateInput } from '#lib/api/lightly_studio_local/index.ts';
+import type { AnnotationUpdateInput } from '#lib/api/lightly_studio_local/index.ts';
 import {
     getAnnotationWithPayloadOptions,
     readAnnotationLabelsOptions
@@ -8,46 +8,42 @@ import { toast } from 'svelte-sonner';
 import { useUpdateAnnotationsMutation } from '../useUpdateAnnotationsMutation/useUpdateAnnotationsMutation';
 import { useImageAnnotationCountsQueryKey } from '../useImageAnnotationCounts/useImageAnnotationCounts';
 
-export const useAnnotationDetails = ({
-    collectionId,
-    annotationId,
-    onUpdate
-}: {
+interface AnnotationDetailsParams {
     collectionId: string;
     annotationId: string;
-    onUpdate?: () => void;
-    sampleType?: SampleType;
-}) => {
-    const annotationOptions = getAnnotationWithPayloadOptions({
-        path: {
-            sample_id: annotationId
-        }
-    });
+}
+
+const getAnnotationDetailsOptions = ({ annotationId }: AnnotationDetailsParams) =>
+    getAnnotationWithPayloadOptions({ path: { sample_id: annotationId } });
+
+export const useAnnotationDetails = (getParams: () => AnnotationDetailsParams) => {
     const client = useQueryClient();
 
     const { updateAnnotations } = useUpdateAnnotationsMutation({
-        getCollectionId: () => collectionId
+        getCollectionId: () => getParams().collectionId
     });
-    const annotation = createQuery(() => annotationOptions);
+    const annotation = createQuery(() => getAnnotationDetailsOptions(getParams()));
 
-    const refetch = () => {
-        client.invalidateQueries({ queryKey: annotationOptions.queryKey });
+    const invalidateAnnotation = (params: AnnotationDetailsParams) => {
+        client.invalidateQueries({ queryKey: getAnnotationDetailsOptions(params).queryKey });
         client.invalidateQueries({
             queryKey: readAnnotationLabelsOptions({
-                path: { collection_id: collectionId }
+                path: { collection_id: params.collectionId }
             }).queryKey
         });
         client.invalidateQueries({
             queryKey: useImageAnnotationCountsQueryKey
         });
     };
+    const refetch = () => invalidateAnnotation(getParams());
 
     const updateAnnotation = async (input: AnnotationUpdateInput) => {
+        // The page can show another annotation when the update ends.
+        const params = getParams();
         try {
             await updateAnnotations([input]);
-            refetch();
+            invalidateAnnotation(params);
             toast.success('Annotation updated successfully');
-            onUpdate?.();
         } catch (error: unknown) {
             toast.error('Failed to update annotation:' + (error as Error).message);
         }

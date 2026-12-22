@@ -18,6 +18,7 @@ import {
 import { useAnnotationsFilter } from '#lib/hooks/useAnnotationsFilter/useAnnotationsFilter.ts';
 import { EMPTY_PLOT_SELECTION } from '#lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection.ts';
 import { useImageFilters } from '#lib/hooks/useImageFilters/useImageFilters.ts';
+import { useVideoFrameAnnotationCounts } from '#lib/hooks/useVideoFrameAnnotationsCount/useVideoFrameAnnotationsCount.js';
 import { useVideoFilters } from '#lib/hooks/useVideoFilters/useVideoFilters.ts';
 import { useSelectAll } from '#lib/hooks/useSelectAll/useSelectAll.ts';
 import { SampleType } from '#lib/api/lightly_studio_local/index.ts';
@@ -428,6 +429,28 @@ describe('annotation label pruning', () => {
             vi.mocked(useAnnotationsFilter).mock.results[0].value;
         expect(setAnnotationCounts).toHaveBeenCalled();
         expect(pruneInvalidSelections).not.toHaveBeenCalled();
+    });
+});
+
+describe('video frame annotation counts', () => {
+    it.each([
+        { route: APP_ROUTES.frames, enabled: true },
+        { route: APP_ROUTES.images, enabled: false }
+    ])('requests the frame counts on $route: $enabled', async ({ route, enabled }) => {
+        const frameCounts = [{ label_name: 'car', total_count: 2, current_count: 1 }];
+        vi.mocked(useVideoFrameAnnotationCounts).mockReturnValueOnce({
+            data: frameCounts,
+            isFetching: false
+        } as unknown as ReturnType<typeof useVideoFrameAnnotationCounts>);
+        setPageRoute(route);
+
+        render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
+
+        const [[getParams]] = vi.mocked(useVideoFrameAnnotationCounts).mock.calls;
+        expect(getParams()).toEqual({ collectionId: 'test-collection-id', filter: {}, enabled });
+        const { setAnnotationCounts } = vi.mocked(useAnnotationsFilter).mock.results[0].value;
+        expect(setAnnotationCounts.mock.calls.flat().includes(frameCounts)).toBe(enabled);
     });
 });
 

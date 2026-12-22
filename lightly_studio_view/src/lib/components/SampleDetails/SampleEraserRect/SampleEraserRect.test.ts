@@ -1,12 +1,20 @@
 import { fireEvent, render } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { page } from '$app/state';
 import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import type { MaskStroke } from '#lib/services/maskEditStore/index.ts';
 import { usePixelCanvases } from '#lib/testing/index.ts';
 import { mockAnnotationContext } from '../maskToolTestFixtures.svelte';
 import SampleEraserRect from './SampleEraserRect.svelte';
 
-const { commitStroke, getImageCoordsMock, gotoNextAnnotationMock, toastMock } = vi.hoisted(() => ({
+const {
+    commitStroke,
+    getImageCoordsMock,
+    gotoNextAnnotationMock,
+    toastMock,
+    useDeleteNavigationMock
+} = vi.hoisted(() => ({
+    useDeleteNavigationMock: vi.fn(),
     commitStroke: { begin: vi.fn(), commit: vi.fn(), currentMask: vi.fn() },
     getImageCoordsMock: vi.fn(() => ({ x: 10, y: 12 })),
     gotoNextAnnotationMock: vi.fn(),
@@ -38,7 +46,7 @@ vi.mock('../useCommitMaskStroke', async (importOriginal) => ({
 }));
 
 vi.mock('#lib/hooks/useAnnotationDeleteNavigation/useAnnotationDeleteNavigation.ts', () => ({
-    useAnnotationDeleteNavigation: () => ({ gotoNextAnnotation: gotoNextAnnotationMock })
+    useAnnotationDeleteNavigation: useDeleteNavigationMock
 }));
 
 const MASK_SIZE = 20;
@@ -107,6 +115,8 @@ const eraseOnce = async (eraserRect: SVGRectElement) => {
 describe('SampleEraserRect', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        useDeleteNavigationMock.mockReturnValue({ gotoNextAnnotation: gotoNextAnnotationMock });
+        page.params.annotationId = 'annotation-1';
         mockAnnotationContext.annotationId = null;
         mockAnnotationContext.isDrawing = false;
         mockAnnotationContext.isOnAnnotationDetailsView = false;
@@ -260,6 +270,31 @@ describe('SampleEraserRect', () => {
         await vi.waitFor(() => expect(gotoNextAnnotationMock).toHaveBeenCalledTimes(1));
 
         expect(toastMock.success).toHaveBeenCalledWith('Annotation deleted successfully');
+    });
+
+    it('stays on the annotation that is open when the delete ends', async () => {
+        usePixelCanvases();
+        mockAnnotationContext.isOnAnnotationDetailsView = true;
+        let finishDelete: (outcome: unknown) => void = () => {};
+        commitStroke.commit.mockReturnValue(new Promise((resolve) => (finishDelete = resolve)));
+        const { eraserRect } = renderWithMask();
+
+        await eraseOnce(eraserRect);
+        page.params.annotationId = 'annotation-2';
+        finishDelete({ kind: 'deleted', annotationId: 'annotation-1' });
+        await vi.waitFor(() => expect(toastMock.success).toHaveBeenCalled());
+
+        expect(gotoNextAnnotationMock).not.toHaveBeenCalled();
+    });
+
+    it('looks up the next annotation only on the annotation details page', () => {
+        usePixelCanvases();
+        renderEraser('annotation-1', []);
+        const getParams = useDeleteNavigationMock.mock.lastCall?.[0];
+
+        expect(getParams()).toMatchObject({ annotationId: 'annotation-1', enabled: false });
+        mockAnnotationContext.isOnAnnotationDetailsView = true;
+        expect(getParams()).toMatchObject({ annotationId: 'annotation-1', enabled: true });
     });
 
     it('sends nothing when it unmounts mid-stroke', async () => {
