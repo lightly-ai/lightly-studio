@@ -8,6 +8,7 @@ from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable
 from lightly_studio.models.caption import CaptionTable
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.write_recorder.entity_tables import ENTITY_TABLES
+from lightly_studio.write_recorder.entity_type import EntityType
 
 # Tables that point to an annotation or a caption, but do not hold its values.
 _NOT_ENTITY_TABLES = {
@@ -41,6 +42,11 @@ def test_entity_tables__has_each_table_that_points_to_an_object() -> None:
     }
 
     assert unlisted_table_names == _NOT_ENTITY_TABLES
+
+
+def test_entity_tables__base_table_first() -> None:
+    assert ENTITY_TABLES[EntityType.ANNOTATION][0] is AnnotationBaseTable
+    assert ENTITY_TABLES[EntityType.CAPTION][0] is CaptionTable
 
 
 def test_entity_tables__has_each_table_keyed_by_a_sample() -> None:
