@@ -47,7 +47,7 @@ export function useSelectAll(
     const { annotationPlotRegion, annotationPlotPickedSampleIds } = useAnnotationPlotSelection();
     const { mcapSequenceFilter } = useMcapSequenceFilters();
 
-    const loadingCollectionIds = new Set<string>();
+    const loadingGrids = new Set<string>();
 
     // A lasso is geometry; the backend resolves it to sample ids when fetching /
     // tagging, so select-all carries the region, not a list. Picks are a list.
@@ -130,8 +130,9 @@ export function useSelectAll(
     const handleSelectAll = async () => {
         const collectionId = toParamGetter(collectionIdParam)();
         const gridType = toParamGetter(gridTypeParam)();
-        if (loadingCollectionIds.has(collectionId)) return;
-        loadingCollectionIds.add(collectionId);
+        const grid = `${collectionId}:${gridType}`;
+        if (loadingGrids.has(grid)) return;
+        loadingGrids.add(grid);
 
         const toastId = toast.loading('Selecting all samples...');
 
@@ -165,7 +166,7 @@ export function useSelectAll(
         } catch {
             toast.error('Failed to select all samples', { id: toastId });
         } finally {
-            loadingCollectionIds.delete(collectionId);
+            loadingGrids.delete(grid);
         }
     };
 

@@ -67,14 +67,8 @@ export function useClearAllFilters(
     const { signalFiltersCleared } = useFiltersClearedSignal();
     return {
         hasActiveFilters: derived(
-            [
-                toParamStore(params),
-                derived(
-                    groups.map((group) => group.isActive),
-                    (active) => active
-                )
-            ],
-            ([$params, $active]) =>
+            [toParamStore(params), ...groups.map((group) => group.isActive)],
+            ([$params, ...$active]) =>
                 groups.some((group, index) => $active[index] && group.isShownOn($params))
         ),
         clearAllFilters: () => {

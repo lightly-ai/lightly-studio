@@ -15,27 +15,32 @@ import {
     useMcapSequenceFilters,
     useMetadataFilters,
     useNamedFilters,
+    useSelectAll,
     useSelectedAnnotationsFilter,
+    useSelectionSummary,
     useTags,
+    useVideoBounds,
     useVideoFramesBounds
 } from '#lib/hooks/index.ts';
-import { useSelectAll } from '#lib/hooks/useSelectAll/useSelectAll.ts';
-import { useSelectionSummary } from '#lib/hooks/useSelectionSummary/useSelectionSummary.ts';
-import { useVideoBounds } from '#lib/hooks/useVideosBounds/useVideosBounds.ts';
 import type { GridType } from '#lib/types.ts';
 import HookParamHost from './HookParamHost.test.svelte';
 
+const imagesFetch = vi.hoisted(() => ({ current: Promise.resolve() }));
+
 vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', async (importOriginal) => ({
     ...(await importOriginal<typeof import('#lib/api/lightly_studio_local/sdk.gen.ts')>()),
-    getFieldsBounds: vi.fn(async () => ({ data: { fps: { min: 1, max: 2 } } })),
+    getFieldsBounds: vi.fn(async () => ({ data: { fps: { min: 0, max: 1 } } })),
     getMetadataInfo: vi.fn(async () => ({ data: [] })),
     getVideoFramesFieldsBounds: vi.fn(async () => ({
-        data: { frame_number: { min: 0, max: 9 } }
+        data: { frame_number: { min: 0, max: LAST_FRAME } }
     })),
     readTags: vi.fn(async () => ({ data: [] }))
 }));
 vi.mock('#lib/hooks/useSelectAll/fetchSampleIdsForImages.ts', () => ({
-    fetchSampleIdsForImages: async (collectionId: string) => [`image-of-${collectionId}`]
+    fetchSampleIdsForImages: async (collectionId: string) => {
+        await imagesFetch.current;
+        return [`image-of-${collectionId}`];
+    }
 }));
 vi.mock('#lib/hooks/useSelectAll/fetchSampleIdsForAnnotations.ts', () => ({
     fetchSampleIdsForAnnotations: async (collectionId: string) => [`annotation-of-${collectionId}`]
@@ -43,6 +48,8 @@ vi.mock('#lib/hooks/useSelectAll/fetchSampleIdsForAnnotations.ts', () => ({
 
 const A: string = '11111111-1111-4111-8111-111111111111';
 const B: string = '22222222-2222-4222-8222-222222222222';
+const LAST_FRAME = 9;
+const NARROWED_FIRST_FRAME = 5;
 
 function renderHook<Param, Hook>(param: Param, createHook: (getParam: () => Param) => Hook) {
     let hook!: Hook;
@@ -63,6 +70,26 @@ describe('store hooks with a parameter that changes in place', () => {
 
         const loaded = vi.mocked(getMetadataInfo).mock.calls.map(([{ path }]) => path);
         expect(loaded).toEqual([{ collection_id: A }, { collection_id: B }]);
+    });
+
+    it('useMetadataFilters ignores a late response for the previous collection', async () => {
+        const responses: Record<string, () => void> = {};
+        vi.mocked(getMetadataInfo).mockImplementation((async ({
+            path: { collection_id }
+        }: Parameters<typeof getMetadataInfo>[0]) => {
+            await new Promise<void>((resolve) => (responses[collection_id] = resolve));
+            return { data: [{ name: collection_id, type: 'string' }] };
+        }) as typeof getMetadataInfo);
+        const { hook, changeParam } = renderHook(A, useMetadataFilters);
+        await changeParam(B);
+        const shownCollections = () => get(hook.metadataInfo).map(({ name }) => name);
+
+        responses[B]();
+        await waitFor(() => expect(shownCollections()).toEqual([B]));
+        responses[A]();
+        await new Promise((resolve) => setTimeout(resolve));
+
+        expect(shownCollections()).toEqual([B]);
     });
 
     it('the bounds hooks load their bounds only once', async () => {
@@ -139,7 +166,12 @@ describe('store hooks with a parameter that changes in place', () => {
         expect(get(storage.getSelectedSampleIds(A)).size).toBe(1);
     });
 
-    it('useSelectAll selects in the current grid and does not load tags', async () => {
+    it.each([
+        ['another collection', B],
+        ['the same collection', A]
+    ])('useSelectAll selects annotations of %s while images load', async (_, nextId) => {
+        let finishImagesFetch!: () => void;
+        imagesFetch.current = new Promise((resolve) => (finishImagesFetch = resolve));
         storage.clearSelectedSamples(A);
         const { hook, changeParam } = renderHook(
             { collectionId: A, gridType: 'images' as GridType },
@@ -150,20 +182,22 @@ describe('store hooks with a parameter that changes in place', () => {
                 )
         );
         const selectImages = hook.handleSelectAll();
-        await changeParam({ collectionId: B, gridType: 'annotations' });
-        await Promise.all([selectImages, hook.handleSelectAll()]);
+        await changeParam({ collectionId: nextId, gridType: 'annotations' });
+        await hook.handleSelectAll();
+        finishImagesFetch();
+        await selectImages;
 
         expect(get(storage.getSelectedSampleIds(A))).toEqual(new Set([`image-of-${A}`]));
-        expect(get(storage.selectedSampleAnnotationCropIds)[B]).toEqual(
-            new Set([`annotation-of-${B}`])
+        expect(get(storage.selectedSampleAnnotationCropIds)[nextId]).toEqual(
+            new Set([`annotation-of-${nextId}`])
         );
         expect(readTags).not.toHaveBeenCalled();
     });
 
     it('useClearAllFilters checks and clears only the filters of the current grid', async () => {
         const frames = useVideoFramesBounds();
-        const fullBounds = { frame_number: { min: 0, max: 9 } };
-        const narrowBounds = { frame_number: { min: 5, max: 9 } };
+        const fullBounds = { frame_number: { min: 0, max: LAST_FRAME } };
+        const narrowBounds = { frame_number: { min: NARROWED_FIRST_FRAME, max: LAST_FRAME } };
         frames.updateVideoFramesBounds(fullBounds);
         frames.updateVideoFramesBoundsValues(narrowBounds);
         const videosGrid = {

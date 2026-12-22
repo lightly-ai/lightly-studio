@@ -26,7 +26,8 @@ const loadInitialMetadataInfo = async (collection_id: string) => {
         }
     });
 
-    if (!metadataInfoData) {
+    const isStale = get(lastCollectionId) !== collection_id;
+    if (!metadataInfoData || isStale) {
         return;
     }
     const { updateMetadataBounds, updateMetadataValues, updateMetadataInfo } = storage;
