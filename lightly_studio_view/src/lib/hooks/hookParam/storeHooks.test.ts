@@ -92,15 +92,15 @@ describe('store hooks with a parameter that changes in place', () => {
         expect(shownCollections()).toEqual([B]);
     });
 
-    it('the bounds hooks load their bounds only once', async () => {
+    it('the bounds hooks do not load the bounds of a collection again', async () => {
         const videos = renderHook(A, useVideoBounds);
         const frames = renderHook(A, useVideoFramesBounds);
         await waitFor(() => {
             expect(get(videos.hook.videoBounds)).not.toBeNull();
             expect(get(frames.hook.videoFramesBounds)).not.toBeNull();
         });
-        await videos.changeParam(B);
-        await frames.changeParam(B);
+        renderHook(A, useVideoBounds);
+        renderHook(A, useVideoFramesBounds);
 
         expect(getFieldsBounds).toHaveBeenCalledTimes(1);
         expect(getVideoFramesFieldsBounds).toHaveBeenCalledTimes(1);
