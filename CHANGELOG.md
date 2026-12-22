@@ -10,7 +10,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Servers with several users can limit which samples a user may annotate: replace `get_sample_write_check` in `create_app`.
-- Other builds can extend the MCAP sequence workspace (timeline rows, details side panel, header) and the SceneUpdate export options, and can replace the frame marker of the SceneUpdate export.
 
 ### Changed
 
