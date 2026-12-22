@@ -131,7 +131,9 @@ class _ProcessRecorder:
 
 
 _process_recorder = _ProcessRecorder(recorder=NoRecorder())
-_active_block: ContextVar[_ActiveBlock | None] = ContextVar("write_recorder_block", default=None)
+_active_blocks: ContextVar[tuple[_ActiveBlock, ...]] = ContextVar(
+    "write_recorder_blocks", default=()
+)
 
 
 def set_recorder(recorder: WriteRecorder | None) -> None:
@@ -153,7 +155,8 @@ def resolve_ids(entity_ids: Collection[UUID] | IdLookup) -> Collection[UUID]:
 def record_writes(session: Session, action_type: ActionType) -> Iterator[RecordedWrites]:
     """Reports the writes of the block to the recorder, then commits the session.
 
-    A block inside another block with the same session does not commit. See below.
+    A block inside another block with the same session does not commit, also when a block with
+    another session is between them. See below.
 
     The block names the objects that it touches on the yielded writes:
 
@@ -180,15 +183,16 @@ def record_writes(session: Session, action_type: ActionType) -> Iterator[Recorde
         session: The session of the writes.
         action_type: The kind of the write block.
     """
-    active_block = _active_block.get()
-    if active_block is not None and active_block.session is session:
-        yield active_block.writes
+    active_blocks = _active_blocks.get()
+    outer_block = next((block for block in active_blocks if block.session is session), None)
+    if outer_block is not None:
+        yield outer_block.writes
         return
 
     with get_recorder().record(session=session, action_type=action_type) as writes:
-        token = _active_block.set(_ActiveBlock(session=session, writes=writes))
+        token = _active_blocks.set((*active_blocks, _ActiveBlock(session=session, writes=writes)))
         try:
             yield writes
         finally:
-            _active_block.reset(token)
+            _active_blocks.reset(token)
     session.commit()

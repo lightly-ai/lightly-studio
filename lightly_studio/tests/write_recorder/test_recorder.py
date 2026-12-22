@@ -94,13 +94,17 @@ def test_record_writes__commits_what_the_recorder_adds(db_session: Session) -> N
     assert collection.name == "after"
 
 
-def test_record_writes__block_raises(db_session: Session, list_recorder: ListRecorder) -> None:
+def test_record_writes__block_raises(
+    db_session: Session, list_recorder: ListRecorder, mocker: MockerFixture
+) -> None:
+    commit = mocker.spy(db_session, "commit")
     with (
         pytest.raises(ValueError, match="write failed"),
         recorder.record_writes(session=db_session, action_type=ActionType.ANNOTATION_DELETE),
     ):
         raise ValueError("write failed")
     assert list_recorder.actions == []
+    assert commit.call_count == 0
 
     # The failed block is closed, so the next block starts a new write block.
     with recorder.record_writes(session=db_session, action_type=ActionType.ANNOTATION_CREATE):
@@ -111,8 +115,9 @@ def test_record_writes__block_raises(db_session: Session, list_recorder: ListRec
 
 
 def test_record_writes__joins_the_outer_block_with_the_same_session(
-    db_session: Session, list_recorder: ListRecorder
+    db_session: Session, list_recorder: ListRecorder, mocker: MockerFixture
 ) -> None:
+    commit = mocker.spy(db_session, "commit")
     with recorder.record_writes(
         session=db_session, action_type=ActionType.ANNOTATION_UPDATE
     ) as outer:
@@ -122,10 +127,35 @@ def test_record_writes__joins_the_outer_block_with_the_same_session(
         ) as inner:
             inner.will_change(entity_type=EntityType.ANNOTATION, entity_ids=[_INNER_ID])
         assert list_recorder.actions == []
+        assert commit.call_count == 0
 
     [recorded] = list_recorder.actions
     assert recorded.action_type == ActionType.ANNOTATION_UPDATE
     assert recorded.changed_ids == {EntityType.ANNOTATION: {_UPDATED_ID, _INNER_ID}}
+
+
+def test_record_writes__joins_the_outer_block_across_another_session(
+    db_session: Session, list_recorder: ListRecorder, mocker: MockerFixture
+) -> None:
+    other_session = mocker.MagicMock(spec=Session)
+    commit = mocker.spy(db_session, "commit")
+    with recorder.record_writes(
+        session=db_session, action_type=ActionType.ANNOTATION_UPDATE
+    ) as outer:
+        with recorder.record_writes(session=other_session, action_type=ActionType.CAPTION_UPDATE):
+            with recorder.record_writes(
+                session=db_session, action_type=ActionType.ANNOTATION_DELETE
+            ) as inner:
+                assert inner is outer
+            assert commit.call_count == 0
+        assert [action.action_type for action in list_recorder.actions] == [
+            ActionType.CAPTION_UPDATE
+        ]
+
+    assert [action.action_type for action in list_recorder.actions] == [
+        ActionType.CAPTION_UPDATE,
+        ActionType.ANNOTATION_UPDATE,
+    ]
 
 
 def test_record_writes__joined_block_that_commits_keeps_the_outer_block(
