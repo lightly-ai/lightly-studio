@@ -28,6 +28,9 @@ class SampleWriteCheck(Protocol):
         `sample_ids` is not empty and has no duplicates. For annotations it has the parent
         samples. An ID that does not exist can also be in it. The routes call this method before
         they write.
+
+        Decide for a sequence as a whole. A write to an object track can also change other groups
+        of the same sequence, and the call then has only the sequence or the changed group.
         """
 
 

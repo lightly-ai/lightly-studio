@@ -278,8 +278,8 @@ def test_sequence_track_routes__denied(
 def _assert_denied(setup: _Setup, request: _Request, action: Action) -> None:
     response = setup.client.request(
         method=request.method,
-        url=_fill(request.path, setup.ids),
-        json=_fill(request.body, setup.ids),
+        url=_fill(value=request.path, ids=setup.ids),
+        json=_fill(value=request.body, ids=setup.ids),
     )
 
     assert response.status_code == HTTP_STATUS_FORBIDDEN, response.text
@@ -292,9 +292,9 @@ def _fill(value: Any, ids: dict[str, UUID]) -> Any:
     if isinstance(value, str):
         return value.format_map(ids)
     if isinstance(value, list):
-        return [_fill(item, ids) for item in value]
+        return [_fill(value=item, ids=ids) for item in value]
     if isinstance(value, dict):
-        return {key: _fill(item, ids) for key, item in value.items()}
+        return {key: _fill(value=item, ids=ids) for key, item in value.items()}
     return value
 
 
