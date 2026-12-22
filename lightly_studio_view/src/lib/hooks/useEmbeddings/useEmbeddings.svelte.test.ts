@@ -3,7 +3,7 @@ import { render, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { get2dEmbeddings } from '#lib/api/lightly_studio_local/sdk.gen.ts';
 import type { useEmbeddings } from './useEmbeddings';
-import UseEmbeddingsTest from './UseEmbeddings.test.svelte';
+import UseEmbeddingsTest from './UseEmbeddingsHarness.test.svelte';
 
 vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', async (importOriginal) => ({
     ...(await importOriginal<object>()),

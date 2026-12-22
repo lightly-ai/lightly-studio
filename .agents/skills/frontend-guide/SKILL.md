@@ -300,13 +300,15 @@ describe("MyComponent", () => {
 Code that only tests or stories import has one of two name patterns. The coverage check excludes
 both patterns.
 
-- **`<Name><Role>.test.svelte`** for a component. The role says what it does: `Mock`, `Stub`,
-  `Harness`, or `TestWrapper`. Example: `GridMock.test.svelte`. Vitest does not run these files; it
-  runs only `.test` and `.spec` files with a `.ts` or `.js` extension.
+- **`<Name><Role>.test.svelte`** for a component. The role says what it does, for example
+  `Mock`, `Stub`, `Harness`, `TestWrapper`, or `Probe`. A `Fake` prefix is also a role. Example:
+  `GridMock.test.svelte`. Vitest does not run these files; it runs only `.test` and `.spec` files
+  with a `.ts` or `.js` extension.
 - **`<name>.testHelpers.ts`** for all other code, such as fixtures and mock data. Example:
   `BarChart.testHelpers.ts`. If the file uses runes, the name is `<name>.testHelpers.svelte.ts`.
 
-Do not use these names for production code. Production helpers are in `<Name>.helpers.ts`.
+Do not use these names for production code. Production helpers are in
+`<name>.helpers.ts`, where `<name>` is the name of the component or module.
 
 ### Test optimization rules
 
