@@ -1,13 +1,13 @@
 <script lang="ts">
-    import { PUBLIC_VIDEOS_FRAMES_MEDIA_URL } from '$env/static/public';
+    import { PUBLIC_VIDEOS_FRAMES_MEDIA_URL } from '$app/env/public';
     import type {
         AnnotationDetailsWithPayloadView,
         AnnotationUpdateInput,
         VideoFrameAnnotationDetailsView
-    } from '$lib/api/lightly_studio_local';
-    import FrameDetailsSegment from '$lib/components/frames/FrameDetailsSegment/FrameDetailsSegment.svelte';
-    import { routeHelpers } from '$lib/routes';
-    import type { Collection } from '$lib/services/types';
+    } from '#lib/api/lightly_studio_local/index.ts';
+    import FrameDetailsSegment from '#lib/components/frames/FrameDetailsSegment/FrameDetailsSegment.svelte';
+    import { routeHelpers } from '#lib/routes.ts';
+    import type { Collection } from '#lib/services/types.ts';
     import AnnotationDetails from '../AnnotationDetails.svelte';
     import AnnotationViewSampleContainer from '../AnnotationViewSampleContainer/AnnotationViewSampleContainer.svelte';
     import { page } from '$app/state';

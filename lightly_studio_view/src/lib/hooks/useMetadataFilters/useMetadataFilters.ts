@@ -1,9 +1,9 @@
-import { getMetadataInfo } from '$lib/api/lightly_studio_local';
-import type { MetadataInfoView, MetadataFilter } from '$lib/api/lightly_studio_local';
+import { getMetadataInfo } from '#lib/api/lightly_studio_local/index.ts';
+import type { MetadataInfoView, MetadataFilter } from '#lib/api/lightly_studio_local/index.ts';
 import { get, writable } from 'svelte/store';
-import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
 import { validate as validateUUID } from 'uuid';
-import type { CategoricalMetadataValues } from '$lib/services/types';
+import type { CategoricalMetadataValues } from '#lib/services/types.ts';
 type MetadataBounds = Record<string, { min: number; max: number }>;
 type MetadataValues = Record<string, { min: number; max: number }>;
 

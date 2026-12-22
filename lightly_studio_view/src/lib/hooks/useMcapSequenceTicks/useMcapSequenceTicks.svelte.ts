@@ -1,5 +1,5 @@
-import { getTicksOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import type { TickListView } from '$lib/api/lightly_studio_local/types.gen';
+import { getTicksOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import type { TickListView } from '#lib/api/lightly_studio_local/types.gen.ts';
 import { createQuery, useQueryClient, type CreateQueryResult } from '@tanstack/svelte-query';
 
 interface UseMcapSequenceTicksParams {

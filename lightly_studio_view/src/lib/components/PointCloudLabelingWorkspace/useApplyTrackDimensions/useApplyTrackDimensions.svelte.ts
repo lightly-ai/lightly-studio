@@ -1,13 +1,13 @@
 import {
     applyTrackDimensionsMutation,
     restoreTrackCuboidsMutation
-} from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import type { TrackCuboidSnapshot } from '$lib/api/lightly_studio_local';
-import { getErrorMessage } from '$lib/api/ApiError';
-import { usePostHog } from '$lib/hooks/usePostHog';
-import { getTickDetailsSequenceQueryKey } from '$lib/hooks/useTickDetails/getTickDetailsOptions';
-import { useReversibleActions } from '$lib/hooks/useReversibleActions';
-import type { AnnotationIdMap } from '$lib/services/annotationIdMap';
+} from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import type { TrackCuboidSnapshot } from '#lib/api/lightly_studio_local/index.ts';
+import { getErrorMessage } from '#lib/api/ApiError.ts';
+import { usePostHog } from '#lib/hooks/usePostHog.ts';
+import { getTickDetailsSequenceQueryKey } from '#lib/hooks/useTickDetails/getTickDetailsOptions.ts';
+import { useReversibleActions } from '#lib/hooks/useReversibleActions.ts';
+import type { AnnotationIdMap } from '#lib/services/annotationIdMap.ts';
 import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 import { toast } from 'svelte-sonner';
 import { get } from 'svelte/store';

@@ -1,10 +1,10 @@
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import {
     useAnnotationLabelContext,
     useDeleteAnnotationWithUndo,
     type SavePolygon
-} from '$lib/hooks';
-import { isDeleteKey, type PolygonParts, type PolygonSelection } from '$lib/utils';
+} from '#lib/hooks/index.ts';
+import { isDeleteKey, type PolygonParts, type PolygonSelection } from '#lib/utils/index.ts';
 import { getPolygonDeleteEdit } from '../getPolygonDeleteEdit';
 
 interface UsePolygonDeleteKeyParams {

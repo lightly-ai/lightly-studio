@@ -1,7 +1,7 @@
 import {
     computeBoundingBoxFromMask,
     encodeBinaryMaskToRLE
-} from '$lib/components/SampleAnnotation/utils';
+} from '#lib/components/SampleAnnotation/utils.ts';
 import type { EditableAnnotation } from './createCachedMasks';
 import { orderMaskChanges } from './orderMaskChanges';
 import type { AnnotationOrigin, PixelMask, StrokeEdit } from './types';

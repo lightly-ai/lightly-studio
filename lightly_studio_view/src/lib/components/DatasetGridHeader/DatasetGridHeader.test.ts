@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import { readable, writable } from 'svelte/store';
 import '@testing-library/jest-dom';
 
-vi.mock('$lib/hooks/useGlobalStorage', () => {
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => {
     return {
         useGlobalStorage: () => ({
             activePanel: writable('none'),
@@ -13,7 +13,7 @@ vi.mock('$lib/hooks/useGlobalStorage', () => {
     };
 });
 
-vi.mock('$lib/hooks/useImageOrderBy/useImageOrderBy', () => ({
+vi.mock('#lib/hooks/useImageOrderBy/useImageOrderBy.ts', () => ({
     useImageOrderBy: () => ({
         allSortFields: readable([]),
         selectedDirection: readable('asc'),
@@ -25,7 +25,7 @@ vi.mock('$lib/hooks/useImageOrderBy/useImageOrderBy', () => ({
     })
 }));
 
-vi.mock('$lib/hooks/useFileDrop/useFileDrop', () => ({
+vi.mock('#lib/hooks/useFileDrop/useFileDrop.ts', () => ({
     useFileDrop: () => ({
         dragOver: writable(false),
         handleDragOver: vi.fn(),
@@ -36,17 +36,17 @@ vi.mock('$lib/hooks/useFileDrop/useFileDrop', () => ({
     })
 }));
 
-vi.mock('$lib/hooks/useTags/useTags', () => ({ useTags: () => ({ tags: readable([]) }) }));
-vi.mock('$lib/hooks/useMetadataFilters/useMetadataFilters', () => ({
+vi.mock('#lib/hooks/useTags/useTags.ts', () => ({ useTags: () => ({ tags: readable([]) }) }));
+vi.mock('#lib/hooks/useMetadataFilters/useMetadataFilters.ts', () => ({
     useMetadataFilters: () => ({ metadataInfo: readable([]) })
 }));
-vi.mock('$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter', () => ({
+vi.mock('#lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter.ts', () => ({
     useAnnotationCollectionsFilter: () => ({
         collectionIdToName: readable({}),
         multipleSourcesVisible: readable(false)
     })
 }));
-vi.mock('$lib/hooks/useVideoOrderBy/useVideoOrderBy', () => ({
+vi.mock('#lib/hooks/useVideoOrderBy/useVideoOrderBy.ts', () => ({
     useVideoOrderBy: () => ({
         allSortFields: readable([]),
         selectedDirection: readable('asc'),
@@ -58,7 +58,7 @@ vi.mock('$lib/hooks/useVideoOrderBy/useVideoOrderBy', () => ({
     })
 }));
 
-vi.mock('$lib/components/OrderBy/AnnotationOrderBy.svelte', async () => {
+vi.mock('#lib/components/OrderBy/AnnotationOrderBy.svelte', async () => {
     const { default: Mock } = await import('../SampleImageGridItem/Empty.mock.svelte');
     return { default: Mock };
 });

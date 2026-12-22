@@ -1,4 +1,4 @@
-import type { exportCollectionSceneUpdateOptions } from '$lib/api/lightly_studio_local';
+import type { exportCollectionSceneUpdateOptions } from '#lib/api/lightly_studio_local/index.ts';
 
 type SceneUpdateScope = Parameters<typeof exportCollectionSceneUpdateOptions>[0]['body'];
 

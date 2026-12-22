@@ -2,19 +2,19 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
-import { useRecentClasses } from '$lib/hooks';
-import { usePendingBoxClass } from '$lib/hooks/usePendingBoxClass/usePendingBoxClass';
+import { useRecentClasses } from '#lib/hooks/index.ts';
+import { usePendingBoxClass } from '#lib/hooks/usePendingBoxClass/usePendingBoxClass.ts';
 import { fakeLayer } from '../AnnotationCardFrame/fakeLayer.testFixtures';
 import PendingBoxCard from './PendingBoxCard.svelte';
 
 const pickClass = vi.hoisted(() => vi.fn());
 
-vi.mock('$lib/hooks/useStickyClass/useStickyClass', async () => {
+vi.mock('#lib/hooks/useStickyClass/useStickyClass.ts', async () => {
     const { readable } = await import('svelte/store');
     return { useStickyClass: () => ({ stickyClasses: readable({}), pickClass }) };
 });
 
-vi.mock('$lib/hooks/useAnnotationLabels/useAnnotationLabels', () => ({
+vi.mock('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts', () => ({
     useAnnotationLabels: () => ({
         data: [
             { annotation_label_id: 'l1', annotation_label_name: 'bobcat' },

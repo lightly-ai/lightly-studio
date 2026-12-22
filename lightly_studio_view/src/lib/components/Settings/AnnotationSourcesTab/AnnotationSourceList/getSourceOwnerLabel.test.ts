@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SampleType } from '$lib/api/lightly_studio_local';
+import { SampleType } from '#lib/api/lightly_studio_local/index.ts';
 import { getSourceOwnerLabel } from './getSourceOwnerLabel';
 
 describe('getSourceOwnerLabel', () => {

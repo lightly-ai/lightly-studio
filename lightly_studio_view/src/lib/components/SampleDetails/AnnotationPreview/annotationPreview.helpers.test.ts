@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getAnnotationPreviewErrorMessage, pickClassName } from './annotationPreview.helpers';
-import { ApiError } from '$lib/api/ApiError';
+import { ApiError } from '#lib/api/ApiError.ts';
 
 describe('annotationPreview.helpers', () => {
     it('picks the selected annotation class name as is', () => {

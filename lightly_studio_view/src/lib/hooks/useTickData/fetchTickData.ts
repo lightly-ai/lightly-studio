@@ -1,6 +1,6 @@
-import { getTickData } from '$lib/api/lightly_studio_local';
-import { parseCloudPointFrame } from '$lib/hooks/useCloudPointFrame/parseCloudPointFrame';
-import type { CloudPointFrame } from '$lib/hooks/useCloudPointFrame/types';
+import { getTickData } from '#lib/api/lightly_studio_local/index.ts';
+import { parseCloudPointFrame } from '#lib/hooks/useCloudPointFrame/parseCloudPointFrame.ts';
+import type { CloudPointFrame } from '#lib/hooks/useCloudPointFrame/types.d.ts';
 import { decodeTickPayloads, TickPayloadKind } from './decodeTickPayloads';
 
 /** Height of the camera images of a tick; the strip tiles are smaller than this. */

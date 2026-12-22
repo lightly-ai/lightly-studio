@@ -1,9 +1,13 @@
-import { AnnotationType, type ImageView, type ImageViewTag } from '$lib/api/lightly_studio_local';
+import {
+    AnnotationType,
+    type ImageView,
+    type ImageViewTag
+} from '#lib/api/lightly_studio_local/index.ts';
 import {
     getSampleClassificationPills,
     getSourceName
-} from '$lib/components/SampleClassificationPills';
-import type { CustomColor } from '$lib/hooks/useCustomLabelColors';
+} from '#lib/components/SampleClassificationPills/index.ts';
+import type { CustomColor } from '#lib/hooks/useCustomLabelColors.ts';
 import {
     formatMetadataValue,
     getDefaultColor,
@@ -18,8 +22,8 @@ import {
     TILE_FIELD_TAGS,
     type TileFieldId,
     type TileFieldKind
-} from '$lib/utils';
-import { getColorPair } from '$lib/utils/getColorPair';
+} from '#lib/utils/index.ts';
+import { getColorPair } from '#lib/utils/getColorPair.ts';
 import { uniqBy } from 'lodash-es';
 
 export interface TileChip {

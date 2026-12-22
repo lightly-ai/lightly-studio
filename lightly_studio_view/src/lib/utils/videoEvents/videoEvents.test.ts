@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import { toVideoEvents, assignEventLanes, type VideoEvent } from './videoEvents';
 
 function makeAnnotation(overrides: Partial<AnnotationView>): AnnotationView {
@@ -37,6 +37,13 @@ describe('toVideoEvents', () => {
         ]);
 
         expect(events.map((event) => event.id)).toEqual(['with-span']);
+    });
+
+    it('skips spans without seconds', () => {
+        const annotation = makeAnnotation({
+            temporal_span_details: { start_time_ns: '100', end_time_ns: '200' }
+        });
+        expect(toVideoEvents([annotation])).toEqual([]);
     });
 
     it('maps span times and label onto the event', () => {

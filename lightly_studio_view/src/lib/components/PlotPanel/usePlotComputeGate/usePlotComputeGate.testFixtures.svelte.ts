@@ -1,6 +1,6 @@
 import { flushSync } from 'svelte';
 import { vi } from 'vitest';
-import type { Embeddings2dStatus } from '$lib/api/lightly_studio_local';
+import type { Embeddings2dStatus } from '#lib/api/lightly_studio_local/index.ts';
 import { usePlotComputeGate } from './usePlotComputeGate.svelte';
 
 export interface StatusQueryStub {

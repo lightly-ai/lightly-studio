@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import TrackTimelineRows from './TrackTimelineRows.svelte';
-import type { SequenceTrackView } from '$lib/api/lightly_studio_local/types.gen';
+import type { SequenceTrackView } from '#lib/api/lightly_studio_local/types.gen.ts';
 
 const track = {
     object_track_id: 'track-1',

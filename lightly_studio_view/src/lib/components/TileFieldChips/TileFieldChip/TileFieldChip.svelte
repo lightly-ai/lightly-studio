@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { TileFieldMarker } from '$lib/components/TileFieldMarker';
+    import { TileFieldMarker } from '#lib/components/TileFieldMarker/index.ts';
     import type { TileChip } from '../getTileChips';
-    import { cn } from '$lib/utils';
+    import { cn } from '#lib/utils/index.ts';
 
     type ChipSize = 'small' | 'default';
     /** `more` is the +N chip that stands for the chips that do not fit. */

@@ -3,16 +3,16 @@
         Collapsible,
         CollapsibleContent,
         CollapsibleTrigger
-    } from '$lib/components/ui/collapsible';
-    import { ColorMarker } from '$lib/components/SideMenu';
+    } from '#lib/components/ui/collapsible/index.ts';
+    import { ColorMarker } from '#lib/components/SideMenu/index.ts';
     import ChevronDown from '@lucide/svelte/icons/chevron-down';
     import Eye from '@lucide/svelte/icons/eye';
     import EyeOff from '@lucide/svelte/icons/eye-off';
-    import { Tooltip } from '$lib/components/ui/tooltip';
+    import { Tooltip } from '#lib/components/ui/tooltip/index.ts';
     import { untrack, type Snippet } from 'svelte';
     import { slide } from 'svelte/transition';
-    import { cn } from '$lib/utils';
-    import { AnnotationLockToggle } from '$lib/components/SampleDetails/AnnotationLockToggle';
+    import { cn } from '#lib/utils/index.ts';
+    import { AnnotationLockToggle } from '#lib/components/SampleDetails/AnnotationLockToggle/index.ts';
 
     interface Props {
         name: string;

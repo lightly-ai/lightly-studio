@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PointBatch } from '$lib/components/PointCloudViewer';
+import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
 import { createSpraySelection } from './spraySelection.svelte';
 
 const VIEW = { yaw: 0, origin: [0, 0] } as const;

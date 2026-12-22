@@ -2,16 +2,16 @@ import { writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSelectionFilter } from './useSelectionFilter';
 
-vi.mock('$lib/hooks/useImageFilters/useImageFilters', () => ({ useImageFilters: vi.fn() }));
-vi.mock('$lib/hooks/useVideoFilters/useVideoFilters', () => ({ useVideoFilters: vi.fn() }));
-vi.mock('$lib/hooks/useMcapSequenceFilters/useMcapSequenceFilters', () => ({
+vi.mock('#lib/hooks/useImageFilters/useImageFilters.ts', () => ({ useImageFilters: vi.fn() }));
+vi.mock('#lib/hooks/useVideoFilters/useVideoFilters.ts', () => ({ useVideoFilters: vi.fn() }));
+vi.mock('#lib/hooks/useMcapSequenceFilters/useMcapSequenceFilters.ts', () => ({
     useMcapSequenceFilters: vi.fn()
 }));
 
-const { useImageFilters } = await import('$lib/hooks/useImageFilters/useImageFilters');
-const { useVideoFilters } = await import('$lib/hooks/useVideoFilters/useVideoFilters');
+const { useImageFilters } = await import('#lib/hooks/useImageFilters/useImageFilters.ts');
+const { useVideoFilters } = await import('#lib/hooks/useVideoFilters/useVideoFilters.ts');
 const { useMcapSequenceFilters } =
-    await import('$lib/hooks/useMcapSequenceFilters/useMcapSequenceFilters');
+    await import('#lib/hooks/useMcapSequenceFilters/useMcapSequenceFilters.ts');
 
 describe('useSelectionFilter', () => {
     let imageFilter: ReturnType<typeof writable>;

@@ -1,12 +1,12 @@
 <script lang="ts">
     import ChevronDown from '@lucide/svelte/icons/chevron-down';
     import Trash2 from '@lucide/svelte/icons/trash-2';
-    import PointCloudAnnotationLabel from '$lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationDetails/PointCloudAnnotationLabel';
+    import PointCloudAnnotationLabel from '#lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationDetails/PointCloudAnnotationLabel/index.ts';
     import AnnotationVisibilityButton from '../../AnnotationVisibilityButton';
-    import { Typography } from '$lib/components/Typography';
-    import { Tooltip } from '$lib/components/ui/tooltip';
-    import { Button } from '$lib/components/ui/button';
-    import { cn } from '$lib/utils';
+    import { Typography } from '#lib/components/Typography/index.ts';
+    import { Tooltip } from '#lib/components/ui/tooltip/index.ts';
+    import { Button } from '#lib/components/ui/button/index.ts';
+    import { cn } from '#lib/utils/index.ts';
 
     interface Props {
         collectionId: string;

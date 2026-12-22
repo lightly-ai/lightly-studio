@@ -1,8 +1,8 @@
 import { untrack } from 'svelte';
 import { fromStore } from 'svelte/store';
-import type { PointBatch } from '$lib/components/PointCloudViewer';
-import type { CuboidBox } from '$lib/components/PointCloudLabelingWorkspace/CuboidDraft';
-import { useLocalStorage } from '$lib/hooks/useLocalStorage/useLocalStorage';
+import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
+import type { CuboidBox } from '#lib/components/PointCloudLabelingWorkspace/CuboidDraft/index.ts';
+import { useLocalStorage } from '#lib/hooks/useLocalStorage/useLocalStorage.ts';
 import { clampBrushRadius, SPRAY_BRUSH_RADIUS, stepBrushRadius } from '../sprayBrushRadius';
 import { createSpraySelection, type SpraySelection } from '../spraySelection.svelte';
 

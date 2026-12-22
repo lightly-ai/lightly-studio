@@ -1,8 +1,8 @@
 import { get, writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { SortDirection } from '$lib/api/lightly_studio_local';
-import type { SortField } from '$lib/hooks/useImageSortFields/useImageSortFields.svelte';
-import { IMAGE_SORT_FIELDS } from '$lib/hooks/useImageSortFields/useImageSortFields.svelte';
+import { SortDirection } from '#lib/api/lightly_studio_local/index.ts';
+import type { SortField } from '#lib/hooks/useImageSortFields/useImageSortFields.svelte.ts';
+import { IMAGE_SORT_FIELDS } from '#lib/hooks/useImageSortFields/useImageSortFields.svelte.ts';
 import { useImageOrderBy } from './useImageOrderBy';
 import type { ImageSortExpr } from '../useImagesInfinite/types';
 
@@ -10,14 +10,14 @@ const imageSortBy = writable<ImageSortExpr[] | null>(null);
 const allSortFields = writable<SortField[]>([...IMAGE_SORT_FIELDS]);
 const updateSortBy = vi.fn();
 
-vi.mock('$lib/hooks/useImageFilters/useImageFilters', () => ({
+vi.mock('#lib/hooks/useImageFilters/useImageFilters.ts', () => ({
     useImageFilters: () => ({ imageSortBy, updateSortBy })
 }));
 
-vi.mock('$lib/hooks/useImageSortFields/useImageSortFields.svelte', async (importOriginal) => {
+vi.mock('#lib/hooks/useImageSortFields/useImageSortFields.svelte.ts', async (importOriginal) => {
     const original =
         await importOriginal<
-            typeof import('$lib/hooks/useImageSortFields/useImageSortFields.svelte')
+            typeof import('#lib/hooks/useImageSortFields/useImageSortFields.svelte.ts')
         >();
     return {
         ...original,

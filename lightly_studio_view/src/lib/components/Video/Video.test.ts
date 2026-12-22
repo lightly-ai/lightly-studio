@@ -1,10 +1,10 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FrameView, VideoView } from '$lib/api/lightly_studio_local';
+import type { FrameView, VideoView } from '#lib/api/lightly_studio_local/index.ts';
 import type { ComponentProps } from 'svelte';
 import Video from './Video.svelte';
 
-vi.mock('$env/static/public', () => ({
+vi.mock('$app/env/public', () => ({
     PUBLIC_VIDEOS_MEDIA_URL: '/videos/media',
     PUBLIC_VIDEOS_FRAMES_MEDIA_URL: '/frames/media'
 }));

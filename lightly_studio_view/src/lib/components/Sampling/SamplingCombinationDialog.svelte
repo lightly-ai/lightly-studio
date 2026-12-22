@@ -2,15 +2,15 @@
     import StrategyEditor from './StrategyEditor/StrategyEditor.svelte';
     import { page } from '$app/state';
     import { get } from 'svelte/store';
-    import FieldTooltip from '$lib/components/FieldTooltip/FieldTooltip.svelte';
-    import { Button } from '$lib/components';
-    import * as Dialog from '$lib/components/ui/dialog';
-    import { Input } from '$lib/components/ui/input';
-    import { Label } from '$lib/components/ui/label';
-    import { useSamplingDialog } from '$lib/hooks/useSamplingDialog/useSamplingDialog';
-    import { useStrategyBuilder } from '$lib/hooks/useStrategyBuilder';
+    import FieldTooltip from '#lib/components/FieldTooltip/FieldTooltip.svelte';
+    import { Button } from '#lib/components/index.ts';
+    import * as Dialog from '#lib/components/ui/dialog/index.ts';
+    import { Input } from '#lib/components/ui/input/index.ts';
+    import { Label } from '#lib/components/ui/label/index.ts';
+    import { useSamplingDialog } from '#lib/hooks/useSamplingDialog/useSamplingDialog.ts';
+    import { useStrategyBuilder } from '#lib/hooks/useStrategyBuilder/index.ts';
     import { useSamplingCombinationDialog } from './useSamplingCombinationDialog/useSamplingCombinationDialog';
-    import SampleCountInput from '$lib/components/Sampling/SampleCountInput/SampleCountInput.svelte';
+    import SampleCountInput from '#lib/components/Sampling/SampleCountInput/SampleCountInput.svelte';
     import { PreselectedTagField } from './PreselectedTagField';
 
     const collectionId = $derived(page.params.collection_id!);

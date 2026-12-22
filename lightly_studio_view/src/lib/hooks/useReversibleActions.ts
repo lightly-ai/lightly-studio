@@ -1,5 +1,5 @@
 import { get, readonly, writable } from 'svelte/store';
-import { annotationIds } from '$lib/services/annotationIdMap';
+import { annotationIds } from '#lib/services/annotationIdMap.ts';
 
 export type ReversibleActionCallback = () => void | Promise<void>;
 

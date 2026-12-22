@@ -26,7 +26,7 @@ finish in the background, but their results are ignored by the old session.
 
 ```svelte
 <script lang="ts">
-    import { useMcapTickDetailsPrefetch } from '$lib/hooks';
+    import { useMcapTickDetailsPrefetch } from '#lib/hooks/index.ts';
 
     const ticks = $derived(sequenceTicks.data?.ticks ?? []);
     const { bufferedRanges, prefetchRanges, cancel } = useMcapTickDetailsPrefetch({
@@ -54,7 +54,7 @@ The scheduler keeps timing and prioritization separate from range execution:
 
 ```svelte
 <script lang="ts">
-    import { useMcapTickPrefetchScheduler } from '$lib/hooks';
+    import { useMcapTickPrefetchScheduler } from '#lib/hooks/index.ts';
 
     const startIndex = $derived(Math.max(0, currentIndex));
     const endIndex = $derived(Math.min(ticks.length - 1, startIndex + 49));

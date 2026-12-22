@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildDistributionSources } from './distributionSources';
-import type { DistributionSource } from '$lib/components/DatasetDistributionPanel';
+import type { DistributionSource } from '#lib/components/DatasetDistributionPanel/index.ts';
 
 const classSource: DistributionSource = { id: 'classes', label: 'Annotation classes', data: [] };
 const metadataSource: DistributionSource = { id: 'metadata', label: 'Metadata', data: [] };

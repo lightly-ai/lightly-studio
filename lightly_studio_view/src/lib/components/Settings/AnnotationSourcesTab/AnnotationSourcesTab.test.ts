@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import type { Writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as appState from '$app/state';
-import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
 import AnnotationSourcesTab from './AnnotationSourcesTab.svelte';
 
 const mocks = vi.hoisted(() => ({
@@ -161,7 +161,7 @@ describe('AnnotationSourcesTab', () => {
             await fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
 
             expect(mocks.goto).toHaveBeenCalledWith('/datasets/d/annotation/frames-1', {
-                invalidateAll: true
+                refreshAll: true
             });
         });
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Button } from '$lib/components';
+    import { Button } from '#lib/components/index.ts';
 </script>
 
 <div class="flex-shrink-0">

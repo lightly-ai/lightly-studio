@@ -1,10 +1,10 @@
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import type { ComponentProps } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
-import { useCustomSourceColors } from '$lib/hooks';
-import { useAnnotationCollectionsFilter } from '$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter';
-import { getColorByLabel, getColorBySource, withAlpha } from '$lib/utils';
+import { useCustomLabelColors } from '#lib/hooks/useCustomLabelColors.ts';
+import { useCustomSourceColors } from '#lib/hooks/index.ts';
+import { useAnnotationCollectionsFilter } from '#lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter.ts';
+import { getColorByLabel, getColorBySource, withAlpha } from '#lib/utils/index.ts';
 import SampleAnnotation from './SampleAnnotation.svelte';
 import SelectableSampleAnnotationHarness from './SelectableSampleAnnotationHarness.svelte';
 

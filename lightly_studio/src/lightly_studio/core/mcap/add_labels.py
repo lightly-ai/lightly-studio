@@ -19,7 +19,12 @@ from lightly_studio.core.mcap.errors import McapAccessError, TopicNotFoundError
 from lightly_studio.core.mcap.reader import McapFileReader
 from lightly_studio.core.mcap.sequence import McapSequence, McapSequenceEntry
 from lightly_studio.core.mcap.topic_kind import TopicKind
-from lightly_studio.core.mcap.type_definitions import CuboidLabel, FrameTags, SceneUpdateLabels
+from lightly_studio.core.mcap.type_definitions import (
+    RESERVED_FRAME_TAG_PREFIX,
+    CuboidLabel,
+    FrameTags,
+    SceneUpdateLabels,
+)
 from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationType
 from lightly_studio.models.annotation.cuboid_3d import Cuboid3DCreate
 from lightly_studio.models.annotation.object_track import (
@@ -254,7 +259,8 @@ def _match_one_message(
     matched: MatchResult,
 ) -> None:
     """Join one SceneUpdate to ticks."""
-    if not labels.cuboids and labels.frame_tags is None:
+    frame_tags = _importable_frame_tags(frame_tags=labels.frame_tags)
+    if not labels.cuboids and frame_tags is None:
         matched.empty_count += 1
         return
     for cuboid in labels.cuboids:
@@ -264,15 +270,30 @@ def _match_one_message(
             continue
         matched.cuboids_by_group[group_id].append(cuboid)
         matched.matched_count += 1
-    if labels.frame_tags is not None:
-        group_id = ticks.get(labels.frame_tags.timestamp_ns)
+    if frame_tags is not None:
+        group_id = ticks.get(frame_tags.timestamp_ns)
         if group_id is None:
             matched.unmatched_count += 1
         else:
             if group_id in matched.tags_by_group:
                 raise McapAccessError("Multiple frame tag entities match the same group.")
-            matched.tags_by_group[group_id] = labels.frame_tags
+            matched.tags_by_group[group_id] = frame_tags
             matched.matched_count += 1
+
+
+def _importable_frame_tags(frame_tags: FrameTags | None) -> FrameTags | None:
+    """Returns the frame tags without the tags that have the reserved prefix.
+
+    Returns `None` if all tags of the frame are reserved. An export writes these tags
+    for its readers, so they are not labels and do not count as a match.
+    """
+    if frame_tags is None:
+        return None
+    tags = tuple(tag for tag in frame_tags.tags if not tag.startswith(RESERVED_FRAME_TAG_PREFIX))
+    has_only_reserved_tags = not tags and bool(frame_tags.tags)
+    if has_only_reserved_tags:
+        return None
+    return replace(frame_tags, tags=tags)
 
 
 def _log_clock_mismatch(

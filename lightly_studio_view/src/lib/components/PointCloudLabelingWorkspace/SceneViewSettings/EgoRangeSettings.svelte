@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { Checkbox } from '$lib/components/ui/checkbox';
-    import { Input } from '$lib/components/ui/input';
+    import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
+    import { Input } from '#lib/components/ui/input/index.ts';
     import { MAX_EGO_RANGE_RADIUS, MIN_EGO_RANGE_RADIUS } from '../EgoRange';
 
     interface Props {

@@ -1,6 +1,6 @@
 <script lang="ts">
     import { tick, untrack } from 'svelte';
-    import { PUBLIC_VIDEOS_MEDIA_URL } from '$env/static/public';
+    import { PUBLIC_VIDEOS_MEDIA_URL } from '$app/env/public';
     import {
         getAllFrames,
         type FrameView,
@@ -8,12 +8,12 @@
         type SampleView,
         type VideoFrameView,
         type VideoView
-    } from '$lib/api/lightly_studio_local';
-    import SampleClassificationPills from '$lib/components/SampleClassificationPills/SampleClassificationPills.svelte';
-    import SampleValueBadge from '$lib/components/SampleValueBadge/SampleValueBadge.svelte';
-    import { hasValueBadge } from '$lib/components/SampleValueBadge/SampleValueBadge.helpers';
-    import { openVideoDetails } from '$lib/utils/openDetails';
-    import { isWholeVideoClassificationAnnotation } from '$lib/utils';
+    } from '#lib/api/lightly_studio_local/index.ts';
+    import SampleClassificationPills from '#lib/components/SampleClassificationPills/SampleClassificationPills.svelte';
+    import SampleValueBadge from '#lib/components/SampleValueBadge/SampleValueBadge.svelte';
+    import { hasValueBadge } from '#lib/components/SampleValueBadge/SampleValueBadge.helpers.ts';
+    import { openVideoDetails } from '#lib/utils/openDetails/index.ts';
+    import { isWholeVideoClassificationAnnotation } from '#lib/utils/index.ts';
     import VideoFrameAnnotationItem from '../VideoFrameAnnotationItem/VideoFrameAnnotationItem.svelte';
     import Video from '../Video/Video.svelte';
     import { isLargeTile } from './VideoItem.helpers';

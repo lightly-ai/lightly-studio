@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMutation } from '@tanstack/svelte-query';
 import { toast } from 'svelte-sonner';
-import { useCanCreateAnnotationClass } from '$lib/hooks/useCanCreateAnnotationClass/useCanCreateAnnotationClass';
+import { useCanCreateAnnotationClass } from '#lib/hooks/useCanCreateAnnotationClass/useCanCreateAnnotationClass.ts';
 import {
     AnnotationClassNotAvailableError,
     getCreateLabelErrorMessage,
@@ -13,7 +13,7 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) => {
     return { ...actual, createMutation: vi.fn() };
 });
 
-vi.mock('$lib/hooks/useCanCreateAnnotationClass/useCanCreateAnnotationClass', () => ({
+vi.mock('#lib/hooks/useCanCreateAnnotationClass/useCanCreateAnnotationClass.ts', () => ({
     useCanCreateAnnotationClass: vi.fn()
 }));
 

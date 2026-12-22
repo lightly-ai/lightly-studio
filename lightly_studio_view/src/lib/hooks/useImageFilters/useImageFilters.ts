@@ -6,10 +6,10 @@ import {
     toMetadataFilters,
     patchFilters,
     withNamedFilter
-} from '$lib/utils/gridFilter';
+} from '#lib/utils/gridFilter/index.ts';
 import type { ImagesInfiniteParams } from '../useImagesInfinite/useImagesInfinite';
-import { SortDirection } from '$lib/api/lightly_studio_local';
-import type { ConfusionCell, ImageFilter, QueryExpr } from '$lib/api/lightly_studio_local';
+import { SortDirection } from '#lib/api/lightly_studio_local/index.ts';
+import type { ConfusionCell, ImageFilter, QueryExpr } from '#lib/api/lightly_studio_local/index.ts';
 import type { ImageSortExpr } from '../useImagesInfinite/types';
 import type { PlotSelection } from '../useEmbeddingFilter/useEmbeddingPlotSelection';
 

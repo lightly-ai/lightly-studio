@@ -1,5 +1,5 @@
-import type { FilterDimensions } from '$lib/api/lightly_studio_local';
-import type { DimensionBounds } from '$lib/services/loadDimensionBounds';
+import type { FilterDimensions } from '#lib/api/lightly_studio_local/index.ts';
+import type { DimensionBounds } from '#lib/services/loadDimensionBounds.ts';
 
 interface NullableRange {
     min?: number | null;

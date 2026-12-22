@@ -1,6 +1,6 @@
 <script lang="ts">
     import { untrack } from 'svelte';
-    import type { PolygonParts, PolygonSelection } from '$lib/utils';
+    import type { PolygonParts, PolygonSelection } from '#lib/utils/index.ts';
     import { attachDrag } from '../attachDrag';
     import { createVertexDrag, type PolygonDragCallbacks } from '../createPolygonEditDrags';
     import { VERTEX_RADIUS_PX } from '../polygonHandleSizes';

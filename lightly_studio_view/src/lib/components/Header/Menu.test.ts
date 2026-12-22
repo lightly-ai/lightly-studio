@@ -1,14 +1,14 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { useGlobalStorage } from '$lib/hooks';
-import { useSamplingDialog } from '$lib/hooks/useSamplingDialog/useSamplingDialog';
+import { useGlobalStorage } from '#lib/hooks/index.ts';
+import { useSamplingDialog } from '#lib/hooks/useSamplingDialog/useSamplingDialog.ts';
 import { get, writable } from 'svelte/store';
-import type { CollectionView } from '$lib/api/lightly_studio_local';
-import { useDatasetSplitDialog } from '$lib/components/DatasetSplit/useDatasetSplitDialog';
+import type { CollectionView } from '#lib/api/lightly_studio_local/index.ts';
+import { useDatasetSplitDialog } from '#lib/components/DatasetSplit/useDatasetSplitDialog/index.ts';
 import Menu from './Menu.svelte';
 import MenuDialogHost from './MenuDialogHost.svelte';
 
-vi.mock('$lib/components/DatasetSplit/useDatasetSplit/useDatasetSplit.svelte', () => ({
+vi.mock('#lib/components/DatasetSplit/useDatasetSplit/useDatasetSplit.svelte.ts', () => ({
     useDatasetSplit: () => ({
         sampleCount: 10,
         tags: writable([]),
@@ -104,7 +104,7 @@ describe('Export menu', () => {
 });
 
 const { trackEvent } = vi.hoisted(() => ({ trackEvent: vi.fn() }));
-vi.mock('$lib/hooks/usePostHog', () => ({ usePostHog: () => ({ trackEvent }) }));
+vi.mock('#lib/hooks/usePostHog.ts', () => ({ usePostHog: () => ({ trackEvent }) }));
 
 describe('Sampling menu', () => {
     const { activePanel, setActivePanel } = useGlobalStorage();

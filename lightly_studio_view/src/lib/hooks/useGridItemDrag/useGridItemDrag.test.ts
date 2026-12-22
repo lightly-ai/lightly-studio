@@ -1,6 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { GRID_IMAGE_SEARCH_DROP_EVENT } from '$lib/components/GridItem/GridItem.constants';
+import { GRID_IMAGE_SEARCH_DROP_EVENT } from '#lib/components/GridItem/GridItem.constants.ts';
 import UseGridItemDragTestWrapper from './useGridItemDragTestWrapper.test.svelte';
 
 const dragData = { url: '/api/images/sample/1', fileName: 'sample.jpg' };

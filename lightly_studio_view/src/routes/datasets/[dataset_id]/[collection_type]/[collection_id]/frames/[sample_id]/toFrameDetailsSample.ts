@@ -1,4 +1,4 @@
-import type { SampleView } from '$lib/api/lightly_studio_local';
+import type { SampleView } from '#lib/api/lightly_studio_local/index.ts';
 
 interface ToFrameDetailsSampleParams {
     sample: SampleView;

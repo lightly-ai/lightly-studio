@@ -2,8 +2,8 @@ import type {
     AnnotationView,
     CameraProjectionView,
     Cuboid3dAnnotationView
-} from '$lib/api/lightly_studio_local/types.gen';
-import type { PointBatch } from '$lib/components/PointCloudViewer/types';
+} from '#lib/api/lightly_studio_local/types.gen.ts';
+import type { PointBatch } from '#lib/components/PointCloudViewer/types.d.ts';
 import {
     DEFAULT_PROJECTION_SETTINGS,
     type ProjectionColorMode,

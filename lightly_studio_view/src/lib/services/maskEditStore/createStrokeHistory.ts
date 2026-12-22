@@ -1,6 +1,6 @@
 import { v4 as uuidv4 } from 'uuid';
-import { decodeRLEToBinaryMask } from '$lib/components/SampleAnnotation/utils';
-import { useReversibleActions } from '$lib/hooks';
+import { decodeRLEToBinaryMask } from '#lib/components/SampleAnnotation/utils.ts';
+import { useReversibleActions } from '#lib/hooks/index.ts';
 import { toCalledRequest, type MaskRequest, type MaskRequestCall } from './maskRequests';
 import {
     isEraseDelete,
@@ -35,7 +35,7 @@ export interface StrokeHistory {
     removeEntries(entryIds: string[]): void;
 }
 
-const UNDO_GROUP_ID = 'mask-edit';
+export const UNDO_GROUP_ID = 'mask-edit';
 const UNDO_REFUSED_MESSAGE = 'The mask edit store refuses undo and redo now.';
 const DELETED_BY_CARD_MESSAGE = 'A card deletes an annotation that this undo or redo changes.';
 

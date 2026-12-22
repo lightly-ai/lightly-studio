@@ -2,7 +2,7 @@ import { vi } from 'vitest';
 import { getDetailVideoURLById, getVideoURLById } from './getVideoURLById';
 
 // Mock the environment variable
-vi.mock('$env/static/public', () => ({
+vi.mock('$app/env/public', () => ({
     PUBLIC_VIDEOS_MEDIA_URL: 'https://example.com'
 }));
 

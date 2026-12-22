@@ -5,8 +5,8 @@ import * as appState from '$app/state';
 import { tick } from 'svelte';
 import '@testing-library/jest-dom';
 
-import { APP_ROUTES } from '$lib/routes';
-import type { PanelType } from '$lib/hooks/useGlobalStorage';
+import { APP_ROUTES } from '#lib/routes.ts';
+import type { PanelType } from '#lib/hooks/useGlobalStorage.ts';
 import {
     setAnnotationSourceDataset,
     useImageAnnotationCounts,
@@ -14,36 +14,36 @@ import {
     useMcapSequenceAnnotationCounts,
     useMcapSequenceFilters,
     useMetadataDistributionsBySampleTags
-} from '$lib/hooks';
-import { useAnnotationsFilter } from '$lib/hooks/useAnnotationsFilter/useAnnotationsFilter';
-import { EMPTY_PLOT_SELECTION } from '$lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection';
-import { useImageFilters } from '$lib/hooks/useImageFilters/useImageFilters';
-import { useVideoFilters } from '$lib/hooks/useVideoFilters/useVideoFilters';
-import { useSelectAll } from '$lib/hooks/useSelectAll/useSelectAll';
-import { SampleType } from '$lib/api/lightly_studio_local';
-import type { SlotRegistry } from '$lib/extensions';
-import FakeNamedFilter from '$lib/extensions/NamedFiltersSlot/FakeNamedFilter.test.svelte';
-import { registry } from '$lib/extensions/registry';
+} from '#lib/hooks/index.ts';
+import { useAnnotationsFilter } from '#lib/hooks/useAnnotationsFilter/useAnnotationsFilter.ts';
+import { EMPTY_PLOT_SELECTION } from '#lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection.ts';
+import { useImageFilters } from '#lib/hooks/useImageFilters/useImageFilters.ts';
+import { useVideoFilters } from '#lib/hooks/useVideoFilters/useVideoFilters.ts';
+import { useSelectAll } from '#lib/hooks/useSelectAll/useSelectAll.ts';
+import { SampleType } from '#lib/api/lightly_studio_local/index.ts';
+import type { SlotRegistry } from '#lib/extensions/index.ts';
+import FakeNamedFilter from '#lib/extensions/NamedFiltersSlot/FakeNamedFilter.test.svelte';
+import { registry } from '#lib/extensions/registry.ts';
 import type { LayoutLoadResult } from './+layout';
 import LayoutWorkspaceTestWrapper from './LayoutWorkspaceTestWrapper.test.svelte';
 
 // Tests that need the window listeners of the layout set `isBrowser` to true.
 const environment = vi.hoisted(() => ({ isBrowser: false }));
-vi.mock('$app/environment', () => ({
+vi.mock('$app/env', () => ({
     get browser() {
         return environment.isBrowser;
     }
 }));
 vi.mock('$app/navigation', () => ({ afterNavigate: vi.fn() }));
 
-vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({
+vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', () => ({
     readAnnotationEmbedding: vi.fn(),
     getFeatures: vi.fn().mockResolvedValue({ data: [] })
 }));
-vi.mock('$lib/workers/maskRendererPool', () => ({
+vi.mock('#lib/workers/maskRendererPool.ts', () => ({
     shutdownMaskRendererPool: vi.fn()
 }));
-vi.mock('$lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations', () => ({
+vi.mock('#lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations.ts', () => ({
     clearAnnotationPlotSelection: vi.fn()
 }));
 vi.mock('./imageAnnotationCountsFilter', () => ({
@@ -52,10 +52,10 @@ vi.mock('./imageAnnotationCountsFilter', () => ({
 vi.mock('./videoAnnotationCountsFilter', () => ({
     buildVideoAnnotationCountsFilter: vi.fn(() => ({}))
 }));
-vi.mock('$lib/utils/buildAnnotationCountsFilters', () => ({
+vi.mock('#lib/utils/buildAnnotationCountsFilters.ts', () => ({
     buildVideoFrameAnnotationCountsFilter: vi.fn(() => ({}))
 }));
-vi.mock('$lib/components/GridItem', () => ({
+vi.mock('#lib/components/GridItem/index.ts', () => ({
     GRID_IMAGE_SEARCH_DROP_EVENT: 'grid-image-search-drop'
 }));
 
@@ -63,13 +63,13 @@ vi.mock('paneforge', async () => {
     const { default: Stub } = await import('./LayoutStub.test.svelte');
     return { PaneGroup: Stub, Pane: Stub, PaneResizer: Stub };
 });
-vi.mock('$lib/components', async () => {
+vi.mock('#lib/components/index.ts', async () => {
     const { default: Stub } = await import('./LayoutStub.test.svelte');
     // The footer text is asserted in the tests, so it renders for real.
-    const { default: Footer } = await import('$lib/components/Footer/Footer.svelte');
+    const { default: Footer } = await import('#lib/components/Footer/Footer.svelte');
     // The filter panel buttons render inside the title bar, so it renders for real.
     const { default: PanelTitleBar } =
-        await import('$lib/components/PanelTitleBar/PanelTitleBar.svelte');
+        await import('#lib/components/PanelTitleBar/PanelTitleBar.svelte');
     return {
         Button: Stub,
         CombinedMetadataDimensionsFilters: Stub,
@@ -86,51 +86,51 @@ vi.mock('$lib/components', async () => {
         Separator: Stub
     };
 });
-vi.mock('$lib/components/ui/tooltip', async () => {
+vi.mock('#lib/components/ui/tooltip/index.ts', async () => {
     const { default: Stub } = await import('./LayoutStub.test.svelte');
     return { Tooltip: Stub };
 });
-vi.mock('$lib/components/ui/separator/separator.svelte', async () => ({
+vi.mock('#lib/components/ui/separator/separator.svelte', async () => ({
     default: (await import('./LayoutStub.test.svelte')).default
 }));
-vi.mock('$lib/components/QueryEditorPanel/QueryEditorPanel.svelte', async () => ({
+vi.mock('#lib/components/QueryEditorPanel/QueryEditorPanel.svelte', async () => ({
     default: (await import('./LayoutStub.test.svelte')).default
 }));
-vi.mock('$lib/components/Header/MenuDialogHost.svelte', async () => ({
+vi.mock('#lib/components/Header/MenuDialogHost.svelte', async () => ({
     default: (await import('./LayoutStub.test.svelte')).default
 }));
-vi.mock('$lib/components/QueryControl/QueryControl.svelte', async () => ({
+vi.mock('#lib/components/QueryControl/QueryControl.svelte', async () => ({
     default: (await import('./LayoutStub.test.svelte')).default
 }));
-vi.mock('$lib/components/AnnotationCollectionsMenu/AnnotationCollectionsMenu.svelte', async () => ({
+vi.mock('#lib/components/AnnotationCollectionsMenu/AnnotationCollectionsMenu.svelte', async () => ({
     default: (await import('./LayoutStub.test.svelte')).default
 }));
 vi.mock(
-    '$lib/components/EmbeddingSelectionFilterItem/EmbeddingSelectionFilterItem.svelte',
+    '#lib/components/EmbeddingSelectionFilterItem/EmbeddingSelectionFilterItem.svelte',
     async () => ({ default: (await import('./LayoutStub.test.svelte')).default })
 );
-vi.mock('$lib/components/ClearAllFiltersButton', async () => ({
+vi.mock('#lib/components/ClearAllFiltersButton/index.ts', async () => ({
     default: (await import('./LayoutStub.test.svelte')).default
 }));
-vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
-vi.mock('$lib/components/ConfusionCellFilterItem', async () => ({
+vi.mock('#lib/extensions/registry.ts', () => ({ registry: {} as SlotRegistry }));
+vi.mock('#lib/components/ConfusionCellFilterItem/index.ts', async () => ({
     default: (await import('./LayoutStub.test.svelte')).default
 }));
-vi.mock('$lib/components/DatasetDistributionPanel/DatasetDistributionPanel.svelte', async () => ({
+vi.mock('#lib/components/DatasetDistributionPanel/DatasetDistributionPanel.svelte', async () => ({
     default: (await import('./DistributionPanelStub.test.svelte')).default
 }));
 
-vi.mock('$lib/hooks/useGlobalStorage');
-vi.mock('$lib/hooks/useHideAnnotations', () => ({
+vi.mock('#lib/hooks/useGlobalStorage.ts');
+vi.mock('#lib/hooks/useHideAnnotations.ts', () => ({
     useHideAnnotations: vi.fn(() => ({ handleKeyEvent: vi.fn() }))
 }));
-vi.mock('$lib/hooks/useHasEmbeddings/useHasEmbeddings', () => ({
+vi.mock('#lib/hooks/useHasEmbeddings/useHasEmbeddings.ts', () => ({
     useHasEmbeddings: vi.fn(() => ({ data: undefined }))
 }));
-vi.mock('$lib/hooks/useAnnotationLabels/useAnnotationLabels', () => ({
+vi.mock('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts', () => ({
     useAnnotationLabels: vi.fn(() => ({ data: undefined }))
 }));
-vi.mock('$lib/hooks/useAnnotationsFilter/useAnnotationsFilter', () => ({
+vi.mock('#lib/hooks/useAnnotationsFilter/useAnnotationsFilter.ts', () => ({
     useAnnotationsFilter: vi.fn(() => ({
         annotationFilter: writable(null),
         annotationFilterRows: [],
@@ -141,13 +141,13 @@ vi.mock('$lib/hooks/useAnnotationsFilter/useAnnotationsFilter', () => ({
         pruneInvalidSelections: vi.fn()
     }))
 }));
-vi.mock('$lib/hooks/useDimensions/useDimensions', () => ({
+vi.mock('#lib/hooks/useDimensions/useDimensions.ts', () => ({
     useDimensions: vi.fn(() => ({ dimensionsValues: writable({}) }))
 }));
-vi.mock('$lib/hooks/useVideoAnnotationsCount/useVideoAnnotationsCount.js', () => ({
+vi.mock('#lib/hooks/useVideoAnnotationsCount/useVideoAnnotationsCount.js', () => ({
     useVideoAnnotationCounts: vi.fn(() => ({ data: undefined }))
 }));
-vi.mock('$lib/hooks/useMetadataFilters/useMetadataFilters.js', () => ({
+vi.mock('#lib/hooks/useMetadataFilters/useMetadataFilters.js', () => ({
     useMetadataFilters: vi.fn(() => ({
         metadataValues: writable({}),
         metadataBounds: writable({}),
@@ -160,16 +160,16 @@ vi.mock('$lib/hooks/useMetadataFilters/useMetadataFilters.js', () => ({
     })),
     createMetadataFilters: vi.fn(() => undefined)
 }));
-vi.mock('$lib/hooks/useVideoFrameAnnotationsCount/useVideoFrameAnnotationsCount.js', () => ({
+vi.mock('#lib/hooks/useVideoFrameAnnotationsCount/useVideoFrameAnnotationsCount.js', () => ({
     useVideoFrameAnnotationCounts: vi.fn(() => ({ data: undefined }))
 }));
-vi.mock('$lib/hooks/useVideoFramesBounds/useVideoFramesBounds.js', () => ({
+vi.mock('#lib/hooks/useVideoFramesBounds/useVideoFramesBounds.js', () => ({
     useVideoFramesBounds: vi.fn(() => ({ videoFramesBoundsValues: writable({}) }))
 }));
-vi.mock('$lib/hooks/useVideosBounds/useVideosBounds.js', () => ({
+vi.mock('#lib/hooks/useVideosBounds/useVideosBounds.js', () => ({
     useVideoBounds: vi.fn(() => ({ videoBoundsValues: writable({}) }))
 }));
-vi.mock('$lib/hooks/useImageFilters/useImageFilters', () => ({
+vi.mock('#lib/hooks/useImageFilters/useImageFilters.ts', () => ({
     useImageFilters: vi.fn(() => ({
         imageFilter: writable(null),
         filterParams: writable(null),
@@ -178,7 +178,7 @@ vi.mock('$lib/hooks/useImageFilters/useImageFilters', () => ({
         updateQueryExpr: vi.fn()
     }))
 }));
-vi.mock('$lib/hooks/useVideoFilters/useVideoFilters', () => ({
+vi.mock('#lib/hooks/useVideoFilters/useVideoFilters.ts', () => ({
     useVideoFilters: vi.fn(() => ({
         videoFilter: writable(null),
         filterParams: writable(null),
@@ -188,23 +188,23 @@ vi.mock('$lib/hooks/useVideoFilters/useVideoFilters', () => ({
     })),
     buildVideoFilter: vi.fn(() => null)
 }));
-vi.mock('$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter', () => ({
+vi.mock('#lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter.ts', () => ({
     useAnnotationCollectionsFilter: vi.fn(() => ({
         selectedCollectionIds: writable([]),
         allSourcesHidden: writable(false)
     }))
 }));
 // The panels also import these hooks through the barrel, so reuse their mocks from above.
-vi.mock('$lib/hooks', async () => ({
-    ...(await import('$lib/hooks/useSubmitCombinationSelection/buildSamplingRequest')),
-    ...(await import('$lib/hooks/useStrategyBuilder')),
-    ...(await import('$lib/hooks/useAnnotationLabels/useAnnotationLabels')),
-    ...(await import('$lib/hooks/useGlobalStorage')),
-    ...(await import('$lib/hooks/useMetadataFilters/useMetadataFilters.js')),
-    ...(await import('$lib/hooks/useVideoFilters/useVideoFilters')),
-    ...(await import('$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter')),
-    ...(await import('$lib/hooks/useVideoAnnotationsCount/useVideoAnnotationsCount.js')),
-    ...(await import('$lib/hooks/useMcapSequenceFilters/useMcapSequenceFilters')),
+vi.mock('#lib/hooks/index.ts', async () => ({
+    ...(await import('#lib/hooks/useSubmitCombinationSelection/buildSamplingRequest.ts')),
+    ...(await import('#lib/hooks/useStrategyBuilder/index.ts')),
+    ...(await import('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts')),
+    ...(await import('#lib/hooks/useGlobalStorage.ts')),
+    ...(await import('#lib/hooks/useMetadataFilters/useMetadataFilters.js')),
+    ...(await import('#lib/hooks/useVideoFilters/useVideoFilters.ts')),
+    ...(await import('#lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter.ts')),
+    ...(await import('#lib/hooks/useVideoAnnotationsCount/useVideoAnnotationsCount.js')),
+    ...(await import('#lib/hooks/useMcapSequenceFilters/useMcapSequenceFilters.ts')),
     useNamedFilters: vi.fn(() => ({ namedFilters: writable({}), setNamedFilter: vi.fn() })),
     useSelectionSummary: vi.fn(() => ({
         selectedCount: writable(0),
@@ -263,13 +263,13 @@ vi.mock('$lib/hooks', async () => ({
     })),
     TOUR_VERSION: 1
 }));
-vi.mock('$lib/components/Onboarding/Onboarding.svelte', async () => ({
+vi.mock('#lib/components/Onboarding/Onboarding.svelte', async () => ({
     default: (await import('./LayoutStub.test.svelte')).default
 }));
-vi.mock('$lib/hooks/useSelectAll/useSelectAll', () => ({
+vi.mock('#lib/hooks/useSelectAll/useSelectAll.ts', () => ({
     useSelectAll: vi.fn(() => ({ handleSelectAll: vi.fn() }))
 }));
-vi.mock('$lib/hooks/useSearchEmbedding/useSearchEmbedding', () => ({
+vi.mock('#lib/hooks/useSearchEmbedding/useSearchEmbedding.ts', () => ({
     useSearchEmbedding: vi.fn(() => ({
         image: writable(null),
         isPending: writable(false),
@@ -280,12 +280,12 @@ vi.mock('$lib/hooks/useSearchEmbedding/useSearchEmbedding', () => ({
         onError: vi.fn()
     }))
 }));
-vi.mock('$lib/hooks/useEvaluationRuns/useEvaluationRuns', () => ({
+vi.mock('#lib/hooks/useEvaluationRuns/useEvaluationRuns.ts', () => ({
     useEvaluationRuns: vi.fn(() => ({ data: undefined, isLoading: false, error: null }))
 }));
 
-import * as useGlobalStorageModule from '$lib/hooks/useGlobalStorage';
-import * as useHasEmbeddingsModule from '$lib/hooks/useHasEmbeddings/useHasEmbeddings';
+import * as useGlobalStorageModule from '#lib/hooks/useGlobalStorage.ts';
+import * as useHasEmbeddingsModule from '#lib/hooks/useHasEmbeddings/useHasEmbeddings.ts';
 
 let mockActivePanel: ReturnType<typeof writable<PanelType>>;
 let mockFilterPanelCollapsed: ReturnType<typeof writable<boolean>>;

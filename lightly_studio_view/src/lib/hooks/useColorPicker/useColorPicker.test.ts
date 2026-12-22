@@ -1,9 +1,9 @@
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
-import { useCustomSourceColors } from '$lib/hooks/useCustomSourceColors';
-import { getColorByLabel, rgbaToHex } from '$lib/utils';
+import { useCustomLabelColors } from '#lib/hooks/useCustomLabelColors.ts';
+import { useCustomSourceColors } from '#lib/hooks/useCustomSourceColors/index.ts';
+import { getColorByLabel, rgbaToHex } from '#lib/utils/index.ts';
 import UseColorPickerTestWrapper from './useColorPickerTestWrapper.test.svelte';
 
 afterEach(() => {

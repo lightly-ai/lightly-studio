@@ -24,6 +24,7 @@ from lightly_studio.models.image import AddImagesResult, ImageCreate
 from lightly_studio.models.mcap_group_component_definition import (
     McapDataType,
 )
+from lightly_studio.models.recording import RecordingFormat, RecordingView
 from lightly_studio.models.sensor_calibration import SensorCalibrationCreate
 from lightly_studio.models.sequence import SampleSequenceLinkCreate
 from lightly_studio.models.static_transform import StaticTransformCreate
@@ -34,6 +35,8 @@ from lightly_studio.resolvers import (
     group_resolver,
     image_resolver,
     mcap_group_component_definition_resolver,
+    mcap_group_sequence_resolver,
+    recording_resolver,
     sensor_calibration_resolver,
     sequence_resolver,
     static_transform_resolver,
@@ -267,6 +270,31 @@ class LocalIngestionTransport:
             collection_id=collection_id,
             channel_id=channel_id,
             frame_id=frame_id,
+        )
+
+    def create_recording(
+        self, dataset_id: UUID, uri: str, recording_format: RecordingFormat
+    ) -> RecordingView:
+        """Add an MCAP recording to a dataset. The file is not read."""
+        session = self._get_session()
+        recording_id = recording_resolver.create(
+            session=session, dataset_id=dataset_id, uri=uri, format_=recording_format
+        )
+        recording = recording_resolver.get_by_id(session=session, recording_id=recording_id)
+        if recording is None:
+            raise RuntimeError("Failed to retrieve the created recording.")
+        return RecordingView.model_validate(obj=recording)
+
+    def create_mcap_sequence(self, collection_id: UUID, recording_id: UUID) -> UUID:
+        """Add an MCAP sequence for a recording to a sequence collection."""
+        return mcap_group_sequence_resolver.create(
+            session=self._get_session(), collection_id=collection_id, recording_id=recording_id
+        )
+
+    def set_reference_frame_ids(self, recording_id: UUID, frame_ids: Sequence[str]) -> None:
+        """Set the frames the scene of an MCAP recording can be shown in, in menu order."""
+        recording_resolver.set_reference_frame_ids(
+            session=self._get_session(), recording_id=recording_id, frame_ids=frame_ids
         )
 
     def add_mcaps_from_path(  # noqa: PLR0913

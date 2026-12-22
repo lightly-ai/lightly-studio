@@ -1,6 +1,6 @@
 import { createQuery } from '@tanstack/svelte-query';
-import type { LabelingModelView } from '$lib/api/lightly_studio_local';
-import { getLabelingModelsOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import type { LabelingModelView } from '#lib/api/lightly_studio_local/index.ts';
+import { getLabelingModelsOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import { getLabelingModelsRefetchInterval } from './getLabelingModelsRefetchInterval';
 
 interface UseLabelingModelsReturn {

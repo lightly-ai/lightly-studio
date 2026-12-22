@@ -1,6 +1,6 @@
-import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
-import { useCustomSourceColors } from '$lib/hooks/useCustomSourceColors';
-import { getColorByLabel, getColorBySource, hexToRgba, rgbaToHex } from '$lib/utils';
+import { useCustomLabelColors } from '#lib/hooks/useCustomLabelColors.ts';
+import { useCustomSourceColors } from '#lib/hooks/useCustomSourceColors/index.ts';
+import { getColorByLabel, getColorBySource, hexToRgba, rgbaToHex } from '#lib/utils/index.ts';
 import { onDestroy, untrack } from 'svelte';
 import { fromStore } from 'svelte/store';
 

@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'svelte-sonner';
 import { writable } from 'svelte/store';
-import { ApiError } from '$lib/api/ApiError';
-import type { TrackCuboidSnapshot, TrackDimensionsView } from '$lib/api/lightly_studio_local';
-import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
-import { createAnnotationIdMap } from '$lib/services/annotationIdMap';
-import { getTickDetailsSequenceQueryKey } from '$lib/hooks/useTickDetails/getTickDetailsOptions';
+import { ApiError } from '#lib/api/ApiError.ts';
+import type {
+    TrackCuboidSnapshot,
+    TrackDimensionsView
+} from '#lib/api/lightly_studio_local/index.ts';
+import type { ReversibleAction } from '#lib/hooks/useReversibleActions.ts';
+import { createAnnotationIdMap } from '#lib/services/annotationIdMap.ts';
+import { getTickDetailsSequenceQueryKey } from '#lib/hooks/useTickDetails/getTickDetailsOptions.ts';
 import { getSequenceTracksSequenceQueryKey } from '../FrameTimeline/sequenceTracksQueryKey';
 import { useApplyTrackDimensions } from './useApplyTrackDimensions.svelte';
 
@@ -35,11 +38,11 @@ vi.mock('@tanstack/svelte-query', () => ({
     }),
     useQueryClient: () => ({ invalidateQueries })
 }));
-vi.mock('$lib/api/lightly_studio_local/@tanstack/svelte-query.gen', () => ({
+vi.mock('#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts', () => ({
     applyTrackDimensionsMutation: () => ({ endpoint: 'apply' }),
     restoreTrackCuboidsMutation: () => ({ endpoint: 'restore' })
 }));
-vi.mock('$lib/hooks/useReversibleActions', () => ({
+vi.mock('#lib/hooks/useReversibleActions.ts', () => ({
     useReversibleActions: () => ({
         reversibleActions: reversibleActions.current,
         invalidateRedo,
@@ -47,7 +50,7 @@ vi.mock('$lib/hooks/useReversibleActions', () => ({
         getHistoryGeneration
     })
 }));
-vi.mock('$lib/hooks/usePostHog', () => ({ usePostHog: () => ({ trackEvent }) }));
+vi.mock('#lib/hooks/usePostHog.ts', () => ({ usePostHog: () => ({ trackEvent }) }));
 vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }));
 
 const snapshot = (

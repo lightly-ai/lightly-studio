@@ -9,7 +9,8 @@ from fastapi import APIRouter, Depends, Path
 from fastapi.params import Body
 from pydantic import BaseModel
 
-from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies import annotation_listener, authorization
+from lightly_studio.api.dependencies.annotation_listener import AnnotationListenerDep
 from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.models.annotation.annotation_base import (
@@ -58,6 +59,7 @@ def create_annotation(
     ],
     session: SessionDep,
     create_annotation_input: Annotated[AnnotationCreateInput, Body()],
+    listener: AnnotationListenerDep,
 ) -> AnnotationView:
     """Create a new annotation."""
     annotation = annotations_service.create_annotation(
@@ -65,5 +67,8 @@ def create_annotation(
         annotation=AnnotationCreateParams(
             collection_id=collection_id, **create_annotation_input.model_dump()
         ),
+    )
+    annotation_listener.notify_annotations_with_object_tracks(
+        listener=listener, session=session, annotation_ids=[annotation.sample_id]
     )
     return AnnotationView.from_annotation_table(annotation=annotation)

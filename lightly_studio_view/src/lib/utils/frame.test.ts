@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { findFrame } from './frame';
-import type { FrameView } from '$lib/api/lightly_studio_local';
+import type { FrameView } from '#lib/api/lightly_studio_local/index.ts';
 
 const createFrame = (frame_timestamp_s: number, sample_id: string): FrameView =>
     ({

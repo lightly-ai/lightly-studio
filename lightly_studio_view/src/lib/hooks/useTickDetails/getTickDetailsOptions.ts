@@ -1,7 +1,7 @@
-import { ApiError } from '$lib/api/ApiError';
-import { getTickDetailsQueryKey } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import { getTickDetails } from '$lib/api/lightly_studio_local/sdk.gen';
-import type { TickDetailView } from '$lib/api/lightly_studio_local/types.gen';
+import { ApiError } from '#lib/api/ApiError.ts';
+import { getTickDetailsQueryKey } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import { getTickDetails } from '#lib/api/lightly_studio_local/sdk.gen.ts';
+import type { TickDetailView } from '#lib/api/lightly_studio_local/types.gen.ts';
 
 interface TickDetailsSequenceParams {
     /** Dataset that owns the sequence. */

@@ -3,20 +3,20 @@ import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 import {
     getEvaluationRunsQueryKey,
     getEvaluationSampleMetricsInfoQueryKey
-} from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import { updateRun } from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import { updateRun } from '#lib/api/lightly_studio_local/index.ts';
 import { toast } from 'svelte-sonner';
-import { ANNOTATIONS_INFINITE_QUERY_KEY_ROOT } from '$lib/hooks/useAnnotationsInfinite';
+import { ANNOTATIONS_INFINITE_QUERY_KEY_ROOT } from '#lib/hooks/useAnnotationsInfinite/index.ts';
 import { useRecomputeEvaluationRun } from './useRecomputeEvaluationRun.svelte';
-import { ApiError } from '$lib/api/ApiError';
+import { ApiError } from '#lib/api/ApiError.ts';
 
 vi.mock('@tanstack/svelte-query', async (importOriginal) => {
     const actual = await importOriginal<typeof import('@tanstack/svelte-query')>();
     return { ...actual, createMutation: vi.fn(), useQueryClient: vi.fn() };
 });
 
-vi.mock('$lib/api/lightly_studio_local', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/api/lightly_studio_local')>()),
+vi.mock('#lib/api/lightly_studio_local/index.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/api/lightly_studio_local/index.ts')>()),
     updateRun: vi.fn().mockResolvedValue({ data: {} })
 }));
 

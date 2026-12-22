@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CloudPointFrame } from '$lib/hooks/useCloudPointFrame/types';
+import type { CloudPointFrame } from '#lib/hooks/useCloudPointFrame/types.d.ts';
 import { getCurrentTickPoints } from './currentTickPoints';
 
 const batchOf = (count: number) => ({

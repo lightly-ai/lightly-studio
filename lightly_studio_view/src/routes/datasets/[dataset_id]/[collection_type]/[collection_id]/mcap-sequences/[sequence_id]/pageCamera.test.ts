@@ -13,14 +13,14 @@ vi.mock('$app/state', () => ({
     },
     navigating: { type: null }
 }));
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     useMcapSequenceSummary: () => ({ summary: { data: undefined } })
 }));
-vi.mock('$lib/hooks/useAdjacentMcapSequences/useAdjacentMcapSequences', () => ({
+vi.mock('#lib/hooks/useAdjacentMcapSequences/useAdjacentMcapSequences.ts', () => ({
     useAdjacentMcapSequences: () => ({ query: { data: undefined } })
 }));
 vi.mock(
-    '$lib/components/PointCloudLabelingWorkspace/PointCloudLabelingWorkspace.svelte',
+    '#lib/components/PointCloudLabelingWorkspace/PointCloudLabelingWorkspace.svelte',
     async () => ({
         default: (await import('./WorkspaceStub.test.svelte')).default
     })

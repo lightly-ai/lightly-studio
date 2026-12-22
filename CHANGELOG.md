@@ -8,51 +8,70 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+
 - In the 3D workspace, set the dimensions of a cuboid once and copy them to its whole track with **Apply dimensions to track**.
-- Turn off the editor that opens next to the selected annotation in **Settings > Annotations**.
-- Set the volume of a video with the slider next to the speaker icon in the video player. Your browser remembers the volume and the mute state for the next videos.
-- In the point cloud labeling workspace, the details of the selected cuboid show its point count, the number of points inside the cuboid.
-- On the image or video grid, open **Sample** or **Menu > Sampling**, or choose **Filter to this tag and sample** from a tag’s menu. Choose a goal to sample from all images or videos matching your filters, including those on pages you haven't loaded.
-- Preview a selection and save exactly those samples to a new tag, or save directly. Extend an existing selection while keeping the original tag unchanged.
-- Find samples similar to tagged examples, remove near-duplicates or balance your subset. Combine strategies and adjust their strengths in **Advanced**.
-- Python SDK: Find object-detection boxes with a zero or negative width or height, or outside the image, with `dataset.validate_annotations()`.
-- Python SDK: After `ls.connect()`, connect a remote embedding server to a dataset with `register_remote_embedder`. The LightlyStudio server must be able to reach the embedding server.
-- Python SDK: After `ls.connect()`, load existing group datasets with `GroupDataset.load_or_create` and get the component samples of a group sample with `group_sample["key"]`.
-- Python SDK: After `ls.connect()`, read the data type, the channel, and the frame of an MCAP dataset component with `get_component`.
-- Python SDK: After `ls.connect()`, load existing MCAP datasets with `McapDataset.load` and `McapDataset.load_or_create`.
-- Python SDK: After `ls.connect()`, iterate over the group samples of a group or MCAP dataset, and filter them by tag.
-- Python SDK: After `ls.connect()`, download the embeddings of a group query with `query.to_embeddings()`, and the metadata of a video, video frame or group query with `query.to_metadata()`.
-- Python SDK: After `ls.connect()`, read the metadata of each sample with `sample.metadata`.
-- Python SDK: After `ls.connect()`, add ActivityNet annotations to existing videos with `add_annotations_from_activitynet`.
-- Python SDK: After `ls.connect()`, add videos with YouTube-VIS annotations with `add_videos_from_youtube_vis`. The videos must be on a path that your computer and the server can read.
-- Python SDK: After `ls.connect()`, add annotations to existing images from labelformat, COCO, YOLO and Pascal VOC files.
-- Python SDK: After `ls.connect()`, add images together with their annotations from labelformat, COCO, YOLO, Lightly and Pascal VOC files.
-- Python SDK: After `ls.connect()`, add images together with their COCO captions with `add_samples_from_coco_caption`.
-- Python SDK: After `ls.connect()`, add images, videos, and MCAP recordings to a dataset. The files must be in a cloud bucket or on a path that the server can read.
-- Python SDK: After `ls.connect()`, add annotations from a folder of annotation MCAPs to an MCAP dataset with `add_labels_from_folder`.
-- Python SDK: After `ls.connect()`, register a remote labeling model with `ls.register_remote_labeling_model`. The LightlyStudio server must reach the URL of the labeling server.
-
-- Press Delete or Backspace on the annotation details page to delete the annotation in Edit mode. A confirmation opens first.
-- Edit polygons on the annotation details page: move, add, and delete vertices, and move and delete parts, as in the sample view.
-- Click a point in the embedding plot to open its details page.
-- The video player shows how much of the video has loaded, as a lighter bar on the seek bar.
-- Instance and semantic segmentation evaluation accept polygon annotations, alone or mixed with masks, including COCO polygon sources. If your sources have polygons, run segmentation evaluation again: earlier runs left them out.
-
-- Label 3D point clouds with the new Spray cuboid tool (`B`). Paint over an object's points to fit a cuboid, then press Enter to save it.
 
 ### Changed
 
-- BREAKING: DuckDB datasets created with an earlier version stop working. Re-index your data. Enterprise users are not affected.
-- You can set a sampling strategy’s strength to zero. An empty strength field now prevents sampling.
-- Hovering a video in the grid plays a low-resolution preview clip, so it loads less data. The clips use about 500 MB in `~/.cache/lightly-studio/video-previews`; set `LIGHTLY_STUDIO_VIDEO_PREVIEW_CACHE_MAX_MB` to change the size, or `LIGHTLY_STUDIO_VIDEO_PREVIEW_CACHE_DIR` to a folder that only the cache uses.
-
-- Rename the **Smart select** tool to **Select object** and **Find all instances** to **Find objects**. Their pop-ups show clearer instructions and save buttons.
-
-- In **Find objects**, add example boxes around objects that the description misses, and remove each box on its own.
-
-- Python SDK: `VideoDataset.add_videos_from_path` and `CreateVideo` use hardware decoding when available. Pass `use_hardware_decoder=False` to either to use the CPU.
-
 ### Deprecated
+
+### Removed
+
+### Fixed
+
+- Segmentation mask edits no longer lose pixels when you draw quickly or switch between the brush, the eraser and SLIC.
+
+### Security
+
+## \[1.7.0\] - 2026-12-21
+
+### Added
+
+- Sampling
+    - On the image or video grid, open **Sample** or **Menu > Sampling**, or choose **Filter to this tag and sample** from a tag’s menu. Choose a goal to sample from all images or videos matching your filters, including those on pages you haven't loaded.
+    - Find samples similar to tagged examples, pick typical examples or outliers, diversify by annotated objects, remove near-duplicates, balance your subset, or favor high or low values of a numeric field. Combine strategies and adjust their strengths in **Advanced**.
+    - Preview a selection and save exactly those samples to a new tag, or save directly. Extend an existing selection while keeping the original tag unchanged.
+
+- Labeling
+    - Edit polygons on the annotation details page: move, add, and delete vertices, and move and delete parts, as in the sample view.
+    - Press Delete or Backspace on the annotation details page to delete the annotation in Edit mode. A confirmation opens first.
+    - Turn off the editor that opens next to the selected annotation in **Settings > Annotations**.
+
+- Videos
+    - In the video query editor, filter frames by `frame_number`, `frame_timestamp_pts`, `rotation_deg` and frame tags inside `frame(...)`, and filter videos by `created_at`.
+    - Set the volume of a video with the slider next to the speaker icon in the video player. Your browser remembers the volume and the mute state for the next videos.
+    - The video player shows how much of the video has loaded, as a lighter bar on the seek bar.
+
+- Evaluation and export
+    - Instance and semantic segmentation evaluation accept polygon annotations, alone or mixed with masks, including COCO polygon sources. If your sources have polygons, run segmentation evaluation again: earlier runs left them out.
+    - Python SDK: Find object-detection boxes with a zero or negative width or height, or outside the image, with `dataset.validate_annotations()`.
+
+- Python SDK with a remote server
+    - Python SDK: After `ls.connect()`, create image and video datasets and add images and videos with their annotations and captions, as you do locally. The files must be in a cloud bucket or on a path the server can read.
+    - Python SDK: After `ls.connect()`, read and change the tags, metadata, fields and annotations of samples, split a query into tags, and loop over video frames.
+    - Python SDK: After `ls.connect()`, connect a remote embedding server with `register_remote_embedder` and a remote labeling model with `ls.register_remote_labeling_model`.
+
+- Other
+    - Click a point in the embedding plot to open its details page.
+
+### Changed
+
+- Datasets
+    - BREAKING: DuckDB datasets created with an earlier version stop working. Re-index your data. Enterprise users are not affected.
+    - BREAKING: Python SDK: `ls.connect()` sends all requests to the REST API of the server and no longer gets its database or cloud credentials, so label files in a bucket need local cloud credentials. Upgrade the server and `lightly-studio` in every script environment at the same time.
+
+- Labeling
+    - Rename the **Smart select** tool to **Select object** and **Find all instances** to **Find objects**. Their pop-ups show clearer instructions and save buttons.
+    - In **Find objects**, add example boxes around objects that the description misses, and remove each box on its own.
+
+- Grid
+    - Hovering a video in the grid plays a low-resolution preview clip, so it starts sooner and loads less data, and a grid of paused videos uses less CPU. The clips use about 500 MB in `~/.cache/lightly-studio/video-previews`; set `LIGHTLY_STUDIO_VIDEO_PREVIEW_CACHE_MAX_MB` to change the size, or `LIGHTLY_STUDIO_VIDEO_PREVIEW_CACHE_DIR` to a folder that only the cache uses.
+    - Grid tile chips are easier to read. Tags come first, then the biggest class, and a dark band at the bottom keeps the filename and chips readable on bright images.
+    - The **Show on thumbnails** menu is now a **Show** button with the number of shown fields. **Reset** brings back the collection's default fields.
+
+- Other
+    - You can set a sampling strategy’s strength to zero. An empty strength field now prevents sampling.
+    - Python SDK: `VideoDataset.add_videos_from_path` and `CreateVideo` use hardware decoding when available. Pass `use_hardware_decoder=False` to either to use the CPU.
 
 ### Removed
 
@@ -60,34 +79,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Python SDK: `add_samples_from_labelformat` and `add_samples_from_coco_caption` accept a cloud bucket path for the images. `add_samples_from_coco_caption` also accepts one for the captions file.
-- Python SDK: `add_videos_from_youtube_vis` accepts a cloud bucket path for the videos.
-- Python SDK: `add_samples_from_labelformat`, `add_samples_from_yolo`, `add_samples_from_coco`, `add_samples_from_pascal_voc_segmentations` and `add_samples_from_lightly` add annotations to images that are already in the dataset if their annotation source has none. Run them again after an interrupted ingestion to add the missing annotations without duplicates.
-- Python SDK: Run `add_samples_from_coco_caption` again after an interrupted ingestion to add the missing captions. A second run does not add captions twice.
-- Python SDK: `add_samples_from_coco` keeps the directory tags from `tag_depth` when the embedding fails.
-- Python SDK: Run `add_samples_from_*` again after an interrupted ingestion to add the split tag and the directory tags to the input images that are already in the dataset.
-- Python SDK: Run `add_videos_from_youtube_vis` again after an interrupted ingestion to add the missing annotations. A second run does not add annotations twice. If adding the annotations of a video fails or you stop the ingestion with Ctrl+C, the ingestion tries to delete the empty object tracks of that video.
-- Python SDK: Running `add_samples_from_*` again after a complete ingestion no longer marks the evaluation runs as stale. A run that adds images or annotations still marks them as stale.
-- Python SDK: Run `add_videos_from_path` or `add_videos_from_youtube_vis` again after an interrupted ingestion to embed the videos that have no embedding of the default embedding model. A second run does not embed a video twice.
-- Video previews in the grid start to play sooner when you hover over them, and a grid of paused videos uses less CPU.
-- The video grid loads faster on PostgreSQL for datasets with many videos.
-- Selecting a confusion matrix cell together with other filters no longer freezes LightlyStudio on large PostgreSQL datasets.
-- The image and annotation details pages now step only through the points selected in the embedding plot, and count only those.
-- Python SDK: Indexing MCAP recordings skips a recording when a file with the same name is already in the dataset, even under another path.
-- Videos in cloud storage start to play sooner, and the GUI stays responsive while they play. Videos in S3 and GCS also load faster, most of all in the video details view.
-- The sampling menu now tells you when example tags or annotation sources are loading or could not load.
-- Semantic segmentation evaluation no longer fails on a sample with nothing to score. The sample gets no mIoU.
-- Evaluation with an IoU threshold of 0 no longer counts a prediction and a ground truth that do not overlap as a match.
-- Polygons with a self-crossing part are filled as evaluation scores them.
-- Holding Escape on a polygon vertex or part now steps up one level only, instead of also deselecting the annotation.
-- A mask brush or eraser stroke no longer deletes the rest of the mask after a stray mouse release, for example after pressing Space during a stroke.
-- A mask brush or eraser stroke is now saved when the annotations reload during the stroke, for example on large images.
-- Undo and Redo now include annotations saved with "Smart select", "Find all instances", and "Auto-label". One Undo removes all the annotations of one save.
+- Labeling
+    - Undo and Redo now include annotations saved with **Select object**, **Find objects** and **Auto-label**. One Undo removes all the annotations of one save.
+    - A mask brush or eraser stroke is no longer lost or cut short when the mouse is released by accident, for example after pressing Space, or when the annotations reload during the stroke on large images.
+    - Holding Escape on a polygon vertex or part now steps up one level only, instead of also deselecting the annotation.
+
+- Videos
+    - Videos in cloud storage start to play sooner, and the GUI stays responsive while they play. Videos in S3 and GCS also load faster, most of all in the video details view.
+    - The video grid loads faster on PostgreSQL for datasets with many videos.
+
+- Filtering
+    - Selecting a confusion matrix cell together with other filters no longer freezes LightlyStudio on large PostgreSQL datasets.
+    - Metadata fields in the filter panel no longer jump while you click or move a slider in them, also in Safari.
+    - The image and annotation details pages now step only through the points selected in the embedding plot, and count only those.
+
+- Evaluation and export
+    - Semantic segmentation evaluation no longer fails on a sample with nothing to score. The sample gets no mIoU.
+    - Evaluation with an IoU threshold of 0 no longer counts a prediction and a ground truth that do not overlap as a match.
+    - Polygons with a self-crossing part are filled as evaluation scores them.
+
+- Python SDK
+    - Python SDK: Run `add_samples_from_*`, `add_videos_from_path` or `add_videos_from_youtube_vis` again after an interrupted ingestion to add what is missing: annotations, captions, split and directory tags, and embeddings. A second run adds nothing twice.
+    - Python SDK: Running `add_samples_from_*` again after a complete ingestion no longer marks the evaluation runs as stale. A run that adds images or annotations still marks them as stale.
+    - Python SDK: `add_samples_from_labelformat`, `add_samples_from_coco_caption` and `add_videos_from_youtube_vis` accept a cloud bucket path for the images, the captions file and the videos.
+    - Python SDK: `add_samples_from_coco` keeps the directory tags from `tag_depth` when the embedding fails.
+
+- Other
+    - The sampling menu now tells you when example tags or annotation sources are loading or could not load.
 
 ### Security
 
+- BREAKING: Other websites open in your browser can no longer read the answers of the local server. The server now refuses a request with an unknown `Host` header. To open the app at another address, for example a forwarded port, list it in `LIGHTLY_STUDIO_ALLOWED_HOSTS`. A server that listens on all network interfaces, for example with `host="0.0.0.0"` or `host="::"`, accepts any address.
+- BREAKING: Loading a classifier file can no longer run code on the server. Classifiers are now saved as `.json` files, and `.pkl` files from older versions do not load. Train the classifier again and save it.
+- The server no longer returns files from outside the web app folder for a request path that starts with `//` or has `..` in it.
+- The routes that prepare an export, compute embeddings on request, or read classifiers now name an action, so a deployment with several users can deny them by role. A custom policy must allow the new actions `export.create`, `embedding.compute` and `classifier.read` to keep these routes working. `POST /api/classifiers/get_negative_samples` now needs the existing action `classifier.write`.
 - Database errors from the server no longer show the SQL statement. The server log still has it.
 - The server log and the error reports no longer show the body and the input values of a request that is not valid, for example an API key. The error response also does not repeat the input values.
+- Usage tracking no longer reports errors from your own scripts. An error report now has only the error type and the lines in LightlyStudio code where it happened, without the message, file paths or source code.
 
 ## \[1.6.0\] - 2026-12-09
 

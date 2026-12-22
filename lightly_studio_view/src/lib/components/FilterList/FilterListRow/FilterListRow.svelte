@@ -1,8 +1,8 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
-    import { Checkbox } from '$lib/components/ui/checkbox/index.js';
-    import { Label } from '$lib/components/ui/label/index.js';
-    import { cn } from '$lib/utils/shadcn';
+    import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+    import { Label } from '#lib/components/ui/label/index.js';
+    import { cn } from '#lib/utils/shadcn.ts';
     import { splitMatch, type FilterListItem } from '../filterList.helpers';
 
     interface Props {

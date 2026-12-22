@@ -4,8 +4,8 @@ import {
     SampleType,
     type AnnotationEvaluationMetricSortExpr,
     type EmbeddingRegion
-} from '$lib/api/lightly_studio_local';
-import type { TextEmbedding } from '$lib/hooks/useGlobalStorage';
+} from '#lib/api/lightly_studio_local/index.ts';
+import type { TextEmbedding } from '#lib/hooks/useGlobalStorage.ts';
 
 const useAdjacentSamplesMock = vi.fn();
 const selectedAnnotationFilterIds = writable<Set<string>>(new Set());
@@ -32,7 +32,7 @@ vi.mock('../useTags/useTags', () => ({
     })
 }));
 
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     useAnnotationSortBy: () => ({ getSortBy: getSortByMock }),
     useAnnotationPlotSelection: () => ({ annotationPlotRegion, annotationPlotPickedSampleIds })
 }));

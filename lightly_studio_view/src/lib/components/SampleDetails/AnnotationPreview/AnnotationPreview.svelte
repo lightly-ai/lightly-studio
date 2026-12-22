@@ -1,7 +1,7 @@
 <script lang="ts">
-    import type { ModelAnnotationPreview } from '$lib/api/lightly_studio_local';
-    import SampleAnnotationSegmentationRLE from '$lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/SampleAnnotationSegmentationRLE.svelte';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+    import type { ModelAnnotationPreview } from '#lib/api/lightly_studio_local/index.ts';
+    import SampleAnnotationSegmentationRLE from '#lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/SampleAnnotationSegmentationRLE.svelte';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
     import { getPreviewMaskOpacity } from '../previewMaskOpacity';
 
     interface Props {

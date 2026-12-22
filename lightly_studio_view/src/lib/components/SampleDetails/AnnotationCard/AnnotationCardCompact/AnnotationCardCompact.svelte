@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { Kbd } from '$lib/components/ui/kbd';
-    import { isOverlayTarget, isRelabelKey, isTextInputTarget } from '$lib/utils';
+    import { Kbd } from '#lib/components/ui/kbd/index.ts';
+    import { isOverlayTarget, isRelabelKey, isTextInputTarget } from '#lib/utils/index.ts';
     import { ColorDot } from '../ColorDot';
 
     interface Props {

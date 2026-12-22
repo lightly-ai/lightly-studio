@@ -1,6 +1,10 @@
-import type { ReadImagesRequest } from '$lib/api/lightly_studio_local';
-import { GRID_PAGE_SIZE } from '$lib/constants';
-import { buildSampleFilter, dimensionRanges, toMetadataFilters } from '$lib/utils/gridFilter';
+import type { ReadImagesRequest } from '#lib/api/lightly_studio_local/index.ts';
+import { GRID_PAGE_SIZE } from '#lib/constants.ts';
+import {
+    buildSampleFilter,
+    dimensionRanges,
+    toMetadataFilters
+} from '#lib/utils/gridFilter/index.ts';
 import type { ImagesInfiniteParams } from './types';
 
 export const buildRequestBody = (

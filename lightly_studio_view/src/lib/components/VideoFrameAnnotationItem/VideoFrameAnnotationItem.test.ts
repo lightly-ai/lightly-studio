@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
-import type { VideoFrameView } from '$lib/api/lightly_studio_local';
+import type { VideoFrameView } from '#lib/api/lightly_studio_local/index.ts';
 import VideoFrameAnnotationItem from './VideoFrameAnnotationItem.svelte';
 
 vi.mock('..', async () => {

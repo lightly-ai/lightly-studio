@@ -1,4 +1,4 @@
-import { MIN_POLYGON_PART_VERTICES, type PolygonPoint } from '$lib/utils';
+import { MIN_POLYGON_PART_VERTICES, type PolygonPoint } from '#lib/utils/index.ts';
 import type { PolygonDraft } from './usePolygonDraft';
 
 /** Screen distance between two points added while tracing. */

@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useAdjacentSamples } from './useAdjacentSamples';
-import { getAdjacentSamples } from '$lib/api/lightly_studio_local/sdk.gen';
-import { getAdjacentSamplesOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import { getAdjacentSamples } from '#lib/api/lightly_studio_local/sdk.gen.ts';
+import { getAdjacentSamplesOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import type { CreateQueryResult, QueryClient } from '@tanstack/svelte-query';
 import * as tanstackQuery from '@tanstack/svelte-query';
 
-vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({
+vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', () => ({
     getAdjacentSamples: vi.fn()
 }));
 

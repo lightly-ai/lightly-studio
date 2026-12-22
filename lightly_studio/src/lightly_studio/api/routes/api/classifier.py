@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import io
-from pathlib import Path
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, UploadFile
@@ -13,6 +12,7 @@ from pydantic import BaseModel
 from lightly_studio.api.dependencies import authorization
 from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.database.db_manager import SessionDep
+from lightly_studio.few_shot_classifier import random_forest_classifier
 from lightly_studio.few_shot_classifier.classifier_manager import (
     ClassifierManagerProvider,
 )
@@ -34,7 +34,10 @@ class GetNegativeSamplesResponse(BaseModel):
     negative_sample_ids: list[UUID]
 
 
-@classifier_router.post("/classifiers/get_negative_samples")
+@classifier_router.post(
+    "/classifiers/get_negative_samples",
+    dependencies=[Depends(authorization.require(action=Action.CLASSIFIER_WRITE))],
+)
 def get_negative_samples(
     request: GetNegativeSamplesRequest, session: SessionDep
 ) -> GetNegativeSamplesResponse:
@@ -68,7 +71,10 @@ class SamplesToRefineResponse(BaseModel):
     samples: dict[str, list[UUID]]
 
 
-@classifier_router.get("/classifiers/{classifier_id}/samples_to_refine")
+@classifier_router.get(
+    "/classifiers/{classifier_id}/samples_to_refine",
+    dependencies=[Depends(authorization.require(action=Action.CLASSIFIER_READ))],
+)
 def samples_to_refine(
     classifier_id: UUID,
     collection_id: UUID,
@@ -91,7 +97,10 @@ def samples_to_refine(
     return SamplesToRefineResponse(samples=samples)
 
 
-@classifier_router.get("/classifiers/{classifier_id}/sample_history")
+@classifier_router.get(
+    "/classifiers/{classifier_id}/sample_history",
+    dependencies=[Depends(authorization.require(action=Action.CLASSIFIER_READ))],
+)
 def sample_history(
     classifier_id: UUID,
 ) -> SamplesToRefineResponse:
@@ -148,6 +157,7 @@ def drop_temp_classifier(
 
 @classifier_router.post(
     "/classifiers/{classifier_id}/save_classifier_to_file",
+    dependencies=[Depends(authorization.require(action=Action.CLASSIFIER_READ))],
 )
 def save_classifier_to_file(
     classifier_id: UUID,
@@ -158,7 +168,7 @@ def save_classifier_to_file(
         classifier_id: The ID of the classifier.
 
     Returns:
-        StreamingResponse containing the pickled classifier file.
+        StreamingResponse containing the JSON classifier file.
     """
     classifier_manager = ClassifierManagerProvider.get_classifier_manager()
     # Use BytesIO to capture the file content and send it as a response.
@@ -168,53 +178,14 @@ def save_classifier_to_file(
 
     # Get classifier name for the filename
     classifier = classifier_manager.get_classifier_by_id(classifier_id=classifier_id)
-    filename = f"{classifier.classifier_name}.pkl"
+    filename = f"{classifier.classifier_name}.json"
     headers = {
         "Content-Disposition": f'attachment; filename="{filename}"',
-        "Content-Type": "application/octet-stream",
+        "Content-Type": "application/json",
         "Access-Control-Expose-Headers": "Content-Disposition",
     }
 
-    return StreamingResponse(buffer, headers=headers, media_type="application/octet-stream")
-
-
-class LoadClassifierRequest(BaseModel):
-    """Request for loading classifier from a file."""
-
-    file_path: str
-    collection_id: UUID
-
-
-class LoadClassifierResponse(BaseModel):
-    """Response for loading classifier from a file."""
-
-    classifier_id: UUID
-
-
-@classifier_router.post(
-    "/classifiers/load_classifier_from_file",
-    dependencies=[Depends(authorization.require(action=Action.CLASSIFIER_WRITE))],
-)
-def load_classifier_from_file(
-    request: LoadClassifierRequest,
-    session: SessionDep,
-) -> LoadClassifierResponse:
-    """Load the classifier from a file.
-
-    Args:
-        request: The request containing the file path.
-        session: Database session.
-
-    Returns:
-        Response with the ID of the loaded classifier.
-    """
-    classifier_manager = ClassifierManagerProvider.get_classifier_manager()
-    classifier = classifier_manager.load_classifier_from_file(
-        session=session,
-        file_path=Path(request.file_path),
-        collection_id=request.collection_id,
-    )
-    return LoadClassifierResponse(classifier_id=classifier.classifier_id)
+    return StreamingResponse(buffer, headers=headers, media_type="application/json")
 
 
 @classifier_router.post(
@@ -238,8 +209,8 @@ def load_classifier_from_buffer(
     """
     classifier_manager = ClassifierManagerProvider.get_classifier_manager()
 
-    # Read file into buffer
-    buffer = io.BytesIO(file.file.read())
+    # One byte more than the limit lets the load reject a file that is too large.
+    buffer = io.BytesIO(file.file.read(random_forest_classifier.MAX_CLASSIFIER_FILE_BYTES + 1))
 
     # Load classifier from buffer
     classifier = classifier_manager.load_classifier_from_buffer(
@@ -351,7 +322,10 @@ class GetAllClassifiersResponse(BaseModel):
     classifiers: list[EmbeddingClassifier]
 
 
-@classifier_router.get("/classifiers/get_all_classifiers")
+@classifier_router.get(
+    "/classifiers/get_all_classifiers",
+    dependencies=[Depends(authorization.require(action=Action.CLASSIFIER_READ))],
+)
 def get_all_classifiers(collection_id: UUID) -> GetAllClassifiersResponse:
     """Get all active classifiers for a given collection.
 

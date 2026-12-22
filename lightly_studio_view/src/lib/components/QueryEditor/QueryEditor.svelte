@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onMount, untrack, type Snippet } from 'svelte';
     import { toast } from 'svelte-sonner';
-    import { Button } from '$lib/components';
+    import { Button } from '#lib/components/index.ts';
 
     import { useQueryEditor } from './useQueryEditor';
     import { getDefaultQuery } from './getDefaultQuery';

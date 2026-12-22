@@ -9,8 +9,8 @@
     import Pause from '@lucide/svelte/icons/pause';
     import Maximize from '@lucide/svelte/icons/maximize';
     import Minimize from '@lucide/svelte/icons/minimize';
-    import { cn } from '$lib/utils/shadcn.js';
-    import { formatDuration } from '$lib/utils';
+    import { cn } from '#lib/utils/shadcn.js';
+    import { formatDuration } from '#lib/utils/index.ts';
     import { timeFromClientX, toTrackPercent, type BufferedRange } from './VideoControls.helpers';
     import { PlaybackRateSelect } from './PlaybackRateSelect';
     import { BufferedRanges } from './BufferedRanges';

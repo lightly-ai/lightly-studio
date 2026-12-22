@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Locator, Page } from '@playwright/test';
-import type { TagView, VideoView } from '$lib/api/lightly_studio_local';
+import type { TagView, VideoView } from '#lib/api/lightly_studio_local/index.ts';
 import type { VideosPage } from '../pages/videos-page';
 import { expect, test as base } from '../utils';
 import { youtubeVisVideosDataset } from './fixtures/youtubeVisVideosDataset';

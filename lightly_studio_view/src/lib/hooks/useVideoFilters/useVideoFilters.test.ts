@@ -2,8 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { get } from 'svelte/store';
 import { buildVideoFilter, useVideoFilters } from './useVideoFilters';
 import { waitFor } from '@testing-library/svelte';
-import { SortDirection } from '$lib/api/lightly_studio_local';
-import { createMetadataFilters, EMPTY_PLOT_SELECTION } from '$lib/hooks';
+import { SortDirection } from '#lib/api/lightly_studio_local/index.ts';
+import { createMetadataFilters, EMPTY_PLOT_SELECTION } from '#lib/hooks/index.ts';
 
 const embeddingRegion = {
     polygon: [
@@ -13,7 +13,7 @@ const embeddingRegion = {
     ]
 };
 
-vi.mock('$lib/hooks/useMetadataFilters/useMetadataFilters', () => ({
+vi.mock('#lib/hooks/useMetadataFilters/useMetadataFilters.ts', () => ({
     createMetadataFilters: vi.fn(() => [])
 }));
 
@@ -468,8 +468,8 @@ describe('buildVideoFilter output', () => {
 
     it('passes categorical-only metadata', async () => {
         const actual = await vi.importActual<
-            typeof import('$lib/hooks/useMetadataFilters/useMetadataFilters')
-        >('$lib/hooks/useMetadataFilters/useMetadataFilters');
+            typeof import('#lib/hooks/useMetadataFilters/useMetadataFilters.ts')
+        >('#lib/hooks/useMetadataFilters/useMetadataFilters.ts');
         vi.mocked(createMetadataFilters).mockImplementationOnce(actual.createMetadataFilters);
         const colorFilters = { color: ['red'] };
 

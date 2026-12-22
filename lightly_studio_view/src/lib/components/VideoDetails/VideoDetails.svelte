@@ -8,40 +8,40 @@
         VideoDetailsNavigation,
         VideoFrameDetails,
         VideoPlayer
-    } from '$lib/components';
+    } from '#lib/components/index.ts';
     import {
         AnnotationType,
         type FrameView,
         type SampleView,
         type VideoView
-    } from '$lib/api/lightly_studio_local';
+    } from '#lib/api/lightly_studio_local/index.ts';
     import {
         getDetailVideoURLById,
         isWholeVideoClassificationAnnotation,
         toVideoEvents,
         type VideoEvent
-    } from '$lib/utils';
-    import VideoSampleMetadata from '$lib/components/VideoSampleMetadata/VideoSampleMetadata.svelte';
-    import SampleDetailsCaptionSegment from '$lib/components/SampleDetails/SampleDetailsCaptionsSegment/SampleDetailsCaptionSegment.svelte';
-    import SampleDetailsClassificationSegment from '$lib/components/SampleDetails/SampleDetailsClassificationSegment/SampleDetailsClassificationSegment.svelte';
-    import { createAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-    import SelectClassDialog from '$lib/components/SelectClassDialog/SelectClassDialog.svelte';
-    import { useVideoFrames } from '$lib/hooks/useVideoFrames/useVideoFrames';
-    import { useVideoFrameAnnotations } from '$lib/hooks/useVideoFrameAnnotations/useVideoFrameAnnotations';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-    import { useUpdateAnnotationsMutation } from '$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation';
-    import { useAnnotationLabels } from '$lib/hooks/useAnnotationLabels/useAnnotationLabels';
-    import { useCreateAnnotation } from '$lib/hooks/useCreateAnnotation/useCreateAnnotation';
-    import { getCreateLabelErrorMessage, useCreateLabel } from '$lib/hooks';
-    import { useSelectClassDialog } from '$lib/hooks/useSelectClassDialog/useSelectClassDialog';
-    import { useDeleteAnnotation } from '$lib/hooks/useDeleteAnnotation/useDeleteAnnotation';
+    } from '#lib/utils/index.ts';
+    import VideoSampleMetadata from '#lib/components/VideoSampleMetadata/VideoSampleMetadata.svelte';
+    import SampleDetailsCaptionSegment from '#lib/components/SampleDetails/SampleDetailsCaptionsSegment/SampleDetailsCaptionSegment.svelte';
+    import SampleDetailsClassificationSegment from '#lib/components/SampleDetails/SampleDetailsClassificationSegment/SampleDetailsClassificationSegment.svelte';
+    import { createAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
+    import SelectClassDialog from '#lib/components/SelectClassDialog/SelectClassDialog.svelte';
+    import { useVideoFrames } from '#lib/hooks/useVideoFrames/useVideoFrames.ts';
+    import { useVideoFrameAnnotations } from '#lib/hooks/useVideoFrameAnnotations/useVideoFrameAnnotations.ts';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+    import { useUpdateAnnotationsMutation } from '#lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation.ts';
+    import { useAnnotationLabels } from '#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts';
+    import { useCreateAnnotation } from '#lib/hooks/useCreateAnnotation/useCreateAnnotation.ts';
+    import { getCreateLabelErrorMessage, useCreateLabel } from '#lib/hooks/index.ts';
+    import { useSelectClassDialog } from '#lib/hooks/useSelectClassDialog/useSelectClassDialog.ts';
+    import { useDeleteAnnotation } from '#lib/hooks/useDeleteAnnotation/useDeleteAnnotation.ts';
     import { onMount, untrack } from 'svelte';
     import { toast } from 'svelte-sonner';
-    import { cn } from '$lib/utils/shadcn';
-    import { routeHelpers } from '$lib/routes';
+    import { cn } from '#lib/utils/shadcn.ts';
+    import { routeHelpers } from '#lib/routes.ts';
     import VideoFrameAnnotationItem, {
         type PrerenderedAnnotation
-    } from '$lib/components/VideoFrameAnnotationItem/VideoFrameAnnotationItem.svelte';
+    } from '#lib/components/VideoFrameAnnotationItem/VideoFrameAnnotationItem.svelte';
 
     type VideoDetailsProps = {
         video: VideoView;

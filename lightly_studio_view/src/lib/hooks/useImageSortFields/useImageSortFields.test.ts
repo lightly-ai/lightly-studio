@@ -1,8 +1,8 @@
 import { get, writable } from 'svelte/store';
 import { flushSync } from 'svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MetadataInfoView } from '$lib/api/lightly_studio_local';
-import type { EvaluationRunMetricsInfoView } from '$lib/api/lightly_studio_local/types.gen';
+import type { MetadataInfoView } from '#lib/api/lightly_studio_local/index.ts';
+import type { EvaluationRunMetricsInfoView } from '#lib/api/lightly_studio_local/types.gen.ts';
 import { formatEvaluationMetricLabel, useImageSortFields } from './useImageSortFields.svelte';
 
 const metadataInfo = writable<MetadataInfoView[]>([]);
@@ -14,11 +14,11 @@ const metricsInfoMock: { data: EvaluationRunMetricsInfoView[] | null; dataUpdate
     dataUpdatedAt: 0
 };
 
-vi.mock('$lib/hooks/useMetadataFilters/useMetadataFilters', () => ({
+vi.mock('#lib/hooks/useMetadataFilters/useMetadataFilters.ts', () => ({
     useMetadataFilters: () => ({ metadataInfo })
 }));
 
-vi.mock('$lib/hooks/useEvaluationSampleMetricsInfo/useEvaluationSampleMetricsInfo', () => ({
+vi.mock('#lib/hooks/useEvaluationSampleMetricsInfo/useEvaluationSampleMetricsInfo.ts', () => ({
     useEvaluationSampleMetricsInfo: () => metricsInfoMock
 }));
 

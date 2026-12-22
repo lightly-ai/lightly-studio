@@ -1,17 +1,17 @@
 <script lang="ts">
     import { page } from '$app/state';
-    import FormField from '$lib/components/FormField/FormField.svelte';
-    import { Select, SelectMenuItem } from '$lib/components/Select';
-    import * as Tabs from '$lib/components/ui/tabs/index.js';
-    import * as Dialog from '$lib/components/ui/dialog';
-    import { ExportFormat } from '$lib/api/lightly_studio_local';
-    import { isPointCloudLabelingRoute } from '$lib/routes';
+    import FormField from '#lib/components/FormField/FormField.svelte';
+    import { Select, SelectMenuItem } from '#lib/components/Select/index.ts';
+    import * as Tabs from '#lib/components/ui/tabs/index.js';
+    import * as Dialog from '#lib/components/ui/dialog/index.ts';
+    import { ExportFormat } from '#lib/api/lightly_studio_local/index.ts';
+    import { isPointCloudLabelingRoute } from '#lib/routes.ts';
     import {
         useAnnotationCollections,
         useExportDialog,
         useGlobalStorage,
         useMcapSequenceFilters
-    } from '$lib/hooks';
+    } from '#lib/hooks/index.ts';
     import { useExportTracking } from './useExportTracking/useExportTracking';
     import SamplesTab from './SamplesTab/SamplesTab.svelte';
     import AnnotationsTab from './AnnotationsTab/AnnotationsTab.svelte';

@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import type { CollectionView } from '$lib/api/lightly_studio_local';
-import { fetchCollectionHierarchy } from '$lib/utils';
+import type { CollectionView } from '#lib/api/lightly_studio_local/index.ts';
+import { fetchCollectionHierarchy } from '#lib/utils/index.ts';
 
-vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({
+vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', () => ({
     readCollectionHierarchy: vi.fn()
 }));
 
-const { readCollectionHierarchy } = await import('$lib/api/lightly_studio_local/sdk.gen');
+const { readCollectionHierarchy } = await import('#lib/api/lightly_studio_local/sdk.gen.ts');
 
 describe('fetchCollectionHierarchy', () => {
     beforeEach(() => {

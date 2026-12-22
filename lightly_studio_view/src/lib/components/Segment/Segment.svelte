@@ -3,7 +3,7 @@
         Collapsible,
         CollapsibleContent,
         CollapsibleTrigger
-    } from '$lib/components/ui/collapsible';
+    } from '#lib/components/ui/collapsible/index.ts';
     import ChevronDown from '@lucide/svelte/icons/chevron-down';
     import type { Component, Snippet } from 'svelte';
     import { slide } from 'svelte/transition';

@@ -1,5 +1,5 @@
-import type { ImageFilter } from '$lib/api/lightly_studio_local';
-import { withFilterOverrides } from '$lib/utils';
+import type { ImageFilter } from '#lib/api/lightly_studio_local/index.ts';
+import { withFilterOverrides } from '#lib/utils/index.ts';
 
 interface DistributionBaseFilter extends ImageFilter {
     filter_type: 'image';

@@ -8,8 +8,10 @@ const { createCaptionRequest, invalidateRedo } = vi.hoisted(() => ({
     createCaptionRequest: vi.fn(),
     invalidateRedo: vi.fn()
 }));
-vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({ createCaption: createCaptionRequest }));
-vi.mock('$lib/hooks/useReversibleActions', () => ({
+vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', () => ({
+    createCaption: createCaptionRequest
+}));
+vi.mock('#lib/hooks/useReversibleActions.ts', () => ({
     useReversibleActions: () => ({ invalidateRedo })
 }));
 

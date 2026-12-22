@@ -1,4 +1,4 @@
-import type { ColorMode } from '$lib/components/PointCloudViewer';
+import type { ColorMode } from '#lib/components/PointCloudViewer/index.ts';
 
 export type ProjectionColorMode = Exclude<ColorMode, 'none'>;
 

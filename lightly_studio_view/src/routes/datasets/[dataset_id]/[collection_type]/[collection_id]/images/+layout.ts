@@ -1,8 +1,8 @@
-import { useDimensions } from '$lib/hooks/useDimensions/useDimensions';
+import { useDimensions } from '#lib/hooks/useDimensions/useDimensions.ts';
 import type { LayoutLoad, LayoutLoadEvent } from './$types';
 
-import { useTags } from '$lib/hooks/useTags/useTags';
-import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+import { useTags } from '#lib/hooks/useTags/useTags.ts';
+import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
 
 export type LayoutLoadResult = {
     samplesSelectedTagsIds: ReturnType<typeof useTags>['tagsSelected'];

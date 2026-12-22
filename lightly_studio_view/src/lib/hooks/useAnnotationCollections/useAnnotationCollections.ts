@@ -1,5 +1,5 @@
-import { readAnnotationCollectionsOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import type { AnnotationCollectionView } from '$lib/api/lightly_studio_local/types.gen';
+import { readAnnotationCollectionsOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import type { AnnotationCollectionView } from '#lib/api/lightly_studio_local/types.gen.ts';
 import { createQuery, type CreateQueryResult } from '@tanstack/svelte-query';
 
 export const useAnnotationCollections = (

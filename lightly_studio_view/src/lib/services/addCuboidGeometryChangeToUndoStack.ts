@@ -1,10 +1,10 @@
-import type { Cuboid3dCreate } from '$lib/api/lightly_studio_local';
+import type { Cuboid3dCreate } from '#lib/api/lightly_studio_local/index.ts';
 import {
     HISTORY_REQUEST,
     type EditRequestOptions,
     type ReversibleAction
-} from '$lib/hooks/useReversibleActions';
-import { annotationIds } from '$lib/services/annotationIdMap';
+} from '#lib/hooks/useReversibleActions.ts';
+import { annotationIds } from '#lib/services/annotationIdMap.ts';
 
 export const CUBOID_GEOMETRY_CHANGE_GROUP_ID = 'cuboid-geometry-change';
 

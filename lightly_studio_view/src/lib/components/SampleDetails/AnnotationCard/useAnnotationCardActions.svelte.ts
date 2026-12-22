@@ -1,10 +1,10 @@
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
 import {
     useAnnotationCollections,
     useDeleteAnnotationWithUndo,
     usePolygonSelection
-} from '$lib/hooks';
+} from '#lib/hooks/index.ts';
 import { useChangeAnnotationClass } from './useChangeAnnotationClass.svelte';
 import { useMoveAnnotationByCopy } from './useMoveAnnotationByCopy.svelte';
 

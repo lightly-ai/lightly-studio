@@ -1,5 +1,5 @@
-import useAuth from '$lib/hooks/useAuth/useAuth';
-import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
+import useAuth from '#lib/hooks/useAuth/useAuth.ts';
+import { hasMinimumRole } from '#lib/hooks/useAuth/hasMinimumRole.ts';
 
 /**
  * Whether the current user may create annotation classes.

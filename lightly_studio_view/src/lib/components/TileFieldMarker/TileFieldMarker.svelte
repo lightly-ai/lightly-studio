@@ -2,7 +2,7 @@
     import FileText from '@lucide/svelte/icons/file-text';
     import Layers from '@lucide/svelte/icons/layers';
     import Tag from '@lucide/svelte/icons/tag';
-    import type { TileFieldKind } from '$lib/utils';
+    import type { TileFieldKind } from '#lib/utils/index.ts';
 
     interface Props {
         kind: TileFieldKind;

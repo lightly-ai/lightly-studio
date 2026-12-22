@@ -4,12 +4,12 @@ import { flushSync } from 'svelte';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'svelte-sonner';
 import type { Writable } from 'svelte/store';
-import type { SlotRegistry } from '$lib/extensions';
-import { registry } from '$lib/extensions/registry';
-import FakeHeaderActionsItem from '$lib/extensions/ExtensionSlot/FakeHeaderActionsItem.test.svelte';
+import type { SlotRegistry } from '#lib/extensions/index.ts';
+import { registry } from '#lib/extensions/registry.ts';
+import FakeHeaderActionsItem from '#lib/extensions/ExtensionSlot/FakeHeaderActionsItem.test.svelte';
 import PointCloudLabelingWorkspace from './PointCloudLabelingWorkspace.svelte';
 
-vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
+vi.mock('#lib/extensions/registry.ts', () => ({ registry: {} as SlotRegistry }));
 
 const {
     cloudQuery,
@@ -53,7 +53,7 @@ const {
     undo: vi.fn()
 }));
 
-vi.mock('$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation', () => ({
+vi.mock('#lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation.ts', () => ({
     useUpdateAnnotationsMutation: () => ({ updateAnnotations })
 }));
 
@@ -68,7 +68,7 @@ vi.mock('./SceneViewport/SceneViewport.svelte', async () => ({
 
 // The workspace mounts the camera projection strip, which reads the tick details
 // query; stub it so the chrome renders without a live TanStack query client.
-vi.mock('$lib/hooks/useTickDetails/useTickDetails', () => ({
+vi.mock('#lib/hooks/useTickDetails/useTickDetails.ts', () => ({
     useTickDetails: () => ({ tickDetails })
 }));
 
@@ -100,27 +100,27 @@ vi.mock('./EgoRange/useEgoPosition.svelte', () => ({
     useEgoPosition: () => ({ query: { data: undefined } })
 }));
 
-vi.mock('$lib/hooks/useTickData/useTickCameraFrames.svelte', () => ({
+vi.mock('#lib/hooks/useTickData/useTickCameraFrames.svelte.ts', () => ({
     useTickCameraFrames: () => ({ query: { data: undefined } })
 }));
 
-vi.mock('$lib/hooks/useAnnotationCollections/useAnnotationCollections', () => ({
+vi.mock('#lib/hooks/useAnnotationCollections/useAnnotationCollections.ts', () => ({
     useAnnotationCollections: () => ({ data: [] })
 }));
 
-vi.mock('$lib/hooks/useAnnotationLabels/useAnnotationLabels', () => ({
+vi.mock('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts', () => ({
     useAnnotationLabels: () => ({ data: [] })
 }));
 
-vi.mock('$lib/hooks/useDeleteAnnotation/useDeleteAnnotation', () => ({
+vi.mock('#lib/hooks/useDeleteAnnotation/useDeleteAnnotation.ts', () => ({
     useDeleteAnnotation: () => ({ deleteAnnotation: vi.fn() })
 }));
 
-vi.mock('$lib/hooks/useCreateAnnotation/useCreateAnnotation', () => ({
+vi.mock('#lib/hooks/useCreateAnnotation/useCreateAnnotation.ts', () => ({
     useCreateAnnotation: () => ({ createAnnotation: vi.fn() })
 }));
 
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => ({
         addReversibleAction: vi.fn(),
         lastAnnotationLabel: { subscribe: vi.fn() },
@@ -128,7 +128,7 @@ vi.mock('$lib/hooks/useGlobalStorage', () => ({
     })
 }));
 
-vi.mock('$lib/hooks/useMcapTickDetailsPrefetch/useMcapTickPrefetchScheduler.svelte', () => ({
+vi.mock('#lib/hooks/useMcapTickDetailsPrefetch/useMcapTickPrefetchScheduler.svelte.ts', () => ({
     useMcapTickPrefetchScheduler: (params: typeof schedulerParams.current) => {
         schedulerParams.current = params ?? undefined;
         return prefetchState;
@@ -151,7 +151,7 @@ vi.mock('./useCreateCuboidAnnotation', async () => {
     };
 });
 
-vi.mock('$lib/hooks/useGlobalStorage', async () => {
+vi.mock('#lib/hooks/useGlobalStorage.ts', async () => {
     const { writable } = await import('svelte/store');
     return {
         useGlobalStorage: () => ({
@@ -172,12 +172,12 @@ vi.mock('$lib/hooks/useGlobalStorage', async () => {
 
 // The right panel shows the sequence tags once the summary loads; stub the tag hooks so they
 // render without a live TanStack query client.
-vi.mock('$lib/hooks/useTags/useTags', async () => {
+vi.mock('#lib/hooks/useTags/useTags.ts', async () => {
     const { writable } = await import('svelte/store');
     return { useTags: () => ({ tags: writable([]), loadTags: vi.fn() }) };
 });
 
-vi.mock('$lib/hooks/useAddTagToSample/useAddTagToSample', async () => {
+vi.mock('#lib/hooks/useAddTagToSample/useAddTagToSample.ts', async () => {
     const { writable } = await import('svelte/store');
     return {
         useAddTagToSample: () => ({
@@ -188,17 +188,17 @@ vi.mock('$lib/hooks/useAddTagToSample/useAddTagToSample', async () => {
     };
 });
 
-vi.mock('$lib/hooks/useRemoveTagFromSample/useRemoveTagFromSample', () => ({
+vi.mock('#lib/hooks/useRemoveTagFromSample/useRemoveTagFromSample.ts', () => ({
     useRemoveTagFromSample: () => ({ removeTagFromSample: vi.fn() })
 }));
 
-vi.mock('$lib/hooks/useCloudPointFrame/useCloudPointFrame.svelte', () => ({
+vi.mock('#lib/hooks/useCloudPointFrame/useCloudPointFrame.svelte.ts', () => ({
     useCloudPointFrame: () => ({
         query: cloudQuery
     })
 }));
 
-vi.mock('$lib/hooks/useMcapSequenceTicks/useMcapSequenceTicks.svelte', () => ({
+vi.mock('#lib/hooks/useMcapSequenceTicks/useMcapSequenceTicks.svelte.ts', () => ({
     useMcapSequenceTicks: () => ({
         ticks: {
             data: {
@@ -212,7 +212,7 @@ vi.mock('$lib/hooks/useMcapSequenceTicks/useMcapSequenceTicks.svelte', () => ({
     })
 }));
 
-vi.mock('$lib/hooks/useMcapSequenceSummary/useMcapSequenceSummary', () => ({
+vi.mock('#lib/hooks/useMcapSequenceSummary/useMcapSequenceSummary.ts', () => ({
     useMcapSequenceSummary: () => ({
         summary: {
             data: {

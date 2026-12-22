@@ -14,7 +14,7 @@ import {
     getMetadataInfo,
     previewTwo
 } from './tests/setupTests';
-import { videoGridOptions } from '$lib/hooks/useVideos';
+import { videoGridOptions } from '#lib/hooks/useVideos/index.ts';
 
 const viewParams = {
     collection_id: collectionId,

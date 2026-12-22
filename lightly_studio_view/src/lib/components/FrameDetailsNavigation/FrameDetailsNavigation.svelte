@@ -1,9 +1,9 @@
 <script lang="ts">
     import { goto } from '$app/navigation';
     import { page } from '$app/state';
-    import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-    import { useAdjacentFrames } from '$lib/hooks/useAdjacentFrames/useAdjacentFrames';
-    import { routeHelpers } from '$lib/routes';
+    import { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
+    import { useAdjacentFrames } from '#lib/hooks/useAdjacentFrames/useAdjacentFrames.ts';
+    import { routeHelpers } from '#lib/routes.ts';
     import SteppingNavigation from '../SteppingNavigation/SteppingNavigation.svelte';
 
     const datasetId = $derived(page.params.dataset_id!);

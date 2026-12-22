@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { ColorMarker } from '$lib/components/SideMenu';
+    import { ColorMarker } from '#lib/components/SideMenu/index.ts';
 
     interface Props {
         groundTruth: string | null;

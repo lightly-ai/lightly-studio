@@ -1,6 +1,6 @@
-import type { HistogramRange } from '$lib/components/Histogram';
-import { toImageFieldId, type ImageField } from '$lib/hooks/useImageFieldDistribution';
-import type { DimensionBounds } from '$lib/services/loadDimensionBounds';
+import type { HistogramRange } from '#lib/components/Histogram/index.ts';
+import { toImageFieldId, type ImageField } from '#lib/hooks/useImageFieldDistribution/index.ts';
+import type { DimensionBounds } from '#lib/services/loadDimensionBounds.ts';
 import { selectHistogramRange } from '../distributionHandlers';
 
 const BOUND_KEYS = {

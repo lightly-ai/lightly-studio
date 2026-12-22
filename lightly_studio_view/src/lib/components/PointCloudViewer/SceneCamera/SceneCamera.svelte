@@ -6,7 +6,7 @@
     import type {
         CameraMode,
         WorkspaceTool
-    } from '$lib/components/PointCloudLabelingWorkspace/domain';
+    } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
     /** Camera projection and interaction bindings for a point-cloud scene. */
     interface Props {
         /** Projection orientation to render. */

@@ -6,24 +6,24 @@ import NoProviderHarness from './UsePointCloudWorkspaceContextNoProviderHarness.
 import type { PointCloudWorkspaceContext } from './types';
 
 // The provider harness builds the context, which calls query-backed hooks; stub them out.
-vi.mock('$lib/hooks/useMcapSequenceSummary/useMcapSequenceSummary', () => ({
+vi.mock('#lib/hooks/useMcapSequenceSummary/useMcapSequenceSummary.ts', () => ({
     useMcapSequenceSummary: () => ({
         summary: { data: undefined, isLoading: false, isError: false },
         refetch: vi.fn()
     })
 }));
-vi.mock('$lib/hooks/useTickDetails/useTickDetails', () => ({
+vi.mock('#lib/hooks/useTickDetails/useTickDetails.ts', () => ({
     useTickDetails: () => ({
         tickDetails: { data: undefined, isLoading: false, isError: false, refetch: vi.fn() }
     })
 }));
-vi.mock('$lib/hooks/useMcapSequenceTicks/useMcapSequenceTicks.svelte', () => ({
+vi.mock('#lib/hooks/useMcapSequenceTicks/useMcapSequenceTicks.svelte.ts', () => ({
     useMcapSequenceTicks: () => ({
         ticks: { data: { ticks: [] } },
         refetch: vi.fn()
     })
 }));
-vi.mock('$lib/hooks/useCloudPointFrame/useCloudPointFrame.svelte', () => ({
+vi.mock('#lib/hooks/useCloudPointFrame/useCloudPointFrame.svelte.ts', () => ({
     useCloudPointFrame: () => ({
         query: { data: undefined, isLoading: false, isError: false, refetch: vi.fn() }
     })

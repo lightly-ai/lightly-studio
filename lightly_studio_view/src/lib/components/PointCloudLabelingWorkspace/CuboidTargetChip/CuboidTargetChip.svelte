@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { cn } from '$lib/utils';
+    import { cn } from '#lib/utils/index.ts';
     import { CUBOID_SOURCE_MESSAGES } from '../useCuboidTargetSource';
 
     interface Props {

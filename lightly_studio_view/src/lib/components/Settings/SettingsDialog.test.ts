@@ -2,10 +2,10 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { writable } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SettingsDialog from './SettingsDialog.svelte';
-import { useSettingsDialog } from '$lib/hooks/useSettingsDialog/useSettingsDialog';
+import { useSettingsDialog } from '#lib/hooks/useSettingsDialog/useSettingsDialog.ts';
 
 // Mock the useSettings hook
-vi.mock('$lib/hooks/useSettings', () => {
+vi.mock('#lib/hooks/useSettings.ts', () => {
     const mockSaveSettings = vi.fn().mockResolvedValue({ success: true });
 
     const settingsStore = writable({
@@ -62,9 +62,9 @@ vi.mock('./AnnotationSourcesTab/useAnnotationSources', () => ({
 }));
 
 // Get reference to the mocked function
-import { useSettings } from '$lib/hooks/useSettings';
+import { useSettings } from '#lib/hooks/useSettings.ts';
 
-vi.mock('$lib/hooks/useSaveAnnotationClassColor/useSaveAnnotationClassColor.svelte', () => ({
+vi.mock('#lib/hooks/useSaveAnnotationClassColor/useSaveAnnotationClassColor.svelte.ts', () => ({
     useSaveAnnotationClassColor: () => ({ saveClassColor: vi.fn().mockResolvedValue(undefined) })
 }));
 const { openSettingsDialog, closeSettingsDialog } = useSettingsDialog();

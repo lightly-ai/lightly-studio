@@ -3,11 +3,11 @@ import type { ComponentProps } from 'svelte';
 import type { Readable, Writable } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SampleAnnotations from './index.svelte';
-import { useSettings } from '$lib/hooks/useSettings';
-import { useAnnotationCollectionsFilter } from '$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter';
-import { useAnnotationClassVisibility } from '$lib/hooks/useAnnotationClassVisibility/useAnnotationClassVisibility';
-import { useCustomSourceColors } from '$lib/hooks';
-import * as utils from '$lib/utils';
+import { useSettings } from '#lib/hooks/useSettings.ts';
+import { useAnnotationCollectionsFilter } from '#lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter.ts';
+import { useAnnotationClassVisibility } from '#lib/hooks/useAnnotationClassVisibility/useAnnotationClassVisibility.ts';
+import { useCustomSourceColors } from '#lib/hooks/index.ts';
+import * as utils from '#lib/utils/index.ts';
 
 type UseSettingsReturn = ReturnType<typeof useSettings>;
 type SettingsStoreValue =
@@ -34,7 +34,7 @@ const mockUseSettingsControls: MockUseSettingsControls = vi.hoisted(() => ({
     }
 }));
 
-vi.mock('$lib/hooks/useSettings', async () => {
+vi.mock('#lib/hooks/useSettings.ts', async () => {
     const { writable } = await import('svelte/store');
 
     const settingsStore = writable<SettingsStoreValue>({

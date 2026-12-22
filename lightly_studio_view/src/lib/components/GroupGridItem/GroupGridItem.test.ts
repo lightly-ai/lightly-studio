@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/svelte';
 import GroupGridItemTestWrapper from './GroupGridItemTestWrapper.test.svelte';
-import type { ImageView, VideoView } from '$lib/api/lightly_studio_local/types.gen';
+import type { ImageView, VideoView } from '#lib/api/lightly_studio_local/types.gen.ts';
 
-vi.mock('$env/static/public', () => ({
+vi.mock('$app/env/public', () => ({
     PUBLIC_VIDEOS_MEDIA_URL: '/api/videos',
     PUBLIC_VIDEOS_FRAMES_MEDIA_URL: '/api/video-frames',
     PUBLIC_SAMPLES_URL: '/api/images',

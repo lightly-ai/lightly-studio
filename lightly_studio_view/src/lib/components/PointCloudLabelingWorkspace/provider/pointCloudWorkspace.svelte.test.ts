@@ -53,20 +53,20 @@ const { cloudState, tickDetailsParams } = vi.hoisted(() => ({
     }
 }));
 
-vi.mock('$lib/hooks/useMcapSequenceSummary/useMcapSequenceSummary', () => ({
+vi.mock('#lib/hooks/useMcapSequenceSummary/useMcapSequenceSummary.ts', () => ({
     useMcapSequenceSummary: () => ({ summary: summaryState, refetch })
 }));
-vi.mock('$lib/hooks/useTickDetails/useTickDetails', () => ({
+vi.mock('#lib/hooks/useTickDetails/useTickDetails.ts', () => ({
     useTickDetails: (params: { getDisplayFrameId?: () => string | undefined }) => {
         tickDetailsParams.getDisplayFrameId = params.getDisplayFrameId;
         return { tickDetails: { ...tickDetailsState, refetch: tickRefetch } };
     }
 }));
-vi.mock('$lib/hooks/useMcapSequenceTicks/useMcapSequenceTicks.svelte', () => ({
+vi.mock('#lib/hooks/useMcapSequenceTicks/useMcapSequenceTicks.svelte.ts', () => ({
     useMcapSequenceTicks: () => ({ ticks: ticksState, refetch: ticksRefetch })
 }));
 
-vi.mock('$lib/hooks/useCloudPointFrame/useCloudPointFrame.svelte', () => ({
+vi.mock('#lib/hooks/useCloudPointFrame/useCloudPointFrame.svelte.ts', () => ({
     useCloudPointFrame: () => ({
         query: {
             get data() {

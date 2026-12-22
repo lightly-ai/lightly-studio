@@ -1,16 +1,16 @@
 <script lang="ts">
-    import type { ApplyParams } from '$lib/components/PointCloudLabelingWorkspace/useApplyTrackDimensions';
+    import type { ApplyParams } from '#lib/components/PointCloudLabelingWorkspace/useApplyTrackDimensions/index.ts';
     import type {
         AnnotationClass,
         AnnotationSource,
         CuboidAnnotation
-    } from '$lib/components/PointCloudLabelingWorkspace/domain';
-    import type { useUpdateCuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/useUpdateCuboidAnnotation';
-    import PointCloudAnnotationList from '$lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationList';
-    import { Segment, SegmentTags } from '$lib/components';
-    import type { EgoRange } from '$lib/components/PointCloudLabelingWorkspace/EgoRange';
-    import { ExtensionSlot } from '$lib/extensions';
-    import type { PointBatch } from '$lib/components/PointCloudViewer';
+    } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
+    import type { useUpdateCuboidAnnotation } from '#lib/components/PointCloudLabelingWorkspace/useUpdateCuboidAnnotation/index.ts';
+    import PointCloudAnnotationList from '#lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationList/index.ts';
+    import { Segment, SegmentTags } from '#lib/components/index.ts';
+    import type { EgoRange } from '#lib/components/PointCloudLabelingWorkspace/EgoRange/index.ts';
+    import { ExtensionSlot } from '#lib/extensions/index.ts';
+    import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
 
     interface Props {
         /** Cuboid annotations to display in the list. */

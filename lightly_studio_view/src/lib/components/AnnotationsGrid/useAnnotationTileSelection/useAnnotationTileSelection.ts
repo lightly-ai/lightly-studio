@@ -1,6 +1,6 @@
 import { get, type Writable } from 'svelte/store';
-import type { AnnotationWithPayloadView } from '$lib/api/lightly_studio_local';
-import { selectRangeByAnchor } from '$lib/utils/selectRangeByAnchor';
+import type { AnnotationWithPayloadView } from '#lib/api/lightly_studio_local/index.ts';
+import { selectRangeByAnchor } from '#lib/utils/selectRangeByAnchor.ts';
 
 interface UseAnnotationTileSelectionParams {
     getCollectionId: () => string;

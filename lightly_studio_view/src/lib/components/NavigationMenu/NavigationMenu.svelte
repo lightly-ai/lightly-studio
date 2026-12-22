@@ -3,11 +3,11 @@
     import { findNavigationPath, buildBreadcrumbLevels } from './utils';
     import { page } from '$app/state';
     import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
-    import { type CollectionView } from '$lib/api/lightly_studio_local';
+    import { type CollectionView } from '#lib/api/lightly_studio_local/index.ts';
     import MenuItem from '../MenuItem/MenuItem.svelte';
-    import { ExtensionSlot } from '$lib/extensions';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-    import useAuth from '$lib/hooks/useAuth/useAuth';
+    import { ExtensionSlot } from '#lib/extensions/index.ts';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+    import useAuth from '#lib/hooks/useAuth/useAuth.ts';
     const {
         collection
     }: {

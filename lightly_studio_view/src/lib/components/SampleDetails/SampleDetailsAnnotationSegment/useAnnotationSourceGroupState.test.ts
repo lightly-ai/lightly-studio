@@ -1,4 +1,4 @@
-import { useAnnotationCollectionsFilter } from '$lib/hooks';
+import { useAnnotationCollectionsFilter } from '#lib/hooks/index.ts';
 import { get } from 'svelte/store';
 import { describe, expect, it } from 'vitest';
 import { useAnnotationSourceGroupState } from './useAnnotationSourceGroupState';

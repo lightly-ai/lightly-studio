@@ -1,7 +1,7 @@
 <script lang="ts">
-    import FilterChip from '$lib/components/FilterChip/FilterChip.svelte';
-    import Segment from '$lib/components/Segment/Segment.svelte';
-    import { useImageFilters } from '$lib/hooks/useImageFilters/useImageFilters';
+    import FilterChip from '#lib/components/FilterChip/FilterChip.svelte';
+    import Segment from '#lib/components/Segment/Segment.svelte';
+    import { useImageFilters } from '#lib/hooks/useImageFilters/useImageFilters.ts';
 
     const { filterParams, updateConfusionCell } = useImageFilters();
 
