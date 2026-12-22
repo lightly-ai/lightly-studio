@@ -1,5 +1,5 @@
 import { getAdjacentSamplesOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
-import { createQuery, useQueryClient, type QueryClient } from '@tanstack/svelte-query';
+import { createQuery } from '@tanstack/svelte-query';
 
 import type {
     AnnotationEvaluationMetricSortExpr,
@@ -49,31 +49,15 @@ export type AdjacentSamplesRequestBody =
 type AdjacentSamplesParams = {
     sampleId: string;
     body: AdjacentSamplesRequestBody;
+    /** Set to false to prevent the query from fetching. Default: true. */
+    enabled?: boolean;
 };
 
-export const useAdjacentSamples = ({
-    params,
-    queryClient
-}: {
-    params: AdjacentSamplesParams;
-    queryClient?: QueryClient;
-}) => {
-    const options = getAdjacentSamplesOptions({
-        path: {
-            sample_id: params.sampleId
-        },
-        body: params.body
+export const useAdjacentSamples = (getParams: () => AdjacentSamplesParams) => {
+    const query = createQuery(() => {
+        const { sampleId, body, enabled = true } = getParams();
+        return { ...getAdjacentSamplesOptions({ path: { sample_id: sampleId }, body }), enabled };
     });
 
-    const client = queryClient ?? useQueryClient();
-    const query = createQuery(
-        () => options,
-        () => client
-    );
-
-    const refetch = () => {
-        client.invalidateQueries({ queryKey: options.queryKey });
-    };
-
-    return { query, refetch };
+    return { query };
 };

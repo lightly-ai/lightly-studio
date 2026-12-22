@@ -12,13 +12,11 @@
     const sampleId = $derived(page.params.sample_id!);
     const isFromVideos = $derived(Boolean(page.url.searchParams.get('from_video')));
 
-    const { query: sampleAdjacentQuery } = $derived(
-        useAdjacentFrames({
-            sampleId,
-            collectionId,
-            fromVideos: isFromVideos
-        })
-    );
+    const { query: sampleAdjacentQuery } = useAdjacentFrames(() => ({
+        sampleId,
+        collectionId,
+        fromVideos: isFromVideos
+    }));
 
     const sampleAdjacentData = $derived(sampleAdjacentQuery.data);
 

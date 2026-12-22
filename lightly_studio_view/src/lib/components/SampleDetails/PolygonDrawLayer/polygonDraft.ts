@@ -2,9 +2,9 @@ import { MIN_POLYGON_PART_VERTICES, type PolygonPoint } from '#lib/utils/index.t
 import type { PolygonDraft } from './usePolygonDraft';
 
 /** Screen distance between two points added while tracing. */
-export const TRACE_SPACING_PX = 16;
+const TRACE_SPACING_PX = 16;
 /** Screen radius around the first vertex that closes the polygon. */
-export const CLOSE_RADIUS_PX = 8;
+const CLOSE_RADIUS_PX = 8;
 /** Screen radius of a vertex dot of the draft. */
 export const DRAFT_VERTEX_RADIUS_PX = 4;
 

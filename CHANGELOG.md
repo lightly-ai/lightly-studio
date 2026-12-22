@@ -18,8 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Segmentation mask edits no longer lose pixels when you draw quickly or switch between the brush, the eraser and SLIC.
+- Delete or Backspace now deletes the selected segmentation mask and a box that you just drew.
 
 ### Security
+
+- Usage tracking in the GUI no longer sends browser console errors. A report of an unhandled error now has only the error type, without the message or the stack trace.
 
 ## \[1.7.0\] - 2026-12-21
 

@@ -2,8 +2,7 @@ import { onDestroy } from 'svelte';
 import { get } from 'svelte/store';
 import { onNavigate } from '$app/navigation';
 import type { MaskEditStore } from '#lib/services/maskEditStore/index.ts';
-
-const BUSY_CURSOR_DELAY_MS = 150;
+import { SAVE_FEEDBACK_DELAY_MS } from '../saveFeedbackDelay';
 
 /**
  * Makes every navigation wait until the mask edit store has sent its saves. SvelteKit runs
@@ -16,7 +15,7 @@ export function useWaitForMaskEdits(getStore: () => MaskEditStore): void {
     function showBusyCursorAfterDelay(): () => void {
         const timer = setTimeout(() => {
             document.body.style.cursor = 'progress';
-        }, BUSY_CURSOR_DELAY_MS);
+        }, SAVE_FEEDBACK_DELAY_MS);
         return () => {
             clearTimeout(timer);
             document.body.style.cursor = '';

@@ -27,7 +27,8 @@
         gridType,
         supportsSampling = false,
         allowAssign = true
-    }: Parameters<typeof useTags>[0] & {
+    }: {
+        collection_id: string;
         gridType: GridType;
         supportsSampling?: boolean;
         /** Set to false for views without a selection to assign tags to, so they only filter. */
@@ -45,7 +46,7 @@
         filterToTag,
         loadTags,
         clearTagSelected
-    } = $derived(useTags({ collection_id }));
+    } = useTags({ collection_id: () => collection_id });
 
     const tagById = $derived(new Map($tags.map((tag) => [tag.tag_id, tag])));
     const tagItems = $derived(

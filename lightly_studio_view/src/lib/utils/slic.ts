@@ -21,7 +21,7 @@ const stripTrailingSlash = (value = '') => value.replace(/\/+$/, '');
 
 export const getSlicComputeOptions = (level: SlicLevel) => LEVEL_CONFIG[level];
 
-export const resolveSlicImageUrl = (
+const resolveSlicImageUrl = (
     imageUrl: string,
     { isDev = dev, samplesUrl = PUBLIC_SAMPLES_URL }: { isDev?: boolean; samplesUrl?: string } = {}
 ) => {

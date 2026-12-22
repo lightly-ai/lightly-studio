@@ -9,11 +9,8 @@
 
     const { lastGridType, sampleSize } = useGlobalStorage();
 
-    const { clearTagsSelected } = $derived(
-        useTags({
-            collection_id: collectionId
-        })
-    );
+    // The grid loads the tags.
+    const { clearTagsSelected } = useTags({ collection_id: () => collectionId, autoLoad: false });
 
     $effect(() => {
         if ($lastGridType !== 'annotations') {

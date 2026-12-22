@@ -41,7 +41,7 @@
     const handleWindowKeyDown = (event: KeyboardEvent) => {
         if (event.key !== 'Escape' || !$request) return;
         if (isTextInputTarget(event.target) || isOverlayTarget(event.target)) return;
-        event.stopPropagation();
+        event.stopImmediatePropagation();
         cancel();
     };
     // The card mounts hidden until it finds its place, and a hidden input can't take focus.

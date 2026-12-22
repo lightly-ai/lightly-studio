@@ -27,12 +27,10 @@
     const collectionType = $derived(page.params.collection_type!);
     const collectionId = $derived(page.params.collection_id!);
 
-    const { query: sampleAdjacentQuery } = $derived(
-        useAdjacentImages({
-            sampleId: page.params.sampleId!,
-            collectionId
-        })
-    );
+    const { query: sampleAdjacentQuery } = useAdjacentImages(() => ({
+        sampleId: page.params.sampleId!,
+        collectionId
+    }));
 
     const samplePosition = $derived(sampleAdjacentQuery.data?.current_sample_position ?? 0);
     const totalCount = $derived(sampleAdjacentQuery.data?.total_count ?? 0);

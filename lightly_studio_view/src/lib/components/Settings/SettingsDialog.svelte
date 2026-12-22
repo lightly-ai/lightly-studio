@@ -47,15 +47,14 @@
     }
 </script>
 
-<!--
-    Keep keys from the app shortcuts on window. Let Escape through unless it cancels
-    recording: Svelte skips the Bits UI listener that closes the dialog after stopPropagation.
--->
+<!-- Record in the capture phase, so that Escape stops before Bits UI closes the dialog. -->
 <svelte:document
+    onkeydowncapture={(e) => {
+        if ($isSettingsDialogOpen) dialogState.handleKeyDown(e);
+    }}
     onkeydown={(e) => {
-        if (!$isSettingsDialogOpen) return;
-        dialogState.handleKeyDown(e);
-        if (e.key !== 'Escape') e.stopPropagation();
+        // Keep keys from the app shortcuts on window.
+        if ($isSettingsDialogOpen && e.key !== 'Escape') e.stopPropagation();
     }}
 />
 

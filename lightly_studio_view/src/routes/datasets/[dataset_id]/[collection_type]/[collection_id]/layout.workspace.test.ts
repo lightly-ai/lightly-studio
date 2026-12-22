@@ -15,9 +15,11 @@ import {
     useMcapSequenceFilters,
     useMetadataDistributionsBySampleTags
 } from '#lib/hooks/index.ts';
+import { useAnnotationCollectionsFilter } from '#lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter.ts';
 import { useAnnotationsFilter } from '#lib/hooks/useAnnotationsFilter/useAnnotationsFilter.ts';
 import { EMPTY_PLOT_SELECTION } from '#lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection.ts';
 import { useImageFilters } from '#lib/hooks/useImageFilters/useImageFilters.ts';
+import { useVideoFrameAnnotationCounts } from '#lib/hooks/useVideoFrameAnnotationsCount/useVideoFrameAnnotationsCount.js';
 import { useVideoFilters } from '#lib/hooks/useVideoFilters/useVideoFilters.ts';
 import { useSelectAll } from '#lib/hooks/useSelectAll/useSelectAll.ts';
 import { SampleType } from '#lib/api/lightly_studio_local/index.ts';
@@ -431,6 +433,42 @@ describe('annotation label pruning', () => {
     });
 });
 
+describe('video frame annotation counts', () => {
+    it.each([
+        { route: APP_ROUTES.frames, enabled: true },
+        { route: APP_ROUTES.images, enabled: false }
+    ])('requests the frame counts on $route: $enabled', async ({ route, enabled }) => {
+        const frameCounts = [{ label_name: 'car', total_count: 2, current_count: 1 }];
+        vi.mocked(useVideoFrameAnnotationCounts).mockReturnValueOnce({
+            data: frameCounts,
+            isFetching: false
+        } as unknown as ReturnType<typeof useVideoFrameAnnotationCounts>);
+        setPageRoute(route);
+
+        render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
+
+        const [[getParams]] = vi.mocked(useVideoFrameAnnotationCounts).mock.calls;
+        expect(getParams()).toEqual({ collectionId: 'test-collection-id', filter: {}, enabled });
+        const { setAnnotationCounts } = vi.mocked(useAnnotationsFilter).mock.results[0].value;
+        expect(setAnnotationCounts.mock.calls.flat().includes(frameCounts)).toBe(enabled);
+    });
+
+    it('requests no frame counts while every annotation source is hidden', async () => {
+        vi.mocked(useAnnotationCollectionsFilter).mockReturnValueOnce({
+            selectedCollectionIds: writable([]),
+            allSourcesHidden: writable(true)
+        } as unknown as ReturnType<typeof useAnnotationCollectionsFilter>);
+        setPageRoute(APP_ROUTES.frames);
+
+        render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
+
+        const [[getParams]] = vi.mocked(useVideoFrameAnnotationCounts).mock.calls;
+        expect(getParams().enabled).toBe(false);
+    });
+});
+
 describe('mcap-sequences annotation counts', () => {
     it('feeds the sequence counts to the label filter', async () => {
         const sequenceCounts = [{ label_name: 'car', total_count: 2, current_count: 1 }];
@@ -463,6 +501,9 @@ describe('mcap-sequences annotation counts', () => {
 });
 
 describe('mcap-sequences select all', () => {
+    const resolveParam = (param: string | (() => string)) =>
+        typeof param === 'function' ? param() : param;
+
     it('uses the mcap_sequences grid', async () => {
         setPageRoute(APP_ROUTES.mcapSequences);
 
@@ -482,7 +523,8 @@ describe('mcap-sequences select all', () => {
         await tick();
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true }));
 
-        expect(useSelectAll).toHaveBeenLastCalledWith('test-collection-id', 'mcap_sequences');
+        const params = vi.mocked(useSelectAll).mock.lastCall!.map(resolveParam);
+        expect(params).toEqual(['test-collection-id', 'mcap_sequences']);
         const { handleSelectAll } = vi.mocked(useSelectAll).mock.results.at(-1)!.value;
         expect(handleSelectAll).toHaveBeenCalledOnce();
         unmount();

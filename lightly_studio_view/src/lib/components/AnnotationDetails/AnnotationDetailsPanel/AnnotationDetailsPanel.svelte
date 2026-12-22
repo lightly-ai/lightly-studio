@@ -35,6 +35,7 @@
     const handleDeleteAnnotation = async () => {
         const store = maskEditStore && get(maskEditStore);
         const sendDelete = createCardDelete({ store, collectionId, deleteAnnotation });
+        const openAnnotationId = page.params.annotationId;
         try {
             await sendDelete(annotation.sample_id, annotation.annotation_type, {
                 trigger: deleteTrigger
@@ -42,7 +43,7 @@
 
             toast.success('Annotation deleted successfully');
 
-            gotoNextAnnotation();
+            if (page.params.annotationId === openAnnotationId) gotoNextAnnotation();
         } catch {
             toast.error('Failed to delete annotation. Please try again.');
         }
@@ -51,14 +52,12 @@
     const datasetId = $derived(page.params.dataset_id ?? page.data.datasetId);
     const collectionType = $derived(page.params.collection_type ?? page.data.collectionType);
 
-    const { gotoNextAnnotation } = $derived.by(() =>
-        useAnnotationDeleteNavigation({
-            annotationId: annotation.sample_id,
-            collectionId,
-            datasetId,
-            collectionType
-        })
-    );
+    const { gotoNextAnnotation } = useAnnotationDeleteNavigation(() => ({
+        annotationId: annotation.sample_id,
+        collectionId,
+        datasetId,
+        collectionType
+    }));
 
     let showDeleteConfirmation = $state(false);
     let deleteTrigger: 'keyboard' | 'button' = $state('button');
