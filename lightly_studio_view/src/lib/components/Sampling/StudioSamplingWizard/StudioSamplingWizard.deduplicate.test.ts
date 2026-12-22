@@ -11,7 +11,7 @@ import {
     selectedSampleIdsByCollection,
     publishCount,
     trackEvent
-} from './tests/setupTests';
+} from './tests/StudioSamplingWizard.testHelpers';
 
 const distance = () => screen.getByRole('spinbutton', { name: /Minimum distance/i });
 const maximum = () => screen.getByRole('spinbutton', { name: 'Maximum images to keep' });

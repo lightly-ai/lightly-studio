@@ -1,6 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { describe, expect, it, vi, type Mock } from 'vitest';
-import { createAnnotationFixture } from '#lib/components/PointCloudLabelingWorkspace/domain/fixtures.ts';
+import { createAnnotationFixture } from '#lib/components/PointCloudLabelingWorkspace/domain/domain.testHelpers.ts';
 import PointCloudAnnotationListItem from './PointCloudAnnotationListItem.svelte';
 
 vi.mock('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts', () => ({

@@ -9,7 +9,7 @@
     import PointCloudAnnotationList from '#lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationList/index.ts';
     import { Segment, SegmentTags } from '#lib/components/index.ts';
     import type { EgoRange } from '#lib/components/PointCloudLabelingWorkspace/EgoRange/index.ts';
-    import { ExtensionSlot } from '#lib/extensions/index.ts';
+    import { ExtensionSlot, type SequenceWorkspaceProps } from '#lib/extensions/index.ts';
     import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
 
     interface Props {
@@ -77,6 +77,8 @@
         egoRange?: EgoRange | null;
         /** Point cloud of the tick; the selected annotation shows its points inside the cuboid. */
         pointBatch?: PointBatch;
+        /** The sequence on screen; sections registered for the side panel render while it is set. */
+        sequenceWorkspace?: SequenceWorkspaceProps;
     }
 
     let {
@@ -104,7 +106,8 @@
         needsPick,
         onPickSource,
         egoRange = null,
-        pointBatch
+        pointBatch,
+        sequenceWorkspace
     }: Props = $props();
 </script>
 
@@ -141,6 +144,9 @@
                     />
                 {/key}
             </div>
+        {/if}
+        {#if sequenceWorkspace}
+            <ExtensionSlot name="sequence.side-panel.section" props={sequenceWorkspace} />
         {/if}
         <Segment title="Annotations">
             <PointCloudAnnotationList

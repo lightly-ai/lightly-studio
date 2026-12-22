@@ -58,15 +58,15 @@ vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', async (importOriginal) => ({
 }));
 
 vi.mock('#lib/components/GridContainer/index.ts', async () => ({
-    GridContainer: (await import('../GridContainer/GridContainer.mock.svelte')).default
+    GridContainer: (await import('../GridContainer/GridContainerMock.test.svelte')).default
 }));
 
 vi.mock('#lib/components/Grid/index.ts', async () => ({
-    Grid: (await import('../Grid/Grid.mock.svelte')).default
+    Grid: (await import('../Grid/GridMock.test.svelte')).default
 }));
 
 vi.mock('#lib/components/GridItem/index.ts', async () => ({
-    GridItem: (await import('../GridItem/GridItem.mock.svelte')).default
+    GridItem: (await import('../GridItem/GridItemMock.test.svelte')).default
 }));
 
 vi.mock('#lib/components/SampleImageGridItem/SampleImageGridItem.svelte', async () => ({
@@ -76,7 +76,7 @@ vi.mock('#lib/components/SampleImageGridItem/SampleImageGridItem.svelte', async 
 vi.mock(
     '#lib/components/BulkClassificationPanel/BulkClassificationPanelContainer.svelte',
     async () => ({
-        default: (await import('../SampleImageGridItem/Empty.mock.svelte')).default
+        default: (await import('../SampleImageGridItem/EmptyMock.test.svelte')).default
     })
 );
 

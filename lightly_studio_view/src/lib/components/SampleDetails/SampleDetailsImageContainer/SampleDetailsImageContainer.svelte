@@ -22,6 +22,7 @@
     import {
         useAnnotationCollectionsFilter,
         useCustomSourceColors,
+        useDelayedFlag,
         usePolygonSave,
         useSettings,
         useStickyClassName
@@ -46,6 +47,7 @@
     import { getAnnotationColors, getBoundingBox } from '#lib/components/SampleAnnotation/utils.ts';
     import { onDestroy, onMount } from 'svelte';
     import { usePendingState } from '../usePendingState';
+    import { SAVE_FEEDBACK_DELAY_MS } from '../saveFeedbackDelay';
     import { useMaskEditStore } from '#lib/contexts/maskEditStore.ts';
     import { listPendingMasks } from '../applyMaskEdits';
     import { PendingMasks } from '../PendingMasks';
@@ -121,6 +123,7 @@
     let polygonDrawLayer: ReturnType<typeof PolygonDrawLayer> | null = $state(null);
     const { draft: polygonDraft, isShiftHeld } = usePolygonDraft();
     const { isPending, handlePendingChange } = usePendingState();
+    const isSavingIndicatorShown = useDelayedFlag(isPending, SAVE_FEEDBACK_DELAY_MS);
     const maskEditStore = useMaskEditStore();
     const isMaskEditStoreBusy = $derived($maskEditStore?.isBusy);
     // Finish and SLIC wait until the mask edits are saved.
@@ -350,7 +353,7 @@
         if (isTextInputTarget(event.target) || isOverlayTarget(event.target)) return;
         if (polygonDrawLayer?.handleKeyDown(event) || polygonEditLayer?.handleKeyDown(event)) {
             event.preventDefault();
-            event.stopPropagation();
+            event.stopImmediatePropagation();
         }
     };
     const isSegmentationType = (type: string | null | undefined) =>
@@ -429,16 +432,16 @@
     {/snippet}
     {#snippet zoomPanelRightContent()}
         <div class="flex items-center gap-2">
-            {#if $isPending}
+            <DisplayAdjustmentsPopover />
+            {#if $isSavingIndicatorShown}
                 <div
-                    class="pointer-events-auto inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-muted/80 px-2.5 text-sm text-muted-foreground shadow-md backdrop-blur-sm"
+                    class="pointer-events-auto inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-muted/80 px-2.5 text-sm text-muted-foreground shadow-md backdrop-blur-sm"
                     data-testid="finish-brush-loading-indicator"
                 >
                     <LoaderCircle class="size-4 animate-spin" />
                     <span>Saving</span>
                 </div>
             {/if}
-            <DisplayAdjustmentsPopover />
         </div>
     {/snippet}
     {#snippet zoomableContent({ scale })}

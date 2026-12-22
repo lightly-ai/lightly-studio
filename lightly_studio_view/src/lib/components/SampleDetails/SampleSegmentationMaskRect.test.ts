@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import type { MaskStroke } from '#lib/services/maskEditStore/index.ts';
 import SampleSegmentationMaskRect from './SampleSegmentationMaskRect/SampleSegmentationMaskRect.svelte';
-import { usePixelCanvases } from '#lib/testing/index.ts';
+import { usePixelCanvases } from '#lib/testing/mockPixelCanvas.testHelpers.ts';
 import type { useCommitMaskStroke } from './useCommitMaskStroke';
-import { mockAnnotationContext } from './maskToolTestFixtures.svelte';
+import { mockAnnotationContext } from './maskTool.testHelpers.svelte';
 
 type UseCommitMaskStrokeParams = Parameters<typeof useCommitMaskStroke>[0];
 
@@ -63,7 +63,7 @@ vi.mock(
 );
 
 vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', async () => {
-    const fixtures = await import('./maskToolTestFixtures.svelte');
+    const fixtures = await import('./maskTool.testHelpers.svelte');
     return {
         useAnnotationLabelContext: () => ({
             context: fixtures.mockAnnotationContext,

@@ -10,8 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - In the 3D workspace, set the dimensions of a cuboid once and copy them to its whole track with **Apply dimensions to track**.
+- Servers with several users can limit which samples a user may annotate: replace `get_sample_write_check` in `create_app`.
 
 ### Changed
+
+- Usage tracking in the GUI now reports failed server requests. A report has the error type and the HTTP status, but not the message, the response body or the request URL.
 
 ### Deprecated
 
@@ -20,8 +23,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Segmentation mask edits no longer lose pixels when you draw quickly or switch between the brush, the eraser and SLIC.
+- When a page fails because of an error in the GUI, the error page no longer says that the API is not reachable.
+- Delete or Backspace now deletes the selected segmentation mask and a box that you just drew.
 
 ### Security
+
+- Usage tracking in the GUI no longer sends browser console errors. A report of an unhandled error now has only the error type, without the message or the stack trace.
+- Usage events from the GUI no longer contain the query string and the hash of page URLs. The hash can contain a camera name from your data.
 
 ## \[1.7.0\] - 2026-12-21
 

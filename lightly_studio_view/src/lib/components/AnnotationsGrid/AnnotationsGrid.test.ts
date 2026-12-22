@@ -185,26 +185,26 @@ vi.mock('#lib/hooks/useAuth/hasMinimumRole.ts', () => ({
 
 vi.mock('#lib/components/GridContainer/index.ts', async () => {
     const { default: MockGridContainer } =
-        await import('../GridContainer/GridContainer.mock.svelte');
+        await import('../GridContainer/GridContainerMock.test.svelte');
     return { GridContainer: MockGridContainer };
 });
 
 vi.mock('#lib/components/Grid/index.ts', async () => {
-    const { default: MockGrid } = await import('../Grid/Grid.mock.svelte');
+    const { default: MockGrid } = await import('../Grid/GridMock.test.svelte');
     return { Grid: MockGrid };
 });
 
 vi.mock('#lib/components/GridItem/index.ts', async () => {
-    const { default: MockGridItem } = await import('../GridItem/GridItem.mock.svelte');
+    const { default: MockGridItem } = await import('../GridItem/GridItemMock.test.svelte');
     return { GridItem: MockGridItem };
 });
 
 vi.mock('#lib/components/index.ts', async (importOriginal) => {
     const actual = await importOriginal<typeof import('#lib/components/index.ts')>();
     const { default: MockAnnotationsGridItem } =
-        await import('./AnnotationsGridItem/AnnotationsGridItem.mock.svelte');
+        await import('./AnnotationsGridItem/AnnotationsGridItemMock.test.svelte');
     const { default: MockSelectableBox } =
-        await import('../SelectableBox/SelectableBox.mock.svelte');
+        await import('../SelectableBox/SelectableBoxMock.test.svelte');
     return {
         ...actual,
         AnnotationsGridItem: MockAnnotationsGridItem,
@@ -214,13 +214,13 @@ vi.mock('#lib/components/index.ts', async (importOriginal) => {
 
 vi.mock('./AnnotationClassificationGridItem/AnnotationClassificationGridItem.svelte', async () => {
     const { default: MockClassification } =
-        await import('./AnnotationClassificationGridItem/AnnotationClassificationGridItem.mock.svelte');
+        await import('./AnnotationClassificationGridItem/AnnotationClassificationGridItemMock.test.svelte');
     return { default: MockClassification };
 });
 
 vi.mock('./SelectedAnnotations/SelectedAnnotations.svelte', async () => {
     const { default: MockSelectedAnnotations } =
-        await import('./SelectedAnnotations/SelectedAnnotations.mock.svelte');
+        await import('./SelectedAnnotations/SelectedAnnotationsMock.test.svelte');
     return { default: MockSelectedAnnotations };
 });
 

@@ -14,6 +14,7 @@ from lightly_studio.api.routes.api.status import HTTP_STATUS_NOT_FOUND
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.models.caption import CaptionCreate, CaptionTable, CaptionView
 from lightly_studio.resolvers import caption_resolver, sample_resolver
+from lightly_studio.services import captions_service
 
 
 # TODO(jonas, 11/2025): Use CaptionCreate instead when CaptionTable is linked to SampleTable.
@@ -53,9 +54,9 @@ def update_caption(
     caption_update: Annotated[CaptionUpdateInput, Body()],
 ) -> CaptionTable:
     """Update an existing caption's text and/or temporal span."""
-    return caption_resolver.update(
+    return captions_service.update_caption(
         session=session,
-        sample_id=sample_id,
+        caption_id=sample_id,
         text=caption_update.text,
         start_time_s=caption_update.start_time_s,
         end_time_s=caption_update.end_time_s,
@@ -93,7 +94,7 @@ def create_caption(
         raise ValueError(f"Sample with ID {create_caption_input.parent_sample_id} not found.")
 
     # Create the caption
-    sample_ids = caption_resolver.create_many(
+    sample_ids = captions_service.create_captions(
         session=session,
         parent_collection_id=parent_sample.collection_id,
         captions=[

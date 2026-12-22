@@ -26,8 +26,8 @@ describe('+error.svelte', () => {
     });
 
     describe('API Connection Error', () => {
-        it('should display API error message when error message includes "fetch"', () => {
-            Object.assign(page, { error: { message: 'fetch failed' }, status: 503 });
+        it.each([502, 503, 504])('should display API error message for status %i', (status) => {
+            Object.assign(page, { error: { message: 'Service unavailable' }, status });
 
             render(ErrorPage);
 
@@ -35,38 +35,6 @@ describe('+error.svelte', () => {
             expect(
                 screen.getByText('The Lightly Studio API server is not running or is unreachable.')
             ).toBeInTheDocument();
-        });
-
-        it('should display API error message when error message includes "connection"', () => {
-            Object.assign(page, { error: { message: 'connection refused' }, status: 500 });
-
-            render(ErrorPage);
-
-            expect(screen.getByText('Unable to Connect to API')).toBeInTheDocument();
-        });
-
-        it('should display API error message when error message includes "ECONNREFUSED"', () => {
-            Object.assign(page, { error: { message: 'ECONNREFUSED' }, status: 500 });
-
-            render(ErrorPage);
-
-            expect(screen.getByText('Unable to Connect to API')).toBeInTheDocument();
-        });
-
-        it('should display API error message when status is 500', () => {
-            Object.assign(page, { error: { message: 'Internal server error' }, status: 500 });
-
-            render(ErrorPage);
-
-            expect(screen.getByText('Unable to Connect to API')).toBeInTheDocument();
-        });
-
-        it('should display API error message when status is 503', () => {
-            Object.assign(page, { error: { message: 'Service unavailable' }, status: 503 });
-
-            render(ErrorPage);
-
-            expect(screen.getByText('Unable to Connect to API')).toBeInTheDocument();
         });
 
         it('should display the API URL from client config', () => {
@@ -114,6 +82,18 @@ describe('+error.svelte', () => {
     });
 
     describe('Generic Error', () => {
+        it('should not blame the API connection when the page crashes', () => {
+            Object.assign(page, {
+                error: { message: 'An unexpected error occurred' },
+                status: 500
+            });
+
+            render(ErrorPage);
+
+            expect(screen.getByText('Error 500')).toBeInTheDocument();
+            expect(screen.queryByText('Unable to Connect to API')).not.toBeInTheDocument();
+        });
+
         it('should display generic error message for non-API errors', () => {
             Object.assign(page, { error: { message: 'Page not found' }, status: 404 });
 

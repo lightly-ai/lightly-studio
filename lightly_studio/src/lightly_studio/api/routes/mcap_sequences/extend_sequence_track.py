@@ -14,6 +14,7 @@ from lightly_studio.api.dependencies.annotation_listener import (
     AnnotationListenerDep,
 )
 from lightly_studio.api.dependencies.authorization import Action
+from lightly_studio.api.dependencies.sample_write_check import SampleWriteGuardDep
 from lightly_studio.api.routes.mcap_sequences.sequence_track_path import SequenceTrackPathDep
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.errors import NotFoundError
@@ -47,12 +48,14 @@ def extend_sequence_track(
     path: SequenceTrackPathDep,
     body: ExtendSequenceTrackInput,
     listener: AnnotationListenerDep,
+    write_guard: SampleWriteGuardDep,
 ) -> ExtendSequenceTrackView:
     """Set the track to cover a tick range, deleting cuboids outside it.
 
     Raises:
         NotFoundError: If the sequence does not belong to the dataset.
     """
+    write_guard.check_samples(action=Action.ANNOTATION_WRITE, sample_ids=[path.sequence_id])
     # The ticks of the track before the change have the deleted cuboids.
     previous_tick_ids = _get_tick_ids(
         session=session,

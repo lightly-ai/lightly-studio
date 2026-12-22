@@ -1,5 +1,5 @@
 import { onDestroy, untrack } from 'svelte';
-import { get, readonly, writable, type Readable } from 'svelte/store';
+import { derived, get, readonly, writable, type Readable } from 'svelte/store';
 import {
     AnnotationType,
     type CreateAnnotationResponse
@@ -15,6 +15,7 @@ import {
     createMaskEditStore,
     MASK_EDIT_UNDO_GROUP_ID,
     type AnnotationsCache,
+    type MaskEdits,
     type MaskEditStore
 } from '#lib/services/maskEditStore/index.ts';
 import { ANNOTATION_DUPLICATE_GROUP_ID } from '#lib/services/addAnnotationCreateToUndoStack.ts';
@@ -77,6 +78,13 @@ export function provideMaskEditStore({
         if (cache.annotations().length === 0) refetchRootCollection();
     }
 
+    /** An undo can delete the selected annotation. A stroke on a deleted target sends nothing. */
+    function clearDeletedSelection(edits: MaskEdits): void {
+        const { annotationId } = annotationLabelContext;
+        if (!annotationId || edits.get(annotationId)?.kind !== 'deleted') return;
+        annotationLabelContext.annotationId = null;
+    }
+
     function destroyStore(store: MaskEditStore): void {
         store.destroy();
         // A destroyed store refuses the undo of its strokes, card deletes, moves and duplicates,
@@ -99,6 +107,13 @@ export function provideMaskEditStore({
             current.set(createStore(cache));
         });
     });
-    onDestroy(() => destroyStore(get(current)));
+    const currentEdits = derived<Readable<MaskEditStore>, MaskEdits>(current, (store, set) =>
+        store.edits.subscribe(set)
+    );
+    const unsubscribeEdits = currentEdits.subscribe(clearDeletedSelection);
+    onDestroy(() => {
+        unsubscribeEdits();
+        destroyStore(get(current));
+    });
     return shared;
 }

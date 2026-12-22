@@ -12,7 +12,7 @@ import {
 import { annotationIds } from '#lib/services/annotationIdMap.ts';
 import type { BoundingBox } from '#lib/types.ts';
 
-export const BBOX_CHANGE_ANNOTATION_DETAILS = `bbox-change-annotation-details`;
+const BBOX_CHANGE_ANNOTATION_DETAILS = `bbox-change-annotation-details`;
 
 export const addAnnotationUpdateToUndoStack = ({
     annotation,

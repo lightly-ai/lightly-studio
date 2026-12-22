@@ -1,6 +1,5 @@
 export * from './triggerDownloadBlob';
 export * from './resolveEffectiveColorBySource';
-export * from './groupAnnotationLabels';
 export * from './countVisibleSources';
 export * from './annotationLocks';
 export * from './getColorByLabel';
@@ -54,7 +53,6 @@ export {
     rgbaFromBytes,
     withAlpha,
     stripAlpha,
-    oklchToRgb,
     oklchHueWheelColor
 } from './colorConvert';
 export { trackAnnotationClassEvent, trackClassCreatedInPicker } from './trackAnnotationClassEvent';

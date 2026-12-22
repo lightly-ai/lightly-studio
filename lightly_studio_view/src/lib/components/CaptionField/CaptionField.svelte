@@ -20,12 +20,7 @@
 
     const sampleId = $derived(captionProp.sample_id);
 
-    const { updateCaptionText } = $derived(
-        useCaption({
-            sampleId,
-            onUpdate
-        })
-    );
+    const { updateCaptionText } = useCaption(() => ({ sampleId, onUpdate }));
 
     const caption = $derived(captionProp);
 

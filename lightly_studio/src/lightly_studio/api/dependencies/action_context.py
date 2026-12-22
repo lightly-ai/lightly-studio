@@ -32,8 +32,7 @@ async def set_operator_action_context(request: Request, identity: IdentityDep) -
 
     The new context has the source `operator` and the display name of the operator. Use it on a
     route that runs the operator of its path parameter `operator_id`. The endpoint must not set
-    the context itself: the first query of the request starts the database transaction, and a
-    listener on the transaction can read the context at that moment.
+    the context itself: the dependency sets it before the first write block of the request.
     """
     operator = operator_registry.get_by_id(operator_id=request.path_params["operator_id"])
     _set_context(

@@ -7,13 +7,14 @@ vi.mock(
     './EvaluationRunItem/EvaluationRunConfusionMatrixSection/EvaluationRunConfusionMatrixSection.svelte',
     async () => {
         const module =
-            await import('./EvaluationRunItem/EvaluationRunConfusionMatrixSection/EvaluationRunConfusionMatrixSection.mock.svelte');
+            await import('./EvaluationRunItem/EvaluationRunConfusionMatrixSection/EvaluationRunConfusionMatrixSectionMock.test.svelte');
         return { default: module.default };
     }
 );
 
 vi.mock('./TriggerEvaluationDialog/TriggerEvaluationDialog.svelte', async () => {
-    const module = await import('./TriggerEvaluationDialog/TriggerEvaluationDialog.mock.svelte');
+    const module =
+        await import('./TriggerEvaluationDialog/TriggerEvaluationDialogMock.test.svelte');
     return { default: module.default };
 });
 

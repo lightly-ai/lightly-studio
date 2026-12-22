@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import { get, readable, writable } from 'svelte/store';
 import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
@@ -14,6 +14,7 @@ import {
 import { getColorByLabel, type PolygonParts, type PolygonPoint } from '#lib/utils/index.ts';
 import { usePolygonDraft } from '#lib/components/SampleDetails/PolygonDrawLayer/index.ts';
 import SampleDetailsImageContainer from './SampleDetailsImageContainer.svelte';
+import { SAVE_FEEDBACK_DELAY_MS } from '../saveFeedbackDelay';
 
 const enforceColoringByClassStore = writable(false);
 const showAnnotationCardStore = writable(true);
@@ -47,6 +48,7 @@ vi.mock('#lib/hooks/index.ts', async (importOriginal) => ({
         data: [{ annotation_label_name: 'car', annotation_label_id: 'label-car' }],
         refetch: vi.fn()
     }),
+    useAnnotationCollections: () => ({ data: [] }),
     useCreateLabel: () => ({ createLabel: vi.fn() }),
     useCreateAnnotation: () => ({ createAnnotation }),
     useDeleteAnnotation: () => ({ deleteAnnotation: vi.fn() }),
@@ -58,9 +60,6 @@ vi.mock('#lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation.ts
 vi.mock('#lib/hooks/usePostHog.ts', () => ({ usePostHog: () => ({ trackEvent: vi.fn() }) }));
 // The toolbar of Edit mode waits for the superpixel engine.
 vi.mock('@lightly-ai/slic', () => ({ getSlicEngine: () => new Promise(() => {}) }));
-vi.mock('#lib/components/SampleDetails/AnnotationCard/useAnnotationCardActions.svelte.ts', () => ({
-    useAnnotationCardActions: () => ({ sources: { data: [] } })
-}));
 vi.mock('#lib/hooks/useSettings.ts', () => ({
     useSettings: () => ({
         enforceColoringByClassStore,
@@ -145,7 +144,10 @@ describe('SampleDetailsImageContainer', () => {
             value: () => ({ x: 0, y: 0, width: 30, height: 12 })
         });
     });
-    afterEach(() => Reflect.deleteProperty(SVGElement.prototype, 'getBBox'));
+    afterEach(() => {
+        Reflect.deleteProperty(SVGElement.prototype, 'getBBox');
+        vi.useRealTimers();
+    });
 
     const renderContainer = (annotationLabelContext: Record<string, unknown> = {}) =>
         render(SampleDetailsImageContainer, {
@@ -202,7 +204,8 @@ describe('SampleDetailsImageContainer', () => {
         );
     });
 
-    it('shows the saving state while the mask edit store is busy', () => {
+    it('shows the saving state while the mask edit store stays busy', () => {
+        vi.useFakeTimers();
         const isBusy = writable(true);
         render(SampleDetailsImageContainer, {
             props: defaultProps,
@@ -212,11 +215,14 @@ describe('SampleDetailsImageContainer', () => {
                 ['mask-edit-store', readable({ isBusy })]
             ])
         });
+        expect(screen.queryByTestId('finish-brush-loading-indicator')).not.toBeInTheDocument();
+
+        vi.advanceTimersByTime(SAVE_FEEDBACK_DELAY_MS);
+        flushSync();
         expect(screen.getByTestId('finish-brush-loading-indicator')).toBeInTheDocument();
 
         isBusy.set(false);
         flushSync();
-
         expect(screen.queryByTestId('finish-brush-loading-indicator')).not.toBeInTheDocument();
     });
 
@@ -311,6 +317,18 @@ describe('SampleDetailsImageContainer', () => {
             };
             select('polygon-1');
             return { ...view, annotationLabelContext, toolbarContext, select };
+        };
+
+        // jsdom has no layout, so the card needs a screen matrix and a canvas size.
+        const mockLayout = () => {
+            Object.defineProperty(SVGElement.prototype, 'getScreenCTM', {
+                configurable: true,
+                value: () => ({ a: 1, d: 1, e: 0, f: 0 })
+            });
+            Object.defineProperty(SVGSVGElement.prototype, 'getBoundingClientRect', {
+                configurable: true,
+                value: () => ({ left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600 })
+            });
         };
 
         beforeEach(() => {
@@ -651,6 +669,39 @@ describe('SampleDetailsImageContainer', () => {
                 expect(get(draft)).toBeNull();
             });
 
+            it.each(['Enter', 'Escape'])(
+                '%s that ends a part draft keeps the polygon selected and its card open',
+                async (key) => {
+                    mockLayout();
+                    const { rerender, annotationLabelContext, toolbarContext } = renderEditor();
+                    // The parent passes the selection of the context to the container.
+                    const showSelection = () =>
+                        rerender(
+                            polygonProps(annotationLabelContext.annotationId as string | null)
+                        );
+                    // A browser flushes effects between two listeners, but jsdom does not.
+                    const flushBetweenListeners = () => flushSync();
+                    window.addEventListener('keydown', flushBetweenListeners, true);
+                    onTestFinished(() =>
+                        window.removeEventListener('keydown', flushBetweenListeners, true)
+                    );
+                    await showSelection();
+                    toolbarContext.status = 'polygon';
+                    await vi.waitFor(() =>
+                        expect(screen.getByTestId('annotation-card')).toBeVisible()
+                    );
+                    drawPart();
+
+                    await fireEvent.keyDown(document.body, { key });
+                    await showSelection();
+
+                    expect(get(draft)).toBeNull();
+                    expect(getHandles()).not.toHaveLength(0);
+                    expect(screen.getByTestId('annotation-card')).toBeVisible();
+                    expect(screen.queryByPlaceholderText('Pick a class')).toBeNull();
+                }
+            );
+
             it('adding a part keeps the polygon selected at the annotation level', async () => {
                 const { annotationLabelContext } = renderPolygonTool();
                 selectVertex();
@@ -815,15 +866,7 @@ describe('SampleDetailsImageContainer', () => {
         });
 
         it('the card follows a moved polygon before the refetch', async () => {
-            // jsdom has no layout, so the card needs a screen matrix and a canvas size.
-            Object.defineProperty(SVGElement.prototype, 'getScreenCTM', {
-                configurable: true,
-                value: () => ({ a: 1, d: 1, e: 0, f: 0 })
-            });
-            Object.defineProperty(SVGSVGElement.prototype, 'getBoundingClientRect', {
-                configurable: true,
-                value: () => ({ left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600 })
-            });
+            mockLayout();
             renderEditor(polygonProps('polygon-1'));
             const card = screen.getByTestId('annotation-card');
             await vi.waitFor(() => expect(card.style.left).not.toBe('0px'));

@@ -74,7 +74,7 @@ vi.mock('$app/state', () => ({
 }));
 
 vi.mock('#lib/hooks/useAdjacentMcapSequences/useAdjacentMcapSequences.ts', () => ({
-    useAdjacentMcapSequences: () => ({ query: adjacentSequences, refetch: vi.fn() })
+    useAdjacentMcapSequences: () => ({ query: adjacentSequences })
 }));
 
 vi.mock('#lib/components/PointCloudLabelingWorkspace/useUpdateCuboidClass/index.ts', () => ({

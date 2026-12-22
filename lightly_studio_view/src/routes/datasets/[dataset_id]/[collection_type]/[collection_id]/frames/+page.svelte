@@ -22,18 +22,12 @@
 
     const collectionId = $derived(page.params.collection_id!);
 
-    const { metadataValues, categoricalMetadataValues } = $derived(
-        useMetadataFilters(collectionId)
-    );
-    const { videoFramesBoundsValues } = $derived(useVideoFramesBounds(collectionId));
+    const { metadataValues, categoricalMetadataValues } = useMetadataFilters(() => collectionId);
+    const { videoFramesBoundsValues } = useVideoFramesBounds(() => collectionId);
 
     const { selectedAnnotationFilterIdsArray: selectedAnnotationFilterIds } =
         useSelectedAnnotationsFilter();
-    const { tagsSelected } = $derived(
-        useTags({
-            collection_id: collectionId
-        })
-    );
+    const { tagsSelected } = useTags({ collection_id: () => collectionId });
 
     const framesParams = $derived<VideoFrameFilterParams>({
         collection_id: collectionId,

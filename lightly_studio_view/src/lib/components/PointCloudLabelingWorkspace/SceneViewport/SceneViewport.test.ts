@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render } from '@testing-library/svelte';
 import { readonly, writable } from 'svelte/store';
 import SceneViewport from './SceneViewport.svelte';
-import SceneViewportGroupHarness from './SceneViewportGroupHarness.svelte';
+import SceneViewportGroupHarness from './SceneViewportGroupHarness.test.svelte';
 
 const transforms = {
     annotations: readonly(writable([])),
@@ -19,9 +19,6 @@ vi.mock('#lib/components/PointCloudViewer/index.ts', () => ({ PointCloudScene: (
 vi.mock('./RotationCursor/RotationCursor.svelte', () => ({ default: () => {} }));
 vi.mock('./SceneNavigationControls.svelte', () => ({ default: () => {} }));
 vi.mock('#lib/components/PointCloudLabelingWorkspace/CuboidLayer/CuboidLayer.svelte', () => ({
-    default: () => {}
-}));
-vi.mock('#lib/components/PointCloudLabelingWorkspace/GroundPlane/GroundPlane.svelte', () => ({
     default: () => {}
 }));
 vi.mock('#lib/components/PointCloudLabelingWorkspace/OriginAxes/OriginAxes.svelte', () => ({

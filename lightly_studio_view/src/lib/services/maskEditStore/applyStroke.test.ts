@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyStroke, type ApplyStrokeParams, type StrokeResult } from './applyStroke';
-import { maskFromBits } from './tests/helpers';
+import { maskFromBits } from './tests/maskEditStore.testHelpers';
 import type { MaskStroke, PixelMask } from './types';
 
 const asString = (mask: PixelMask | null) => (mask === null ? null : Array.from(mask).join(''));

@@ -4,13 +4,13 @@ import { flushSync } from 'svelte';
 import { writable, get, type Writable } from 'svelte/store';
 import type { FrameView, VideoView } from '#lib/api/lightly_studio_local/index.ts';
 import { useVideoFrames } from '#lib/hooks/useVideoFrames/useVideoFrames.ts';
-import { capturedProps, resetCapturedProps } from './VideoDetails.stub.svelte';
+import { capturedProps, resetCapturedProps } from './VideoDetailsStub.test.svelte';
 
 // VideoDetails wires many heavy children together; stub them all so the test
 // exercises only the frame-loading and deep-link handoff logic it owns.
 vi.mock('#lib/components/index.ts', async () => {
-    const stub = (await import('./VideoDetails.stub.svelte')).default;
-    const playerStub = (await import('./VideoDetails.player.stub.svelte')).default;
+    const stub = (await import('./VideoDetailsStub.test.svelte')).default;
+    const playerStub = (await import('./VideoDetailsPlayerStub.test.svelte')).default;
     return {
         Card: stub,
         CardContent: stub,
@@ -23,22 +23,22 @@ vi.mock('#lib/components/index.ts', async () => {
     };
 });
 vi.mock('../VideoSampleMetadata/VideoSampleMetadata.svelte', async () => ({
-    default: (await import('./VideoDetails.stub.svelte')).default
+    default: (await import('./VideoDetailsStub.test.svelte')).default
 }));
 vi.mock(
     '../SampleDetails/SampleDetailsCaptionsSegment/SampleDetailsCaptionSegment.svelte',
     async () => ({
-        default: (await import('./VideoDetails.stub.svelte')).default
+        default: (await import('./VideoDetailsStub.test.svelte')).default
     })
 );
 vi.mock(
     '../SampleDetails/SampleDetailsClassificationSegment/SampleDetailsClassificationSegment.svelte',
     async () => ({
-        default: (await import('./VideoDetails.stub.svelte')).default
+        default: (await import('./VideoDetailsStub.test.svelte')).default
     })
 );
 vi.mock('../VideoFrameAnnotationItem/VideoFrameAnnotationItem.svelte', async () => ({
-    default: (await import('./VideoDetails.stub.svelte')).default
+    default: (await import('./VideoDetailsStub.test.svelte')).default
 }));
 
 // The resolved media URL is irrelevant here; avoid the env dependency it needs.

@@ -19,7 +19,7 @@ import {
     selectedSampleIdsByCollection,
     trackEvent,
     publishCount
-} from './tests/setupTests';
+} from './tests/StudioSamplingWizard.testHelpers';
 
 it('prioritizes only the completed preview until its settings change or the panel closes', async () => {
     let order!: ImagePreviewOrder;

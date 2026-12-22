@@ -22,16 +22,14 @@
         isMcapSequences = false
     }: Props = $props();
 
-    const { hasActiveFilters, clearAllFilters } = $derived(
-        useClearAllFilters({
-            collectionId,
-            isCaptions,
-            isImages,
-            isVideos,
-            isVideoFrames,
-            isMcapSequences
-        })
-    );
+    const { hasActiveFilters, clearAllFilters } = useClearAllFilters(() => ({
+        collectionId,
+        isCaptions,
+        isImages,
+        isVideos,
+        isVideoFrames,
+        isMcapSequences
+    }));
 </script>
 
 {#if $hasActiveFilters}

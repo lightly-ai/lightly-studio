@@ -10,7 +10,7 @@
 </script>
 
 <script lang="ts">
-    import { empty, normal, singleBin, skewed } from './fixtures';
+    import { empty, normal, singleBin, skewed } from './Histogram.testHelpers';
 </script>
 
 <Story name="Normal distribution" args={{ data: normal }} />

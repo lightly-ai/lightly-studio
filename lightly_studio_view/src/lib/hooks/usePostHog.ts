@@ -6,12 +6,18 @@ import { getAnalyticsConfig } from '#lib/api/lightly_studio_local/sdk.gen.ts';
 // make the two modules import each other.
 import { useFeatureFlags } from '#lib/hooks/useFeatureFlags/useFeatureFlags.ts';
 import { get } from 'svelte/store';
+import { keepOnlyExceptionTypes, removeUrlDetails } from './usePostHog.helpers';
 
 // The backend reports this only while LIGHTLY_STUDIO_ANALYTICS_ENABLED is set, so one variable
 // opts out of tracking in both the Python package and here.
 const ANALYTICS_FEATURE = 'analytics';
 
+// The limit stops a page that keeps failing from filling the memory.
+const MAX_EARLY_ERRORS = 10;
+
 let initialized = false;
+// Errors from before PostHog starts, for example when a page crashes on first load.
+const earlyErrors: unknown[] = [];
 let readyPromise: Promise<boolean> | null = null;
 
 async function startInit(): Promise<boolean> {
@@ -35,12 +41,16 @@ async function startInit(): Promise<boolean> {
         person_profiles: 'identified_only',
         capture_pageview: true,
         capture_pageleave: true,
-        // Handled failures are logged with console.error, rather than thrown again.
+        // Console errors can contain server error text, for example file paths.
         capture_exceptions: {
             capture_unhandled_errors: true,
             capture_unhandled_rejections: true,
-            capture_console_errors: true
-        }
+            capture_console_errors: false
+        },
+        enable_recording_console_log: false,
+        // Requests for feature flags contain page URLs but do not go through before_send.
+        disable_capture_url_hashes: true,
+        before_send: [keepOnlyExceptionTypes, removeUrlDetails]
     });
     posthog.register({ app_version: version });
     initialized = true;
@@ -56,13 +66,31 @@ async function startInit(): Promise<boolean> {
         posthog.identify(config.install_id);
     }
 
+    // Sent after identify, so that the errors belong to the visitor.
+    earlyErrors.splice(0).forEach((error) => posthog.captureException(error));
+
     return true;
 }
 
 /**
+ * Send the type of an error to PostHog. An error from before PostHog starts is sent when it
+ * starts. Nothing is sent when analytics is off.
+ *
+ * PostHog itself only sees unhandled errors. SvelteKit catches the errors of components and gives
+ * them to `handleError`, which calls this function.
+ */
+export const captureException = (error: unknown): void => {
+    if (initialized) {
+        posthog.captureException(error);
+        return;
+    }
+    if (earlyErrors.length < MAX_EARLY_ERRORS) earlyErrors.push(error);
+};
+
+/**
  * PostHog analytics hook for tracking user behavior and events.
  *
- * Automatically tracks page views, navigation, and JavaScript errors.
+ * Automatically tracks page views, navigation, and the types of unhandled JavaScript errors.
  * Use trackEvent() to capture custom user actions like collection loads, exports, or feature usage.
  *
  * Initialization starts eagerly on first call. Await `ready` to know whether PostHog initialized

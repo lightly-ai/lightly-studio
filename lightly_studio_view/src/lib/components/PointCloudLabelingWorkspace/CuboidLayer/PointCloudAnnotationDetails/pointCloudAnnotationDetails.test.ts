@@ -1,8 +1,8 @@
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createAnnotationFixture } from '#lib/components/PointCloudLabelingWorkspace/domain/fixtures.ts';
-import PointCloudAnnotationDetails from './PointCloudAnnotationDetailsHarness.svelte';
+import { createAnnotationFixture } from '#lib/components/PointCloudLabelingWorkspace/domain/domain.testHelpers.ts';
+import PointCloudAnnotationDetails from './PointCloudAnnotationDetailsHarness.test.svelte';
 
 vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', async (importOriginal) => ({
     ...(await importOriginal<typeof import('#lib/api/lightly_studio_local/sdk.gen.ts')>()),

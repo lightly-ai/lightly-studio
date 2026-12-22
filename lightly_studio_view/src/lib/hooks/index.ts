@@ -35,7 +35,6 @@ export {
 } from '#lib/hooks/useCategoricalMetadataDistribution/index.ts';
 export { useMetadataDistributionsBySampleTags } from '#lib/hooks/useMetadataDistributionsBySampleTags/index.ts';
 export { useFramesFilter } from '#lib/hooks/useFramesFilter/useFramesFilter.ts';
-export { useCaptions } from '#lib/hooks/useCaptions/useCaptions.ts';
 export { useRemoveTagFromSample } from '#lib/hooks/useRemoveTagFromSample/useRemoveTagFromSample.ts';
 export { useCollectionWithChildren } from '#lib/hooks/useCollection/useCollection.ts';
 export { useSelectionSummary } from '#lib/hooks/useSelectionSummary/useSelectionSummary.ts';
@@ -73,7 +72,6 @@ export {
     getBrushCursor,
     useSegmentationMaskPreview
 } from '#lib/hooks/useSegmentationMaskPreview/index.ts';
-export { useCreateSampling } from '#lib/hooks/useCreateSampling/useCreateSampling.ts';
 export { useCreateAnnotation } from '#lib/hooks/useCreateAnnotation/useCreateAnnotation.ts';
 export { useUpdateAnnotationsMutation } from '#lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation.ts';
 export {
@@ -187,6 +185,7 @@ export { usePendingBoxClass } from '#lib/hooks/usePendingBoxClass/usePendingBoxC
 export { usePendingShapes } from '#lib/hooks/usePendingShapes/usePendingShapes.ts';
 export { useInvalidateAnnotationSourceQueries } from '#lib/hooks/useInvalidateAnnotationSourceQueries/index.ts';
 export { useLingeringValue } from '#lib/hooks/useLingeringValue/useLingeringValue.svelte.ts';
+export { useDelayedFlag } from '#lib/hooks/useDelayedFlag/useDelayedFlag.ts';
 export { useLocalStorage } from '#lib/hooks/useLocalStorage/useLocalStorage.ts';
 export { useTileFields } from '#lib/hooks/useTileFields/useTileFields.ts';
 export type { ArrowData } from '#lib/hooks/useEmbeddings/parseEmbeddingsArrow.ts';
