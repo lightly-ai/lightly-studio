@@ -31,7 +31,7 @@ describe('hookParam', () => {
         flushSync();
 
         expect(onValue.mock.calls).toEqual([['a'], ['b']]);
-        expect(values.at(-1)).toBe('b');
+        expect(values).toEqual(['a', 'b']);
         expect(toParamGetter(getId)()).toBe('b');
         cleanup();
     });

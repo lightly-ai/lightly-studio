@@ -1,5 +1,4 @@
 <script lang="ts">
-    import { untrack } from 'svelte';
     import { Button, Segment } from '#lib/components/index.ts';
     import TagsIcon from '@lucide/svelte/icons/tags';
     import X from '@lucide/svelte/icons/x';
@@ -52,10 +51,6 @@
     const { tags: allCollectionTags, loadTags } = useTags({
         collection_id: () => collectionId,
         autoLoad: false
-    });
-    // Only the add button needs the tags of the collection.
-    $effect.pre(() => {
-        if (canManageTags && collectionId) void untrack(loadTags);
     });
 
     const {
@@ -123,6 +118,12 @@
     </div>
 
     {#if canManageTags}
-        <AddTagPopover {options} {attachedTagNames} busy={$addTagBusy} onSelect={handleSelect} />
+        <AddTagPopover
+            {options}
+            {attachedTagNames}
+            busy={$addTagBusy}
+            onOpen={loadTags}
+            onSelect={handleSelect}
+        />
     {/if}
 </Segment>

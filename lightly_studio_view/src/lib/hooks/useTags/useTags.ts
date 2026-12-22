@@ -3,7 +3,12 @@ import { derived, get, readonly, writable, type Readable } from 'svelte/store';
 import { readTags } from '#lib/api/lightly_studio_local/index.ts';
 import { useGlobalStorage } from '../useGlobalStorage';
 import { usePostHog } from '#lib/hooks/index.ts';
-import { toParamGetter, toParamStore, watchParam, type HookParam } from '../hookParam';
+import {
+    toParamGetter,
+    toParamStore,
+    watchParam,
+    type HookParam
+} from '#lib/hooks/hookParam/index.ts';
 import { toggleTagSelection } from './toggleTagSelection';
 
 interface UseTagsOptions {
