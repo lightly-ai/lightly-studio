@@ -188,7 +188,7 @@ prompt. Each annotation gets the annotation class of its row.
 
 An operator plugin lets you run backend code from a dialog in the LightlyStudio GUI. You write a subclass of `BaseOperator` and put the action in its `execute` method. After you register an operator, the GUI lists it automatically. While you develop an operator, register it manually in your script (see below). To share it, package it with a `lightly_studio.plugins` entry point so LightlyStudio discovers it on install. See [Contributing Plugins](https://github.com/lightly-ai/lightly-studio-plugins#contributing-plugins). For operators that use the built-in parameter types, the GUI generates and renders the dialog automatically.
 
-When an operator changes annotations or captions, write through the functions in `lightly_studio.services`, not through the resolvers, so that its writes are handled in the same way as the writes of the GUI.
+When an operator changes annotations or captions, write through the functions in `lightly_studio.services`, not through the resolvers. The services also update related data. For example, `annotations_service.create_annotations` marks the evaluation runs of the annotation source as stale.
 
 ### Operator Plugin
 
