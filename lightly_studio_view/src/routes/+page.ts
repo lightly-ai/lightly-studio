@@ -1,11 +1,11 @@
 import { readCollections } from '#lib/api/lightly_studio_local/sdk.gen.ts';
-import { redirect } from '@sveltejs/kit';
+import { error, redirect } from '@sveltejs/kit';
 
 export const load = async () => {
-    const { data } = await readCollections();
+    const { data } = await readCollections({ throwOnError: true });
 
-    if (!data || data.length === 0) {
-        throw new Error('No datasets found');
+    if (data.length === 0) {
+        error(404, 'No datasets found');
     }
     const mostRecentRootDataset = data
         .filter((collection) => collection.parent_collection_id == null)

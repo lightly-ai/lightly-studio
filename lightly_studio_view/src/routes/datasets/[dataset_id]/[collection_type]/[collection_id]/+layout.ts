@@ -5,7 +5,7 @@ import type {
 import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
 import { routeHelpers } from '#lib/routes.ts';
 import { fetchCollection, fetchCollectionHierarchy } from '#lib/utils/index.ts';
-import { redirect } from '@sveltejs/kit';
+import { error, redirect } from '@sveltejs/kit';
 import { validate as validateUUID } from 'uuid';
 
 import type { LayoutLoad, LayoutLoadEvent } from './$types';
@@ -45,7 +45,7 @@ export const load: LayoutLoad = async ({
         const hierarchy = await fetchCollectionHierarchy(dataset_id);
 
         if (!hierarchy.some((collection) => collection.collection_id === collection_id)) {
-            throw new Error(`Collection ${collection_id} does not belong to dataset ${dataset_id}`);
+            error(404, `Collection ${collection_id} does not belong to dataset ${dataset_id}`);
         }
         collectionHierarchy = hierarchy;
     }
