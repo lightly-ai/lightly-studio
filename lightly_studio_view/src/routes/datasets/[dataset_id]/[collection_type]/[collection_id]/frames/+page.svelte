@@ -6,18 +6,18 @@
         useVideoFramesBounds,
         useMetadataFilters,
         useFramesFilter
-    } from '$lib/hooks';
-    import { useSelectedAnnotationsFilter } from '$lib/hooks/useAnnotationsFilter/useAnnotationsFilter';
+    } from '#lib/hooks/index.ts';
+    import { useSelectedAnnotationsFilter } from '#lib/hooks/useAnnotationsFilter/useAnnotationsFilter.ts';
 
-    import { selectRangeByAnchor } from '$lib/utils/selectRangeByAnchor';
+    import { selectRangeByAnchor } from '#lib/utils/selectRangeByAnchor.ts';
     import { isEqual, omit } from 'lodash-es';
     import { page } from '$app/state';
-    import type { VideoFrameFilterParams } from '$lib/hooks/useFramesFilter/frameFilter';
-    import { VideoFrameItem } from '$lib/components';
-    import { GridContainer } from '$lib/components/GridContainer';
-    import { Grid } from '$lib/components/Grid';
-    import { GridItem } from '$lib/components/GridItem';
-    import { useScrollRestoration } from '$lib/hooks/useScrollRestoration/useScrollRestoration';
+    import type { VideoFrameFilterParams } from '#lib/hooks/useFramesFilter/frameFilter.ts';
+    import { VideoFrameItem } from '#lib/components/index.ts';
+    import { GridContainer } from '#lib/components/GridContainer/index.ts';
+    import { Grid } from '#lib/components/Grid/index.ts';
+    import { GridItem } from '#lib/components/GridItem/index.ts';
+    import { useScrollRestoration } from '#lib/hooks/useScrollRestoration/useScrollRestoration.ts';
     import { onMount } from 'svelte';
 
     const collectionId = $derived(page.params.collection_id!);

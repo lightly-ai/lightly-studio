@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { TagView } from '$lib/services/types';
+    import type { TagView } from '#lib/services/types.ts';
 
     interface Props {
         options: TagView[];

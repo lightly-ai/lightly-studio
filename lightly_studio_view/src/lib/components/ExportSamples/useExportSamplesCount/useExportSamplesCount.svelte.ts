@@ -1,4 +1,4 @@
-import { exportCollectionStats, type ImageFilter } from '$lib/api/lightly_studio_local';
+import { exportCollectionStats, type ImageFilter } from '#lib/api/lightly_studio_local/index.ts';
 import { writable, type Readable } from 'svelte/store';
 
 interface UseExportSamplesCountProps {

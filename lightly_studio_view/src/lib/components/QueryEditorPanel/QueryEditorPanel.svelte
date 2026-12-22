@@ -2,8 +2,8 @@
     import type { ComponentProps } from 'svelte';
     import { useQueryClient } from '@tanstack/svelte-query';
     import { toast } from 'svelte-sonner';
-    import { QueryEditor, useQueryEditor } from '$lib/components/QueryEditor';
-    import { useQueryHistory, useTags, type useImageFilters } from '$lib/hooks';
+    import { QueryEditor, useQueryEditor } from '#lib/components/QueryEditor/index.ts';
+    import { useQueryHistory, useTags, type useImageFilters } from '#lib/hooks/index.ts';
 
     import QueryEditorPanelHeader from './QueryEditorPanelHeader.svelte';
     import QueryHistoryMenu from './QueryHistoryMenu.svelte';

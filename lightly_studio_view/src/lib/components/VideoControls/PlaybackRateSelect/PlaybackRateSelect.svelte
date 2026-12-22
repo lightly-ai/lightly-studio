@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Select, type SelectItem } from '$lib/components/Select';
+    import { Select, type SelectItem } from '#lib/components/Select/index.ts';
 
     interface PlaybackRateSelectProps {
         /** Current playback rate, where 1 is normal speed. */

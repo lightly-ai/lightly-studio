@@ -1,4 +1,4 @@
-import type { FrameView, VideoFrameView } from '$lib/api/lightly_studio_local';
+import type { FrameView, VideoFrameView } from '#lib/api/lightly_studio_local/index.ts';
 
 const EPS = 0.002;
 

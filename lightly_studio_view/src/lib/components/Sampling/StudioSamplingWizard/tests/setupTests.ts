@@ -1,14 +1,14 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { vi } from 'vitest';
 import { writable } from 'svelte/store';
-import { readAnnotationCollectionsOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import type { AnnotationCollectionView } from '$lib/api/lightly_studio_local';
+import { readAnnotationCollectionsOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import type { AnnotationCollectionView } from '#lib/api/lightly_studio_local/index.ts';
 import { QueryClient } from '@tanstack/svelte-query';
 import {
     createImagesInfiniteOptions,
     type ImagesInfiniteParams
-} from '$lib/hooks/useImagesInfinite';
-import { useInvalidateAnnotationGridQueries } from '$lib/hooks/useInvalidateAnnotationGridQueries';
+} from '#lib/hooks/useImagesInfinite/index.ts';
+import { useInvalidateAnnotationGridQueries } from '#lib/hooks/useInvalidateAnnotationGridQueries/index.ts';
 import StudioSamplingWizard from '../SamplingWizardHarness.test.svelte';
 
 const {
@@ -42,7 +42,7 @@ const {
     setAllSelectedSampleIds: vi.fn(),
     trackEvent: vi.fn()
 }));
-vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({
+vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', () => ({
     getMetadataValueCounts: async () => ({ data: {} }),
     previewSampling,
     createSampling,
@@ -63,17 +63,17 @@ const sampleTags = writable(defaultTags);
 const tagListLoading = writable(false);
 const tagListError = writable<Error | null>(null);
 const selectedSampleIdsByCollection = writable<Record<string, Set<string>>>({});
-vi.mock('$lib/hooks', async () => ({
-    ...(await import('$lib/hooks/useSubmitCombinationSelection/buildSamplingRequest')),
-    ...(await import('$lib/hooks/useStrategyBuilder')),
+vi.mock('#lib/hooks/index.ts', async () => ({
+    ...(await import('#lib/hooks/useSubmitCombinationSelection/buildSamplingRequest.ts')),
+    ...(await import('#lib/hooks/useStrategyBuilder/index.ts')),
     useGlobalStorage: () => ({
         clearSelectAllSnapshot,
         setAllSelectedSampleIds,
         selectedSampleIdsByCollection
     }),
-    ...(await import('$lib/hooks/useAnnotationCollections/useAnnotationCollections')),
-    ...(await import('$lib/hooks/useAnnotationLabels/useAnnotationLabels')),
-    ...(await import('$lib/hooks/useCategoricalMetadataDistribution')),
+    ...(await import('#lib/hooks/useAnnotationCollections/useAnnotationCollections.ts')),
+    ...(await import('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts')),
+    ...(await import('#lib/hooks/useCategoricalMetadataDistribution/index.ts')),
     useInvalidateAnnotationGridQueries,
     useTags: () => ({
         loadTags,

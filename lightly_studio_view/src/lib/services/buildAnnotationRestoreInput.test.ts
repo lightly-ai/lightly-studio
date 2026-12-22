@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { AnnotationCollectionView, AnnotationView } from '$lib/api/lightly_studio_local';
+import type {
+    AnnotationCollectionView,
+    AnnotationView
+} from '#lib/api/lightly_studio_local/index.ts';
 import { buildAnnotationRestoreInput } from './buildAnnotationRestoreInput';
 
 const annotation: AnnotationView = {

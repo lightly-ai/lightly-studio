@@ -3,8 +3,8 @@ import { flushSync } from 'svelte';
 import { writable } from 'svelte/store';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import SampleDetailsToolbar from './SampleDetailsToolbar.svelte';
-import { AnnotationType } from '$lib/api/lightly_studio_local';
-import type { BrushMode, ToolbarStatus } from '$lib/contexts/SampleDetailsToolbar.svelte';
+import { AnnotationType } from '#lib/api/lightly_studio_local/index.ts';
+import type { BrushMode, ToolbarStatus } from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
 
 const { initializeSlic } = vi.hoisted(() => ({ initializeSlic: vi.fn(async () => ({})) }));
 vi.mock('@lightly-ai/slic', () => ({ getSlicEngine: initializeSlic }));
@@ -41,7 +41,7 @@ const settingsStore = writable({
     key_toolbar_polygon: 'p'
 });
 
-vi.mock('$lib/hooks/useSettings', () => ({
+vi.mock('#lib/hooks/useSettings.ts', () => ({
     useSettings: () => ({
         settingsStore
     })
@@ -49,19 +49,19 @@ vi.mock('$lib/hooks/useSettings', () => ({
 
 const assistedLabelingStatus = { disabledReason: null as string | null };
 
-vi.mock('$lib/hooks/useAssistedLabelingStatus', () => ({
+vi.mock('#lib/hooks/useAssistedLabelingStatus/index.ts', () => ({
     useAssistedLabelingStatus: () => assistedLabelingStatus
 }));
 
 const labelingModels = { isAvailable: false };
 
-vi.mock('$lib/hooks/useLabelingModels', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/hooks/useLabelingModels')>()),
+vi.mock('#lib/hooks/useLabelingModels/index.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/hooks/useLabelingModels/index.ts')>()),
     useLabelingModels: () => labelingModels
 }));
 
-vi.mock('$lib/contexts/SampleDetailsToolbar.svelte', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/contexts/SampleDetailsToolbar.svelte')>()),
+vi.mock('#lib/contexts/SampleDetailsToolbar.svelte.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/contexts/SampleDetailsToolbar.svelte.ts')>()),
     useSampleDetailsToolbarContext: () => ({
         context: mockSampleDetailsToolbarContext,
         setBrushMode(mode: BrushMode) {
@@ -73,7 +73,7 @@ vi.mock('$lib/contexts/SampleDetailsToolbar.svelte', async (importOriginal) => (
     })
 }));
 
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', () => ({
     useAnnotationLabelContext: () => ({
         context: mockAnnotationLabelContext,
         setAnnotationId(id: string | null) {

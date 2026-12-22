@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/svelte-query';
-import { getTickDataOptions } from '$lib/hooks/useTickData/getTickDataOptions';
-import { getTickDetailsOptions } from '$lib/hooks/useTickDetails/getTickDetailsOptions';
+import { getTickDataOptions } from '#lib/hooks/useTickData/getTickDataOptions.ts';
+import { getTickDetailsOptions } from '#lib/hooks/useTickDetails/getTickDetailsOptions.ts';
 
 const PREFETCH_TIMEOUT_MS = 30_000;
 

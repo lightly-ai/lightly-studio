@@ -1,6 +1,6 @@
 <script lang="ts">
-    import type { GroupView } from '$lib/api/lightly_studio_local/types.gen';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+    import type { GroupView } from '#lib/api/lightly_studio_local/types.gen.ts';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
     import { Grid } from '../Grid';
     import { GridItem } from '../GridItem';
     import { GridContainer } from '../GridContainer';

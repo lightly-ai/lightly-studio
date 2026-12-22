@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
+import type { AnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
 import { useSetTargetSource } from './useSetTargetSource';
 
 const mocks = vi.hoisted(() => ({
@@ -7,10 +7,10 @@ const mocks = vi.hoisted(() => ({
     updateLastAnnotationSource: vi.fn()
 }));
 
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', () => ({
     useAnnotationLabelContext: () => ({ context: mocks.context })
 }));
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => ({ updateLastAnnotationSource: mocks.updateLastAnnotationSource })
 }));
 

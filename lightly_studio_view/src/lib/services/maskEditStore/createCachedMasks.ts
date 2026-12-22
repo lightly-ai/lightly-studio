@@ -1,5 +1,5 @@
-import { AnnotationType, type AnnotationView } from '$lib/api/lightly_studio_local';
-import { decodeRLEToBinaryMask } from '$lib/components/SampleAnnotation/utils';
+import { AnnotationType, type AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import { decodeRLEToBinaryMask } from '#lib/components/SampleAnnotation/utils.ts';
 import type { AnnotationOrigin, AnnotationsCache, EncodedMask, PixelMask } from './types';
 
 /** An annotation that a stroke can change. */

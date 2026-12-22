@@ -1,4 +1,4 @@
-import type { TagView } from '$lib/api/lightly_studio_local';
+import type { TagView } from '#lib/api/lightly_studio_local/index.ts';
 import {
     metadataTileField,
     sourceTileField,
@@ -9,7 +9,7 @@ import {
     TILE_FIELD_TAGS,
     type TileFieldId,
     type TileFieldKind
-} from '$lib/utils';
+} from '#lib/utils/index.ts';
 
 export interface TileFieldOption {
     id: TileFieldId;

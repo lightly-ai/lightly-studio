@@ -1,5 +1,5 @@
-import type { VideoFrameFilter } from '$lib/api/lightly_studio_local';
-import { countVideoFrameAnnotationsOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import type { VideoFrameFilter } from '#lib/api/lightly_studio_local/index.ts';
+import { countVideoFrameAnnotationsOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import { createQuery } from '@tanstack/svelte-query';
 
 export const useVideoFrameAnnotationCounts = ({

@@ -1,7 +1,7 @@
-import { deleteAnnotationSourceMutation } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import { deleteAnnotationSourceMutation } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import { createMutation } from '@tanstack/svelte-query';
-import { useGlobalStorage, useInvalidateAnnotationSourceQueries } from '$lib/hooks';
-import { getErrorMessage } from '$lib/api/ApiError';
+import { useGlobalStorage, useInvalidateAnnotationSourceQueries } from '#lib/hooks/index.ts';
+import { getErrorMessage } from '#lib/api/ApiError.ts';
 import { toast } from 'svelte-sonner';
 
 interface Params {

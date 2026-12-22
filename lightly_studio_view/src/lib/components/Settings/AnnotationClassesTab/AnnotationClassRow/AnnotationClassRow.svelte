@@ -1,12 +1,12 @@
 <script lang="ts">
-    import { AnnotationColorLegend } from '$lib/components/AnnotationColorLegend';
-    import { Input } from '$lib/components/ui/input';
-    import { cn, formatInteger, trackAnnotationClassEvent } from '$lib/utils';
+    import { AnnotationColorLegend } from '#lib/components/AnnotationColorLegend/index.ts';
+    import { Input } from '#lib/components/ui/input/index.ts';
+    import { cn, formatInteger, trackAnnotationClassEvent } from '#lib/utils/index.ts';
     import {
         NameListRowActions,
         scrollIntoViewWhen,
         useInlineRename
-    } from '$lib/components/Settings/NameList';
+    } from '#lib/components/Settings/NameList/index.ts';
     import { DeleteAnnotationClassDialog } from '../DeleteAnnotationClassDialog';
 
     interface Props {

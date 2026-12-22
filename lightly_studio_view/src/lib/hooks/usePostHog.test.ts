@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('$app/environment', () => ({
+vi.mock('$app/env', () => ({
     browser: true
 }));
 
-vi.mock('$lib/version.json', () => ({
+vi.mock('#lib/version.json', () => ({
     version: '1.2.3'
 }));
 
@@ -38,7 +38,7 @@ vi.mock('posthog-js', () => ({
 const mockGetFeatures = vi.fn();
 const mockGetAnalyticsConfig = vi.fn();
 
-vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({
+vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', () => ({
     getFeatures: (...args: unknown[]) => mockGetFeatures(...args),
     getAnalyticsConfig: (...args: unknown[]) => mockGetAnalyticsConfig(...args)
 }));

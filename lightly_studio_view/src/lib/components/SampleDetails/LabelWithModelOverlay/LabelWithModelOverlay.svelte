@@ -1,8 +1,8 @@
 <script lang="ts">
     import type { ComponentProps } from 'svelte';
-    import { isOverlayTarget, isTextInputTarget } from '$lib/utils';
-    import AnnotationPreview from '$lib/components/SampleDetails/AnnotationPreview/AnnotationPreview.svelte';
-    import { PreviewDeleteButton } from '$lib/components/SampleDetails/PreviewDeleteButton';
+    import { isOverlayTarget, isTextInputTarget } from '#lib/utils/index.ts';
+    import AnnotationPreview from '#lib/components/SampleDetails/AnnotationPreview/AnnotationPreview.svelte';
+    import { PreviewDeleteButton } from '#lib/components/SampleDetails/PreviewDeleteButton/index.ts';
     import PreviewClassTag from './PreviewClassTag/PreviewClassTag.svelte';
     import type { useLabelWithModel } from './useLabelWithModel.svelte';
 

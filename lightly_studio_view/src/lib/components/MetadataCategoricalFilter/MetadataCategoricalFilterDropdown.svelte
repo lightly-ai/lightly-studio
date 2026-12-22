@@ -1,9 +1,9 @@
 <script lang="ts">
     import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down';
     import X from '@lucide/svelte/icons/x';
-    import { Button } from '$lib/components';
-    import { Button as IconButton } from '$lib/components/ui/button';
-    import * as Popover from '$lib/components/ui/popover';
+    import { Button } from '#lib/components/index.ts';
+    import { Button as IconButton } from '#lib/components/ui/button/index.ts';
+    import * as Popover from '#lib/components/ui/popover/index.ts';
     import type { Snippet } from 'svelte';
 
     interface Props {

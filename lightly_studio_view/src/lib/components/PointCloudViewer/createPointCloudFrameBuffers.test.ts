@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { BufferAttribute, BufferGeometry } from 'three';
-import { createSegmentedPointBatch } from '$lib/hooks/useCloudPointFrame/createSegmentedPointBatch';
+import { createSegmentedPointBatch } from '#lib/hooks/useCloudPointFrame/createSegmentedPointBatch.ts';
 import { createPointCloudFrameBuffers } from './createPointCloudFrameBuffers';
 
 const frame = (x: number) => ({

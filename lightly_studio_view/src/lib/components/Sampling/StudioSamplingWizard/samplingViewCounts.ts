@@ -1,13 +1,17 @@
-import { getImagePreviewOrder } from '$lib/contexts/ImagePreviewOrder';
+import { getImagePreviewOrder } from '#lib/contexts/ImagePreviewOrder.ts';
 import { createQuery, hashKey, queryOptions, type InfiniteData } from '@tanstack/svelte-query';
-import { getSamplingViewCountKey } from '$lib/hooks/useInvalidateAnnotationGridQueries';
-import { getAllVideos, readImages, type SampleFilter } from '$lib/api/lightly_studio_local';
+import { getSamplingViewCountKey } from '#lib/hooks/useInvalidateAnnotationGridQueries/index.ts';
+import {
+    getAllVideos,
+    readImages,
+    type SampleFilter
+} from '#lib/api/lightly_studio_local/index.ts';
 import {
     buildRequestBody,
     createImagesInfiniteOptions,
     type ImagesInfiniteParams
-} from '$lib/hooks/useImagesInfinite';
-import { videoGridOptions, type VideoGridParams } from '$lib/hooks/useVideos';
+} from '#lib/hooks/useImagesInfinite/index.ts';
+import { videoGridOptions, type VideoGridParams } from '#lib/hooks/useVideos/index.ts';
 import type { SamplingView } from './samplingScope';
 
 function gridKey(view: SamplingView, priorityIds?: string[]) {

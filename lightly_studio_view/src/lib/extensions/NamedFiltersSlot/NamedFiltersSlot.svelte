@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { useNamedFilters } from '$lib/hooks';
+    import { useNamedFilters } from '#lib/hooks/index.ts';
     import ExtensionSlot from '../ExtensionSlot/ExtensionSlot.svelte';
 
     interface Props {

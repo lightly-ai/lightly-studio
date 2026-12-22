@@ -1,8 +1,8 @@
 <script lang="ts">
     import { page } from '$app/state';
-    import { exportCollectionCaptionsPrepare } from '$lib/api/lightly_studio_local';
-    import { useImageFilters } from '$lib/hooks';
-    import { PUBLIC_LIGHTLY_STUDIO_API_URL } from '$env/static/public';
+    import { exportCollectionCaptionsPrepare } from '#lib/api/lightly_studio_local/index.ts';
+    import { useImageFilters } from '#lib/hooks/index.ts';
+    import { PUBLIC_LIGHTLY_STUDIO_API_URL } from '$app/env/public';
     import { useExportDownload, triggerDownload } from '../useExportDownload';
     import ExportDownloadButton from '../ExportDownloadButton/ExportDownloadButton.svelte';
 

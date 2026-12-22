@@ -55,6 +55,24 @@ def test_create_app__serves_extra_router_before_webapp_catch_all() -> None:
     )
 
 
+def test_create_app__allowed_origins() -> None:
+    client = TestClient(app_module.create_app(allowed_origins=["https://studio.example.com"]))
+
+    allowed = client.get("/healthz", headers={"Origin": "https://studio.example.com"})
+    vite = client.get("/healthz", headers={"Origin": "http://localhost:5173"})
+
+    assert allowed.headers["access-control-allow-origin"] == "https://studio.example.com"
+    assert "access-control-allow-origin" not in vite.headers
+
+
+def test_create_app__no_allowed_origins() -> None:
+    client = TestClient(app_module.create_app(allowed_origins=()))
+
+    response = client.get("/healthz", headers={"Origin": "http://localhost:5173"})
+
+    assert "access-control-allow-origin" not in response.headers
+
+
 def test_create_app__api_routes_set_the_action_context() -> None:
     app = app_module.create_app()
 

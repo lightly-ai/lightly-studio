@@ -1,23 +1,26 @@
 <script lang="ts">
-    import { useAnnotationLabels } from '$lib/hooks/useAnnotationLabels/useAnnotationLabels';
-    import { useCreateAnnotation } from '$lib/hooks/useCreateAnnotation/useCreateAnnotation';
-    import { getCreateLabelErrorMessage, useCreateLabel } from '$lib/hooks';
-    import type { BoundingBox } from '$lib/types';
+    import { useAnnotationLabels } from '#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts';
+    import { useCreateAnnotation } from '#lib/hooks/useCreateAnnotation/useCreateAnnotation.ts';
+    import { getCreateLabelErrorMessage, useCreateLabel } from '#lib/hooks/index.ts';
+    import type { BoundingBox } from '#lib/types.ts';
     import { drag, type D3DragEvent } from 'd3-drag';
     import SampleAnnotationRect from '../SampleAnnotationRect/SampleAnnotationRect.svelte';
     import { toast } from 'svelte-sonner';
     import { select } from 'd3-selection';
     import { onDestroy } from 'svelte';
-    import type { AnnotationCreateInput, AnnotationView } from '$lib/api/lightly_studio_local';
-    import { useCollectionWithChildren } from '$lib/hooks/useCollection/useCollection';
+    import type {
+        AnnotationCreateInput,
+        AnnotationView
+    } from '#lib/api/lightly_studio_local/index.ts';
+    import { useCollectionWithChildren } from '#lib/hooks/useCollection/useCollection.ts';
     import { page } from '$app/state';
-    import { addAnnotationCreateToUndoStack } from '$lib/services/addAnnotationCreateToUndoStack';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-    import { useDeleteAnnotation } from '$lib/hooks/useDeleteAnnotation/useDeleteAnnotation';
-    import { usePendingOperations } from '$lib/hooks/usePendingOperations/usePendingOperations';
-    import ResizableRectangle from '$lib/components/ResizableRectangle/ResizableRectangle.svelte';
-    import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-    import { getBoundingBox } from '$lib/components/SampleAnnotation/utils';
+    import { addAnnotationCreateToUndoStack } from '#lib/services/addAnnotationCreateToUndoStack.ts';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+    import { useDeleteAnnotation } from '#lib/hooks/useDeleteAnnotation/useDeleteAnnotation.ts';
+    import { usePendingOperations } from '#lib/hooks/usePendingOperations/usePendingOperations.ts';
+    import ResizableRectangle from '#lib/components/ResizableRectangle/ResizableRectangle.svelte';
+    import { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
+    import { getBoundingBox } from '#lib/components/SampleAnnotation/utils.ts';
     import type { PendingChange } from '../pendingChange';
     import { DRAWN_SHAPE_FILL } from '../drawnShape';
     import {
@@ -26,8 +29,8 @@
         usePendingShapes,
         usePostHog,
         useStickyClassName
-    } from '$lib/hooks';
-    import { createLabelIdLookup } from '$lib/services';
+    } from '#lib/hooks/index.ts';
+    import { createLabelIdLookup } from '#lib/services/index.ts';
 
     type D3Event = D3DragEvent<SVGRectElement, unknown, unknown>;
 

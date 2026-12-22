@@ -1,9 +1,9 @@
 import {
     type AnnotationLabelCreate,
     type CreateAnnotationLabelResponse
-} from '$lib/api/lightly_studio_local';
-import { createAnnotationLabelMutation } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import { useCanCreateAnnotationClass } from '$lib/hooks/useCanCreateAnnotationClass/useCanCreateAnnotationClass';
+} from '#lib/api/lightly_studio_local/index.ts';
+import { createAnnotationLabelMutation } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import { useCanCreateAnnotationClass } from '#lib/hooks/useCanCreateAnnotationClass/useCanCreateAnnotationClass.ts';
 import { createMutation } from '@tanstack/svelte-query';
 
 /** Rejected when the class is missing and the user may not create it. */

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { WorkspaceOptions } from '$lib/components/PointCloudLabelingWorkspace/workspaceOptions';
+    import type { WorkspaceOptions } from '#lib/components/PointCloudLabelingWorkspace/workspaceOptions.d.ts';
 
     type Props = Pick<
         WorkspaceOptions,

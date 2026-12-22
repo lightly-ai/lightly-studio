@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import TrackTimelineRows from './TrackTimelineRows.svelte';
-import type { SequenceTrackView } from '$lib/api/lightly_studio_local/types.gen';
-import type { SequenceWorkspaceProps, SlotRegistry } from '$lib/extensions';
-import { registry } from '$lib/extensions/registry';
-import FakeSequenceSlotItem from '$lib/extensions/ExtensionSlot/FakeSequenceSlotItem.test.svelte';
+import type { SequenceTrackView } from '#lib/api/lightly_studio_local/types.gen.ts';
+import type { SequenceWorkspaceProps, SlotRegistry } from '#lib/extensions/index.ts';
+import { registry } from '#lib/extensions/registry.ts';
+import FakeSequenceSlotItem from '#lib/extensions/ExtensionSlot/FakeSequenceSlotItem.test.svelte';
 
-vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
+vi.mock('#lib/extensions/registry.ts', () => ({ registry: {} as SlotRegistry }));
 
 afterEach(() => {
     delete registry['sequence.timeline.panel'];

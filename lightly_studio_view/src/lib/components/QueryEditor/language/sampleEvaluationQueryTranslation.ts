@@ -1,4 +1,4 @@
-import type { EvaluationMetricNotExpr, QueryExpr } from '$lib/api/lightly_studio_local';
+import type { EvaluationMetricNotExpr, QueryExpr } from '#lib/api/lightly_studio_local/index.ts';
 import {
     isBooleanExpression,
     isEvaluationMetricComparison,

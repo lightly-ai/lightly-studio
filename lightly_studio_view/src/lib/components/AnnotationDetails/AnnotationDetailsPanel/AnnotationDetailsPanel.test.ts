@@ -2,14 +2,16 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { get, writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import { useGlobalStorage } from '$lib/hooks';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import { useGlobalStorage } from '#lib/hooks/index.ts';
+import type { CardRequest, MaskEditStore } from '#lib/services/maskEditStore/index.ts';
 import AnnotationDetailsPanel from './AnnotationDetailsPanel.svelte';
 
 const mocks = vi.hoisted(() => ({
     isEditingMode: { current: undefined as unknown },
     deleteAnnotation: vi.fn(),
-    gotoNextAnnotation: vi.fn()
+    gotoNextAnnotation: vi.fn(),
+    maskEditStore: undefined as unknown
 }));
 
 vi.mock('$app/state', async () => {
@@ -22,10 +24,13 @@ vi.mock('$app/state', async () => {
         }
     };
 });
-vi.mock('$lib/hooks/useDeleteAnnotation/useDeleteAnnotation', () => ({
+vi.mock('#lib/hooks/useDeleteAnnotation/useDeleteAnnotation.ts', () => ({
     useDeleteAnnotation: () => ({ deleteAnnotation: mocks.deleteAnnotation })
 }));
-vi.mock('$lib/hooks/useAnnotationDeleteNavigation/useAnnotationDeleteNavigation', () => ({
+vi.mock('#lib/contexts/maskEditStore.ts', () => ({
+    useMaskEditStore: () => mocks.maskEditStore
+}));
+vi.mock('#lib/hooks/useAnnotationDeleteNavigation/useAnnotationDeleteNavigation.ts', () => ({
     useAnnotationDeleteNavigation: () => ({ gotoNextAnnotation: mocks.gotoNextAnnotation })
 }));
 // These create TanStack queries or mutations, which need a query client.
@@ -64,6 +69,7 @@ describe('AnnotationDetailsPanel Delete key', () => {
         isSampleDetailsSidePanelCollapsed.set(true);
         mocks.deleteAnnotation.mockReset().mockResolvedValue(undefined);
         mocks.gotoNextAnnotation.mockReset();
+        mocks.maskEditStore = undefined;
         (mocks.isEditingMode.current as ReturnType<typeof writable<boolean>>).set(true);
     });
 
@@ -87,10 +93,52 @@ describe('AnnotationDetailsPanel Delete key', () => {
         await fireEvent.click(await screen.findByTestId('confirm-delete-annotation'));
 
         await waitFor(() => expect(mocks.gotoNextAnnotation).toHaveBeenCalledTimes(1));
-        expect(mocks.deleteAnnotation).toHaveBeenCalledWith('annotation', 'polygon', undefined, {
+        expect(mocks.deleteAnnotation).toHaveBeenCalledWith('annotation', 'polygon', 'collection', {
             trigger: 'keyboard'
         });
         await waitFor(() => expect(isConfirmationOpen()).toBe(false));
+    });
+
+    it('sends the delete through the mask edit store', async () => {
+        const queueRequests = vi.fn((requests: CardRequest<unknown>[]) =>
+            requests.map(({ send }) => send())
+        );
+        mocks.maskEditStore = writable({ queueRequests } as unknown as MaskEditStore);
+        renderPanel();
+
+        await fireEvent.click(screen.getByTestId('delete-annotation-trigger'));
+        await fireEvent.click(await screen.findByTestId('confirm-delete-annotation'));
+
+        await waitFor(() => expect(mocks.gotoNextAnnotation).toHaveBeenCalledTimes(1));
+        expect(queueRequests).toHaveBeenCalledExactlyOnceWith([
+            { send: expect.any(Function), deletes: 'annotation' }
+        ]);
+        expect(mocks.deleteAnnotation).toHaveBeenCalledExactlyOnceWith(
+            'annotation',
+            'polygon',
+            'collection',
+            { trigger: 'button' }
+        );
+    });
+
+    it('sends the delete to the collection of the action', async () => {
+        const queued: CardRequest<unknown>[] = [];
+        const queueRequests = vi.fn((requests: CardRequest<unknown>[]) => {
+            queued.push(...requests);
+            return [Promise.resolve()];
+        });
+        mocks.maskEditStore = writable({ queueRequests } as unknown as MaskEditStore);
+        const { rerender } = renderPanel();
+        await fireEvent.click(screen.getByTestId('delete-annotation-trigger'));
+        await fireEvent.click(await screen.findByTestId('confirm-delete-annotation'));
+        await waitFor(() => expect(queued).toHaveLength(1));
+
+        await rerender({ collectionId: 'other' });
+        await queued[0].send();
+
+        expect(mocks.deleteAnnotation).toHaveBeenCalledWith('annotation', 'polygon', 'collection', {
+            trigger: 'button'
+        });
     });
 
     it('reports the button as the trigger when the button opened the confirmation', async () => {
@@ -100,7 +148,7 @@ describe('AnnotationDetailsPanel Delete key', () => {
         await fireEvent.click(await screen.findByTestId('confirm-delete-annotation'));
 
         await waitFor(() => expect(mocks.deleteAnnotation).toHaveBeenCalledTimes(1));
-        expect(mocks.deleteAnnotation).toHaveBeenCalledWith('annotation', 'polygon', undefined, {
+        expect(mocks.deleteAnnotation).toHaveBeenCalledWith('annotation', 'polygon', 'collection', {
             trigger: 'button'
         });
     });

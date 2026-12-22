@@ -1,11 +1,11 @@
 <script lang="ts">
-    import { getImagePreviewOrder } from '$lib/contexts/ImagePreviewOrder';
+    import { getImagePreviewOrder } from '#lib/contexts/ImagePreviewOrder.ts';
     import { untrack } from 'svelte';
-    import { STRATEGY_LABELS } from '$lib/hooks/useStrategyBuilder';
+    import { STRATEGY_LABELS } from '#lib/hooks/useStrategyBuilder/index.ts';
     import AdvancedButton from './WizardAdvanced/AdvancedButton.svelte';
     import X from '@lucide/svelte/icons/x';
-    import { getErrorMessage } from '$lib/api/ApiError';
-    import { Button } from '$lib/components/ui/button';
+    import { getErrorMessage } from '#lib/api/ApiError.ts';
+    import { Button } from '#lib/components/ui/button/index.ts';
     import type { SamplingView } from './samplingScope';
     import SelectionExtension from './SelectionExtension/SelectionExtension.svelte';
     import ExampleTagField from './ExampleTagField/ExampleTagField.svelte';

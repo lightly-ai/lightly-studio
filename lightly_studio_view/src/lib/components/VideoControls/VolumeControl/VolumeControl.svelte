@@ -5,7 +5,7 @@
     import Volume1 from '@lucide/svelte/icons/volume-1';
     import Volume2 from '@lucide/svelte/icons/volume-2';
     import VolumeX from '@lucide/svelte/icons/volume-x';
-    import { Slider } from '$lib/components/ui/slider';
+    import { Slider } from '#lib/components/ui/slider/index.ts';
 
     interface VolumeControlProps {
         /** Volume from 0 to 1. */

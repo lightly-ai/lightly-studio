@@ -1,6 +1,6 @@
 <script lang="ts">
-    import Spinner from '$lib/components/Spinner/Spinner.svelte';
-    import { useOperatorsDialog } from '$lib/hooks';
+    import Spinner from '#lib/components/Spinner/Spinner.svelte';
+    import { useOperatorsDialog } from '#lib/hooks/index.ts';
 
     const { isPluginExecuting } = useOperatorsDialog();
 </script>

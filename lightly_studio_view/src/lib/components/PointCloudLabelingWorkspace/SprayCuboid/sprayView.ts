@@ -1,5 +1,5 @@
 import { Quaternion, Vector3, type Camera } from 'three';
-import type { SelectionFitView } from '$lib/components/PointCloudLabelingWorkspace/CuboidDraft';
+import type { SelectionFitView } from '#lib/components/PointCloudLabelingWorkspace/CuboidDraft/index.ts';
 
 /** Shortest ground-plane length of the forward direction that gives a heading. */
 const MIN_GROUND_DIRECTION = 1e-3;

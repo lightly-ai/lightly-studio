@@ -3,18 +3,18 @@ import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import Camera from '@lucide/svelte/icons/camera';
 import Grid2x2 from '@lucide/svelte/icons/grid-2x2';
-import type { SlotRegistry } from '$lib/extensions';
-import { registry } from '$lib/extensions/registry';
-import FakeSlotItem from '$lib/extensions/ExtensionSlot/FakeSlotItem.test.svelte';
-import FakeHeaderActionsItem from '$lib/extensions/ExtensionSlot/FakeHeaderActionsItem.test.svelte';
+import type { SlotRegistry } from '#lib/extensions/index.ts';
+import { registry } from '#lib/extensions/registry.ts';
+import FakeSlotItem from '#lib/extensions/ExtensionSlot/FakeSlotItem.test.svelte';
+import FakeHeaderActionsItem from '#lib/extensions/ExtensionSlot/FakeHeaderActionsItem.test.svelte';
 import FakeSlotWrapper, {
     resetFakeSlotWrapper,
     setFakeSlotWrapper
-} from '$lib/extensions/ExtensionSlot/FakeSlotWrapper.test.svelte';
-import FakeToggleSlotItem from '$lib/extensions/ExtensionSlot/FakeToggleSlotItem.test.svelte';
+} from '#lib/extensions/ExtensionSlot/FakeSlotWrapper.test.svelte';
+import FakeToggleSlotItem from '#lib/extensions/ExtensionSlot/FakeToggleSlotItem.test.svelte';
 import WorkspaceHeader from './WorkspaceHeader.svelte';
 
-vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
+vi.mock('#lib/extensions/registry.ts', () => ({ registry: {} as SlotRegistry }));
 
 const toggles = [
     { id: 'orthographic', label: 'Orthographic views', icon: Grid2x2, isActive: false },

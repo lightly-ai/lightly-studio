@@ -1,5 +1,5 @@
-import { rgbaFromBytes } from '$lib/utils/colorConvert';
-import { MIN_POLYGON_PART_VERTICES, type PolygonPart } from '$lib/utils/polygonGeometry';
+import { rgbaFromBytes } from '#lib/utils/colorConvert.ts';
+import { MIN_POLYGON_PART_VERTICES, type PolygonPart } from '#lib/utils/polygonGeometry.ts';
 
 export interface MaskInput {
     rle: ReadonlyArray<number>;

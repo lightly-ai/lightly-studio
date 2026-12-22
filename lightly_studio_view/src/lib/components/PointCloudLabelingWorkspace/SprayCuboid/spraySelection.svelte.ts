@@ -1,11 +1,11 @@
-import type { PointBatch } from '$lib/components/PointCloudViewer';
+import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
 import {
     fitCuboidToSelection,
     estimateGroundHeight,
     forEachPoint,
     type CuboidBox,
     type SelectionFitView
-} from '$lib/components/PointCloudLabelingWorkspace/CuboidDraft';
+} from '#lib/components/PointCloudLabelingWorkspace/CuboidDraft/index.ts';
 
 /** Ground search distance in metres beyond the footprint of the box. */
 const GROUND_SEARCH_MARGIN = 1;

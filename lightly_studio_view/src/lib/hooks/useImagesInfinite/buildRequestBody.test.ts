@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { GRID_PAGE_SIZE } from '$lib/constants';
-import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+import { GRID_PAGE_SIZE } from '#lib/constants.ts';
+import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
 import { buildRequestBody } from './buildRequestBody';
 
 type Params = Parameters<typeof buildRequestBody>[0];

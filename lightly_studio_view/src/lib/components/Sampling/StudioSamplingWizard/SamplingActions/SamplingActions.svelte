@@ -1,10 +1,10 @@
 <script lang="ts">
     import Check from '@lucide/svelte/icons/check';
     import { untrack } from 'svelte';
-    import { Button } from '$lib/components/ui/button';
-    import { Input } from '$lib/components/ui/input';
-    import { getErrorMessage } from '$lib/api/ApiError';
-    import { useGlobalStorage } from '$lib/hooks';
+    import { Button } from '#lib/components/ui/button/index.ts';
+    import { Input } from '#lib/components/ui/input/index.ts';
+    import { getErrorMessage } from '#lib/api/ApiError.ts';
+    import { useGlobalStorage } from '#lib/hooks/index.ts';
     import type { SamplingView } from '../samplingScope';
     import { usePreviewMatchCount, type SamplingResult } from '../samplingViewCounts';
     import { previewStatus, type PreviewCountField } from './previewStatus';

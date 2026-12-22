@@ -1,4 +1,4 @@
-import type { OperatorParameterColumn } from '$lib/hooks';
+import type { OperatorParameterColumn } from '#lib/hooks/index.ts';
 
 /**
  * A table column as the API mapper exposes it, where every field is present. Overrides let a test

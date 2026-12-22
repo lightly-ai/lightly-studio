@@ -1,8 +1,8 @@
 <script lang="ts">
     import { onDestroy, onMount, untrack } from 'svelte';
-    import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
-    import { useCustomSourceColors } from '$lib/hooks';
-    import type { SourceCrop } from '$lib/workers/maskRendererUtils';
+    import { useCustomLabelColors } from '#lib/hooks/useCustomLabelColors.ts';
+    import { useCustomSourceColors } from '#lib/hooks/index.ts';
+    import type { SourceCrop } from '#lib/workers/maskRendererUtils.ts';
     import {
         buildRenderPayload,
         createColorParser,

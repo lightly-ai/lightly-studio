@@ -1,5 +1,5 @@
-import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+import { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
+import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
 
 /**
  * Returns the action that picks where new annotations go and remembers the pick for the

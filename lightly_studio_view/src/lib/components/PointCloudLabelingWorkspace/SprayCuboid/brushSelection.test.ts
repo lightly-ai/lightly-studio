@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PointBatch } from '$lib/components/PointCloudViewer';
+import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
 import type { ProjectedPoints } from './projectionCache';
 import { estimateStrokeGround, selectPointsUnderBrush } from './brushSelection';
 

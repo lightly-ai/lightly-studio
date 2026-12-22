@@ -5,7 +5,7 @@
     import { WorkspacePanel } from '../WorkspacePanel';
     import WorkspaceStatusPanel from '../WorkspaceStatusPanel/WorkspaceStatusPanel.svelte';
     import { useWorkspaceControllerContext } from '../pointCloudWorkspaceLayoutContext.svelte';
-    import { hasMinimumRole, useAuth } from '$lib/hooks';
+    import { hasMinimumRole, useAuth } from '#lib/hooks/index.ts';
     import { useQueryClient } from '@tanstack/svelte-query';
     import { TICK_TAGS_QUERY_KEY } from '../FrameTimeline/tickTagsQueryKey';
     const controller = useWorkspaceControllerContext();

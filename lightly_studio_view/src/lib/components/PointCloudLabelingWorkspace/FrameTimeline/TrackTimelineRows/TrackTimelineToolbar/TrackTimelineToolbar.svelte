@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { ComponentProps } from 'svelte';
-    import { Button } from '$lib/components/ui/button';
-    import { MultiSelectPopover } from '$lib/components/MultiSelectPopover';
+    import { Button } from '#lib/components/ui/button/index.ts';
+    import { MultiSelectPopover } from '#lib/components/MultiSelectPopover/index.ts';
     import TrackAnnotationLegend from '../TrackAnnotationLegend/TrackAnnotationLegend.svelte';
 
     type RowsVisibility = Pick<

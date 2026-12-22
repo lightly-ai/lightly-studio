@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { Button } from '$lib/components';
-    import { Tooltip } from '$lib/components/ui/tooltip';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+    import { Button } from '#lib/components/index.ts';
+    import { Tooltip } from '#lib/components/ui/tooltip/index.ts';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
     import PanelRightClose from '@lucide/svelte/icons/panel-right-close';
     import PanelRightOpen from '@lucide/svelte/icons/panel-right-open';
 

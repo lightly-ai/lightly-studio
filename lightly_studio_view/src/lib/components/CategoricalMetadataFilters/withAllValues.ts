@@ -1,4 +1,4 @@
-import type { CategoricalMetadataBucket } from '$lib/hooks/useCategoricalMetadataDistribution/types';
+import type { CategoricalMetadataBucket } from '#lib/hooks/useCategoricalMetadataDistribution/types.ts';
 
 /**
  * The filtered buckets followed by every other value of the field with a count of 0.

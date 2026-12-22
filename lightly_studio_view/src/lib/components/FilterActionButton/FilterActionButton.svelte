@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { Component } from 'svelte';
     import type { IconProps } from '@lucide/svelte';
-    import { Button } from '$lib/components';
+    import { Button } from '#lib/components/index.ts';
 
     interface Props {
         label: string;

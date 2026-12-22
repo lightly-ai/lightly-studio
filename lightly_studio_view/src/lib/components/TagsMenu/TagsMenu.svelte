@@ -1,26 +1,26 @@
 <script lang="ts">
-    import { useSidePanelTabs } from '$lib/components/SidePanelTabs';
-    import type { GridType } from '$lib/types';
-    import Segment from '$lib/components/Segment/Segment.svelte';
-    import { FilterList } from '$lib/components/FilterList';
-    import type { TagView } from '$lib/services/types';
-    import { useTags } from '$lib/hooks/useTags/useTags.js';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+    import { useSidePanelTabs } from '#lib/components/SidePanelTabs/index.ts';
+    import type { GridType } from '#lib/types.ts';
+    import Segment from '#lib/components/Segment/Segment.svelte';
+    import { FilterList } from '#lib/components/FilterList/index.ts';
+    import type { TagView } from '#lib/services/types.ts';
+    import { useTags } from '#lib/hooks/useTags/useTags.js';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
     import {
         createTag,
         addSampleIdsToTagId,
         addSamplesToTagByFilter,
         deleteTag,
         renameTag
-    } from '$lib/api/lightly_studio_local';
+    } from '#lib/api/lightly_studio_local/index.ts';
     import TagAssignInput from './TagAssignInput.svelte';
     import TagRenameInput from './TagRenameInput.svelte';
     import TagActionMenu from './TagActionMenu.svelte';
     import { toast } from 'svelte-sonner';
     import { get } from 'svelte/store';
-    import { useInvalidateAnnotationGridQueries, usePostHog } from '$lib/hooks';
-    import useAuth from '$lib/hooks/useAuth/useAuth';
-    import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
+    import { useInvalidateAnnotationGridQueries, usePostHog } from '#lib/hooks/index.ts';
+    import useAuth from '#lib/hooks/useAuth/useAuth.ts';
+    import { hasMinimumRole } from '#lib/hooks/useAuth/hasMinimumRole.ts';
 
     let {
         collection_id,

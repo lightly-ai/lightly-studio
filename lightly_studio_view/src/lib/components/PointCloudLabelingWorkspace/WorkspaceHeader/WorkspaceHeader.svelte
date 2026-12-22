@@ -2,11 +2,11 @@
     import Maximize2 from '@lucide/svelte/icons/maximize-2';
     import Minimize2 from '@lucide/svelte/icons/minimize-2';
     import WorkspaceBreadcrumb from './WorkspaceBreadcrumb.svelte';
-    import { Button } from '$lib/components';
+    import { Button } from '#lib/components/index.ts';
     import { WorkspaceLayoutToggles, type LayoutToggle } from '../WorkspaceLayoutToggles';
     import type { WorkspaceCrumb } from '../types';
-    import { ExtensionSlot } from '$lib/extensions';
-    import { registry } from '$lib/extensions/registry';
+    import { ExtensionSlot } from '#lib/extensions/index.ts';
+    import { registry } from '#lib/extensions/registry.ts';
 
     /** Inputs and callbacks for workspace header. */
     interface Props {

@@ -9,7 +9,7 @@ let annotationCollectionsData: {
     annotation_types: string[];
 }[] = [];
 
-vi.mock('$lib/hooks/useAnnotationCollections/useAnnotationCollections', () => ({
+vi.mock('#lib/hooks/useAnnotationCollections/useAnnotationCollections.ts', () => ({
     useAnnotationCollections: () => ({ data: annotationCollectionsData })
 }));
 

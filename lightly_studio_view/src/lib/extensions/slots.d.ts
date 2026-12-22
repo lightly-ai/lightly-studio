@@ -1,6 +1,6 @@
 import type { Component, Snippet } from 'svelte';
-import type { exportCollectionSceneUpdateOptions } from '$lib/api/lightly_studio_local';
-import type { TickView } from '$lib/api/lightly_studio_local/types.gen';
+import type { exportCollectionSceneUpdateOptions } from '#lib/api/lightly_studio_local/index.ts';
+import type { TickView } from '#lib/api/lightly_studio_local/types.gen.ts';
 
 export interface NavigationHrefs {
     previousHref: string | null;

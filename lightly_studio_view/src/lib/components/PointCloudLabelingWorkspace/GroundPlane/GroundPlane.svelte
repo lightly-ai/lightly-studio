@@ -1,7 +1,7 @@
 <script lang="ts">
     import { useTask, useThrelte } from '@threlte/core';
     import { Grid } from '@threlte/extras';
-    import type { Bounds3 } from '$lib/components/PointCloudLabelingWorkspace/domain';
+    import type { Bounds3 } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
     import { computeGroundPlaneLayout, getGridCellSize } from './groundPlaneLayout';
 
     /** Renders a reference grid just below the point cloud. */

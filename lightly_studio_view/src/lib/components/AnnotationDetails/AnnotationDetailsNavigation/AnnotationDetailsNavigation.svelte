@@ -1,11 +1,11 @@
 <script lang="ts">
     import { page } from '$app/state';
     import { goto } from '$app/navigation';
-    import { routeHelpers } from '$lib/routes';
-    import SteppingNavigation from '$lib/components/SteppingNavigation/SteppingNavigation.svelte';
-    import { useAdjacentAnnotations } from '$lib/hooks/useAdjacentAnnotations/useAdjacentAnnotations';
-    import { useEvaluationRuns } from '$lib/hooks';
-    import { Tooltip } from '$lib/components/ui/tooltip';
+    import { routeHelpers } from '#lib/routes.ts';
+    import SteppingNavigation from '#lib/components/SteppingNavigation/SteppingNavigation.svelte';
+    import { useAdjacentAnnotations } from '#lib/hooks/useAdjacentAnnotations/useAdjacentAnnotations.ts';
+    import { useEvaluationRuns } from '#lib/hooks/index.ts';
+    import { Tooltip } from '#lib/components/ui/tooltip/index.ts';
     import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 
     const STALE_WARNING =
@@ -52,7 +52,7 @@
                     annotationId: sampleAdjacentQuery.data?.next_sample_id
                 }),
                 {
-                    invalidateAll: true
+                    refreshAll: true
                 }
             );
         }
@@ -68,7 +68,7 @@
                     annotationId: sampleAdjacentQuery.data?.previous_sample_id
                 }),
                 {
-                    invalidateAll: true
+                    refreshAll: true
                 }
             );
         }

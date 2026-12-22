@@ -1,6 +1,6 @@
 <script lang="ts" module>
     import { writable } from 'svelte/store';
-    import type { NavigationHrefs } from '$lib/extensions';
+    import type { NavigationHrefs } from '#lib/extensions/index.ts';
 
     interface FakeSlotWrapperState {
         rendersFallback: boolean;

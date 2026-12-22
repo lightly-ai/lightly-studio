@@ -1,6 +1,6 @@
 import { tick } from 'svelte';
-import { useGlobalStorage } from '$lib/hooks';
-import { isDeleteKey, isOverlayTarget, isTextInputTarget } from '$lib/utils';
+import { useGlobalStorage } from '#lib/hooks/index.ts';
+import { isDeleteKey, isOverlayTarget, isTextInputTarget } from '#lib/utils/index.ts';
 
 interface UseDeleteKeyConfirmationParams {
     getIsEditingMode: () => boolean;

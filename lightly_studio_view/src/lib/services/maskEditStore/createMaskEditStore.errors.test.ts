@@ -1,7 +1,7 @@
 import { get } from 'svelte/store';
 import { toast } from 'svelte-sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AnnotationClassNotAvailableError, useReversibleActions } from '$lib/hooks';
+import { AnnotationClassNotAvailableError, useReversibleActions } from '#lib/hooks/index.ts';
 import { createTestStore, flushPromises, maskFromBits, segmentation } from './tests/helpers';
 
 vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn() } }));

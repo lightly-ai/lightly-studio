@@ -2,7 +2,7 @@ import type {
     AnnotationClass,
     AnnotationSource,
     CuboidAnnotation
-} from '$lib/components/PointCloudLabelingWorkspace/domain';
+} from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
 
 export const UNKNOWN_SOURCE_NAME = 'Unknown source';
 

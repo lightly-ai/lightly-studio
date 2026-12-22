@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnnotationPreview } from '$lib/api/lightly_studio_local';
+import type { AnnotationPreview } from '#lib/api/lightly_studio_local/index.ts';
 import SmartSelectOverlay from './SmartSelectOverlay.svelte';
 
 const mocks = vi.hoisted(() => ({

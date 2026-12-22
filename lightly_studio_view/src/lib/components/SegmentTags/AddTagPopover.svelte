@@ -1,8 +1,8 @@
 <script lang="ts">
     import Plus from '@lucide/svelte/icons/plus';
-    import * as Command from '$lib/components/ui/command/index.js';
-    import * as Popover from '$lib/components/ui/popover/index.js';
-    import type { TagView } from '$lib/services/types';
+    import * as Command from '#lib/components/ui/command/index.js';
+    import * as Popover from '#lib/components/ui/popover/index.js';
+    import type { TagView } from '#lib/services/types.ts';
 
     interface Props {
         options: TagView[];

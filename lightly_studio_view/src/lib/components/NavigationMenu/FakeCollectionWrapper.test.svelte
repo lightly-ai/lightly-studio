@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { WrapSlotComponentProps } from '$lib/extensions';
+    import type { WrapSlotComponentProps } from '#lib/extensions/index.ts';
 
     const { collectionId, fallback }: WrapSlotComponentProps<'nav.collection'> = $props();
 </script>

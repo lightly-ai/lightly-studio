@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { CameraProjectionView } from '$lib/api/lightly_studio_local/types.gen';
-import type { PointBatch } from '$lib/components/PointCloudViewer/types';
+import type { CameraProjectionView } from '#lib/api/lightly_studio_local/types.gen.ts';
+import type { PointBatch } from '#lib/components/PointCloudViewer/types.d.ts';
 import { createCameraRgbColorComputer, type CameraPair } from './createCameraRgbColorComputer';
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));

@@ -1,9 +1,13 @@
 <script lang="ts">
-    import type { CuboidBox } from '$lib/components/PointCloudLabelingWorkspace/CuboidDraft';
-    import { cn } from '$lib/utils';
+    import type { CuboidBox } from '#lib/components/PointCloudLabelingWorkspace/CuboidDraft/index.ts';
+    import { cn } from '#lib/utils/index.ts';
     import { resolveSceneViewportProps } from './resolveSceneViewportProps';
     import type { Snippet } from 'svelte';
-    import type { ColorMode, PointBatch, SceneViewState } from '$lib/components/PointCloudViewer';
+    import type {
+        ColorMode,
+        PointBatch,
+        SceneViewState
+    } from '#lib/components/PointCloudViewer/index.ts';
     import type {
         AnnotationClass,
         AnnotationSource,
@@ -18,7 +22,7 @@
     import {
         SprayBrushCursor,
         type SprayCuboid
-    } from '$lib/components/PointCloudLabelingWorkspace/SprayCuboid';
+    } from '#lib/components/PointCloudLabelingWorkspace/SprayCuboid/index.ts';
     interface Props {
         header?: Snippet;
         tools?: Snippet;

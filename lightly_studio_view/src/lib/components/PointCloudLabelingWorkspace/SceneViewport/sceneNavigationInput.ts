@@ -3,7 +3,7 @@ import {
     startSceneNavigation,
     stopSceneNavigation,
     type SceneNavigationAction
-} from '$lib/components/PointCloudViewer';
+} from '#lib/components/PointCloudViewer/index.ts';
 
 const NAVIGATION_KEY_ACTIONS: Record<string, SceneNavigationAction> = {
     w: 'forward',

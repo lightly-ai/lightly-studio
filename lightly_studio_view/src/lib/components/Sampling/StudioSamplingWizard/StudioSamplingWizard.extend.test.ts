@@ -1,5 +1,5 @@
 import { tick } from 'svelte';
-import type { PreselectionCounts } from '$lib/api/lightly_studio_local';
+import type { PreselectionCounts } from '#lib/api/lightly_studio_local/index.ts';
 import { onTestFinished } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import {

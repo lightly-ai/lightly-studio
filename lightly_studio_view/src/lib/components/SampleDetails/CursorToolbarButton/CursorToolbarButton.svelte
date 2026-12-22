@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { useSampleDetailsToolbarContext } from '$lib/contexts/SampleDetailsToolbar.svelte';
+    import { useSampleDetailsToolbarContext } from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
     import MousePointer from '@lucide/svelte/icons/mouse-pointer';
 
     type Props = { onclick: () => void };

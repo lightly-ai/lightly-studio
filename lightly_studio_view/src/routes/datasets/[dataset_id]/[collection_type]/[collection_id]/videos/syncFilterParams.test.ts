@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isEqual } from 'lodash-es';
-import { buildVideoFilter } from '$lib/hooks';
+import { buildVideoFilter } from '#lib/hooks/index.ts';
 import { mergeExternalFilters, paramsWithoutExternalFilters } from './syncFilterParams';
 
 const embeddingRegion = {

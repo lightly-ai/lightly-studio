@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AnnotationType } from '$lib/api/lightly_studio_local';
-import { useVideoAnnotationCounts } from '$lib/hooks';
+import { AnnotationType } from '#lib/api/lightly_studio_local/index.ts';
+import { useVideoAnnotationCounts } from '#lib/hooks/index.ts';
 import { useVideoClassDistributionSource } from './useVideoClassDistributionSource.svelte';
 
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     useVideoAnnotationCounts: vi.fn()
 }));
 

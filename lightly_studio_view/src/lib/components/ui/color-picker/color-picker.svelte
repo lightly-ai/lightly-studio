@@ -1,6 +1,6 @@
 <script lang="ts">
-    import * as Popover from '$lib/components/ui/popover';
-    import { cn } from '$lib/utils/shadcn.js';
+    import * as Popover from '#lib/components/ui/popover/index.ts';
+    import { cn } from '#lib/utils/shadcn.js';
     import type { Snippet } from 'svelte';
     import ColorPickerPanel from './color-picker-panel.svelte';
     import { createColorPickerState } from './color-picker-state.svelte';

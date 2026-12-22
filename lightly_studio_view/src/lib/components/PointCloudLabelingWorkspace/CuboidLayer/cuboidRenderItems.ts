@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
-import type { CuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/domain';
-import type { CameraMode } from '$lib/components/PointCloudLabelingWorkspace/domain';
+import type { CuboidAnnotation } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
+import type { CameraMode } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
 import { createCuboidRectangleGeometry, createCuboidWireframeGeometry } from './cuboidGeometry';
 
 /** Local cuboid axis pointing along each object-view direction. */

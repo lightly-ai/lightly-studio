@@ -1,5 +1,5 @@
-import { getEvaluationConfusionMatrix } from '$lib/api/lightly_studio_local/sdk.gen';
-import { ApiError } from '$lib/api/ApiError';
+import { getEvaluationConfusionMatrix } from '#lib/api/lightly_studio_local/sdk.gen.ts';
+import { ApiError } from '#lib/api/ApiError.ts';
 import { createQuery } from '@tanstack/svelte-query';
 
 interface Params {

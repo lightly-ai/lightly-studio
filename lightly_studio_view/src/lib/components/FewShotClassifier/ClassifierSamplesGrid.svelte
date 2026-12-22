@@ -1,10 +1,10 @@
 <script lang="ts">
-    import { SampleImage, SelectableBox } from '$lib/components';
-    import { useClassifierState } from '$lib/hooks/useClassifiers/useClassifierState';
-    import { useImagesInfinite } from '$lib/hooks/useImagesInfinite/useImagesInfinite';
-    import { useSettings } from '$lib/hooks/useSettings';
+    import { SampleImage, SelectableBox } from '#lib/components/index.ts';
+    import { useClassifierState } from '#lib/hooks/useClassifiers/useClassifierState.ts';
+    import { useImagesInfinite } from '#lib/hooks/useImagesInfinite/useImagesInfinite.ts';
+    import { useSettings } from '#lib/hooks/useSettings.ts';
     import { Grid } from 'svelte-virtual';
-    import type { ImageView } from '$lib/api/lightly_studio_local';
+    import type { ImageView } from '#lib/api/lightly_studio_local/index.ts';
 
     const { collection_id }: { collection_id: string } = $props();
 

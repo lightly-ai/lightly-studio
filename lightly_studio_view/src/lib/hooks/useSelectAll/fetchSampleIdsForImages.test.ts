@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { client } from '$lib/api/lightly_studio_local/client.gen';
+import { client } from '#lib/api/lightly_studio_local/client.gen.ts';
 import { fetchSampleIdsForImages } from './fetchSampleIdsForImages';
 
 const originalConfig = client.getConfig();

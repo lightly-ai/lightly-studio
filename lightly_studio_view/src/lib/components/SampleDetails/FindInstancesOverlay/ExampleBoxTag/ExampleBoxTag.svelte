@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { boxFromPoints } from '$lib/components/SampleDetails/useDragBox/useDragBox.helpers';
+    import type { boxFromPoints } from '#lib/components/SampleDetails/useDragBox/useDragBox.helpers.ts';
 
     const TAG_SIZE = 18;
     const FONT_SIZE = 11;

@@ -1,4 +1,4 @@
-import type { CategoricalMetadataValue } from '$lib/services/types';
+import type { CategoricalMetadataValue } from '#lib/services/types.ts';
 
 export type CategoricalMetadataBucket =
     | {

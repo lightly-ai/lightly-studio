@@ -1,5 +1,5 @@
-import { createTag, addSampleIdsToTagId } from '$lib/api/lightly_studio_local';
-import type { TagView } from '$lib/services/types';
+import { createTag, addSampleIdsToTagId } from '#lib/api/lightly_studio_local/index.ts';
+import type { TagView } from '#lib/services/types.ts';
 import { get, readonly, writable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
 

@@ -3,14 +3,14 @@
         SequenceTrackView,
         TickTagView,
         TickView
-    } from '$lib/api/lightly_studio_local/types.gen';
+    } from '#lib/api/lightly_studio_local/types.gen.ts';
     import { TagTimelineRows, useVisibleTags } from '../TagTimelineRows';
     import { DeleteTrackDialog } from './DeleteTrackDialog';
     import TrackTimelineRow from './TrackTimelineRow/TrackTimelineRow.svelte';
     import { TrackRowsResizer, useTrackRowsHeight, type TrackRowsHeight } from './TrackRowsResizer';
-    import { ExtensionSlot, type SequenceWorkspaceProps } from '$lib/extensions';
-    import { registry } from '$lib/extensions/registry';
-    import { MultiSelectPopover } from '$lib/components/MultiSelectPopover';
+    import { ExtensionSlot, type SequenceWorkspaceProps } from '#lib/extensions/index.ts';
+    import { registry } from '#lib/extensions/registry.ts';
+    import { MultiSelectPopover } from '#lib/components/MultiSelectPopover/index.ts';
     import { WorkspacePanel } from '../../WorkspacePanel';
     import { TrackTimelineToolbar } from './TrackTimelineToolbar';
     import { useVisibleTracks } from './useVisibleTracks.svelte';

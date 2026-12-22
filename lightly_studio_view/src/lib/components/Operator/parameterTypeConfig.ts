@@ -3,7 +3,7 @@ import type {
     OperatorParameterColumn,
     OperatorParameterType,
     Operator
-} from '$lib/hooks';
+} from '#lib/hooks/index.ts';
 import type { Component } from 'svelte';
 import ParameterCheckbox from './ParameterCheckbox.svelte';
 import ParameterInput from './ParameterInput.svelte';

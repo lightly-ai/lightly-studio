@@ -1,5 +1,5 @@
 import { derived, type Readable } from 'svelte/store';
-import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
 
 interface SelectionSummary {
     selectedCount: Readable<number>;

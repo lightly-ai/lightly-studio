@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { CuboidBox } from '$lib/components/PointCloudLabelingWorkspace/CuboidDraft';
+    import type { CuboidBox } from '#lib/components/PointCloudLabelingWorkspace/CuboidDraft/index.ts';
     import { untrack } from 'svelte';
     import { useThrelte } from '@threlte/core';
     import { interactivity } from '@threlte/extras';
@@ -9,8 +9,8 @@
     import {
         SprayBrushTarget,
         type SprayCuboid
-    } from '$lib/components/PointCloudLabelingWorkspace/SprayCuboid';
-    import type { PointBatch } from '$lib/components/PointCloudViewer';
+    } from '#lib/components/PointCloudLabelingWorkspace/SprayCuboid/index.ts';
+    import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
     import CuboidItem from './CuboidItem/CuboidItem.svelte';
     import { provideCuboidLayerContext } from './cuboidLayerContext';
     import { createCuboidHoverTracker } from './cuboidHoverTracker';

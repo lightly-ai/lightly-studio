@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { annotationIds } from './annotationIdMap';
-import type { AnnotationCreateInput } from '$lib/api/lightly_studio_local';
-import { HISTORY_REQUEST, type ReversibleAction } from '$lib/hooks/useReversibleActions';
+import type { AnnotationCreateInput } from '#lib/api/lightly_studio_local/index.ts';
+import { HISTORY_REQUEST, type ReversibleAction } from '#lib/hooks/useReversibleActions.ts';
 import {
     ANNOTATION_MOVE_GROUP_ID,
     addAnnotationMoveToUndoStack

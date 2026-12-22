@@ -1,6 +1,6 @@
 import type { DragBehavior } from 'd3-drag';
 import { describe, expect, it, vi } from 'vitest';
-import type { PolygonParts } from '$lib/utils';
+import type { PolygonParts } from '#lib/utils/index.ts';
 import { createFillDrag, createSplitDrag, createVertexDrag } from './createPolygonEditDrags';
 
 const BOUNDS = { width: 100, height: 100 };

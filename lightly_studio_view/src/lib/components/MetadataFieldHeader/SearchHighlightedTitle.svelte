@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { highlightRange, splitMatch } from '$lib/components/FilterList';
+    import { highlightRange, splitMatch } from '#lib/components/FilterList/index.ts';
     import { getFieldSearchContext } from './fieldSearchContext';
 
     interface Props {

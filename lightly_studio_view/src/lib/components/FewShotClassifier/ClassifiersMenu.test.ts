@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import { get, writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as appState from '$app/state';
-import { useClassifiersMenu } from '$lib/hooks/useClassifiers/useClassifiersMenu';
+import { useClassifiersMenu } from '#lib/hooks/useClassifiers/useClassifiersMenu.ts';
 import ClassifiersMenu from './ClassifiersMenu.svelte';
 
 const mocks = vi.hoisted(() => ({
@@ -14,7 +14,7 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) => ({
     useQueryClient: () => ({ invalidateQueries: vi.fn() })
 }));
 
-vi.mock('$lib/hooks/useClassifiers/useClassifiers', () => ({
+vi.mock('#lib/hooks/useClassifiers/useClassifiers.ts', () => ({
     useClassifiers: () => ({
         error: writable(null),
         classifiers: writable([]),

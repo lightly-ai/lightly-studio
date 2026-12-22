@@ -12,11 +12,11 @@ vi.mock('@tanstack/svelte-query', () => ({
     createMutation: () => ({ mutateAsync }),
     useQueryClient: () => ({ invalidateQueries })
 }));
-vi.mock('$lib/api/lightly_studio_local/@tanstack/svelte-query.gen', () => ({
+vi.mock('#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts', () => ({
     startSequenceTrackMutation: () => ({}),
     getTracksQueryKey: () => [{ _id: 'getTracks' }]
 }));
-vi.mock('$lib/hooks/useReversibleActions', () => ({
+vi.mock('#lib/hooks/useReversibleActions.ts', () => ({
     useReversibleActions: () => ({ invalidateRedo })
 }));
 vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn() } }));

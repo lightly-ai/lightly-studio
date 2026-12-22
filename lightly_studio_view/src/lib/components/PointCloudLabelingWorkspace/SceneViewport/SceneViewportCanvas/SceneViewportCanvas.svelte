@@ -1,6 +1,6 @@
 <script lang="ts">
     import { Canvas } from '@threlte/core';
-    import { PointCloudScene } from '$lib/components/PointCloudViewer';
+    import { PointCloudScene } from '#lib/components/PointCloudViewer/index.ts';
     import CuboidLayer from '../../CuboidLayer/CuboidLayer.svelte';
     import OriginAxes from '../../OriginAxes/OriginAxes.svelte';
     import EgoRangeRing from '../../EgoRange/EgoRangeRing.svelte';

@@ -5,13 +5,13 @@ import { flushSync } from 'svelte';
 import { waitFor } from '@testing-library/svelte';
 import UseExportSamplesCountHarness from './UseExportSamplesCountHarness.svelte';
 import type { useExportSamplesCount } from './useExportSamplesCount.svelte';
-import type { ImageFilter } from '$lib/api/lightly_studio_local';
+import type { ImageFilter } from '#lib/api/lightly_studio_local/index.ts';
 
 const { exportCollectionStats } = vi.hoisted(() => ({
     exportCollectionStats: vi.fn()
 }));
 
-vi.mock('$lib/api/lightly_studio_local', () => ({
+vi.mock('#lib/api/lightly_studio_local/index.ts', () => ({
     exportCollectionStats
 }));
 

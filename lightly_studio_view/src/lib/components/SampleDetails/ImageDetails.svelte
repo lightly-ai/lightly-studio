@@ -1,17 +1,20 @@
 <script lang="ts">
     import { goto } from '$app/navigation';
-    import { routeHelpers } from '$lib/routes';
+    import { routeHelpers } from '#lib/routes.ts';
     import { type Snippet } from 'svelte';
-    import { getImageURLById } from '$lib/utils';
-    import { useImage } from '$lib/hooks/useImage/useImage';
-    import type { Collection } from '$lib/services/types';
+    import { getImageURLById } from '#lib/utils/index.ts';
+    import { useImage } from '#lib/hooks/useImage/useImage.ts';
+    import type { Collection } from '#lib/services/types.ts';
     import SampleDetailsPanel from './SampleDetailsPanel.svelte';
     import SampleMetadata from '../SampleMetadata/SampleMetadata.svelte';
     import SampleDetailsBreadcrumb from './SampleDetailsBreadcrumb/SampleDetailsBreadcrumb.svelte';
     import { page } from '$app/state';
-    import type { ImageView } from '$lib/api/lightly_studio_local';
+    import type { ImageView } from '#lib/api/lightly_studio_local/index.ts';
+    import { readImageOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+    import { useQueryClient } from '@tanstack/svelte-query';
+    import { createQueryAnnotationsCache } from '#lib/services/maskEditStore/index.ts';
     import SampleDetailsNavigation from './SampleDetailsNavigation/SampleDetailsNavigation.svelte';
-    import { ExtensionSlot, type NavigationHrefs } from '$lib/extensions';
+    import { ExtensionSlot, type NavigationHrefs } from '#lib/extensions/index.ts';
 
     const {
         sampleId,
@@ -38,6 +41,14 @@
     };
 
     const { image, refetch } = useImage(() => ({ sampleId }));
+    const queryClient = useQueryClient();
+    const annotationsCache = $derived(
+        createQueryAnnotationsCache(
+            queryClient,
+            readImageOptions({ path: { sample_id: sampleId } }),
+            (imageView) => imageView.annotations
+        )
+    );
 
     const toSampleHref = (targetSampleId: string) =>
         routeHelpers.toSample({
@@ -62,6 +73,7 @@
             height: sampleImage.height,
             annotations: sampleImage.annotations
         }}
+        {annotationsCache}
         {refetch}
         {handleEscape}
     >

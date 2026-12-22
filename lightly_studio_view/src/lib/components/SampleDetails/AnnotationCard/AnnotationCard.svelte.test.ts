@@ -1,10 +1,10 @@
 import userEvent from '@testing-library/user-event';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import { useRecentClasses } from '$lib/hooks';
-import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
-import { useCustomSourceColors } from '$lib/hooks/useCustomSourceColors';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import { useRecentClasses } from '#lib/hooks/index.ts';
+import { useCustomLabelColors } from '#lib/hooks/useCustomLabelColors.ts';
+import { useCustomSourceColors } from '#lib/hooks/useCustomSourceColors/index.ts';
 import AnnotationCard from './AnnotationCard.svelte';
 import { fakeLayer } from './AnnotationCardFrame/fakeLayer.testFixtures';
 
@@ -16,12 +16,12 @@ const mocks = vi.hoisted(() => ({
     escape: vi.fn()
 }));
 
-vi.mock('$lib/hooks/useSettings', async () => {
+vi.mock('#lib/hooks/useSettings.ts', async () => {
     const { writable } = await import('svelte/store');
     return { useSettings: () => ({ settingsStore: writable({ key_hide_annotations: 'v' }) }) };
 });
 
-vi.mock('$lib/hooks/useAnnotationLabels/useAnnotationLabels', () => ({
+vi.mock('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts', () => ({
     useAnnotationLabels: () => ({
         data: [
             { annotation_label_id: 'l1', annotation_label_name: 'bobcat' },
@@ -36,7 +36,7 @@ const sources = {
         { collection_id: 's2', name: 'labels' }
     ]
 };
-vi.mock('$lib/hooks/useAnnotationCollections/useAnnotationCollections', () => ({
+vi.mock('#lib/hooks/useAnnotationCollections/useAnnotationCollections.ts', () => ({
     useAnnotationCollections: () => sources
 }));
 vi.mock('./useAnnotationCardActions.svelte', () => ({

@@ -6,7 +6,7 @@ import {
     selectNumericMetadataKeys,
     selectComparisonSampleTags
 } from './metadataDistributionSource';
-import type { SampleTagMetadataDistributions } from '$lib/hooks/useMetadataDistributionsBySampleTags';
+import type { SampleTagMetadataDistributions } from '#lib/hooks/useMetadataDistributionsBySampleTags/index.ts';
 
 const width = { binEdges: [0, 1, 2], counts: [3, 4] };
 

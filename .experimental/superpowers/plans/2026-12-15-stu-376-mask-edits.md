@@ -12,7 +12,7 @@
 
 ## PR Overview
 
-Seventeen stacked PRs. Each branch is based on the one above it, except 8b, which is based on `main`. The sizes count added non-test lines, as the Fast Track guardrail does: imports, blank lines, comments and Markdown count, `tests/` folders and `*.test.ts` files don't.
+Eighteen stacked PRs. Each branch is based on the one above it, except 8b, which is based on `main`. The sizes count added non-test lines, as the Fast Track guardrail does: imports, blank lines, comments and Markdown count, `tests/` folders and `*.test.ts` files don't.
 
 | PR | Branch | Tasks | Content | Estimate | Actual |
 |----|--------|-------|---------|-------|-------|
@@ -27,14 +27,15 @@ Seventeen stacked PRs. Each branch is based on the one above it, except 8b, whic
 | 7b | `michal-stu-376-7b-mask-edit-errors` | 7.2 | Errors and card requests | ~280 | 444 |
 | 8 | `michal-stu-376-8-mask-edit-adapters` | 8.1–8.2 | Server API hook, query cache adapter | ~160 | 242 |
 | 8b | `michal-stu-376-8b-mask-edits-plan-update` | — | Plan only: actual sizes, new estimates, PR 9 and PR 10 split; based on `main` | ~40 | |
-| 9a | `michal-stu-376-9a-mask-edit-store-panel` | 9.1–9.2 | Context, panel wiring, busy, navigation guard | ~190 | |
-| 9b | `michal-stu-376-9b-mask-edit-card-requests` | 9.3 | Card deletes and moves through the store | ~130 | |
-| 10a | `michal-stu-376-10a-mask-stroke-commit` | 10.1–10.2 | Stroke canvas, `useCommitMaskStroke` | ~190 | |
-| 10b | `michal-stu-376-10b-brush-slic-store` | 10.3–10.4 | Brush and SLIC go through the store; old brush paths removed | ~110 | |
+| 9a | `michal-stu-376-9a-mask-edit-store-panel` | 9.1–9.2 | Context, panel wiring, busy, navigation guard | ~190 | 215 |
+| 9b | `michal-stu-376-9b-mask-edit-card-requests` | 9.3 | Card deletes and moves through the store | ~130 | 207 |
+| 10a | `michal-stu-376-10a-mask-stroke-canvas` | 10.1 | Stroke canvas | ~80 | 79 |
+| 10aa | `michal-stu-376-10a-mask-stroke-commit` | 10.2 | `useCommitMaskStroke` | ~180 | 180 |
+| 10b | `michal-stu-376-10b-brush-slic-store` | 10.3–10.4 | Brush and SLIC go through the store; old brush paths removed | ~110 | 199 |
 | 11 | `michal-stu-376-11-eraser-store` | 11.1 | Eraser goes through the store; old eraser path removed; changelog | ~110 | |
 | 12 | `michal-stu-376-12-mask-edits-view` | 12.1 | The image view and the cards show the current masks | ~170 | |
 
-PRs 1–8 are merged. Actual sizes ran 1.2 times the estimates overall, and 1.5 times for PRs that wire the store into hooks and components (4, 5, 7b, 8). The open estimates apply that factor. PR 9 and PR 10 were split, since each would have passed the 200-line limit. 10a adds `useCommitMaskStroke` before any tool calls it; 10b switches the tools over, and its removals don't count.
+PRs 1–8 are merged. Actual sizes ran 1.2 times the estimates overall, and 1.5 times for PRs that wire the store into hooks and components (4, 5, 7b, 8). The open estimates apply that factor. PR 9 and PR 10 were split, since each would have passed the 200-line limit. 10a adds the stroke canvas and 10aa adds `useCommitMaskStroke`, before any tool uses them; 10b switches the tools over, and its removals don't count. 10a and 10aa were one PR at first; at 259 lines it passed the limit, so it was split. 10aa keeps the first branch name, so its PR stays open.
 
 The spec's rollout puts all removals in step 4. This plan removes each old path in the PR that stops using it (10b and 11), so no PR leaves dead code; PR 12 only changes the view.
 
@@ -47,7 +48,6 @@ Release PRs 10a–12 together. Between them, the eraser and moves behave as toda
 - Validation, from `lightly_studio_view/` after `nvm use`: `npx vitest run <changed test files>`, then `make static-checks`. Never run the full suite. If `svelte-check` errors point to the generated client in `src/lib/api/lightly_studio_local/`, run `make export-schema` in `lightly_studio/`, then `npm run generate-api-client`; otherwise investigate the reported files.
 - ESLint caps a function's complexity at 10. Split the store into small helpers from the start.
 - Commit only when the user asks. The commit steps mark where a commit belongs.
-- Changes to the spec or this plan count toward the size limit too. Put them in a separate docs-only PR off `main`, not in a feature PR.
 - New module: `lightly_studio_view/src/lib/services/maskEditStore/`, public API through its `index.ts`. Plain `.ts`, svelte/store for reactive state.
 - User-facing text, exactly:
   - `Invalid segmentation mask` (existing): a first stroke that locks cover entirely, a SLIC remove that empties the mask.
@@ -693,7 +693,7 @@ it('selects the created annotation when its create returns', ...); // annotation
 ### Task 9.2: Navigation waits for the store
 
 **Files:**
-- Create: `lightly_studio_view/src/lib/components/SampleDetails/useWaitForMaskEdits/useWaitForMaskEdits.svelte.ts`
+- Create: `lightly_studio_view/src/lib/components/SampleDetails/useWaitForMaskEdits/useWaitForMaskEdits.ts`
 - Modify: `SampleDetails/SampleDetailsPanel.svelte`
 - Test: `.../useWaitForMaskEdits/useWaitForMaskEdits.test.ts` (mock `$app/navigation`)
 
@@ -779,7 +779,7 @@ it('sends the delete through the mask edit store', ...);
 
 ---
 
-## PR 10a: Stroke canvas and stroke commit
+## PR 10a: Stroke canvas
 
 ### Task 10.1: Stroke canvas
 
@@ -800,6 +800,8 @@ it('clears the stroke canvas when a mask is drawn', ...);
 
 - [ ] **Step 2–4:** fail, implement, pass.
 - [ ] **Step 5: Commit** — `feat: keep the stroke apart from the mask in the brush preview`
+
+## PR 10aa: Stroke commit
 
 ### Task 10.2: Commit a stroke from a tool
 

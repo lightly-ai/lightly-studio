@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { Locator, Page } from '@playwright/test';
-import type { ImageView, ReadImageSampleIdsRequest, TagView } from '$lib/api/lightly_studio_local';
+import type {
+    ImageView,
+    ReadImageSampleIdsRequest,
+    TagView
+} from '#lib/api/lightly_studio_local/index.ts';
 import type { SamplesPage } from '../pages';
 import { expect } from '../utils';
 import { cocoDataset } from './fixtures';

@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useVideoFrameAnnotations } from './useVideoFrameAnnotations';
-import type { FrameView, SampleView, AnnotationView } from '$lib/api/lightly_studio_local';
-import * as utils from '$lib/utils';
-import * as calculateBinaryMaskModule from '$lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/calculateBinaryMaskFromRLE';
+import type { FrameView, SampleView, AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import * as utils from '#lib/utils/index.ts';
+import * as calculateBinaryMaskModule from '#lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/calculateBinaryMaskFromRLE.ts';
 
-vi.mock('$lib/utils', async () => {
-    const actual = await vi.importActual('$lib/utils');
+vi.mock('#lib/utils/index.ts', async () => {
+    const actual = await vi.importActual('#lib/utils/index.ts');
     return {
         ...actual,
         getColorByLabel: vi.fn()
@@ -13,10 +13,10 @@ vi.mock('$lib/utils', async () => {
 });
 
 vi.mock(
-    '$lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/calculateBinaryMaskFromRLE',
+    '#lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/calculateBinaryMaskFromRLE.ts',
     async () => {
         const actual = await vi.importActual(
-            '$lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/calculateBinaryMaskFromRLE'
+            '#lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/calculateBinaryMaskFromRLE.ts'
         );
         return {
             ...actual,

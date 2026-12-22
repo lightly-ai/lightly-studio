@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MetadataComparisonExpr } from '$lib/api/lightly_studio_local';
+import type { MetadataComparisonExpr } from '#lib/api/lightly_studio_local/index.ts';
 import { createLightlyQueryServices } from './lightly-query-module';
 import { parseLightlyQuery } from './query-expr-translation';
 

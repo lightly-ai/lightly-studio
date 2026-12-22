@@ -2,7 +2,7 @@ import type {
     AnnotationCountMode,
     AnnotationType,
     ImageFilter
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 
 interface GroupedAnnotationCountsParams {
     /** ID of the collection to query. */

@@ -1,4 +1,4 @@
-import { getColorByLabel } from '$lib/utils/getColorByLabel';
+import { getColorByLabel } from '#lib/utils/getColorByLabel.ts';
 
 /**
  * A labeled range on a timeline. Video timelines give `start` and `end` in seconds, MCAP

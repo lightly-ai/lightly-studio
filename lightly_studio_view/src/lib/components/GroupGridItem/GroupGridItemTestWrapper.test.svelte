@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { GroupView } from '$lib/api/lightly_studio_local/types.gen';
+    import type { GroupView } from '#lib/api/lightly_studio_local/types.gen.ts';
     import { GroupGridItem } from './';
 
     let {

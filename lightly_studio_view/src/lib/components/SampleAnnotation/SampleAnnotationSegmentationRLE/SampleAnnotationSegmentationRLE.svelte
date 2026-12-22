@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { stripAlpha } from '$lib/utils';
+    import { stripAlpha } from '#lib/utils/index.ts';
     import calculateBinaryMaskFromRLE from './calculateBinaryMaskFromRLE/calculateBinaryMaskFromRLE';
 
     const {

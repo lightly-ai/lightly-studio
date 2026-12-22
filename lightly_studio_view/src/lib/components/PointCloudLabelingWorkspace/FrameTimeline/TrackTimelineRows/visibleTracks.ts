@@ -1,4 +1,4 @@
-import type { SequenceTrackView } from '$lib/api/lightly_studio_local/types.gen';
+import type { SequenceTrackView } from '#lib/api/lightly_studio_local/types.gen.ts';
 
 /** How many tracks show before the user picks their own. */
 export const DEFAULT_VISIBLE_TRACK_COUNT = 10;

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { TrackWithClassNameView } from '$lib/api/lightly_studio_local';
+import type { TrackWithClassNameView } from '#lib/api/lightly_studio_local/index.ts';
 import { filterTracksByAnnotationClass } from './filterTracksByAnnotationClass';
 
 const tracks: TrackWithClassNameView[] = [
