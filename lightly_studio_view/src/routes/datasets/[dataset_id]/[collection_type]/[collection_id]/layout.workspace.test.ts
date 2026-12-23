@@ -664,8 +664,6 @@ describe('+layout.svelte collection-grid workspace', () => {
     });
 });
 
-// Slot in the filter panel
-
 describe('top header', () => {
     it.each([APP_ROUTES.mcapSequences, APP_ROUTES.videos, APP_ROUTES.videoDetails])(
         'shows the top header on %s',
@@ -690,6 +688,8 @@ describe('top header', () => {
         }
     );
 });
+
+// Slot in the filter panel
 
 describe('filter panel slot', () => {
     it.each([

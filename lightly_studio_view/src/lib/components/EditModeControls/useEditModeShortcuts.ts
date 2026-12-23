@@ -1,7 +1,5 @@
 import { get } from 'svelte/store';
-import { useSettings } from '#lib/hooks/index.ts';
-import { hasMinimumRole } from '#lib/hooks/useAuth/hasMinimumRole.ts';
-import useAuth from '#lib/hooks/useAuth/useAuth.ts';
+import { hasMinimumRole, useAuth, useSettings } from '#lib/hooks/index.ts';
 import { getHistoryShortcut, isInputElement } from '#lib/utils/index.ts';
 import { useEditModeControls } from './useEditModeControls';
 

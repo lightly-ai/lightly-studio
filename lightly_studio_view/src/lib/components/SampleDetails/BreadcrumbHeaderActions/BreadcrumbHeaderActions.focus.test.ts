@@ -21,6 +21,8 @@ vi.mock('#lib/hooks/usePostHog.ts', () => ({
 }));
 vi.mock('#lib/hooks/index.ts', async () => ({
     useEditLock: (await import('#lib/hooks/useEditLock/useEditLock.ts')).useEditLock,
+    useAuth: () => ({ user: { role: 'editor' } }),
+    hasMinimumRole: () => true,
     useOperatorsDialog: () => ({ openOperatorsDialog: vi.fn() }),
     useSettings: () => ({ settingsStore: writable({ key_toggle_edit_mode: 'e' }) })
 }));

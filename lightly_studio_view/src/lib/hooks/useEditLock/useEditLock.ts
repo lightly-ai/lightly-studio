@@ -19,7 +19,7 @@ interface UseEditLockReturn {
 
 const RESTRICTION: Record<EditLock, number> = { open: 0, pending: 1, locked: 2 };
 
-// Global, not a context: the app header has an edit button and is outside the sample views.
+// Global, not a context: for video files, the edit button is in the app header.
 // Each holder keeps its own lock, so a holder that unmounts cannot open the lock of another.
 const locksByHolder = new Map<symbol, EditLock>();
 const editLock = writable<EditLock>('open');

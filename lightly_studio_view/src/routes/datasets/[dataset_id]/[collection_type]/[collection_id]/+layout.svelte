@@ -183,6 +183,13 @@
     const isVideoDetails = $derived(isVideoDetailsRoute(page.route.id));
     const isPointClouds = $derived(isMcapSequencesRoute(page.route.id));
     const isPointCloudLabeling = $derived(isPointCloudLabelingRoute(page.route.id));
+    const breadcrumbReplacesTopMenu = $derived(
+        isSampleDetails ||
+            isAnnotationDetails ||
+            isGroupDetails ||
+            isFrameDetails ||
+            isPointCloudLabeling
+    );
     // The distribution panel is available on the images and videos grids.
     const supportsDistribution = $derived(isImages || isVideos);
     const supportsQuery = $derived(isImages || isVideos);
@@ -688,7 +695,7 @@
 </script>
 
 <div class="flex-none">
-    {#if !(isSampleDetails || isAnnotationDetails || isGroupDetails || isFrameDetails || isPointCloudLabeling)}
+    {#if !breadcrumbReplacesTopMenu}
         <Header
             {collection}
             showTour={onboardingEnabled}

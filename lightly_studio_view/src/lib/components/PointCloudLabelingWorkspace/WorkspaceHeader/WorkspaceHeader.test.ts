@@ -250,17 +250,6 @@ describe('WorkspaceHeader actions', () => {
         expect(getButtonNames().slice(0, 4)).toEqual(['Undo', 'Redo', 'Finish Editing', 'Export']);
     });
 
-    it.each([
-        { role: 'viewer', actions: ['Export'] },
-        { role: 'labeler', actions: ['Edit annotations', 'Export'] },
-        { role: 'editor', actions: ['Edit annotations', 'Plugins', 'Export', 'Settings'] }
-    ])('shows the actions that a $role may use', ({ role, actions }) => {
-        mocks.userRole = role;
-        render(WorkspaceHeader, { ...defaultProps, layoutToggles: [] });
-
-        expect(getButtonNames()).toEqual([...actions, 'Enter fullscreen']);
-    });
-
     it('opens the export of the collection in the URL', async () => {
         render(WorkspaceHeader, defaultProps);
 

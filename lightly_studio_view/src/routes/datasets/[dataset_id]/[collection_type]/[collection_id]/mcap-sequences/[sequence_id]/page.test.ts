@@ -121,6 +121,7 @@ vi.mock('#lib/hooks/index.ts', async () => {
             addReversibleAction: vi.fn()
         }),
         useAuth: () => ({ user: undefined }),
+        useExportDialog: () => ({ openExportDialog: vi.fn() }),
         useOperatorsDialog: () => ({ openOperatorsDialog: vi.fn() }),
         usePostHog: () => ({ trackEvent: vi.fn() }),
         hasMinimumRole: () => true,

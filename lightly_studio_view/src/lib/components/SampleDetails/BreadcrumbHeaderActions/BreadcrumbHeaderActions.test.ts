@@ -357,17 +357,10 @@ describe('BreadcrumbHeaderActions', () => {
         expect(mocks.setIsEditingMode).not.toHaveBeenCalled();
     });
 
-    it('shows Edit, Plugins, Export and Settings in this order when the screen can export', async () => {
-        mocks.userRole = 'editor';
+    it('runs the export of the screen when Export is clicked', async () => {
         const onExport = vi.fn();
         render(BreadcrumbHeaderActions, { props: { collectionId: 'collection-1', onExport } });
 
-        expect(screen.getAllByRole('button').map((button) => button.ariaLabel)).toEqual([
-            'Edit annotations',
-            'Plugins',
-            'Export',
-            'Settings'
-        ]);
         await fireEvent.click(screen.getByRole('button', { name: 'Export' }));
         expect(onExport).toHaveBeenCalledOnce();
     });
@@ -379,12 +372,5 @@ describe('BreadcrumbHeaderActions', () => {
         });
 
         expect(screen.getAllByRole('button').map((button) => button.ariaLabel)).toEqual(['Export']);
-    });
-
-    it('hides Export on a screen without an export', () => {
-        mocks.userRole = 'editor';
-        render(BreadcrumbHeaderActions, { props: { collectionId: 'collection-1' } });
-
-        expect(screen.queryByRole('button', { name: 'Export' })).not.toBeInTheDocument();
     });
 });

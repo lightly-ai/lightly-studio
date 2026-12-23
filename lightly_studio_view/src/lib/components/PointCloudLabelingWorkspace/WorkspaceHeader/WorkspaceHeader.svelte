@@ -6,7 +6,7 @@
     import { SampleType } from '#lib/api/lightly_studio_local/index.ts';
     import { Button } from '#lib/components/index.ts';
     import BreadcrumbHeaderActions from '#lib/components/SampleDetails/BreadcrumbHeaderActions/BreadcrumbHeaderActions.svelte';
-    import { useExportDialog } from '#lib/hooks/useExportDialog/useExportDialog.ts';
+    import { useExportDialog } from '#lib/hooks/index.ts';
     import { WorkspaceLayoutToggles, type LayoutToggle } from '../WorkspaceLayoutToggles';
     import type { WorkspaceCrumb } from '../types';
     import { ExtensionSlot } from '#lib/extensions/index.ts';
