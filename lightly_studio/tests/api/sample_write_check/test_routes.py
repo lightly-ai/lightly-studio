@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from typing import Any, NamedTuple
 from uuid import UUID, uuid4
@@ -15,14 +15,16 @@ from sqlmodel import Session
 
 from lightly_studio.api import app as app_module
 from lightly_studio.api.dependencies import sample_write_check
-from lightly_studio.api.dependencies.authorization import Action
+from lightly_studio.api.dependencies.authorization import Action, ActionBase
+from lightly_studio.api.dependencies.sample_write_check import SampleWriteCheck
 from lightly_studio.api.replaceable import Replaceable
-from lightly_studio.api.routes.api.status import HTTP_STATUS_FORBIDDEN
+from lightly_studio.api.routes.api.status import HTTP_STATUS_CREATED, HTTP_STATUS_FORBIDDEN
 from lightly_studio.database import db_manager
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.resolvers import annotation_resolver, object_track_resolver
 from tests.api.annotation_listener import helpers as annotation_helpers
 from tests.api.sample_write_check.helpers import DenyAllSamples
+from tests.helpers_resolvers import create_collection, create_image
 from tests.services.recording_service import sequence_track_helpers
 
 _CHECKED_ACTIONS = {Action.ANNOTATION_WRITE}
@@ -80,6 +82,30 @@ _ANNOTATION_REQUESTS: list[_Request] = [
                 "label_name": "dog",
                 "object_track_id": "{track}",
             }
+        ],
+        {"free_image", "image", "track_image"},
+    ),
+    # Only `free_box` gets a class, so the track of `box` does not change.
+    _Request(
+        "PUT",
+        _ANNOTATION,
+        [
+            {"annotation_id": "{free_box}", "collection_id": "{collection}", "label_name": "dog"},
+            {"annotation_id": "{box}", "collection_id": "{collection}", "bounding_box": _SHAPE},
+        ],
+        {"free_image", "image"},
+    ),
+    # The first update moves `free_box` to the track that the second update relabels.
+    _Request(
+        "PUT",
+        _ANNOTATION,
+        [
+            {
+                "annotation_id": "{free_box}",
+                "collection_id": "{collection}",
+                "object_track_id": "{track}",
+            },
+            {"annotation_id": "{free_box}", "collection_id": "{collection}", "label_name": "dog"},
         ],
         {"free_image", "image", "track_image"},
     ),
@@ -161,9 +187,7 @@ def write_check() -> DenyAllSamples:
 
 @pytest.fixture
 def client(db_session: Session, write_check: DenyAllSamples) -> TestClient:
-    app = app_module.create_app(replace=Replaceable(get_sample_write_check=lambda: write_check))
-    app.dependency_overrides[db_manager._session_dependency] = lambda: db_session
-    return TestClient(app)
+    return _create_client(session=db_session, write_check=write_check)
 
 
 @pytest.fixture
@@ -248,6 +272,40 @@ def test_annotation_routes__denied(setup: _Setup, request_: _Request) -> None:
     _assert_denied(setup=setup, request=request_, action=Action.ANNOTATION_WRITE)
 
 
+def test_bulk_create_classifications_by_filter__writes_only_checked_samples(
+    db_session: Session,
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    checked_image = create_image(
+        session=db_session, collection_id=collection_id, file_path_abs="/a.png"
+    )
+
+    class AddMatchingImage:
+        """Allows the write. Adds an image that the filter also matches."""
+
+        def check(
+            self,
+            session: Session,
+            action: ActionBase,  # noqa: ARG002
+            sample_ids: Collection[UUID],
+        ) -> None:
+            assert sample_ids == {checked_image.sample_id}
+            create_image(session=session, collection_id=collection_id, file_path_abs="/b.png")
+
+    client = _create_client(session=db_session, write_check=AddMatchingImage())
+
+    response = client.post(
+        f"/api/collections/{collection_id}/annotations/classifications/bulk_create_by_filter",
+        json={"filter": {"filter_type": "image"}, "class_name": "day"},
+    )
+
+    assert response.status_code == HTTP_STATUS_CREATED, response.text
+    created_ids = [UUID(id_) for id_ in response.json()["created_annotation_ids"]]
+    assert annotation_resolver.get_parent_sample_ids(
+        session=db_session, annotation_ids=created_ids
+    ) == {checked_image.sample_id}
+
+
 def test_sequence_track_routes__denied(
     client: TestClient, db_session: Session, write_check: DenyAllSamples
 ) -> None:
@@ -284,6 +342,12 @@ def test_sequence_track_routes__denied(
 
     assert [response.status_code for response in responses] == [HTTP_STATUS_FORBIDDEN] * 5
     assert write_check.calls == [(Action.ANNOTATION_WRITE, {sequence_id})] * 5
+
+
+def _create_client(session: Session, write_check: SampleWriteCheck) -> TestClient:
+    app = app_module.create_app(replace=Replaceable(get_sample_write_check=lambda: write_check))
+    app.dependency_overrides[db_manager._session_dependency] = lambda: session
+    return TestClient(app)
 
 
 def _assert_denied(setup: _Setup, request: _Request, action: Action) -> None:
