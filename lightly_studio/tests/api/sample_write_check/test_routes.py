@@ -211,6 +211,12 @@ _TAG_REQUESTS: list[_Request] = [
     _Request(
         "POST", f"{_TAGS}/with_samples", {"name": "new", "sample_ids": ["{image}"]}, {"image"}
     ),
+    _Request(
+        "POST",
+        f"{_TAGS}/with_samples_by_filter",
+        {"name": "new", "filter": {"filter_type": "image"}},
+        {"image", "track_image", "free_image"},
+    ),
     _Request("POST", f"{_TAGS}/{{tag}}/add/samples", {"sample_ids": ["{image}"]}, {"image"}),
     _Request(
         "POST",
