@@ -21,7 +21,7 @@ def bulk_create_classifications(
     parent_collection_id: UUID,
     parent_sample_ids_query: SelectOfScalar[UUID],
     class_name: str,
-    annotation_collection_name: str | None,
+    annotation_collection_name: str | None = None,
 ) -> BulkCreateClassificationsResult:
     """Create a classification for each sample that a query returns.
 
