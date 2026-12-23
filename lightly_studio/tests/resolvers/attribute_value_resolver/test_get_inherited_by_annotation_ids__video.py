@@ -9,9 +9,11 @@ from lightly_studio.models.attribute import (
     AttributeValueTable,
 )
 from lightly_studio.models.collection import SampleType
+from lightly_studio.models.sequence import SampleSequenceLinkCreate, SequenceTable
 from lightly_studio.resolvers import (
     attribute_value_resolver,
     object_track_resolver,
+    sequence_resolver,
 )
 from lightly_studio.resolvers.attribute_value_resolver import InheritedAttributeValue
 from tests.helpers_resolvers import (
@@ -19,6 +21,7 @@ from tests.helpers_resolvers import (
     create_annotation_label,
     create_annotations,
     create_collection,
+    create_image,
 )
 from tests.resolvers.video.helpers import VideoStub, create_video_with_frames
 
@@ -317,3 +320,87 @@ def test_get_inherited_by_annotation_ids__other_video(db_session: Session) -> No
     )
 
     assert values == []
+
+
+def test_get_inherited_by_annotation_ids__video_frames_in_sequence(db_session: Session) -> None:
+    dataset = create_collection(session=db_session, sample_type=SampleType.VIDEO)
+    label = create_annotation_label(session=db_session, root_collection_id=dataset.collection_id)
+    # The video has 3 frames.
+    video = create_video_with_frames(
+        session=db_session,
+        collection_id=dataset.collection_id,
+        video=VideoStub(duration_s=3.0, fps=1.0),
+    )
+    image_dataset = create_collection(session=db_session, collection_name="images")
+    sequence = create_image(session=db_session, collection_id=image_dataset.collection_id)
+    db_session.add(SequenceTable(sample_id=sequence.sample_id))
+    db_session.commit()
+    # Frame 1 is nearest to frame 2 in the video. Frame 0 is nearest in the sequence.
+    sequence_resolver.add_samples(
+        session=db_session,
+        sequence_sample_id=sequence.sample_id,
+        links=[
+            SampleSequenceLinkCreate(sample_id=video.frame_sample_ids[1], seq_number=0),
+            SampleSequenceLinkCreate(sample_id=video.frame_sample_ids[0], seq_number=1),
+            SampleSequenceLinkCreate(sample_id=video.frame_sample_ids[2], seq_number=2),
+        ],
+    )
+    [track_id] = object_track_resolver.create_many(
+        session=db_session,
+        tracks=[ObjectTrackCreate(dataset_id=dataset.dataset_id, object_track_number=1)],
+    )
+    frame_0, frame_1, frame_2 = create_annotations(
+        session=db_session,
+        collection_id=video.video_frames_collection_id,
+        annotations=[
+            AnnotationDetails(
+                sample_id=video.frame_sample_ids[0],
+                annotation_label_id=label.annotation_label_id,
+                object_track_id=track_id,
+            ),
+            AnnotationDetails(
+                sample_id=video.frame_sample_ids[1],
+                annotation_label_id=label.annotation_label_id,
+                object_track_id=track_id,
+            ),
+            AnnotationDetails(
+                sample_id=video.frame_sample_ids[2],
+                annotation_label_id=label.annotation_label_id,
+                object_track_id=track_id,
+            ),
+        ],
+    )
+    visibility = AttributeTable(dataset_id=dataset.dataset_id, name="visibility")
+    db_session.add(visibility)
+    db_session.commit()
+    fair = AttributeOptionTable(attribute_id=visibility.attribute_id, name="fair", position=0)
+    good = AttributeOptionTable(attribute_id=visibility.attribute_id, name="good", position=1)
+    db_session.add_all([fair, good])
+    db_session.commit()
+    db_session.add(
+        AttributeValueTable(
+            sample_id=frame_0.sample_id,
+            attribute_id=visibility.attribute_id,
+            attribute_option_id=fair.attribute_option_id,
+        )
+    )
+    db_session.add(
+        AttributeValueTable(
+            sample_id=frame_1.sample_id,
+            attribute_id=visibility.attribute_id,
+            attribute_option_id=good.attribute_option_id,
+        )
+    )
+    db_session.commit()
+
+    values = attribute_value_resolver.get_inherited_by_annotation_ids(
+        session=db_session, annotation_ids=[frame_2.sample_id]
+    )
+
+    assert values == [
+        InheritedAttributeValue(
+            annotation_id=frame_2.sample_id,
+            attribute_id=visibility.attribute_id,
+            attribute_option_id=fair.attribute_option_id,
+        )
+    ]
