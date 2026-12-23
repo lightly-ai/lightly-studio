@@ -1,4 +1,5 @@
 import { defineConfig, mergeConfig } from 'vitest/config';
+import { COVERAGE_EXCLUDE, MIN_LINE_COVERAGE } from './coverage.config';
 import viteConfig from './vite.config';
 
 import path from 'path';
@@ -22,15 +23,12 @@ const testConfig = defineConfig({
         hookTimeout: 15000,
         coverage: {
             provider: 'v8',
-            // Also report files that no test loads. The Fast Track coverage guardrail fails a
-            // changed file that is not in the report, for example a file with only types.
+            // Also check files that no test loads.
             include: ['src/**/*.{ts,js,svelte}'],
-            exclude: [
-                'src/**/*.stories.{ts,js,svelte}',
-                // Tests and the helpers of tests and stories. The frontend guide has the names.
-                'src/**/*.{test,spec}.{ts,js,svelte}',
-                'src/**/*.testHelpers.{ts,svelte.ts}'
-            ],
+            exclude: COVERAGE_EXCLUDE,
+            thresholds: { perFile: true, lines: MIN_LINE_COVERAGE },
+            // `text` shows the uncovered lines. The Fast Track coverage guardrail reads `json`.
+            reporter: [['text', { skipFull: true }], 'json'],
             ignoreEmptyLines: true
         }
     },
