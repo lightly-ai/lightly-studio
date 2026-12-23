@@ -4,13 +4,12 @@ import type { ChangedFile, FileStatus, GuardrailContext } from './types';
 /** `pulls.listFiles` caps per_page at 100. */
 const PER_PAGE = 100;
 
-/** The `pulls.listFiles` fields we read. `patch` is absent for binary / very large files. */
+/** The `pulls.listFiles` fields we read. */
 type ListedFile = {
     filename: string;
     status: string;
     additions: number;
     deletions: number;
-    patch?: string;
 };
 
 export interface ApiGuardrailContextParams {
@@ -35,8 +34,7 @@ export class ApiGuardrailContext implements GuardrailContext {
     private cache?: Promise<ChangedFile[]>;
 
     constructor(params: ApiGuardrailContextParams) {
-        // An empty base ref is a config error: a patch-fetching guardrail would
-        // range against nothing. Reject it as the git provider does.
+        // An empty base ref is a config error. Reject it as the git provider does.
         if (params.baseRef.trim() === '') throw new Error('baseRef must not be empty');
         this.octokit = params.octokit;
         this.owner = params.owner;
@@ -65,8 +63,7 @@ export function toChangedFile(file: ListedFile): ChangedFile {
         path: file.filename,
         status: toFileStatus(file.status),
         additions: file.additions,
-        deletions: file.deletions,
-        patch: file.patch
+        deletions: file.deletions
     };
 }
 
