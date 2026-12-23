@@ -1,11 +1,12 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { writable } from 'svelte/store';
 import { describe, expect, it, vi } from 'vitest';
+import { APP_ROUTES } from '#lib/routes.ts';
 import ExportSamples from './ExportSamples.svelte';
 
 const pageMock = vi.hoisted(() => ({
-    params: { collection_id: 'test-collection' },
-    route: { id: null },
+    params: { collection_id: 'test-collection' } as Record<string, string>,
+    route: { id: null as string | null },
     data: { collection: { sample_type: 'image' } }
 }));
 vi.mock('$app/state', () => ({ page: pageMock }));
@@ -97,5 +98,14 @@ describe('ExportSamples', () => {
         );
         expect(mocks.trackExportTriggered).toHaveBeenCalledTimes(2);
         expect(screen.getByTestId('export-type-select')).not.toBeDisabled();
+    });
+
+    it('exports only the open sequence on the MCAP file page', () => {
+        pageMock.route.id = APP_ROUTES.pointCloudLabeling;
+        pageMock.params.sequence_id = 'sequence-1';
+        isExportDialogOpenStore.set(true);
+        render(ExportSamples);
+
+        expect(screen.getByText('Export the currently open sequence.')).toBeInTheDocument();
     });
 });

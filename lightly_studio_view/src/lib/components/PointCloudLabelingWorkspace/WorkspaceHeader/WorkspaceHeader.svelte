@@ -1,8 +1,12 @@
 <script lang="ts">
+    import { page } from '$app/state';
     import Maximize2 from '@lucide/svelte/icons/maximize-2';
     import Minimize2 from '@lucide/svelte/icons/minimize-2';
     import WorkspaceBreadcrumb from './WorkspaceBreadcrumb.svelte';
+    import { SampleType } from '#lib/api/lightly_studio_local/index.ts';
     import { Button } from '#lib/components/index.ts';
+    import BreadcrumbHeaderActions from '#lib/components/SampleDetails/BreadcrumbHeaderActions/BreadcrumbHeaderActions.svelte';
+    import { useExportDialog } from '#lib/hooks/useExportDialog/useExportDialog.ts';
     import { WorkspaceLayoutToggles, type LayoutToggle } from '../WorkspaceLayoutToggles';
     import type { WorkspaceCrumb } from '../types';
     import { ExtensionSlot } from '#lib/extensions/index.ts';
@@ -36,6 +40,11 @@
         toSampleHref
     }: Props = $props();
 
+    const { openExportDialog } = useExportDialog();
+    const collectionId = $derived(page.params.collection_id ?? '');
+    // A sequence that opens from a group has the group collection, which has no export.
+    const canExport = $derived(page.data.collection?.sample_type === SampleType.SEQUENCE);
+
     const hasToggles = $derived(
         layoutToggles.length > 0 || (registry['sequence.header.toggle']?.length ?? 0) > 0
     );
@@ -53,6 +62,12 @@
             <ExtensionSlot
                 name="sample.details.header-actions"
                 props={{ sampleId: sequenceId, toSampleHref }}
+            />
+        {/if}
+        {#if !isFullscreen}
+            <BreadcrumbHeaderActions
+                {collectionId}
+                onExport={canExport ? () => openExportDialog({ collectionId }) : undefined}
             />
         {/if}
         {#if layoutToggles.length > 0}

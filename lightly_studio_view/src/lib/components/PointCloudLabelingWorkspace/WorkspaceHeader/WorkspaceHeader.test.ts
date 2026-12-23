@@ -12,9 +12,28 @@ import FakeSlotWrapper, {
     setFakeSlotWrapper
 } from '#lib/extensions/ExtensionSlot/FakeSlotWrapper.test.svelte';
 import FakeToggleSlotItem from '#lib/extensions/ExtensionSlot/FakeToggleSlotItem.test.svelte';
+import { useEditLock } from '#lib/hooks/useEditLock/useEditLock.ts';
+import { TEST_EDIT_LOCK_HOLDER } from '#lib/hooks/useEditLock/editLockHolder.testHelpers.ts';
+import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
 import WorkspaceHeader from './WorkspaceHeader.svelte';
 
 vi.mock('#lib/extensions/registry.ts', () => ({ registry: {} as SlotRegistry }));
+
+const mocks = vi.hoisted(() => ({
+    page: {
+        params: { collection_id: 'sequence-collection' },
+        data: { collection: { sample_type: 'sequence' } }
+    },
+    userRole: 'labeler',
+    openExportDialog: vi.fn()
+}));
+vi.mock('$app/state', () => ({ page: mocks.page }));
+vi.mock('#lib/hooks/useAuth/useAuth.ts', () => ({
+    default: () => ({ user: { role: mocks.userRole } })
+}));
+vi.mock('#lib/hooks/useExportDialog/useExportDialog.ts', () => ({
+    useExportDialog: () => ({ openExportDialog: mocks.openExportDialog })
+}));
 
 const toggles = [
     { id: 'orthographic', label: 'Orthographic views', icon: Grid2x2, isActive: false },
@@ -180,5 +199,96 @@ describe('WorkspaceHeader toggle slot', () => {
         });
 
         expect(screen.getByTestId('fake-toggle-slot-item')).toBeInTheDocument();
+    });
+});
+
+describe('WorkspaceHeader actions', () => {
+    const defaultProps = {
+        sequenceId: 'seq',
+        isFullscreen: false,
+        onToggleFullscreen: vi.fn(),
+        layoutToggles: toggles,
+        toSampleHref: (id: string) => `/mcap-sequences/${id}`
+    };
+    const getButtonNames = () =>
+        screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'));
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        mocks.userRole = 'labeler';
+        mocks.page.data.collection.sample_type = 'sequence';
+        useGlobalStorage().setIsEditingMode(false);
+        useEditLock().setEditLock('open', TEST_EDIT_LOCK_HOLDER);
+        delete registry['sample.details.header-actions'];
+    });
+
+    it('shows the batch actions, the edit and screen actions, the toggles and fullscreen in order', () => {
+        mocks.userRole = 'editor';
+        registry['sample.details.header-actions'] = [FakeHeaderActionsItem];
+        render(WorkspaceHeader, defaultProps);
+
+        expect(getButtonNames()).toEqual([
+            'Edit annotations',
+            'Plugins',
+            'Export',
+            'Settings',
+            'Orthographic views',
+            'Camera strip',
+            'Enter fullscreen'
+        ]);
+        expect(
+            screen
+                .getByTestId('fake-header-actions-item')
+                .compareDocumentPosition(screen.getByRole('button', { name: 'Edit annotations' }))
+        ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+
+    it('shows Undo, Redo and Finish Editing instead of Edit while editing', () => {
+        useGlobalStorage().setIsEditingMode(true);
+        render(WorkspaceHeader, defaultProps);
+
+        expect(getButtonNames().slice(0, 4)).toEqual(['Undo', 'Redo', 'Finish Editing', 'Export']);
+    });
+
+    it.each([
+        { role: 'viewer', actions: ['Export'] },
+        { role: 'labeler', actions: ['Edit annotations', 'Export'] },
+        { role: 'editor', actions: ['Edit annotations', 'Plugins', 'Export', 'Settings'] }
+    ])('shows the actions that a $role may use', ({ role, actions }) => {
+        mocks.userRole = role;
+        render(WorkspaceHeader, { ...defaultProps, layoutToggles: [] });
+
+        expect(getButtonNames()).toEqual([...actions, 'Enter fullscreen']);
+    });
+
+    it('opens the export of the collection in the URL', async () => {
+        render(WorkspaceHeader, defaultProps);
+
+        await userEvent.click(screen.getByRole('button', { name: 'Export' }));
+
+        expect(mocks.openExportDialog).toHaveBeenCalledExactlyOnceWith({
+            collectionId: 'sequence-collection'
+        });
+    });
+
+    it('hides Export in a group collection, which has no export', () => {
+        mocks.page.data.collection.sample_type = 'group';
+        render(WorkspaceHeader, defaultProps);
+
+        expect(screen.queryByRole('button', { name: 'Export' })).not.toBeInTheDocument();
+    });
+
+    it('disables Edit while the edit lock is not open', () => {
+        useEditLock().setEditLock('locked', TEST_EDIT_LOCK_HOLDER);
+        render(WorkspaceHeader, defaultProps);
+
+        expect(screen.getByRole('button', { name: 'Edit annotations' })).toBeDisabled();
+    });
+
+    it('shows only the toggles and the exit button in fullscreen', () => {
+        mocks.userRole = 'editor';
+        render(WorkspaceHeader, { ...defaultProps, isFullscreen: true });
+
+        expect(getButtonNames()).toEqual(['Orthographic views', 'Camera strip', 'Exit fullscreen']);
     });
 });

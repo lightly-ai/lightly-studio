@@ -21,7 +21,8 @@ const {
     invalidateQueries,
     classDialog,
     setIsEditingMode,
-    undo
+    undo,
+    redo
 } = vi.hoisted(() => ({
     cloudQuery: {
         data: undefined as unknown,
@@ -50,7 +51,8 @@ const {
     invalidateQueries: vi.fn(),
     classDialog: { isOpen: undefined as Writable<boolean> | undefined },
     setIsEditingMode: vi.fn(),
-    undo: vi.fn()
+    undo: vi.fn(),
+    redo: vi.fn()
 }));
 
 vi.mock('#lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation.ts', () => ({
@@ -163,9 +165,11 @@ vi.mock('#lib/hooks/useGlobalStorage.ts', async () => {
             reversibleActions: writable([
                 { id: 'move-cuboid', description: 'Move cuboid', execute: vi.fn() }
             ]),
-            redoableActions: writable([]),
+            redoableActions: writable([
+                { id: 'delete-cuboid', description: 'Delete cuboid', execute: vi.fn() }
+            ]),
             undo,
-            redo: vi.fn()
+            redo
         })
     };
 });
@@ -408,6 +412,38 @@ describe('PointCloudLabelingWorkspace', () => {
         expect(undo).toHaveBeenCalledOnce();
         await fireEvent.click(within(workspace).getByRole('button', { name: 'Finish Editing' }));
         expect(setIsEditingMode).toHaveBeenCalledWith(false);
+    });
+
+    it('acts once per shortcut press, outside and in fullscreen', async () => {
+        render(PointCloudLabelingWorkspace, { props: defaultProps });
+        const workspace = screen.getByTestId('point-cloud-labeling-workspace');
+        const pressShortcuts = async () => {
+            await fireEvent.keyDown(window, { key: 'e' });
+            await fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+            await fireEvent.keyDown(window, { key: 'y', ctrlKey: true });
+        };
+        const expectOneActionPerPress = () => {
+            expect(setIsEditingMode).toHaveBeenCalledExactlyOnceWith(false);
+            expect(undo).toHaveBeenCalledOnce();
+            expect(redo).toHaveBeenCalledOnce();
+        };
+
+        await pressShortcuts();
+        expectOneActionPerPress();
+
+        vi.clearAllMocks();
+        Object.defineProperty(document, 'fullscreenElement', {
+            configurable: true,
+            get: () => workspace
+        });
+        await fireEvent(document, new Event('fullscreenchange'));
+        expect(screen.getByTestId('workspace-fullscreen-bar')).toBeInTheDocument();
+        for (const name of ['Plugins', 'Export', 'Settings']) {
+            expect(within(workspace).queryByRole('button', { name })).not.toBeInTheDocument();
+        }
+
+        await pressShortcuts();
+        expectOneActionPerPress();
     });
 
     it('shows loading when no cloud frame is available', () => {
