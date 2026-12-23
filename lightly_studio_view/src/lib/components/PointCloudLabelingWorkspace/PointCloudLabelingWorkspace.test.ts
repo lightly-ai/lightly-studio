@@ -2,7 +2,6 @@ import { beforeAll, beforeEach, describe, it, expect, vi, afterEach } from 'vite
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import userEvent from '@testing-library/user-event';
-import { toast } from 'svelte-sonner';
 import type { Writable } from 'svelte/store';
 import type { SlotRegistry } from '#lib/extensions/index.ts';
 import { registry } from '#lib/extensions/registry.ts';
@@ -277,7 +276,6 @@ describe('PointCloudLabelingWorkspace', () => {
         sessionStorage.removeItem('lightlyStudio_pointCloudAccumulate');
         sessionStorage.removeItem('lightlyStudio_pointCloudAccumulationRadius');
         classDialog.isOpen?.set(false);
-        Reflect.deleteProperty(document, 'fullscreenElement');
     });
     beforeAll(() => {
         Element.prototype.scrollIntoView = vi.fn();
@@ -393,57 +391,24 @@ describe('PointCloudLabelingWorkspace', () => {
         dialog.remove();
     });
 
-    it('shows the class picker, toasts, and the edit controls in fullscreen', async () => {
+    it('shows the class picker when a cuboid needs a class', async () => {
         render(PointCloudLabelingWorkspace, { props: defaultProps });
-        const workspace = screen.getByTestId('point-cloud-labeling-workspace');
-        expect(screen.queryByTestId('workspace-fullscreen-bar')).not.toBeInTheDocument();
 
-        Object.defineProperty(document, 'fullscreenElement', {
-            configurable: true,
-            get: () => workspace
-        });
-        await fireEvent(document, new Event('fullscreenchange'));
         classDialog.isOpen?.set(true);
-        toast.error('Saving the cuboid failed');
 
-        expect(await within(workspace).findByRole('dialog')).toBeInTheDocument();
-        expect(await within(workspace).findByText('Saving the cuboid failed')).toBeInTheDocument();
-        await fireEvent.click(within(workspace).getByRole('button', { name: 'Undo' }));
-        expect(undo).toHaveBeenCalledOnce();
-        await fireEvent.click(within(workspace).getByRole('button', { name: 'Finish Editing' }));
-        expect(setIsEditingMode).toHaveBeenCalledWith(false);
+        expect(await screen.findByRole('dialog')).toBeInTheDocument();
     });
 
-    it('acts once per shortcut press, outside and in fullscreen', async () => {
+    it('acts once per shortcut press', async () => {
         render(PointCloudLabelingWorkspace, { props: defaultProps });
-        const workspace = screen.getByTestId('point-cloud-labeling-workspace');
-        const pressShortcuts = async () => {
-            await fireEvent.keyDown(window, { key: 'e' });
-            await fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
-            await fireEvent.keyDown(window, { key: 'y', ctrlKey: true });
-        };
-        const expectOneActionPerPress = () => {
-            expect(setIsEditingMode).toHaveBeenCalledExactlyOnceWith(false);
-            expect(undo).toHaveBeenCalledOnce();
-            expect(redo).toHaveBeenCalledOnce();
-        };
 
-        await pressShortcuts();
-        expectOneActionPerPress();
+        await fireEvent.keyDown(window, { key: 'e' });
+        await fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+        await fireEvent.keyDown(window, { key: 'y', ctrlKey: true });
 
-        vi.clearAllMocks();
-        Object.defineProperty(document, 'fullscreenElement', {
-            configurable: true,
-            get: () => workspace
-        });
-        await fireEvent(document, new Event('fullscreenchange'));
-        expect(screen.getByTestId('workspace-fullscreen-bar')).toBeInTheDocument();
-        for (const name of ['Plugins', 'Export', 'Settings']) {
-            expect(within(workspace).queryByRole('button', { name })).not.toBeInTheDocument();
-        }
-
-        await pressShortcuts();
-        expectOneActionPerPress();
+        expect(setIsEditingMode).toHaveBeenCalledExactlyOnceWith(false);
+        expect(undo).toHaveBeenCalledOnce();
+        expect(redo).toHaveBeenCalledOnce();
     });
 
     it('shows loading when no cloud frame is available', () => {

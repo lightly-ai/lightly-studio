@@ -44,9 +44,6 @@ vi.mock('#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts', async (im
 vi.mock('./useWorkspacePresentation/useWorkspacePresentation.svelte', () => ({
     useWorkspacePresentation: () => ({})
 }));
-vi.mock('./useWorkspaceFullscreen/useWorkspaceFullscreen.svelte', () => ({
-    useWorkspaceFullscreen: () => ({})
-}));
 vi.mock('./usePanelVisibility/usePanelVisibility.svelte', () => ({
     usePanelVisibility: () => ({})
 }));

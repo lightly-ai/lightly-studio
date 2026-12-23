@@ -7,8 +7,7 @@
     import WorkspaceHeader from '../WorkspaceHeader/WorkspaceHeader.svelte';
     import { useWorkspaceControllerContext } from '../pointCloudWorkspaceLayoutContext.svelte';
     const controller = useWorkspaceControllerContext();
-    const { presentation, fullscreen, cameraPane, detailsPane, objectTracksPanel, tagTracksPanel } =
-        controller;
+    const { presentation, cameraPane, detailsPane, objectTracksPanel, tagTracksPanel } = controller;
 
     const layoutToggles = $derived([
         {
@@ -55,8 +54,6 @@
 <WorkspaceHeader
     sequenceId={controller.options.sequenceId}
     sourcePath={controller.options.sourcePath}
-    isFullscreen={fullscreen.isFullscreen}
-    onToggleFullscreen={fullscreen.toggleFullscreen}
     {layoutToggles}
     onToggleLayout={toggleLayout}
     toSampleHref={controller.options.toSampleHref}

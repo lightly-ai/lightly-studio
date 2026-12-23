@@ -44,8 +44,6 @@ describe('WorkspaceHeader layout toggles', () => {
     it('shows one pressed-state button per panel', () => {
         render(WorkspaceHeader, {
             sequenceId: 'seq',
-            isFullscreen: false,
-            onToggleFullscreen: vi.fn(),
             layoutToggles: toggles,
             onToggleLayout: vi.fn()
         });
@@ -64,8 +62,6 @@ describe('WorkspaceHeader layout toggles', () => {
         const onToggleLayout = vi.fn();
         render(WorkspaceHeader, {
             sequenceId: 'seq',
-            isFullscreen: false,
-            onToggleFullscreen: vi.fn(),
             layoutToggles: toggles,
             onToggleLayout
         });
@@ -77,9 +73,7 @@ describe('WorkspaceHeader layout toggles', () => {
 
     it('renders no toggle group without toggles', () => {
         render(WorkspaceHeader, {
-            sequenceId: 'seq',
-            isFullscreen: false,
-            onToggleFullscreen: vi.fn()
+            sequenceId: 'seq'
         });
 
         expect(screen.queryByRole('group', { name: 'Workspace layout' })).toBeNull();
@@ -98,9 +92,7 @@ describe('WorkspaceHeader slots', () => {
         setFakeSlotWrapper({ rendersFallback: false });
         render(WorkspaceHeader, {
             sequenceId: 'seq',
-            sourcePath: [{ label: 'Home', href: '/' }],
-            isFullscreen: false,
-            onToggleFullscreen: vi.fn()
+            sourcePath: [{ label: 'Home', href: '/' }]
         });
 
         expect(screen.getByTestId('fake-slot-wrapper')).toHaveTextContent('seq');
@@ -110,9 +102,7 @@ describe('WorkspaceHeader slots', () => {
     it('renders the components registered in the notice slot below the header', () => {
         registry['sample.details.notice'] = [FakeSlotItem];
         render(WorkspaceHeader, {
-            sequenceId: 'seq',
-            isFullscreen: false,
-            onToggleFullscreen: vi.fn()
+            sequenceId: 'seq'
         });
 
         const notice = screen.getByTestId('fake-slot-item');
@@ -124,7 +114,7 @@ describe('WorkspaceHeader slots', () => {
 
     it('mounts the notice again for another sequence', async () => {
         registry['sample.details.notice'] = [FakeSlotItem];
-        const props = { sequenceId: 'seq', isFullscreen: false, onToggleFullscreen: vi.fn() };
+        const props = { sequenceId: 'seq' };
         const { rerender } = render(WorkspaceHeader, props);
         const firstNotice = screen.getByTestId('fake-slot-item');
 
@@ -145,8 +135,6 @@ describe('WorkspaceHeader header actions slot', () => {
         registry['sample.details.header-actions'] = [FakeHeaderActionsItem];
         render(WorkspaceHeader, {
             sequenceId: 'seq',
-            isFullscreen: false,
-            onToggleFullscreen: vi.fn(),
             toSampleHref: (id: string) => `/mcap-sequences/${id}`
         });
 
@@ -158,9 +146,7 @@ describe('WorkspaceHeader header actions slot', () => {
     it('renders nothing without a href builder', () => {
         registry['sample.details.header-actions'] = [FakeHeaderActionsItem];
         render(WorkspaceHeader, {
-            sequenceId: 'seq',
-            isFullscreen: false,
-            onToggleFullscreen: vi.fn()
+            sequenceId: 'seq'
         });
 
         expect(screen.queryByTestId('fake-header-actions-item')).not.toBeInTheDocument();
@@ -176,25 +162,19 @@ describe('WorkspaceHeader toggle slot', () => {
         registry['sequence.header.toggle'] = [FakeToggleSlotItem];
         render(WorkspaceHeader, {
             sequenceId: 'seq',
-            isFullscreen: false,
-            onToggleFullscreen: vi.fn(),
             layoutToggles: [toggles[0]]
         });
 
         const item = screen.getByTestId('fake-toggle-slot-item');
         const layoutToggle = screen.getByRole('button', { name: 'Orthographic views' });
-        const fullscreen = screen.getByRole('button', { name: 'Enter fullscreen' });
         expect(item).toHaveTextContent('seq');
         expect(layoutToggle.compareDocumentPosition(item)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-        expect(item.compareDocumentPosition(fullscreen)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     });
 
     it('renders the toggle slot without OSS layout toggles', () => {
         registry['sequence.header.toggle'] = [FakeToggleSlotItem];
         render(WorkspaceHeader, {
             sequenceId: 'seq',
-            isFullscreen: false,
-            onToggleFullscreen: vi.fn(),
             layoutToggles: []
         });
 
@@ -205,8 +185,6 @@ describe('WorkspaceHeader toggle slot', () => {
 describe('WorkspaceHeader actions', () => {
     const defaultProps = {
         sequenceId: 'seq',
-        isFullscreen: false,
-        onToggleFullscreen: vi.fn(),
         layoutToggles: toggles,
         toSampleHref: (id: string) => `/mcap-sequences/${id}`
     };
@@ -222,7 +200,7 @@ describe('WorkspaceHeader actions', () => {
         delete registry['sample.details.header-actions'];
     });
 
-    it('shows the batch actions, the edit and screen actions, the toggles and fullscreen in order', () => {
+    it('shows the batch actions, the edit and screen actions and the toggles in order', () => {
         mocks.userRole = 'editor';
         registry['sample.details.header-actions'] = [FakeHeaderActionsItem];
         render(WorkspaceHeader, defaultProps);
@@ -233,8 +211,7 @@ describe('WorkspaceHeader actions', () => {
             'Export',
             'Settings',
             'Orthographic views',
-            'Camera strip',
-            'Enter fullscreen'
+            'Camera strip'
         ]);
         expect(
             screen
@@ -272,12 +249,5 @@ describe('WorkspaceHeader actions', () => {
         render(WorkspaceHeader, defaultProps);
 
         expect(screen.getByRole('button', { name: 'Edit annotations' })).toBeDisabled();
-    });
-
-    it('shows only the toggles and the exit button in fullscreen', () => {
-        mocks.userRole = 'editor';
-        render(WorkspaceHeader, { ...defaultProps, isFullscreen: true });
-
-        expect(getButtonNames()).toEqual(['Orthographic views', 'Camera strip', 'Exit fullscreen']);
     });
 });

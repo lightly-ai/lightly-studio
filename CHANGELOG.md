@@ -24,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- MCAP files no longer have a fullscreen button.
+
 ### Fixed
 
 - If you may not tag the selected samples, a new tag no longer stays in the tag list without samples.
