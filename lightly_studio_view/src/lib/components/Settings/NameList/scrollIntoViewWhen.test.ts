@@ -32,7 +32,9 @@ describe('scrollIntoViewWhen', () => {
     });
 
     it('does not animate when the user prefers reduced motion', () => {
-        vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList);
+        vi.spyOn(window, 'matchMedia').mockImplementation(
+            (query) => ({ matches: query === '(prefers-reduced-motion: reduce)' }) as MediaQueryList
+        );
 
         scrollIntoViewWhen(element, true);
 

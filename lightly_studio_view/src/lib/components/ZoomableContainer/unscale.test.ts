@@ -18,6 +18,9 @@ const createMatrix = (scale: number, e = 0, f = 0): FakeMatrix => ({
     multiply: (other) => createMatrix(scale * other.scale, scale * other.e + e, scale * other.f + f)
 });
 
+const CONTAINER_SCALE = 2;
+const PARENT_SCALE = 8;
+
 const setup = (parentMatrix: FakeMatrix | null) => {
     const transform = { setMatrix: vi.fn() };
     const appendItem = vi.fn();
@@ -27,24 +30,24 @@ const setup = (parentMatrix: FakeMatrix | null) => {
     } as unknown as ScaleIndependentElement;
     const svgContainer = {
         createSVGTransform: () => transform,
-        getScreenCTM: () => createMatrix(2, 10, 20)
+        getScreenCTM: () => createMatrix(CONTAINER_SCALE, 10, 20)
     } as unknown as SVGSVGElement;
     return { element, svgContainer, transform, appendItem };
 };
 
 describe('unscale', () => {
     it('cancels the scale of the parent relative to the container, without a translation', () => {
-        const { element, svgContainer, transform } = setup(createMatrix(8, 30, 40));
+        const { element, svgContainer, transform } = setup(createMatrix(PARENT_SCALE, 30, 40));
 
         unscale(element, svgContainer);
 
         expect(transform.setMatrix).toHaveBeenCalledExactlyOnceWith(
-            expect.objectContaining({ scale: 0.25, e: 0, f: 0 })
+            expect.objectContaining({ scale: CONTAINER_SCALE / PARENT_SCALE, e: 0, f: 0 })
         );
     });
 
     it('reuses one transform for repeated calls', () => {
-        const { element, svgContainer, transform, appendItem } = setup(createMatrix(8));
+        const { element, svgContainer, transform, appendItem } = setup(createMatrix(PARENT_SCALE));
 
         unscale(element, svgContainer);
         unscale(element, svgContainer);

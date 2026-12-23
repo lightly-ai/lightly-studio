@@ -1,9 +1,7 @@
 import { get } from 'svelte/store';
 import { describe, expect, it, vi } from 'vitest';
 import { readTags } from '#lib/api/lightly_studio_local/sdk.gen.ts';
-import { useDimensions } from '#lib/hooks/useDimensions/useDimensions.ts';
-import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
-import { useTags } from '#lib/hooks/useTags/useTags.ts';
+import { useDimensions, useGlobalStorage, useTags } from '#lib/hooks/index.ts';
 import type { LayoutLoadEvent } from './$types';
 import { load, type LayoutLoadResult } from './+layout';
 

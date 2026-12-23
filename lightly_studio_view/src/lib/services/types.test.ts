@@ -15,8 +15,8 @@ describe('annotation type guards', () => {
         { guard: isPolygonAnnotation, matchingType: AnnotationType.POLYGON },
         { guard: isSegmentationMaskAnnotation, matchingType: AnnotationType.SEGMENTATION_MASK }
     ])('$guard.name accepts only $matchingType', ({ guard, matchingType }) => {
-        const acceptedTypes = Object.values(AnnotationType).filter((annotation_type) =>
-            guard({ annotation_type } as Annotation)
+        const acceptedTypes = Object.values(AnnotationType).filter((annotationType) =>
+            guard({ annotation_type: annotationType } as Annotation)
         );
 
         expect(acceptedTypes).toEqual([matchingType]);

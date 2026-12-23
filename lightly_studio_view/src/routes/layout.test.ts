@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+import { useGlobalStorage } from '#lib/hooks/index.ts';
 import { load, ssr } from './+layout';
 
 describe('root +layout.ts', () => {
