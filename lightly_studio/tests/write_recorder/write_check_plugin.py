@@ -41,6 +41,8 @@ CHECK_OPTION = "--check-recorded-writes"
 _EXEMPT_REQUESTS = re.compile(
     r"POST /api/collections/[^/]+/deep-copy|DELETE /api/collections/[^/]+/delete-dataset"
 )
+# The check reads whole tables around each request, so a test with many rows would be slow.
+_MAX_ROWS = 1_000
 _READ_ONLY_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 _HOW_TO_FIX = (
     "Wrap the write in `record_writes`. Call `will_change` or `will_delete` before the write, or"
@@ -202,5 +204,11 @@ def _read_rows(
     session: Session, table_class: type[SQLModel]
 ) -> Iterator[tuple[UUID, tuple[Any, ...]]]:
     table = class_mapper(table_class).local_table
-    for row in session.execute(sqlalchemy.select(table)):
+    rows = session.execute(sqlalchemy.select(table).limit(_MAX_ROWS + 1)).all()
+    if len(rows) > _MAX_ROWS:
+        pytest.fail(
+            f"`{CHECK_OPTION}` reads at most {_MAX_ROWS} rows of a table, and"
+            f" `{table_class.__tablename__}` has more. Create fewer rows in the test."
+        )
+    for row in rows:
         yield row.sample_id, tuple(row)

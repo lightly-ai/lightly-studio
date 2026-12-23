@@ -3,6 +3,9 @@ from __future__ import annotations
 import textwrap
 
 import pytest
+from pytest_mock import MockerFixture
+
+from tests.write_recorder import write_check_plugin
 
 # Each test runs a test file of its own with the check on. The route body is the part that differs.
 _TEST_FILE = """
@@ -49,7 +52,9 @@ def test_request(db_session: Session) -> None:
         )
 
     def delete_box():
-        annotation_resolver.delete_annotation(session=db_session, annotation_id=box_id)
+        annotation_resolver.delete_annotation(
+            session=db_session, annotation_id=box_id, delete_sample=True
+        )
 
     def record():
         return recorder.record_writes(
@@ -133,6 +138,18 @@ def test_write_check_plugin__skips_read_only_requests(pytester: pytest.Pytester)
     result = _run_with_check(pytester=pytester, route_body="move_box()", method="GET")
 
     result.assert_outcomes(passed=1)
+
+
+def test_write_check_plugin__fails_a_test_with_too_many_rows(
+    pytester: pytest.Pytester, mocker: MockerFixture
+) -> None:
+    mocker.patch.object(write_check_plugin, "_MAX_ROWS", 1)
+
+    # The test has one box, and the request adds a second one.
+    result = _run_with_check(pytester=pytester, route_body=_NAMED_CREATE)
+
+    result.assert_outcomes(failed=1)
+    result.stdout.fnmatch_lines(["*reads at most 1 rows of a table*`annotation_base` has more*"])
 
 
 def _run_with_check(
