@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cloneStrategyParams, createStrategyInstance, STRATEGY_DEFAULTS } from '.';
 
 describe('cloneStrategyParams', () => {
@@ -55,6 +55,10 @@ describe('cloneStrategyParams', () => {
 });
 
 describe('createStrategyInstance', () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
     it('creates instance with the correct type and default params', () => {
         const instance = createStrategyInstance('diversity');
 
@@ -70,6 +74,16 @@ describe('createStrategyInstance', () => {
     });
 
     it('generates a unique id for each call', () => {
+        const a = createStrategyInstance('diversity');
+        const b = createStrategyInstance('diversity');
+
+        expect(a.id).not.toBe(b.id);
+    });
+
+    it('generates unique ids when the browser has no randomUUID', () => {
+        // Browsers have randomUUID only in a secure context, so not on plain HTTP.
+        vi.stubGlobal('crypto', {});
+
         const a = createStrategyInstance('diversity');
         const b = createStrategyInstance('diversity');
 
