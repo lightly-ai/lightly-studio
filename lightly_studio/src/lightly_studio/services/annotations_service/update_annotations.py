@@ -29,8 +29,8 @@ def update_annotations(
     in the same track are provided, the last update in the list determines the final label
     for all annotations in that track.
 
-    The updates are one write block, and the function commits them. The block does not name
-    the interpolated cuboids that a cuboid or track update creates or replaces.
+    The updates run as one write block, see `recorder.record_writes`. The block does not name the
+    interpolated cuboids that a cuboid or track update creates or replaces.
 
     Args:
         session: Database session for executing the operation.
@@ -63,7 +63,7 @@ def update_annotations(
         writes.will_change(
             entity_type=EntityType.ANNOTATION,
             entity_ids=lambda: annotation_resolver.get_ids_by_object_track_ids(
-                session=session, object_track_ids=list(label_id_by_track_id)
+                session=session, object_track_ids=label_id_by_track_id
             ),
         )
         for track_id, label_id in label_id_by_track_id.items():

@@ -56,11 +56,11 @@ class AnnotationCreateParams(BaseModel):
 def create_annotation(session: Session, annotation: AnnotationCreateParams) -> AnnotationBaseTable:
     """Create a new annotation.
 
-    When ``create_new_track`` is set, a new :class:`ObjectTrackTable` row is
-    created atomically with the next available track number for the dataset,
-    and the annotation is linked to it. A cuboid added to a track interpolates the track
-    around it. The new annotation is one write block, and the function commits it.
-    The block does not name the interpolated cuboids that the new cuboid creates or replaces.
+    When ``create_new_track`` is set, a new :class:`ObjectTrackTable` row is created atomically
+    with the next available track number for the dataset, and the annotation is linked to it. A
+    cuboid added to a track interpolates the track around it. The new annotation runs as one write
+    block, see `recorder.record_writes`. The block does not name the interpolated cuboids that the
+    new cuboid creates or replaces.
 
     Args:
         session: Database session for executing the operation.
@@ -161,8 +161,8 @@ def _validate_track_has_no_cuboid(
     annotation_type: AnnotationType,
     parent_sample_id: UUID,
 ) -> None:
-    # An object track has at most one cuboid on each group. An undone delete can
-    # recreate a cuboid in a track that has a new cuboid on the same group.
+    # An object track has at most one cuboid on each group, also when a deleted cuboid is
+    # created again.
     if annotation_type != AnnotationType.CUBOID_3D:
         return
     if object_track_resolver.has_cuboid_on_parent_sample(

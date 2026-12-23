@@ -15,8 +15,8 @@ from lightly_studio.services import annotations_service
 def delete_annotations(session: Session, annotation_ids: Sequence[UUID]) -> None:
     """Delete annotations by ID. Delete nothing if an annotation does not exist.
 
-    The delete also deletes the captions of the annotations. It is one write block,
-    and the function commits it.
+    The delete also deletes the captions of the annotations. It runs as one write block, see
+    `recorder.record_writes`.
 
     Args:
         session: Database session for executing the operation.

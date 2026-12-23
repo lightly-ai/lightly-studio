@@ -24,7 +24,7 @@ def update_annotation_bounding_box(
 ) -> AnnotationBaseTable:
     """Update the bounding box of an annotation.
 
-    The update is one write block, and the function commits it.
+    The update runs as one write block, see `recorder.record_writes`.
 
     Args:
         session: Database session for executing the operation.

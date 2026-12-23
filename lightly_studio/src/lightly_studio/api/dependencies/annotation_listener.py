@@ -3,6 +3,9 @@
 A deployment uses `AnnotationListener`, `get_annotation_listener` and `AnnotationListenerDep`:
 it replaces `get_annotation_listener` to hear about writes. The other functions here are helpers
 for the OSS routes that write annotations.
+
+A service also reports its write to the write recorder (`write_recorder.recorder`). The two hooks
+are separate, so a new annotation write calls both.
 """
 
 from __future__ import annotations

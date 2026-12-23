@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection
 from uuid import UUID
 
 from sqlmodel import Session, col, select
@@ -11,7 +11,7 @@ from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable
 from lightly_studio.utils import batching
 
 
-def get_ids_by_object_track_ids(session: Session, object_track_ids: Sequence[UUID]) -> list[UUID]:
+def get_ids_by_object_track_ids(session: Session, object_track_ids: Collection[UUID]) -> list[UUID]:
     """Get the IDs of all annotations in the given object tracks, in no order.
 
     Args:
@@ -22,7 +22,7 @@ def get_ids_by_object_track_ids(session: Session, object_track_ids: Sequence[UUI
         The IDs of the annotations. Empty if `object_track_ids` is empty.
     """
     annotation_ids: list[UUID] = []
-    for batch in batching.batched(items=object_track_ids):
+    for batch in batching.batched(items=set(object_track_ids)):
         annotation_ids.extend(
             session.exec(
                 select(AnnotationBaseTable.sample_id).where(

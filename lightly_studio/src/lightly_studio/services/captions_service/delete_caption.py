@@ -16,7 +16,7 @@ from lightly_studio.write_recorder.entity_type import EntityType
 def delete_caption(session: Session, caption_id: UUID) -> None:
     """Delete a caption.
 
-    The delete is one write block, and the function commits it.
+    The delete runs as one write block, see `recorder.record_writes`.
 
     Args:
         session: Database session for executing the operation.

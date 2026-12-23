@@ -18,7 +18,7 @@ def update_segmentation_mask(
 ) -> AnnotationBaseTable:
     """This function retrieves an annotation by its ID, updates the segmentation_mask field.
 
-    The update is one write block, and the function commits it.
+    The update runs as one write block, see `recorder.record_writes`.
 
     Args:
         session: Database session.

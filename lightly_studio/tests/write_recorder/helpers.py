@@ -109,8 +109,8 @@ class FailingRecorder(WriteRecorder):
 def use_recorder(write_recorder: WriteRecorder) -> Iterator[None]:
     """Sets the recorder of the process for the block, then restores the recorder before it."""
     previous_recorder = recorder.get_recorder()
-    recorder.set_recorder(write_recorder)
+    recorder.set_recorder(recorder=write_recorder)
     try:
         yield
     finally:
-        recorder.set_recorder(previous_recorder)
+        recorder.set_recorder(recorder=previous_recorder)

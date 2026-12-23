@@ -16,8 +16,8 @@ from lightly_studio.write_recorder.action_type import ActionType
 def delete_annotation_label(session: Session, label_id: UUID) -> None:
     """Delete an annotation class, its annotations and their captions.
 
-    The delete is one write block, and the function commits it. It is not atomic,
-    see ``annotation_resolver.delete_annotations_by_ids``.
+    The delete runs as one write block, see `recorder.record_writes`. It is not atomic, see
+    ``annotation_resolver.delete_annotations_by_ids``.
 
     Args:
         session: Database session for executing the operation.

@@ -18,7 +18,7 @@ _MAX_LISTED_IDS = 10
 def delete_captions(session: Session, caption_ids: Sequence[UUID]) -> None:
     """Delete captions. Delete none if one does not exist.
 
-    The delete is one write block, and the function commits it.
+    The delete runs as one write block, see `recorder.record_writes`.
 
     Args:
         session: Database session for executing the operation.

@@ -19,8 +19,8 @@ def create_captions(
 ) -> list[UUID]:
     """Create captions for samples of one collection.
 
-    The function does not check that the samples are in the collection. The create is one write
-    block, and the function commits it.
+    The function does not check that the samples are in the collection. The create runs as one
+    write block, see `recorder.record_writes`.
 
     Args:
         session: Database session for executing the operation.
