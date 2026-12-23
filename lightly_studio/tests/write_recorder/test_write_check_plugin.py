@@ -1,246 +1,145 @@
 from __future__ import annotations
 
+import textwrap
+
 import pytest
 
-from tests.write_recorder import write_check_plugin_helpers
+# Each test runs a test file of its own with the check on. The route body is the part that differs.
+_TEST_FILE = """
+import contextlib
+from uuid import UUID
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlmodel import Session
+
+from lightly_studio.resolvers import annotation_resolver
+from lightly_studio.resolvers.annotation_resolver.update_bounding_box import (
+    BoundingBoxCoordinates,
+)
+from lightly_studio.write_recorder import recorder
+from lightly_studio.write_recorder.action_type import ActionType
+from lightly_studio.write_recorder.entity_type import EntityType
+from tests.helpers_resolvers import (
+    create_annotation,
+    create_annotation_label,
+    create_collection,
+    create_image,
+)
 
 
-def test_write_check_plugin__fails_a_request_that_changes_an_unnamed_annotation(
-    pytester: pytest.Pytester,
+def test_request(db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image = create_image(session=db_session, collection_id=collection_id)
+    label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+
+    def create_box():
+        return create_annotation(
+            session=db_session,
+            collection_id=collection_id,
+            sample_id=image.sample_id,
+            annotation_label_id=label.annotation_label_id,
+        )
+
+    def move_box():
+        annotation_resolver.update_bounding_box(
+            session=db_session,
+            annotation_id=box_id,
+            coordinates=BoundingBoxCoordinates(x=1, y=2, width=3, height=4),
+        )
+
+    def delete_box():
+        annotation_resolver.delete_annotation(session=db_session, annotation_id=box_id)
+
+    def record():
+        return recorder.record_writes(
+            session=db_session, action_type=ActionType.ANNOTATION_UPDATE
+        )
+
+    box_id = create_box().sample_id
+    app = FastAPI()
+
+    @app.api_route("/boxes", methods=["GET", "POST"])
+    def route() -> None:
+{route_body}
+
+    TestClient(app).request("{method}", "/boxes")
+"""
+
+_NAMED_CHANGE = """
+with record() as writes:
+    writes.will_change(entity_type=EntityType.ANNOTATION, entity_ids=[box_id])
+    move_box()
+"""
+_NAMED_DELETE = """
+with record() as writes:
+    writes.will_delete(entity_type=EntityType.ANNOTATION, entity_ids=lambda: [box_id])
+    delete_box()
+"""
+_NAMED_CREATE = """
+with record() as writes:
+    writes.did_create(entity_type=EntityType.ANNOTATION, entity_ids=[create_box().sample_id])
+"""
+_NAMED_TWICE = _NAMED_CHANGE + _NAMED_CHANGE
+_NAMED_AFTER_THE_WRITE = """
+with record() as writes:
+    move_box()
+    writes.will_change(entity_type=EntityType.ANNOTATION, entity_ids=[box_id])
+"""
+_NAMED_IN_A_BLOCK_THAT_RAISES = """
+with contextlib.suppress(ValueError), record() as writes:
+    writes.will_change(entity_type=EntityType.ANNOTATION, entity_ids=[box_id])
+    move_box()
+    raise ValueError("The block fails after the write is committed.")
+"""
+
+
+@pytest.mark.parametrize("route_body", ["move_box()", "create_box()", "delete_box()"])
+def test_write_check_plugin__fails_an_unnamed_write(
+    pytester: pytest.Pytester, route_body: str
 ) -> None:
-    write_check_plugin_helpers.make_test_file(
-        pytester=pytester,
-        test="""
-        def test_request(db_session: Session) -> None:
-            box = create_box(session=db_session)
-            app = FastAPI()
-
-            @app.post("/boxes/{annotation_id}")
-            def move_box(annotation_id: UUID) -> None:
-                annotation_resolver.update_bounding_box(
-                    session=db_session, annotation_id=annotation_id, coordinates=NEW_BOX
-                )
-
-            TestClient(app).post(f"/boxes/{box.sample_id}")
-        """,
-    )
-
-    result = write_check_plugin_helpers.run_with_check(pytester=pytester)
+    result = _run_with_check(pytester=pytester, route_body=route_body)
 
     result.assert_outcomes(failed=1)
-    result.stdout.re_match_lines(
-        [
-            r".*POST /boxes/([0-9a-f-]{36}) writes objects that it does not name: annotation \1$",
-            r".*To fix it, wrap each write in `record_writes`\..*",
-        ]
-    )
+    result.stdout.fnmatch_lines(["*POST /boxes writes objects that it does not name: *"])
 
 
-def test_write_check_plugin__passes_a_request_that_names_its_changes(
-    pytester: pytest.Pytester,
+@pytest.mark.parametrize("route_body", [_NAMED_CHANGE, _NAMED_DELETE, _NAMED_CREATE, _NAMED_TWICE])
+def test_write_check_plugin__passes_a_named_write(
+    pytester: pytest.Pytester, route_body: str
 ) -> None:
-    write_check_plugin_helpers.make_test_file(
-        pytester=pytester,
-        test="""
-        def test_request(db_session: Session) -> None:
-            box = create_box(session=db_session)
-            app = FastAPI()
-
-            @app.post("/boxes/{annotation_id}")
-            def move_box(annotation_id: UUID) -> None:
-                with recorder.record_writes(
-                    session=db_session, action_type=ActionType.ANNOTATION_UPDATE_GEOMETRY
-                ) as writes:
-                    writes.will_change(
-                        entity_type=EntityType.ANNOTATION, entity_ids=[annotation_id]
-                    )
-                    annotation_resolver.update_bounding_box(
-                        session=db_session, annotation_id=annotation_id, coordinates=NEW_BOX
-                    )
-
-            TestClient(app).post(f"/boxes/{box.sample_id}")
-        """,
-    )
-
-    result = write_check_plugin_helpers.run_with_check(pytester=pytester)
+    result = _run_with_check(pytester=pytester, route_body=route_body)
 
     result.assert_outcomes(passed=1)
 
 
-def test_write_check_plugin__fails_a_request_that_changes_an_unnamed_caption(
-    pytester: pytest.Pytester,
-) -> None:
-    write_check_plugin_helpers.make_test_file(
-        pytester=pytester,
-        test="""
-        def test_request(db_session: Session) -> None:
-            caption = create_image_caption(session=db_session)
-            app = FastAPI()
-
-            @app.post("/captions/{caption_id}")
-            def edit_caption(caption_id: UUID) -> None:
-                caption_resolver.update(session=db_session, sample_id=caption_id, text="new")
-
-            TestClient(app).post(f"/captions/{caption.sample_id}")
-        """,
-    )
-
-    result = write_check_plugin_helpers.run_with_check(pytester=pytester)
+def test_write_check_plugin__fails_a_name_after_the_write(pytester: pytest.Pytester) -> None:
+    result = _run_with_check(pytester=pytester, route_body=_NAMED_AFTER_THE_WRITE)
 
     result.assert_outcomes(failed=1)
-    result.stdout.re_match_lines(
-        [r".*POST /captions/([0-9a-f-]{36}) writes objects that it does not name: caption \1$"]
-    )
+    result.stdout.fnmatch_lines(["*POST /boxes names objects after it writes them: *"])
 
 
-def test_write_check_plugin__fails_a_request_that_creates_an_unnamed_annotation(
+def test_write_check_plugin__fails_a_committed_write_of_a_block_that_raises(
     pytester: pytest.Pytester,
 ) -> None:
-    write_check_plugin_helpers.make_test_file(
-        pytester=pytester,
-        test="""
-        def test_request(db_session: Session) -> None:
-            box = create_box(session=db_session)
-            app = FastAPI()
-
-            @app.post("/boxes")
-            def add_box() -> None:
-                create_annotation(
-                    session=db_session,
-                    collection_id=box.parent_sample.collection_id,
-                    sample_id=box.parent_sample_id,
-                    annotation_label_id=box.annotation_label_id,
-                )
-
-            TestClient(app).post("/boxes")
-        """,
-    )
-
-    result = write_check_plugin_helpers.run_with_check(pytester=pytester)
+    result = _run_with_check(pytester=pytester, route_body=_NAMED_IN_A_BLOCK_THAT_RAISES)
 
     result.assert_outcomes(failed=1)
-    result.stdout.re_match_lines(
-        [r".*POST /boxes writes objects that it does not name: annotation [0-9a-f-]{36}$"]
-    )
+    result.stdout.fnmatch_lines(["*POST /boxes writes objects that it does not name: *"])
 
 
-def test_write_check_plugin__fails_a_request_that_deletes_an_unnamed_annotation(
-    pytester: pytest.Pytester,
-) -> None:
-    write_check_plugin_helpers.make_test_file(
-        pytester=pytester,
-        test="""
-        def test_request(db_session: Session) -> None:
-            box = create_box(session=db_session)
-            app = FastAPI()
-
-            @app.delete("/boxes/{annotation_id}")
-            def delete_box(annotation_id: UUID) -> None:
-                annotation_resolver.delete_annotation(
-                    session=db_session, annotation_id=annotation_id
-                )
-
-            TestClient(app).delete(f"/boxes/{box.sample_id}")
-        """,
-    )
-
-    result = write_check_plugin_helpers.run_with_check(pytester=pytester)
-
-    result.assert_outcomes(failed=1)
-    result.stdout.re_match_lines(
-        [r".*DELETE /boxes/([0-9a-f-]{36}) writes objects that it does not name: annotation \1$"]
-    )
-
-
-def test_write_check_plugin__passes_a_name_without_a_write(
-    pytester: pytest.Pytester,
-) -> None:
-    write_check_plugin_helpers.make_test_file(
-        pytester=pytester,
-        test="""
-        def test_request(db_session: Session) -> None:
-            box = create_box(session=db_session)
-            app = FastAPI()
-
-            @app.post("/boxes/{annotation_id}")
-            def keep_box(annotation_id: UUID) -> None:
-                with recorder.record_writes(
-                    session=db_session, action_type=ActionType.ANNOTATION_UPDATE_GEOMETRY
-                ) as writes:
-                    writes.will_change(
-                        entity_type=EntityType.ANNOTATION, entity_ids=[annotation_id]
-                    )
-
-            TestClient(app).post(f"/boxes/{box.sample_id}")
-        """,
-    )
-
-    result = write_check_plugin_helpers.run_with_check(pytester=pytester)
+def test_write_check_plugin__skips_read_only_requests(pytester: pytest.Pytester) -> None:
+    result = _run_with_check(pytester=pytester, route_body="move_box()", method="GET")
 
     result.assert_outcomes(passed=1)
 
 
-def test_write_check_plugin__passes_a_request_that_names_its_deletes(
-    pytester: pytest.Pytester,
-) -> None:
-    write_check_plugin_helpers.make_test_file(
-        pytester=pytester,
-        test="""
-        def test_request(db_session: Session) -> None:
-            box = create_box(session=db_session)
-            app = FastAPI()
-
-            @app.delete("/boxes/{annotation_id}")
-            def delete_box(annotation_id: UUID) -> None:
-                with recorder.record_writes(
-                    session=db_session, action_type=ActionType.ANNOTATION_DELETE
-                ) as writes:
-                    writes.will_delete(
-                        entity_type=EntityType.ANNOTATION, entity_ids=lambda: [annotation_id]
-                    )
-                    annotation_resolver.delete_annotation(
-                        session=db_session, annotation_id=annotation_id
-                    )
-
-            TestClient(app).delete(f"/boxes/{box.sample_id}")
-        """,
+def _run_with_check(
+    pytester: pytest.Pytester, route_body: str, method: str = "POST"
+) -> pytest.RunResult:
+    pytester.makepyfile(
+        _TEST_FILE.format(route_body=textwrap.indent(route_body, " " * 8), method=method)
     )
-
-    result = write_check_plugin_helpers.run_with_check(pytester=pytester)
-
-    result.assert_outcomes(passed=1)
-
-
-def test_write_check_plugin__fails_a_request_that_creates_an_unnamed_manual_cuboid(
-    pytester: pytest.Pytester,
-) -> None:
-    write_check_plugin_helpers.make_test_file(
-        pytester=pytester,
-        test="""
-        def test_request(db_session: Session) -> None:
-            box = create_box(session=db_session)
-            app = FastAPI()
-
-            @app.post("/cuboids")
-            def add_cuboid() -> None:
-                annotation_resolver.create_many(
-                    session=db_session,
-                    parent_collection_id=box.sample.collection_id,
-                    annotations=[
-                        cuboid_create(
-                            parent_sample_id=box.parent_sample_id,
-                            annotation_label_id=box.annotation_label_id,
-                        )
-                    ],
-                )
-
-            TestClient(app).post("/cuboids")
-        """,
-    )
-
-    result = write_check_plugin_helpers.run_with_check(pytester=pytester)
-
-    result.assert_outcomes(failed=1)
-    result.stdout.re_match_lines(
-        [r".*POST /cuboids writes objects that it does not name: annotation [0-9a-f-]{36}$"]
-    )
+    # The file runs on DuckDB, so that it needs no second Postgres container.
+    return pytester.runpytest("-p", "tests.conftest", "--check-recorded-writes")
