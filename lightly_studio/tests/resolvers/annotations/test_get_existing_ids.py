@@ -31,6 +31,7 @@ def test_get_existing_ids(db_session: Session, mocker: MockerFixture) -> None:
     mocker.patch.object(
         batching, "batched", side_effect=lambda items: batched(items=items, batch_size=1)
     )
+    exec_spy = mocker.spy(db_session, "exec")
 
     # The image is a sample, but not an annotation.
     existing_ids = annotation_resolver.get_existing_ids(
@@ -38,3 +39,4 @@ def test_get_existing_ids(db_session: Session, mocker: MockerFixture) -> None:
     )
 
     assert existing_ids == {first_id, second_id}
+    assert exec_spy.call_count == 3

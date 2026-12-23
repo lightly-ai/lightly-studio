@@ -60,12 +60,14 @@ def test_get_ids_by_label_ids__in_batches(db_session: Session, mocker: MockerFix
     mocker.patch.object(
         batching, "batched", side_effect=lambda items: batched(items=items, batch_size=1)
     )
+    exec_spy = mocker.spy(db_session, "exec")
 
     annotation_ids = annotation_resolver.get_ids_by_label_ids(
         session=db_session, annotation_label_ids=[label.annotation_label_id for label in labels]
     )
 
     assert sorted(annotation_ids) == sorted(annotation.sample_id for annotation in annotations)
+    assert exec_spy.call_count == 2
 
 
 def test_get_ids_by_label_ids__no_labels(db_session: Session) -> None:

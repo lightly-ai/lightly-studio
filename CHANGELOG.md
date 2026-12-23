@@ -30,7 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - When a page fails because of an error in the GUI, the error page no longer says that the API is not reachable.
 - Delete or Backspace now deletes the selected segmentation mask and a box that you just drew.
 - Undo works again after LightlyStudio could not delete a caption.
-- Running a classifier now marks the evaluation runs of its annotation source as stale.
+- Running a classifier now marks the evaluation runs of its annotation source as stale, so you know to recompute them.
 
 ### Security
 
