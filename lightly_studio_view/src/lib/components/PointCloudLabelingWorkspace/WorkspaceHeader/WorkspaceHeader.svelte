@@ -51,12 +51,14 @@
 </script>
 
 <header
-    class="flex shrink-0 items-center justify-between border-b pb-2"
+    class="flex shrink-0 items-center justify-between gap-2 border-b pb-2"
     data-testid="workspace-header"
 >
-    <ExtensionSlot name="sample.details.breadcrumb" props={{ sampleId: sequenceId }}>
-        <WorkspaceBreadcrumb {sequenceId} {sourcePath} />
-    </ExtensionSlot>
+    <div class="min-w-0">
+        <ExtensionSlot name="sample.details.breadcrumb" props={{ sampleId: sequenceId }}>
+            <WorkspaceBreadcrumb {sequenceId} {sourcePath} />
+        </ExtensionSlot>
+    </div>
     <div class="flex shrink-0 items-center gap-1">
         {#if toSampleHref}
             <ExtensionSlot
