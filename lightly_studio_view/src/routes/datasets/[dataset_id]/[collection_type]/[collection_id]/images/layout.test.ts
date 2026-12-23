@@ -1,11 +1,11 @@
 import { get } from 'svelte/store';
 import { describe, expect, it, vi } from 'vitest';
-import { readTags } from '#lib/api/lightly_studio_local/sdk.gen.ts';
+import { readTags } from '#lib/api/lightly_studio_local/index.ts';
 import { useDimensions, useGlobalStorage, useTags } from '#lib/hooks/index.ts';
 import type { LayoutLoadEvent } from './$types';
 import { load, type LayoutLoadResult } from './+layout';
 
-vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts');
+vi.mock('#lib/api/lightly_studio_local/index.ts');
 
 describe('images/+layout.ts', () => {
     it('provides the filters that the image grid uses', async () => {

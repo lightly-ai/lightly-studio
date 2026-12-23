@@ -1,11 +1,11 @@
 import { get } from 'svelte/store';
 import { describe, expect, it, vi } from 'vitest';
-import { readTags } from '#lib/api/lightly_studio_local/sdk.gen.ts';
+import { readTags } from '#lib/api/lightly_studio_local/index.ts';
 import { useTags } from '#lib/hooks/index.ts';
 import type { LayoutLoadEvent } from './$types';
 import { load } from './+layout';
 
-vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts');
+vi.mock('#lib/api/lightly_studio_local/index.ts');
 
 describe('annotations/+layout.ts', () => {
     it('provides the selected tags of the collection in the URL', async () => {
