@@ -5,7 +5,7 @@ import { IMAGE_ADJUSTMENT_DEFAULTS } from '#lib/constants.ts';
 import { useCustomLabelColors, useGlobalStorage } from '#lib/hooks/index.ts';
 import { useHideAnnotations } from '#lib/hooks/useHideAnnotations.ts';
 import { getColorByLabel, stripAlpha } from '#lib/utils/index.ts';
-import { mockAnnotationContext } from '../maskToolTestFixtures.svelte';
+import { mockAnnotationContext } from '../maskTool.testHelpers.svelte';
 import PendingMasks from './PendingMasks.svelte';
 
 // Each rendered mask shows which RLE and color it was drawn from.
@@ -23,7 +23,7 @@ vi.mock(
     })
 );
 vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', async () => {
-    const fixtures = await import('../maskToolTestFixtures.svelte');
+    const fixtures = await import('../maskTool.testHelpers.svelte');
     return { useAnnotationLabelContext: () => ({ context: fixtures.mockAnnotationContext }) };
 });
 vi.mock('#lib/hooks/useHideAnnotations.ts', async () => {

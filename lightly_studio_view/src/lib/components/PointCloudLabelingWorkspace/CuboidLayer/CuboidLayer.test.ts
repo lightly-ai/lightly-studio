@@ -2,7 +2,7 @@ import { render } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import { describe, expect, it, vi } from 'vitest';
 import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
-import { createAnnotationFixture } from '#lib/components/PointCloudLabelingWorkspace/domain/fixtures.ts';
+import { createAnnotationFixture } from '#lib/components/PointCloudLabelingWorkspace/domain/domain.testHelpers.ts';
 import { createCuboidAnnotation } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
 import { createCuboidTransformState } from './cuboidTransformState';
 import { createCuboidRenderItems } from './cuboidRenderItems';

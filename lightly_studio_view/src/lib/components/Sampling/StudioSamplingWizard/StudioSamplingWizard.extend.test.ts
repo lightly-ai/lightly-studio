@@ -19,7 +19,7 @@ import {
     tagListLoading,
     tagListError,
     loadTags
-} from './tests/setupTests';
+} from './tests/StudioSamplingWizard.testHelpers';
 
 async function extend() {
     const panel = render(StudioSamplingWizard, props);

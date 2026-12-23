@@ -1,7 +1,10 @@
 import { render, screen } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import EvaluationRunConfusionMatrixSection from './EvaluationRunConfusionMatrixSection.svelte';
-import { coco80Classes, small3Classes } from '#lib/components/ConfusionMatrix/fixtures.ts';
+import {
+    coco80Classes,
+    small3Classes
+} from '#lib/components/ConfusionMatrix/ConfusionMatrix.testHelpers.ts';
 
 const queryState = vi.hoisted(() => ({
     isLoading: false,

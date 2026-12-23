@@ -4,7 +4,7 @@ import { Box3, OrthographicCamera, PerspectiveCamera, Quaternion, Vector3 } from
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { usePointCloudCamera } from './usePointCloudCamera.svelte';
 import { getCameraWorldUnitsPerPixel } from '../../sceneViewState';
-import { createAnnotationFixture } from '#lib/components/PointCloudLabelingWorkspace/domain/fixtures.ts';
+import { createAnnotationFixture } from '#lib/components/PointCloudLabelingWorkspace/domain/domain.testHelpers.ts';
 
 const threlte = vi.hoisted(() => ({
     renderer: { domElement: undefined as unknown as HTMLCanvasElement },

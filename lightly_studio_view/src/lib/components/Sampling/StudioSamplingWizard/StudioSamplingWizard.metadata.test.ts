@@ -13,7 +13,7 @@ import {
     readAnnotationLabels,
     readImages,
     publishCount
-} from './tests/setupTests';
+} from './tests/StudioSamplingWizard.testHelpers';
 import {
     getMetadataInfoOptions,
     readAnnotationLabelsOptions

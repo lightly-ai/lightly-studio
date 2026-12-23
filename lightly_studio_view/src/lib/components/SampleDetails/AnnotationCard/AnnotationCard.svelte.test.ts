@@ -6,7 +6,7 @@ import { useRecentClasses } from '#lib/hooks/index.ts';
 import { useCustomLabelColors } from '#lib/hooks/useCustomLabelColors.ts';
 import { useCustomSourceColors } from '#lib/hooks/useCustomSourceColors/index.ts';
 import AnnotationCard from './AnnotationCard.svelte';
-import { fakeLayer } from './AnnotationCardFrame/fakeLayer.testFixtures';
+import { fakeLayer } from './AnnotationCardFrame/fakeLayer.testHelpers';
 
 const mocks = vi.hoisted(() => ({
     changeClass: vi.fn(),

@@ -4,6 +4,7 @@
     import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
     import { getErrorMessage } from '#lib/api/ApiError.ts';
     import { exportCollectionSceneUpdateWrite } from '#lib/api/lightly_studio_local/index.ts';
+    import { withRequestQuery, type RequestQuery } from '../withRequestQuery';
 
     type WriteBody = Parameters<typeof exportCollectionSceneUpdateWrite>[0]['body'];
 
@@ -16,9 +17,17 @@
         canExport: boolean;
         /** Builds the request body from the shared export fields. */
         requestBody: () => Omit<WriteBody, 'output_uri'>;
+        /** The query that an extension adds to the write request. */
+        requestQuery: () => RequestQuery | undefined;
     }
 
-    let { collectionId, datasetName = '<dataset>', canExport, requestBody }: Props = $props();
+    let {
+        collectionId,
+        datasetName = '<dataset>',
+        canExport,
+        requestBody,
+        requestQuery
+    }: Props = $props();
 
     // An `s3://` URI with a bucket, e.g. `s3://bucket` or `s3://bucket/prefix`.
     const S3_URI_PATTERN = /^s3:\/\/[^/]+/;
@@ -37,15 +46,20 @@
         writeError = '';
         writtenUris = [];
         try {
-            const response = await exportCollectionSceneUpdateWrite({
-                path: { collection_id: collectionId },
-                // Without an output URI, each file goes next to its recording's path.
-                body: {
-                    ...requestBody(),
-                    output_uri: useRecordingPath ? null : bucketUri,
-                    add_dataset_folder: useRecordingPath && addDatasetFolder
-                }
-            });
+            const response = await exportCollectionSceneUpdateWrite(
+                withRequestQuery(
+                    {
+                        path: { collection_id: collectionId },
+                        // Without an output URI, each file goes next to its recording's path.
+                        body: {
+                            ...requestBody(),
+                            output_uri: useRecordingPath ? null : bucketUri,
+                            add_dataset_folder: useRecordingPath && addDatasetFolder
+                        }
+                    },
+                    requestQuery()
+                )
+            );
             if (response.error) throw response.error;
             if (!response.data) throw new Error('Unexpected empty response data');
             writtenUris = response.data.uris;

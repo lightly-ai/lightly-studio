@@ -52,6 +52,6 @@ class FrameMarker(Protocol):
             sequence_id: The sequence sample ID.
 
         Returns:
-            `(name, data)` pairs, written after the metadata records of the recording.
+            `(name, data)` pairs, written after the `lightly_metadata` record.
         """
         ...

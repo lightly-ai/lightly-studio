@@ -2,7 +2,7 @@ import { get } from 'svelte/store';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
 import { useEditLock } from './useEditLock';
-import { TEST_EDIT_LOCK_HOLDER } from '#lib/hooks/useEditLock/testEditLockHolder.ts';
+import { TEST_EDIT_LOCK_HOLDER } from '#lib/hooks/useEditLock/editLockHolder.testHelpers.ts';
 
 const { setEditLock, isEditLocked } = useEditLock();
 const { isEditingMode, setIsEditingMode } = useGlobalStorage();

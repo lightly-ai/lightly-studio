@@ -1,6 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { describe, expect, it, vi, type Mock } from 'vitest';
-import { createAnnotationFixture } from '#lib/components/PointCloudLabelingWorkspace/domain/fixtures.ts';
+import { createAnnotationFixture } from '#lib/components/PointCloudLabelingWorkspace/domain/domain.testHelpers.ts';
 import PointCloudAnnotationListItem from './PointCloudAnnotationListItem.svelte';
 
 vi.mock('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts', () => ({
@@ -110,6 +110,37 @@ describe('PointCloudAnnotationListItem', () => {
                 center: [99, -2, 1]
             })
         );
+    });
+
+    it('applies the dimensions of the cuboid to its track', async () => {
+        const onApplyDimensions = vi.fn();
+        render(PointCloudAnnotationListItem, {
+            props: { ...defaultProps, isSelected: true, editable: true, onApplyDimensions }
+        });
+
+        await fireEvent.click(screen.getByRole('button', { name: 'Apply dimensions to track' }));
+
+        expect(onApplyDimensions).toHaveBeenCalledExactlyOnceWith({
+            annotationId: cuboid.id,
+            trackId: 'track-0',
+            annotationSourceId: 'ground-truth'
+        });
+    });
+
+    it('hides the apply button for a cuboid without a track', () => {
+        render(PointCloudAnnotationListItem, {
+            props: {
+                ...defaultProps,
+                cuboid: { ...cuboid, trackId: null },
+                isSelected: true,
+                editable: true,
+                onApplyDimensions: vi.fn()
+            }
+        });
+
+        expect(
+            screen.queryByRole('button', { name: 'Apply dimensions to track' })
+        ).not.toBeInTheDocument();
     });
 
     it('uses the current annotation prop as base after a viewport drag updates the geometry', async () => {

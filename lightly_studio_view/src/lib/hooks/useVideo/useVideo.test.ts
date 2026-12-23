@@ -4,7 +4,7 @@ import type { VideoView } from '#lib/api/lightly_studio_local/types.gen.ts';
 import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 import { render } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
-import UseVideoHarness from './UseVideoHarness.svelte';
+import UseVideoHarness from './UseVideoHarness.test.svelte';
 import type { useVideo } from './useVideo.svelte';
 
 vi.mock('#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts', () => ({

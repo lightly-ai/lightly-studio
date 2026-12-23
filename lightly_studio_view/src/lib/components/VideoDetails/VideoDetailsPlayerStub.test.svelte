@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
-    import { capturedProps } from './VideoDetails.stub.svelte';
+    import { capturedProps } from './VideoDetailsStub.test.svelte';
 
     // Stands in for VideoPlayer: binds a real <video> and draws the overlay snippet.
     let {
