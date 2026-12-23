@@ -134,6 +134,28 @@ def test_sampling__checked_sample_ids(job_session: Session) -> None:
     assert set(selected_ids) == {sample_ids[0], sample_ids[1]}
 
 
+def test_sampling__no_checked_sample_ids(job_session: Session) -> None:
+    collection_id, _ = _create_samples_with_embeddings(
+        session=job_session, embeddings=[[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 1.0, 1.0]]
+    )
+
+    compute_jobs.sampling(
+        job_input={
+            "collection_id": str(collection_id),
+            "config": _sampling_config(collection_id=collection_id, n_samples_to_select=3),
+            "request": {},
+            "checked_sample_ids": [],
+        },
+        _report_progress=_no_progress,
+    )
+
+    # The request matches all three samples, but the user may tag none of them.
+    tag = tag_resolver.get_by_name(
+        session=job_session, tag_name="selected", collection_id=collection_id
+    )
+    assert tag is None
+
+
 def test_sampling__config_of_other_collection(job_session: Session) -> None:
     collection_id = create_collection(session=job_session).collection_id
 
