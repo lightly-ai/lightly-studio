@@ -18,7 +18,10 @@ from lightly_studio.resolvers import (
     evaluation_run_resolver,
 )
 from lightly_studio.services import annotations_service
+from lightly_studio.write_recorder.action_type import ActionType
+from lightly_studio.write_recorder.entity_type import EntityType
 from tests.helpers_resolvers import create_annotation_label, create_collection, create_image
+from tests.write_recorder.helpers import ListRecorder
 
 
 def test_create_annotations(db_session: Session) -> None:
@@ -49,6 +52,33 @@ def test_create_annotations(db_session: Session) -> None:
     annotations = annotation_resolver.get_by_ids(session=db_session, annotation_ids=annotation_ids)
     assert [a.annotation_label.annotation_label_name for a in annotations] == ["cat", "dog"]
     assert {a.sample.collection.name for a in annotations} == {"gt"}
+
+
+def test_create_annotations__records_create(
+    db_session: Session, list_recorder: ListRecorder
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image = create_image(session=db_session, collection_id=collection_id)
+    label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+    annotation = AnnotationCreate(
+        annotation_label_id=label.annotation_label_id,
+        annotation_type=AnnotationType.CLASSIFICATION,
+        parent_sample_id=image.sample_id,
+    )
+
+    annotation_ids = annotations_service.create_annotations(
+        session=db_session,
+        parent_collection_id=collection_id,
+        annotations=[annotation, annotation],
+        collection_name="gt",
+        covered_sample_ids=[],
+    )
+
+    assert len(annotation_ids) == 2
+    [action] = list_recorder.actions
+    assert action.action_type == ActionType.ANNOTATION_CREATE
+    assert action.changed_ids == {}
+    assert action.created_ids == {EntityType.ANNOTATION: set(annotation_ids)}
 
 
 def test_create_annotations__invalid_annotation(db_session: Session) -> None:

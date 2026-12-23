@@ -1,5 +1,8 @@
 """Services for annotations operations."""
 
+from lightly_studio.services.annotations_service.bulk_create_classifications import (
+    bulk_create_classifications,
+)
 from lightly_studio.services.annotations_service.create_annotation import (
     create_annotation,
 )
@@ -44,6 +47,7 @@ from lightly_studio.services.annotations_service.update_temporal_span import (
 )
 
 __all__ = [
+    "bulk_create_classifications",
     "create_annotation",
     "create_annotations",
     "delete_annotation",
