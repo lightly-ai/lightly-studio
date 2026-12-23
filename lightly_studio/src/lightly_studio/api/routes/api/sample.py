@@ -5,18 +5,19 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Path
+from fastapi import APIRouter, Depends, Path
 from pydantic import BaseModel, Field
 
 from lightly_studio.api.dependencies import authorization
 from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.dependencies.sample_write_check import SampleWriteGuardDep
+from lightly_studio.api.routes.api import collection_tag
 from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_CREATED,
-    HTTP_STATUS_NOT_FOUND,
 )
 from lightly_studio.api.routes.api.validators import Paginated, PaginatedWithCursor
 from lightly_studio.database.db_manager import SessionDep
+from lightly_studio.errors import NotFoundError
 from lightly_studio.models.adjacents import AdjacentResultView
 from lightly_studio.models.sample import SampleViewsWithCount
 from lightly_studio.resolvers import (
@@ -78,8 +79,7 @@ def read_samples(
 def add_tag_to_sample(
     session: SessionDep,
     sample_id: UUID,
-    # TODO(Michal, 10/2025): Remove unused collection_id.
-    collection_id: Annotated[  # noqa: ARG001
+    collection_id: Annotated[
         UUID, Path(title="Collection Id", description="The ID of the collection")
     ],
     tag_id: UUID,
@@ -89,13 +89,13 @@ def add_tag_to_sample(
     write_guard.check_samples(action=Action.TAG_WRITE, sample_ids=[sample_id])
     sample = sample_resolver.get_by_id(session=session, sample_id=sample_id)
     if not sample:
-        raise HTTPException(
-            status_code=HTTP_STATUS_NOT_FOUND,
-            detail=f"Sample {sample_id} not found",
-        )
+        raise NotFoundError(f"Sample {sample_id} not found.")
+    collection_tag.get_tag_in_collection(
+        session=session, collection_id=collection_id, tag_id=tag_id
+    )
 
     if not tag_resolver.add_tag_to_sample(session=session, tag_id=tag_id, sample=sample):
-        raise HTTPException(status_code=HTTP_STATUS_NOT_FOUND, detail=f"Tag {tag_id} not found")
+        raise NotFoundError(f"Tag {tag_id} not found.")
 
     return True
 
@@ -107,8 +107,7 @@ def add_tag_to_sample(
 def remove_tag_from_sample(
     session: SessionDep,
     tag_id: UUID,
-    # TODO(Michal, 10/2025): Remove unused collection_id.
-    collection_id: Annotated[  # noqa: ARG001
+    collection_id: Annotated[
         UUID, Path(title="Collection Id", description="The ID of the collection")
     ],
     sample_id: UUID,
@@ -118,13 +117,13 @@ def remove_tag_from_sample(
     write_guard.check_samples(action=Action.TAG_WRITE, sample_ids=[sample_id])
     sample = sample_resolver.get_by_id(session=session, sample_id=sample_id)
     if not sample:
-        raise HTTPException(
-            status_code=HTTP_STATUS_NOT_FOUND,
-            detail=f"Sample {sample_id} not found",
-        )
+        raise NotFoundError(f"Sample {sample_id} not found.")
+    collection_tag.get_tag_in_collection(
+        session=session, collection_id=collection_id, tag_id=tag_id
+    )
 
     if not tag_resolver.remove_tag_from_sample(session=session, tag_id=tag_id, sample=sample):
-        raise HTTPException(status_code=HTTP_STATUS_NOT_FOUND, detail=f"Tag {tag_id} not found")
+        raise NotFoundError(f"Tag {tag_id} not found.")
 
     return True
 

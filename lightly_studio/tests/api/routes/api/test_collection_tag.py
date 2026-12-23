@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Mapping
 from uuid import UUID
 
 import pytest
@@ -181,7 +182,41 @@ def test_delete_tag__unknown_tag_returns_404(db_session: Session, test_client: T
     response = test_client.delete(f"/api/collections/{collection_id}/tags/{uuid.uuid4()}")
 
     assert response.status_code == HTTP_STATUS_NOT_FOUND
-    assert response.json() == {"detail": "tag not found"}
+    assert "not found in collection" in response.json()["error"]
+
+
+@pytest.mark.parametrize(
+    ("method", "suffix", "body"),
+    [
+        ("GET", "", None),
+        ("PATCH", "", {"name": "renamed"}),
+        ("DELETE", "", None),
+        ("DELETE", "/remove/samples", {"sample_ids": []}),
+    ],
+)
+def test_tag_routes__tag_of_other_collection(
+    db_session: Session,
+    test_client: TestClient,
+    method: str,
+    suffix: str,
+    body: Mapping[str, object] | None,
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    other_collection_id = create_collection(
+        session=db_session, collection_name="other"
+    ).collection_id
+    tag = create_tag(session=db_session, collection_id=other_collection_id, tag_name="kept")
+
+    response = test_client.request(
+        method=method,
+        url=f"/api/collections/{collection_id}/tags/{tag.tag_id}{suffix}",
+        json=body,
+    )
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+    kept_tag = tag_resolver.get_by_id(session=db_session, tag_id=tag.tag_id)
+    assert kept_tag is not None
+    assert kept_tag.name == "kept"
 
 
 def test_add_sample_ids_to_tag_id(db_session: Session, test_client: TestClient) -> None:

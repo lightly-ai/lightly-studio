@@ -15,14 +15,13 @@ from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.dependencies.sample_write_check import SampleWriteGuardDep
 from lightly_studio.api.routes.api.collection import get_and_validate_collection_id
 from lightly_studio.api.routes.api.status import (
-    HTTP_STATUS_CONFLICT,
     HTTP_STATUS_CREATED,
     HTTP_STATUS_NOT_FOUND,
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
 from lightly_studio.api.routes.api.validators import Paginated
 from lightly_studio.database.db_manager import SessionDep
-from lightly_studio.errors import TagNameConflictError
+from lightly_studio.errors import NotFoundError, TagNameConflictError
 from lightly_studio.models.collection import CollectionTable, SampleType
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.tag import (
@@ -146,15 +145,9 @@ def read_tag(
     tag_id: Annotated[UUID, Path(title="Tag Id")],
 ) -> TagTable:
     """Retrieve a single tag from the database."""
-    tag = tag_resolver.get_by_id(session=session, tag_id=tag_id)
-    if not tag:
-        raise HTTPException(
-            status_code=HTTP_STATUS_NOT_FOUND,
-            detail=f"""
-            Tag with id {tag_id} for collection {collection.collection_id} not found.
-            """,
-        )
-    return tag
+    return get_tag_in_collection(
+        session=session, collection_id=collection.collection_id, tag_id=tag_id
+    )
 
 
 @tag_router.patch(
@@ -173,6 +166,7 @@ def rename_tag(
     body: TagRenameBody,
 ) -> TagTable:
     """Rename an existing tag."""
+    get_tag_in_collection(session=session, collection_id=collection.collection_id, tag_id=tag_id)
     try:
         tag = tag_resolver.rename(
             session=session,
@@ -180,18 +174,12 @@ def rename_tag(
             new_name=body.name,
         )
         if not tag:
-            raise HTTPException(
-                status_code=HTTP_STATUS_NOT_FOUND,
-                detail=f"Tag with id {tag_id} not found.",
-            )
+            raise NotFoundError(f"Tag {tag_id} not found.")
     except IntegrityError as e:
         session.rollback()
-        raise HTTPException(
-            status_code=HTTP_STATUS_CONFLICT,
-            detail=f"""
-                Cannot rename tag. Tag with name {body.name}
-                already exists in the collection {collection.collection_id}.
-            """,
+        raise TagNameConflictError(
+            f"Tag with name {body.name} already exists in the collection "
+            f"{collection.collection_id}."
         ) from e
     return tag
 
@@ -202,16 +190,16 @@ def rename_tag(
 )
 def delete_tag(
     session: SessionDep,
-    # collection_id is needed for the generator
-    collection_id: Annotated[  # noqa: ARG001
+    collection_id: Annotated[
         UUID,
         Path(title="collection Id", description="The ID of the collection"),
     ],
     tag_id: Annotated[UUID, Path(title="Tag Id")],
 ) -> dict[str, str]:
     """Delete a tag from the database."""
+    get_tag_in_collection(session=session, collection_id=collection_id, tag_id=tag_id)
     if not tag_resolver.delete(session=session, tag_id=tag_id):
-        raise HTTPException(status_code=HTTP_STATUS_NOT_FOUND, detail="tag not found")
+        raise NotFoundError(f"Tag {tag_id} not found.")
     return {"status": "deleted"}
 
 
@@ -407,17 +395,16 @@ def _validate_split_filter(collection: CollectionTable, grid_filter: GridFilter 
 )
 def remove_thing_ids_to_tag_id(
     session: SessionDep,
+    collection_id: Annotated[
+        UUID,
+        Path(title="collection Id", description="The ID of the collection"),
+    ],
     tag_id: UUID,
     body: SampleIdsBody,
     write_guard: SampleWriteGuardDep,
 ) -> bool:
     """Add thing_ids to a tag_id."""
-    tag = tag_resolver.get_by_id(session=session, tag_id=tag_id)
-    if not tag:
-        raise HTTPException(
-            status_code=HTTP_STATUS_NOT_FOUND,
-            detail=f"Tag {tag_id} not found, can't remove samples.",
-        )
+    get_tag_in_collection(session=session, collection_id=collection_id, tag_id=tag_id)
 
     sample_ids = body.sample_ids if body.sample_ids else []
     write_guard.check_samples(action=Action.TAG_WRITE, sample_ids=sample_ids)
@@ -425,6 +412,14 @@ def remove_thing_ids_to_tag_id(
         session=session, tag_id=tag_id, sample_ids=sample_ids
     )
     return True
+
+
+def get_tag_in_collection(session: SessionDep, collection_id: UUID, tag_id: UUID) -> TagTable:
+    """Get a tag. Raise NotFoundError if it is not in the collection."""
+    tag = tag_resolver.get_by_id(session=session, tag_id=tag_id)
+    if tag is None or tag.collection_id != collection_id:
+        raise NotFoundError(f"Tag {tag_id} not found in collection {collection_id}.")
+    return tag
 
 
 def _create_tag(

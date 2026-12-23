@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- The REST API reads, renames and deletes a tag, or adds and removes its samples, only if the tag is in the collection of the URL.
 - Usage tracking in the GUI no longer sends browser console errors. A report of an unhandled error now has only the error type, without the message or the stack trace.
 - Usage events from the GUI no longer contain the query string and the hash of page URLs. The hash can contain a camera name from your data.
 
