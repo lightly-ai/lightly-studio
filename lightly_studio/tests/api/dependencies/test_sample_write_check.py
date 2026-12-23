@@ -9,7 +9,7 @@ from lightly_studio.api.dependencies import sample_write_check
 from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.dependencies.sample_write_check import SampleWriteGuard
 from lightly_studio.models.sample import SampleTable
-from lightly_studio.resolvers import annotation_resolver
+from lightly_studio.resolvers import annotation_resolver, caption_resolver
 from tests.api.sample_write_check.helpers import DenyAllSamples
 
 
@@ -22,18 +22,21 @@ class TestSampleWriteGuard:
         self, db_session: Session, mocker: MockerFixture
     ) -> None:
         get_parent_sample_ids = mocker.spy(annotation_resolver, "get_parent_sample_ids")
+        get_captions = mocker.spy(caption_resolver, "get_by_ids")
         guard = SampleWriteGuard(session=db_session, write_check=None)
 
-        guard.check_samples(action=Action.ANNOTATION_WRITE, sample_ids=[uuid4()])
+        guard.check_samples(action=Action.TAG_WRITE, sample_ids=[uuid4()])
         guard.check_annotations(annotation_ids=[uuid4()])
+        guard.check_captions(caption_ids=[uuid4()])
 
         get_parent_sample_ids.assert_not_called()
+        get_captions.assert_not_called()
 
     def test_check__no_samples(self, db_session: Session) -> None:
         write_check = DenyAllSamples()
         guard = SampleWriteGuard(session=db_session, write_check=write_check)
 
-        guard.check_samples(action=Action.ANNOTATION_WRITE, sample_ids=[])
+        guard.check_samples(action=Action.TAG_WRITE, sample_ids=[])
         # The annotation does not exist, so the route answers that.
         guard.check_annotations(annotation_ids=[uuid4()])
 

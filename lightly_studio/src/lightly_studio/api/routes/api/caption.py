@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from lightly_studio.api.dependencies import authorization
 from lightly_studio.api.dependencies.authorization import Action
+from lightly_studio.api.dependencies.sample_write_check import SampleWriteGuardDep
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.models.caption import CaptionCreate, CaptionTable, CaptionView
 from lightly_studio.resolvers import caption_resolver, sample_resolver
@@ -51,8 +52,10 @@ def update_caption(
         Path(title="Caption ID", description="ID of the caption to update"),
     ],
     caption_update: Annotated[CaptionUpdateInput, Body()],
+    write_guard: SampleWriteGuardDep,
 ) -> CaptionTable:
     """Update an existing caption's text and/or temporal span."""
+    write_guard.check_captions(caption_ids=[sample_id])
     return captions_service.update_caption(
         session=session,
         caption_id=sample_id,
@@ -83,8 +86,12 @@ def get_caption(
 def create_caption(
     session: SessionDep,
     create_caption_input: Annotated[CaptionCreateInput, Body()],
+    write_guard: SampleWriteGuardDep,
 ) -> CaptionTable:
     """Create a new caption."""
+    write_guard.check_samples(
+        action=Action.CAPTION_WRITE, sample_ids=[create_caption_input.parent_sample_id]
+    )
     # Get the parent sample
     parent_sample = sample_resolver.get_by_id(
         session=session, sample_id=create_caption_input.parent_sample_id
@@ -119,7 +126,9 @@ def create_caption(
 def delete_caption(
     session: SessionDep,
     sample_id: Annotated[UUID, Path(title="Caption ID", description="ID of the caption to delete")],
+    write_guard: SampleWriteGuardDep,
 ) -> dict[str, str]:
     """Delete a caption from the database."""
+    write_guard.check_captions(caption_ids=[sample_id])
     captions_service.delete_caption(session=session, caption_id=sample_id)
     return {"status": "deleted"}
