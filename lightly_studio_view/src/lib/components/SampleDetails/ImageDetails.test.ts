@@ -1,8 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
-import { get } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { onNavigate } from '$app/navigation';
 import type { SlotRegistry } from '#lib/extensions/index.ts';
 import type { Collection } from '#lib/services/types.ts';
 import { registry } from '#lib/extensions/registry.ts';
@@ -12,9 +10,7 @@ import FakeSlotWrapper, {
     resetFakeSlotWrapper,
     setFakeSlotWrapper
 } from '#lib/extensions/ExtensionSlot/FakeSlotWrapper.test.svelte';
-import { TEST_EDIT_LOCK_HOLDER } from '#lib/hooks/useEditLock/editLockHolder.testHelpers.ts';
-import { useEditLock } from '#lib/hooks/useEditLock/useEditLock.ts';
-import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+import { isEditingAfterLeavingLockedSample } from '#lib/hooks/useEndEditModeOnLeave/useEndEditModeOnLeave.testHelpers.ts';
 import ImageDetails from './ImageDetails.svelte';
 
 const { gotoMock } = vi.hoisted(() => ({ gotoMock: vi.fn() }));
@@ -144,20 +140,10 @@ describe('ImageDetails extension slots', () => {
 
 describe('ImageDetails edit mode', () => {
     it('ends edit mode when a locked image is left for the grid', () => {
-        const { setEditLock } = useEditLock();
-        const { isEditingMode, setIsEditingMode } = useGlobalStorage();
-        setEditLock('open', TEST_EDIT_LOCK_HOLDER);
-        setIsEditingMode(true);
-        render(ImageDetails, { props: defaultProps });
-        setEditLock('locked', TEST_EDIT_LOCK_HOLDER);
+        const isEditing = isEditingAfterLeavingLockedSample(() =>
+            render(ImageDetails, { props: defaultProps })
+        );
 
-        const [endEditMode] = vi.mocked(onNavigate).mock.calls[0];
-        endEditMode({
-            from: { route: { id: '/images/[sampleId]' } },
-            to: { route: { id: '/images' } }
-        } as unknown as Parameters<typeof endEditMode>[0]);
-
-        setEditLock('open', TEST_EDIT_LOCK_HOLDER);
-        expect(get(isEditingMode)).toBe(false);
+        expect(isEditing).toBe(false);
     });
 });

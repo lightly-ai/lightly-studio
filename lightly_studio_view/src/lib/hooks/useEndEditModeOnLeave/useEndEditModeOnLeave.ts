@@ -5,8 +5,7 @@ import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
 
 /**
  * Ends edit mode when the user goes from a locked sample to another screen, such as the grid.
- * Without it, edit mode resumes there, because the lock opens when its sample closes. Between
- * samples of the same screen, edit mode continues. Call it during component init.
+ * Without it, edit mode resumes there, because the lock opens when its sample closes.
  */
 export function useEndEditModeOnLeave(): void {
     const { editLock } = useEditLock();
