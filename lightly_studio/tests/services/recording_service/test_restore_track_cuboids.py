@@ -9,9 +9,12 @@ from sqlmodel import Session
 from lightly_studio.models.mcap_sequence_tracks import TrackCuboidSnapshot
 from lightly_studio.resolvers import annotation_resolver, evaluation_run_resolver
 from lightly_studio.services import recording_service
+from lightly_studio.write_recorder.action_type import ActionType
+from lightly_studio.write_recorder.entity_type import EntityType
 from tests.services.object_track_service import helpers
 from tests.services.recording_service import track_dimensions_helpers as track_helpers
 from tests.services.recording_service.track_dimensions_helpers import TrackSetup
+from tests.write_recorder.helpers import ListRecorder
 
 
 def test_restore_track_cuboids(db_session: Session) -> None:
@@ -30,6 +33,33 @@ def test_restore_track_cuboids(db_session: Session) -> None:
     assert restored_after == 4
     assert after_undo == original
     assert after_redo == applied
+
+
+def test_restore_track_cuboids__names_the_restored_cuboids(
+    db_session: Session, list_recorder: ListRecorder
+) -> None:
+    setup = track_helpers.create_track(session=db_session)
+    view = track_helpers.apply(session=db_session, setup=setup)
+    assert view is not None
+    list_recorder.actions.clear()
+
+    _restore(session=db_session, setup=setup, cuboids=view.before[:2])
+
+    [action] = list_recorder.actions
+    assert action.action_type == ActionType.ANNOTATION_UPDATE_GEOMETRY
+    restored_ids = {setup.annotation_ids[seq_number] for seq_number in (0, 1)}
+    assert action.changed_ids == {EntityType.ANNOTATION: restored_ids}
+
+
+def test_restore_track_cuboids__nothing_restored_records_nothing(
+    db_session: Session, list_recorder: ListRecorder
+) -> None:
+    setup = track_helpers.create_track(session=db_session)
+
+    restored = _restore(session=db_session, setup=setup, cuboids=[])
+
+    assert restored == 0
+    assert list_recorder.actions == []
 
 
 def test_restore_track_cuboids__skips_ticks_without_a_cuboid(db_session: Session) -> None:

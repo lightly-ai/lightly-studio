@@ -323,7 +323,7 @@ jobs:
         working-directory: lightly_studio_view
         # Lists the slowest imports, they take most of the test time.
         run: >-
-          make test VITEST_ARGS="--experimental.importDurations.print
+          make test-coverage VITEST_ARGS="--experimental.importDurations.print
           --experimental.importDurations.limit=30"
 
       - name: Log runner memory use
