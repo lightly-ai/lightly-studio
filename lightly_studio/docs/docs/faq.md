@@ -28,6 +28,13 @@ scriptable from Python, runs locally, and is open source under Apache 2.0. For t
 [LightlyStudio Enterprise](enterprise/index.md) adds collaboration, role-based permissions, and
 managed cloud credentials.
 
+### Why not vibe code my own tool?
+
+You can, and the first build takes 15 minutes either way. The difference is the year after.
+Every feature your coding agent builds is a feature your team maintains.
+LightlyStudio comes with more than 80 features that we maintain for you. So let your coding agent
+build on top of it. See [Build on LightlyStudio](ecosystem/build_on_studio.md).
+
 ### Is LightlyStudio free or paid?
 
 LightlyStudio is free and open source. You can install it and use every open-source feature on your own

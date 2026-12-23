@@ -92,10 +92,6 @@
   <rect x="340" y="120" width="14" height="14" rx="3" fill="#1aa3e4"/>
   <rect x="358" y="120" width="14" height="14" rx="3" fill="#1aa3e4"/>
   <rect x="376" y="120" width="14" height="14" rx="3" fill="#1aa3e4"/>
-  <rect x="394" y="120" width="14" height="14" rx="3" fill="#1aa3e4"/>
-  <rect x="412" y="120" width="14" height="14" rx="3" fill="#1aa3e4"/>
-  <rect x="430" y="120" width="14" height="14" rx="3" fill="#1aa3e4"/>
-  <rect x="448" y="120" width="14" height="14" rx="3" fill="#1aa3e4"/>
   <rect x="1" y="166" width="14" height="14" rx="3" fill="#F0997B"/>
   <text x="23" y="178" font-family="Inter, Helvetica Neue, Arial, sans-serif" font-size="14" fill="#8c8c8c">You maintain it</text>
   <rect x="150" y="166" width="14" height="14" rx="3" fill="#1aa3e4"/>

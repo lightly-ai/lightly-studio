@@ -36,15 +36,6 @@ pip install lightly-studio
 
     This downloads the COCO example dataset, loads it, and opens the GUI in your browser.
 
-!!! tip "Don't vibe code a data tool. Vibe code on top of one."
-
-    The first build takes 15 minutes either way. The difference is the year after.
-    Every feature your coding agent builds is a feature your team maintains.
-    LightlyStudio comes with more than 80 features that we maintain for you.
-
-    ![From scratch you maintain every feature your agent builds. On LightlyStudio you maintain the same few, and Lightly maintains more than 80 others.](_static/build_on_studio.svg#only-light){ width="600" }
-    ![From scratch you maintain every feature your agent builds. On LightlyStudio you maintain the same few, and Lightly maintains more than 80 others.](_static/build_on_studio_dark.svg#only-dark){ width="600" }
-
 ## Overview
 
 <div class="grid cards small" markdown>

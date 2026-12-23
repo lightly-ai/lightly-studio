@@ -173,6 +173,7 @@ nav:
       - Export: workflows/export.md
   - Ecosystem:
     - Plugins: ecosystem/plugins.md
+    - Build on LightlyStudio: ecosystem/build_on_studio.md
     - Cloud Storage: ecosystem/cloud_storage.md
   - Resources:
     - FAQ: faq.md
@@ -289,6 +290,7 @@ plugins:
           - workflows/export.md
         Ecosystem:
           - ecosystem/plugins.md
+          - ecosystem/build_on_studio.md
           - ecosystem/cloud_storage.md
         Resources:
           - faq.md

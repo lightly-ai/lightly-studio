@@ -51,19 +51,6 @@ lightly-studio quickstart
 - **A guided walkthrough:** read the [Tutorials](#-tutorials) below. [Curate a Traffic CCTV Dataset for YOLO Training](https://docs.lightly.ai/studio/tutorials/yolo-traffic-cctv-object-detection/) goes from raw images to a trained model.
 - Runs on **Python 3.11 to 3.15** on Windows, Linux, and macOS.
 
-## 🧱 Don't vibe code a data tool. Vibe code on top of one.
-
-The first build takes 15 minutes either way. The difference is the year after.
-Every feature your coding agent builds is a feature your team maintains.
-LightlyStudio comes with more than 80 features that we maintain for you.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="lightly_studio/docs/docs/_static/build_on_studio_dark.svg" />
-    <img src="lightly_studio/docs/docs/_static/build_on_studio.svg" alt="From scratch you maintain every feature your agent builds. On LightlyStudio you maintain the same few, and Lightly maintains more than 80 others." width="600" />
-  </picture>
-</p>
-
 ## Workflows
 
 <table>
@@ -213,6 +200,20 @@ Step-by-step guides covering complete workflows — from raw, unlabeled data to 
 Everything in LightlyStudio is scriptable: index datasets, query and edit samples, sample
 subsets, and export the result. See the
 [API reference](https://docs.lightly.ai/studio/api/dataset/).
+
+## 🧱 Don't vibe code a data tool. Vibe code on top of one.
+
+The first build takes 15 minutes either way. The difference is the year after.
+Every feature your coding agent builds is a feature your team maintains.
+LightlyStudio comes with more than 80 features that we maintain for you.
+See [Build on LightlyStudio](https://docs.lightly.ai/studio/ecosystem/build_on_studio/).
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="lightly_studio/docs/docs/_static/build_on_studio_dark.svg" />
+    <img src="lightly_studio/docs/docs/_static/build_on_studio.svg" alt="From scratch you maintain every feature your agent builds. On LightlyStudio you maintain the same few, and Lightly maintains more than 80 others." width="600" />
+  </picture>
+</p>
 
 ## 🤝 Contribute
 
