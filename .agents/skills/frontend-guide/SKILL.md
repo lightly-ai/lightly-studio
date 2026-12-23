@@ -330,4 +330,8 @@ make static-checks
 make test
 ```
 
+CI runs `make test-coverage`. It fails when a file has less than 90% line coverage. All exclusions
+are in `lightly_studio_view/coverage.config.ts`. Add tests instead of a new exception, and do not
+use inline ignore comments. Remove a file from the temporary exceptions when it reaches 90%.
+
 All checks must pass before committing.
