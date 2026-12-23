@@ -1,6 +1,11 @@
 import { get } from 'svelte/store';
 import { hasMinimumRole, useAuth, useSettings } from '#lib/hooks/index.ts';
-import { getHistoryShortcut, isInputElement } from '#lib/utils/index.ts';
+import {
+    getHistoryShortcut,
+    isInputElement,
+    isOverlayTarget,
+    isTextInputTarget
+} from '#lib/utils/index.ts';
 import { useEditModeControls } from './useEditModeControls';
 
 /** Edit, undo and redo shortcuts. Only one mounted component may listen, or a key acts twice. */
@@ -11,7 +16,7 @@ export function useEditModeShortcuts(getCollectionId: () => string) {
     const canEdit = hasMinimumRole(user?.role, 'labeler');
 
     const handleKeyDown = (event: KeyboardEvent) => {
-        if (isInputElement(event.target) || !canEdit) return;
+        if (!canEdit || ownsItsKeys(event.target)) return;
 
         const historyShortcut = getHistoryShortcut(event);
         if (event.key === get(settingsStore).key_toggle_edit_mode) {
@@ -27,4 +32,8 @@ export function useEditModeShortcuts(getCollectionId: () => string) {
     };
 
     return { handleKeyDown };
+}
+
+function ownsItsKeys(target: EventTarget | null): boolean {
+    return isInputElement(target) || isTextInputTarget(target) || isOverlayTarget(target);
 }
