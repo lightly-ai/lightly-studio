@@ -5,8 +5,9 @@ after each request of a `TestClient`, except GET, HEAD and OPTIONS requests. The
 - The request changes, creates or deletes one outside a `record_writes` block that names it. A
   block does not count if it raises or if its recorder raises, because nothing is recorded then.
 - A block names an object in `will_change` or `will_delete` after the request changed it.
-- A block names a deleted object only in `will_change`, or an object that existed before the block
-  in `did_create`.
+- A block uses the wrong method: `will_change` for an object that it deletes, `will_delete` for an
+  object that it changes and keeps, `did_create` for an object that existed before the block, or
+  no `did_create` for an object that it creates.
 
 The writes of the test setup are not requests, so the plugin does not check them. Interpolated
 cuboids are not checked, because the writes do not name the cuboids that an interpolation creates.
@@ -150,6 +151,8 @@ class _NamingRecorder(WriteRecorder):
     @override
     @contextlib.contextmanager
     def record(self, session: Session, action_type: ActionType) -> Iterator[RecordedWrites]:
+        # The queries do not flush the new objects of the session on their own.
+        session.flush()
         existing = _read_all(session=session)
         with self.inner.record(session=session, action_type=action_type) as writes:
             naming_writes = _NamingWrites(writes=writes, session=session, recorded=self.recorded)
@@ -179,7 +182,17 @@ class _NamingRecorder(WriteRecorder):
                 continue
             current = _read_objects(session=naming_writes.session, object_ids=named_ids)
             after = current.ids_of(entity_type=entity_type)
-            misnamed_ids = ((changed_ids - deleted_ids) & before - after) | (created_ids & before)
+            kept_ids = (deleted_ids - changed_ids) & before & after
+            updated_ids = _find_changed_ids(
+                before=self.recorded.only(object_ids=kept_ids),
+                after=current.only(object_ids=kept_ids),
+            ).get(entity_type, set())
+            misnamed_ids = (
+                ((changed_ids - deleted_ids) & before - after)
+                | updated_ids
+                | (created_ids & before)
+                | (named_ids & after - before - created_ids)
+            )
             if misnamed_ids:
                 self.problems.misnamed_ids.setdefault(entity_type, set()).update(misnamed_ids)
             self.recorded = self.recorded.replace(

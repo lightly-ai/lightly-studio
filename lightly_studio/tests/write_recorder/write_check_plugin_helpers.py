@@ -17,6 +17,7 @@ from sqlmodel import Session
 
 from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable
 from lightly_studio.models.caption import CaptionTable
+from lightly_studio.models.sample import SampleTable
 from lightly_studio.resolvers import annotation_resolver, caption_resolver
 from lightly_studio.resolvers.annotation_resolver.update_bounding_box import (
     BoundingBoxCoordinates,

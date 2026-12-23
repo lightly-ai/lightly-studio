@@ -624,6 +624,122 @@ def test_write_check_plugin__fails_a_change_that_is_named_as_a_create(
     )
 
 
+def test_write_check_plugin__fails_a_pending_create_before_the_block_that_names_it(
+    pytester: pytest.Pytester,
+) -> None:
+    write_check_plugin_helpers.make_test_file(
+        pytester=pytester,
+        test="""
+        def test_request(db_session: Session) -> None:
+            caption = create_image_caption(session=db_session)
+            collection_id = caption.sample.collection_id
+            app = FastAPI()
+
+            @app.post("/captions")
+            def add_caption() -> None:
+                sample = SampleTable(collection_id=collection_id)
+                db_session.add(sample)
+                db_session.flush()
+                db_session.add(
+                    CaptionTable(
+                        sample_id=sample.sample_id,
+                        parent_sample_id=caption.parent_sample_id,
+                        text="new",
+                    )
+                )
+                with recorder.record_writes(
+                    session=db_session, action_type=ActionType.CAPTION_CREATE
+                ) as writes:
+                    writes.did_create(
+                        entity_type=EntityType.CAPTION, entity_ids=[sample.sample_id]
+                    )
+
+            TestClient(app).post("/captions")
+        """,
+    )
+
+    result = write_check_plugin_helpers.run_with_check(pytester=pytester)
+
+    result.assert_outcomes(failed=1)
+    result.stdout.re_match_lines(
+        [r".*POST /captions writes objects that it does not name: caption [0-9a-f-]{36}$"]
+    )
+
+
+def test_write_check_plugin__fails_a_change_that_is_named_as_a_delete(
+    pytester: pytest.Pytester,
+) -> None:
+    write_check_plugin_helpers.make_test_file(
+        pytester=pytester,
+        test="""
+        def test_request(db_session: Session) -> None:
+            box = create_box(session=db_session)
+            app = FastAPI()
+
+            @app.post("/boxes/{annotation_id}")
+            def move_box(annotation_id: UUID) -> None:
+                with recorder.record_writes(
+                    session=db_session, action_type=ActionType.ANNOTATION_UPDATE_GEOMETRY
+                ) as writes:
+                    writes.will_delete(
+                        entity_type=EntityType.ANNOTATION, entity_ids=[annotation_id]
+                    )
+                    annotation_resolver.update_bounding_box(
+                        session=db_session, annotation_id=annotation_id, coordinates=NEW_BOX
+                    )
+
+            TestClient(app).post(f"/boxes/{box.sample_id}")
+        """,
+    )
+
+    result = write_check_plugin_helpers.run_with_check(pytester=pytester)
+
+    result.assert_outcomes(failed=1)
+    result.stdout.re_match_lines(
+        [r".*POST /boxes/([0-9a-f-]{36}) names objects with the wrong method: annotation \1$"]
+    )
+
+
+@pytest.mark.parametrize("method", ["will_change", "will_delete"])
+def test_write_check_plugin__fails_a_create_that_is_not_named_as_a_create(
+    pytester: pytest.Pytester, method: str
+) -> None:
+    write_check_plugin_helpers.make_test_file(
+        pytester=pytester,
+        test=f"""
+        METHOD = "{method}"
+
+        def test_request(db_session: Session) -> None:
+            box = create_box(session=db_session)
+            app = FastAPI()
+
+            @app.post("/boxes")
+            def add_box() -> None:
+                with recorder.record_writes(
+                    session=db_session, action_type=ActionType.ANNOTATION_CREATE
+                ) as writes:
+                    new_box = create_annotation(
+                        session=db_session,
+                        collection_id=box.parent_sample.collection_id,
+                        sample_id=box.parent_sample_id,
+                        annotation_label_id=box.annotation_label_id,
+                    )
+                    getattr(writes, METHOD)(
+                        entity_type=EntityType.ANNOTATION, entity_ids=[new_box.sample_id]
+                    )
+
+            TestClient(app).post("/boxes")
+        """,
+    )
+
+    result = write_check_plugin_helpers.run_with_check(pytester=pytester)
+
+    result.assert_outcomes(failed=1)
+    result.stdout.re_match_lines(
+        [r".*POST /boxes names objects with the wrong method: annotation [0-9a-f-]{36}$"]
+    )
+
+
 def test_write_check_plugin__fails_a_late_name_of_a_change_that_is_not_flushed(
     pytester: pytest.Pytester,
 ) -> None:
