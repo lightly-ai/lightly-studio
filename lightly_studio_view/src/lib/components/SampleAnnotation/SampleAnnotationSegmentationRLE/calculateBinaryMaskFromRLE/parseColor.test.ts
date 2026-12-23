@@ -23,6 +23,8 @@ describe('parseColor', () => {
 
         expect(parseColor('rgba(10, 20, 30, 0.5)')).toEqual({ r: 10, g: 20, b: 30, a: 128 });
         expect(context.fillStyle).toBe('rgba(10, 20, 30, 0.5)');
+        expect(context.fillRect).toHaveBeenCalledWith(0, 0, 1, 1);
+        expect(context.getImageData).toHaveBeenCalledWith(0, 0, 1, 1);
     });
 
     it('returns opaque black when the canvas has no 2D context', () => {

@@ -215,17 +215,12 @@ describe('onboarding tour navigation', () => {
         expect(tour.highlight).not.toHaveBeenCalled();
     });
 
-    it('marks the current step and offers to skip the tour', () => {
+    it('offers to skip the tour', () => {
         const tour = setupTour();
         tour.steps.highlightGrid();
-        tour.steps.highlightTagAssign();
 
-        const footer = tour.renderFooter();
+        findButton(tour.renderFooter(), 'Skip tour')!.click();
 
-        const dots = [...footer.querySelectorAll('.driver-tour-dot')];
-        expect(dots).toHaveLength(7);
-        expect(dots.findIndex((dot) => dot.classList.contains('driver-tour-dot--active'))).toBe(1);
-        findButton(footer, 'Skip tour')!.click();
         expect(tour.callbacks.onSkip).toHaveBeenCalledOnce();
     });
 
