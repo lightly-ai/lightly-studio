@@ -40,7 +40,7 @@
     class="flex shrink-0 items-center justify-between gap-2 border-b pb-2"
     data-testid="workspace-header"
 >
-    <div class="min-w-0">
+    <div class="min-w-0 overflow-hidden">
         <ExtensionSlot name="sample.details.breadcrumb" props={{ sampleId: sequenceId }}>
             <WorkspaceBreadcrumb {sequenceId} {sourcePath} />
         </ExtensionSlot>
