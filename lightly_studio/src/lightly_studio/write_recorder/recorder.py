@@ -196,6 +196,8 @@ def record_writes(session: Session, action_type: ActionType) -> Iterator[Recorde
             _activate_block(block=_ActiveBlock(session=session, writes=writes)),
         ):
             yield writes
+            # A write that fails to flush raises here, and not as a failure of the recorder.
+            session.flush()
             block_done = True
     except Exception:
         if not block_done:
