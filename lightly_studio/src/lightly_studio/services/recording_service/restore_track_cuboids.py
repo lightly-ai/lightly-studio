@@ -12,6 +12,9 @@ from lightly_studio.models.mcap_sequence_tracks import TrackCuboidSnapshot
 from lightly_studio.resolvers import evaluation_run_resolver
 from lightly_studio.services.recording_service import track_cuboid_rows
 from lightly_studio.services.recording_service.get_ticks import get_ticks
+from lightly_studio.write_recorder import recorder
+from lightly_studio.write_recorder.action_type import ActionType
+from lightly_studio.write_recorder.entity_type import EntityType
 
 
 def restore_track_cuboids(  # noqa: PLR0913
@@ -28,6 +31,8 @@ def restore_track_cuboids(  # noqa: PLR0913
     is gone, an interpolated entry applies to the interpolated cuboid on its tick, when the
     tick has exactly one unmatched entry and one unmatched cuboid. Other entries are skipped,
     and no cuboid is created or deleted.
+
+    The update is one write block, and the function commits it.
 
     Args:
         session: The database session.
@@ -51,14 +56,21 @@ def restore_track_cuboids(  # noqa: PLR0913
         annotation_source_id=annotation_source_id,
         seq_numbers=[tick.seq_number for tick in tick_list.ticks],
     )
-    restored = 0
+    pairs = _pair_snapshots_with_rows(cuboids=cuboids, rows=rows)
+    if not pairs:
+        return 0
     try:
-        for snapshot, row in _pair_snapshots_with_rows(cuboids=cuboids, rows=rows):
-            track_cuboid_rows.write_cuboid(
-                session=session, details=row.details, cuboid=snapshot.cuboid
+        with recorder.record_writes(
+            session=session, action_type=ActionType.ANNOTATION_UPDATE_GEOMETRY
+        ) as writes:
+            writes.will_change(
+                entity_type=EntityType.ANNOTATION,
+                entity_ids=[row.annotation.sample_id for _, row in pairs],
             )
-            restored += 1
-        if restored > 0:
+            for snapshot, row in pairs:
+                track_cuboid_rows.write_cuboid(
+                    session=session, details=row.details, cuboid=snapshot.cuboid
+                )
             # This also commits the restored cuboids.
             evaluation_run_resolver.mark_stale_by_collection_id(
                 session=session, collection_id=annotation_source_id
@@ -66,7 +78,7 @@ def restore_track_cuboids(  # noqa: PLR0913
     except Exception:
         session.rollback()
         raise
-    return restored
+    return len(pairs)
 
 
 def _pair_snapshots_with_rows(
