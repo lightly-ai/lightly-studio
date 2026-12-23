@@ -22,7 +22,7 @@
 
     let { captions, refetch, sampleId }: SampleDetailsCaptionSegmentProps = $props();
 
-    const { isEditingMode, addReversibleAction } = useGlobalStorage();
+    const { isEditingMode, addReversibleAction, getHistoryGeneration } = useGlobalStorage();
     const { user } = useAuth();
     const { isEditLocked } = useEditLock();
     const canEdit = $derived(hasMinimumRole(user?.role, 'labeler') && !$isEditLocked);
@@ -38,16 +38,20 @@
         const caption = captions?.find((c) => c.sample_id === captionId);
         if (!caption) return;
 
+        const historyGeneration = getHistoryGeneration();
         try {
-            addCaptionDeleteToUndoStack({
-                text: caption.text ?? '',
-                parentSampleId: sampleId,
-                addReversibleAction,
-                createCaption,
-                deleteCaption,
-                refetch
-            });
             await deleteCaption(captionId);
+            // A clear, e.g. on navigation, means that the history belongs to another view.
+            if (getHistoryGeneration() === historyGeneration) {
+                addCaptionDeleteToUndoStack({
+                    text: caption.text ?? '',
+                    parentSampleId: caption.parent_sample_id,
+                    addReversibleAction,
+                    createCaption,
+                    deleteCaption,
+                    refetch
+                });
+            }
             toast.success('Caption deleted successfully');
             refetch();
         } catch (error) {
