@@ -188,6 +188,38 @@ describe('calculateBinaryMaskFromRLE', () => {
         expect(mockContext.getImageData).toHaveBeenCalledWith(0, 0, 1, 1);
     });
 
+    it('should throw when the canvas has no 2D context', () => {
+        documentCreateElementSpy.mockReturnValue({ getContext: () => null });
+
+        expect(() => calculateBinaryMaskFromRLE([1, 1], 2, 'red')).toThrow(
+            'Failed to get canvas 2D context'
+        );
+    });
+
+    it('should rethrow when the image data cannot be created', () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        mockContext.createImageData.mockImplementation(() => {
+            throw new RangeError('out of memory');
+        });
+
+        expect(() => calculateBinaryMaskFromRLE([1, 1], 2, 'red')).toThrow('out of memory');
+    });
+
+    it('should return a transparent pixel when the canvas cannot be encoded', () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        documentCreateElementSpy.mockReturnValue({
+            getContext: () => mockContext,
+            toDataURL: () => {
+                throw new Error('encoding failed');
+            }
+        });
+
+        const { dataUrl, height } = calculateBinaryMaskFromRLE([1, 1], 2, 'red');
+
+        expect(height).toBe(1);
+        expect(dataUrl).toMatch(/^data:image\/png;base64,iVBOR/);
+    });
+
     // Tests for 'should correctly generate binary mask...' and 'should handle fill crossing...'
     // remain the same as they primarily check 'capturedImageData', which is correctly
     // captured by the shared mockContext.putImageData mock.
