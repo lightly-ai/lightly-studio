@@ -124,6 +124,7 @@ def test_record_writes__pending_write_that_fails_raises(
     collection = create_collection(session=db_session)
     duplicate = CollectionTable(
         collection_id=collection.collection_id,
+        dataset_id=collection.dataset_id,
         name="duplicate",
         sample_type=collection.sample_type,
     )
