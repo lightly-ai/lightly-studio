@@ -20,6 +20,23 @@ from tests.services.recording_service import sequence_track_helpers
 from tests.write_recorder import helpers as write_recorder_helpers
 
 
+class _ContextRecorder(write_recorder_helpers.ListRecorder):
+    """Keeps the action context that each write block runs in."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.contexts: list[action_context.ActionContext] = []
+
+    @override
+    @contextlib.contextmanager
+    def record(self, session: Session, action_type: ActionType) -> Iterator[RecordedWrites]:
+        context = action_context.current_action_context()
+        if context is not None:
+            self.contexts.append(context)
+        with super().record(session=session, action_type=action_type) as writes:
+            yield writes
+
+
 def test_delete_sequence_track(test_client: TestClient, db_session: Session) -> None:
     setup = sequence_track_helpers.create_track(session=db_session, tick_count=3, covered=[0, 1])
 
@@ -70,20 +87,3 @@ def test_delete_sequence_track__wrong_dataset(test_client: TestClient, db_sessio
 
     assert response.status_code == HTTP_STATUS_NOT_FOUND
     assert len(sequence_track_helpers.track_annotations(session=db_session, setup=setup)) == 2
-
-
-class _ContextRecorder(write_recorder_helpers.ListRecorder):
-    """Keeps the action context that each write block runs in."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.contexts: list[action_context.ActionContext] = []
-
-    @override
-    @contextlib.contextmanager
-    def record(self, session: Session, action_type: ActionType) -> Iterator[RecordedWrites]:
-        context = action_context.current_action_context()
-        if context is not None:
-            self.contexts.append(context)
-        with super().record(session=session, action_type=action_type) as writes:
-            yield writes

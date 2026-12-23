@@ -50,14 +50,8 @@ def update_parent_track(
     ) as writes:
         writes.will_change(
             entity_type=EntityType.ANNOTATION,
-            entity_ids=lambda: annotation_resolver.get_ids_by_object_track_ids(
-                session=session,
-                object_track_ids=[
-                    object_track_id,
-                    *object_track_resolver.get_descendant_ids(
-                        session=session, object_track_id=object_track_id
-                    ),
-                ],
+            entity_ids=lambda: _get_annotation_ids_of_subtree(
+                session=session, object_track_id=object_track_id
             ),
         )
         return object_track_resolver.update_parent_track(
@@ -66,3 +60,13 @@ def update_parent_track(
             object_track_id=object_track_id,
             parent_object_track_id=parent_object_track_id,
         )
+
+
+def _get_annotation_ids_of_subtree(session: Session, object_track_id: UUID) -> list[UUID]:
+    """Return the IDs of the annotations on the track and on its descendants."""
+    descendant_ids = object_track_resolver.get_descendant_ids(
+        session=session, object_track_id=object_track_id
+    )
+    return annotation_resolver.get_ids_by_object_track_ids(
+        session=session, object_track_ids=[object_track_id, *descendant_ids]
+    )
