@@ -29,16 +29,16 @@
         <BreadcrumbList>
             {#each sourcePath as crumb, index (crumb.label + index)}
                 {@const Icon = iconFor(index)}
-                <BreadcrumbItem>
+                <BreadcrumbItem class="min-w-0">
                     {#if crumb.href}
                         <BreadcrumbLink href={crumb.href} class="flex items-center gap-2">
                             <Icon class="h-4 w-4" />
                             <span class="max-w-[180px] truncate">{crumb.label}</span>
                         </BreadcrumbLink>
                     {:else}
-                        <BreadcrumbPage class="flex items-center gap-2">
-                            <Icon class="h-4 w-4" />
-                            <span>{crumb.label}</span>
+                        <BreadcrumbPage class="flex min-w-0 items-center gap-2">
+                            <Icon class="h-4 w-4 shrink-0" />
+                            <span class="truncate" title={crumb.label}>{crumb.label}</span>
                         </BreadcrumbPage>
                     {/if}
                 </BreadcrumbItem>

@@ -1,12 +1,9 @@
 <script lang="ts">
     import { Logo } from '#lib/components/index.ts';
     import { useHasEmbeddings } from '#lib/hooks/useHasEmbeddings/useHasEmbeddings.ts';
-    import { useSettings } from '#lib/hooks/useSettings.ts';
-    import { getHistoryShortcut, isInputElement } from '#lib/utils/index.ts';
     import { page } from '$app/state';
     import NavigationMenu from '../NavigationMenu/NavigationMenu.svelte';
     import { isImagesRoute, isMcapSequencesRoute, isVideosRoute } from '#lib/routes.ts';
-    import { get } from 'svelte/store';
     import Menu from '#lib/components/Header/Menu.svelte';
     import type { CollectionView } from '#lib/api/lightly_studio_local/index.ts';
     import { useCollectionWithChildren } from '#lib/hooks/useCollection/useCollection.ts';
@@ -15,7 +12,7 @@
     import { hasMinimumRole } from '#lib/hooks/useAuth/hasMinimumRole.ts';
     import {
         EditModeControls,
-        useEditModeControls
+        useEditModeShortcuts
     } from '#lib/components/EditModeControls/index.ts';
 
     interface Props {
@@ -29,7 +26,6 @@
     const isImages = $derived(isImagesRoute(page.route.id));
     const isVideos = $derived(isVideosRoute(page.route.id));
     const isPointClouds = $derived(isMcapSequencesRoute(page.route.id));
-    const { settingsStore } = useSettings();
 
     const hasEmbeddingsQuery = useHasEmbeddings(() => ({ collectionId: collection.collection_id }));
     const hasEmbeddings = $derived(!!hasEmbeddingsQuery.data);
@@ -39,30 +35,7 @@
         getCollectionId: () => datasetId
     });
 
-    const { isEditingMode, setEditMode, undo, redo } = useEditModeControls(
-        () => collection.collection_id
-    );
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-        if (isInputElement(event.target)) {
-            return;
-        }
-
-        if (!hasMinimumRole(user?.role, 'labeler')) {
-            return;
-        }
-        const historyShortcut = getHistoryShortcut(event);
-        if (event.key === get(settingsStore).key_toggle_edit_mode) {
-            setEditMode(!$isEditingMode, 'keyboard_shortcut');
-        } else if (historyShortcut === 'undo') {
-            event.preventDefault();
-            void undo('keyboard_shortcut');
-        } else if (historyShortcut === 'redo' && $isEditingMode) {
-            // Redo applies an edit again, so it runs only while the Redo button shows.
-            event.preventDefault();
-            void redo('keyboard_shortcut');
-        }
-    };
+    const { handleKeyDown } = useEditModeShortcuts(() => collection.collection_id);
 
     const { user } = useAuth();
 </script>

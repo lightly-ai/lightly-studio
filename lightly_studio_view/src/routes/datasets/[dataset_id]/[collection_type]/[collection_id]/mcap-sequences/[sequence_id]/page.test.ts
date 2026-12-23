@@ -69,6 +69,7 @@ vi.mock('$app/state', () => ({
             'http://localhost/datasets/dataset-1/mcap/collection-1/mcap-sequences/sequence-1'
         ),
         params: { dataset_id: 'dataset-1' },
+        data: { collection: { sample_type: 'sequence' } },
         state: {}
     },
     navigating: { type: null }
@@ -111,12 +112,18 @@ vi.mock('#lib/hooks/index.ts', async () => {
         useFeatureFlags: () => ({ featureFlags: readonly(featureFlags) }),
         useGlobalStorage: () => ({
             isEditingMode: writable(false),
+            reversibleActions: writable([]),
+            redoableActions: writable([]),
+            filteredSampleCount: writable(0),
             lastAnnotationSource: writable({}),
             updateLastAnnotationSource: vi.fn(),
             removeLastAnnotationSource: vi.fn(),
             addReversibleAction: vi.fn()
         }),
         useAuth: () => ({ user: undefined }),
+        useExportDialog: () => ({ openExportDialog: vi.fn() }),
+        useOperatorsDialog: () => ({ openOperatorsDialog: vi.fn() }),
+        usePostHog: () => ({ trackEvent: vi.fn() }),
         hasMinimumRole: () => true,
         useUpdateAnnotationsMutation: () => ({ updateAnnotations: vi.fn() }),
         useDeleteAnnotationWithUndo: () => ({ deleteWithUndo: vi.fn() }),
