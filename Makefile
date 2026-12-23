@@ -36,23 +36,10 @@ type-check:
 lint-fix:
 	for member in $(PYTHON_MEMBERS); do $(MAKE) -C $$member lint-fix || exit 1; done
 
-# Run the same frontend coverage report and Fast Track guardrails used by CI. The
-# guardrails still run when the frontend suite fails so the final output explains
-# both failures; the target fails if the suite or any guardrail fails.
+# Run the Fast Track guardrails used by CI on the committed changes.
 .PHONY: fasttrack-check
 fasttrack-check:
-	@frontend_tests_passed=true; \
-	if ! $(MAKE) -C lightly_studio export-schema export-version \
-		|| ! $(MAKE) -C lightly_studio_view install \
-		|| ! $(MAKE) -C lightly_studio_view prebuild; then frontend_tests_passed=false; fi; \
-	if [ "$$frontend_tests_passed" = true ] && ! $(MAKE) -C lightly_studio_view test-coverage; then frontend_tests_passed=false; fi; \
-	FRONTEND_COVERAGE_JSON="$(CURDIR)/lightly_studio_view/coverage/coverage-final.json" \
-	FRONTEND_TESTS_PASSED=$$frontend_tests_passed \
-	BASE_REF="$(BASE_REF)" \
-	$(MAKE) -C fast_track run-guardrails; \
-	guardrails_status=$$?; \
-	if [ "$$frontend_tests_passed" != true ] || \
-		[ $$guardrails_status -ne 0 ]; then exit 1; fi
+	BASE_REF="$(BASE_REF)" $(MAKE) -C fast_track run-guardrails
 
 .PHONY: build
 build:

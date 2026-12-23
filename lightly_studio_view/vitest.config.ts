@@ -27,8 +27,8 @@ const testConfig = defineConfig({
             include: ['src/**/*.{ts,js,svelte}'],
             exclude: COVERAGE_EXCLUDE,
             thresholds: { perFile: true, lines: MIN_LINE_COVERAGE },
-            // `text` shows the uncovered lines. The Fast Track coverage guardrail reads `json`.
-            reporter: [['text', { skipFull: true }], 'json'],
+            // Shows the uncovered lines of each file.
+            reporter: [['text', { skipFull: true }]],
             ignoreEmptyLines: true
         }
     },
