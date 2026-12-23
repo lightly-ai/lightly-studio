@@ -26,6 +26,7 @@ from lightly_studio.write_recorder.entity_type import EntityType
 from tests.helpers_resolvers import (
     create_annotation,
     create_annotation_label,
+    create_caption,
     create_collection,
     create_image,
 )
@@ -42,6 +43,11 @@ def test_request(db_session: Session) -> None:
             collection_id=collection_id,
             sample_id=image.sample_id,
             annotation_label_id=label.annotation_label_id,
+        )
+
+    def add_caption():
+        create_caption(
+            session=db_session, collection_id=collection_id, parent_sample_id=image.sample_id
         )
 
     def move_box():
@@ -99,7 +105,9 @@ with contextlib.suppress(ValueError), record() as writes:
 """
 
 
-@pytest.mark.parametrize("route_body", ["move_box()", "create_box()", "delete_box()"])
+@pytest.mark.parametrize(
+    "route_body", ["move_box()", "create_box()", "delete_box()", "add_caption()"]
+)
 def test_write_check_plugin__fails_an_unnamed_write(
     pytester: pytest.Pytester, route_body: str
 ) -> None:
