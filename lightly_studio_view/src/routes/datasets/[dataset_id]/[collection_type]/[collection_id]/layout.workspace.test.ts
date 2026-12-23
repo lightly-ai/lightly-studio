@@ -676,17 +676,19 @@ describe('top header', () => {
         }
     );
 
-    it.each([APP_ROUTES.pointCloudLabeling, APP_ROUTES.imageDetails])(
-        'hides the top header on %s',
-        async (route) => {
-            setPageRoute(route);
-            render(LayoutWorkspaceTestWrapper, { props: defaultProps });
-            await tick();
+    it.each([
+        APP_ROUTES.pointCloudLabeling,
+        APP_ROUTES.imageDetails,
+        APP_ROUTES.annotationDetails,
+        APP_ROUTES.framesDetails
+    ])('hides the top header on %s', async (route) => {
+        setPageRoute(route);
+        render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
 
-            expect(screen.queryByTestId('layout-header')).not.toBeInTheDocument();
-            expect(screen.getByTestId('layout-test-child')).toBeInTheDocument();
-        }
-    );
+        expect(screen.queryByTestId('layout-header')).not.toBeInTheDocument();
+        expect(screen.getByTestId('layout-test-child')).toBeInTheDocument();
+    });
 });
 
 // Slot in the filter panel

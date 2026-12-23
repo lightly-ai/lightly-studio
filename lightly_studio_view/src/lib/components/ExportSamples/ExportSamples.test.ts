@@ -13,6 +13,7 @@ vi.mock('$app/state', () => ({ page: pageMock }));
 
 const mocks = vi.hoisted(() => ({
     exportCollectionPrepare: vi.fn(),
+    exportCollectionSceneUpdatePrepare: vi.fn(),
     triggerDownload: vi.fn(),
     trackExportTriggered: vi.fn()
 }));
@@ -21,9 +22,24 @@ vi.mock('#lib/api/lightly_studio_local/index.ts', async (importOriginal) => {
     const actual = await importOriginal<typeof import('#lib/api/lightly_studio_local/index.ts')>();
     return {
         ...actual,
-        exportCollectionPrepare: mocks.exportCollectionPrepare
+        exportCollectionPrepare: mocks.exportCollectionPrepare,
+        exportCollectionSceneUpdatePrepare: mocks.exportCollectionSceneUpdatePrepare
     };
 });
+
+vi.mock('@tanstack/svelte-query', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@tanstack/svelte-query')>()),
+    createQuery: () => ({
+        data: {
+            sequence_count: 1,
+            annotation_collections: [
+                { collection_id: 'gt-id', name: 'ground_truth', frame_ids: ['map'] }
+            ],
+            topic: '/detections',
+            suffix: '_labeled'
+        }
+    })
+}));
 
 vi.mock('./useExportDownload', async (importOriginal) => {
     const actual = await importOriginal<typeof import('./useExportDownload')>();
@@ -45,6 +61,8 @@ vi.mock('#lib/hooks/index.ts', () => ({
     useGlobalStorage: () => ({
         filteredSampleCount: filteredSampleCountStore
     }),
+    useAuth: () => ({ user: undefined }),
+    hasMinimumRole: () => true,
     useAnnotationCollections: () => ({ data: [] }),
     useImageFilters: () => ({ imageFilter: writable(null) }),
     useVideoFilters: () => ({ videoFilter: writable(null) }),
@@ -100,12 +118,24 @@ describe('ExportSamples', () => {
         expect(screen.getByTestId('export-type-select')).not.toBeDisabled();
     });
 
-    it('exports only the open sequence on the MCAP file page', () => {
+    it('exports only the open sequence on the MCAP file page', async () => {
         pageMock.route.id = APP_ROUTES.pointCloudLabeling;
         pageMock.params.sequence_id = 'sequence-1';
+        pageMock.data.collection.sample_type = 'sequence';
+        mocks.exportCollectionSceneUpdatePrepare.mockResolvedValue({
+            data: { export_key: 'key123' }
+        });
         isExportDialogOpenStore.set(true);
         render(ExportSamples);
 
         expect(screen.getByText('Export the currently open sequence.')).toBeInTheDocument();
+        await fireEvent.click(await screen.findByTestId('scene-update-download-button'));
+        await waitFor(() =>
+            expect(mocks.exportCollectionSceneUpdatePrepare).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    body: expect.objectContaining({ sequence_id: 'sequence-1' })
+                })
+            )
+        );
     });
 });

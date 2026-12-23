@@ -4,8 +4,7 @@
     import Minimize2 from '@lucide/svelte/icons/minimize-2';
     import WorkspaceBreadcrumb from './WorkspaceBreadcrumb.svelte';
     import { SampleType } from '#lib/api/lightly_studio_local/index.ts';
-    import { Button } from '#lib/components/index.ts';
-    import BreadcrumbHeaderActions from '#lib/components/SampleDetails/BreadcrumbHeaderActions/BreadcrumbHeaderActions.svelte';
+    import { BreadcrumbHeaderActions, Button } from '#lib/components/index.ts';
     import { useExportDialog } from '#lib/hooks/index.ts';
     import { WorkspaceLayoutToggles, type LayoutToggle } from '../WorkspaceLayoutToggles';
     import type { WorkspaceCrumb } from '../types';
