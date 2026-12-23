@@ -44,7 +44,13 @@ def update_parent_track(
     if track is None or track.dataset_id != dataset_id:
         return None
     if track.parent_object_track_id == parent_object_track_id:
-        return track
+        # The resolver writes nothing here, but it checks the parent.
+        return object_track_resolver.update_parent_track(
+            session=session,
+            dataset_id=dataset_id,
+            object_track_id=object_track_id,
+            parent_object_track_id=parent_object_track_id,
+        )
     with recorder.record_writes(
         session=session, action_type=ActionType.ANNOTATION_UPDATE_TRACK
     ) as writes:

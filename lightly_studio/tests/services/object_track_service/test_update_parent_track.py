@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
+import pytest
 from sqlmodel import Session
 
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
@@ -124,3 +125,30 @@ def test_update_parent_track__same_parent_records_nothing(
     assert track is not None
     assert track.object_track_id == track_id
     assert list_recorder.actions == []
+
+
+def test_update_parent_track__same_parent_in_another_dataset(db_session: Session) -> None:
+    dataset = create_collection(session=db_session)
+    other_dataset = create_collection(session=db_session, collection_name="other")
+    [parent_id] = object_track_resolver.create_many(
+        session=db_session,
+        tracks=[ObjectTrackCreate(object_track_number=1, dataset_id=other_dataset.dataset_id)],
+    )
+    [track_id] = object_track_resolver.create_many(
+        session=db_session,
+        tracks=[
+            ObjectTrackCreate(
+                object_track_number=2,
+                dataset_id=dataset.dataset_id,
+                parent_object_track_id=parent_id,
+            )
+        ],
+    )
+
+    with pytest.raises(ValueError, match="Parent track not found in the dataset"):
+        object_track_service.update_parent_track(
+            session=db_session,
+            dataset_id=dataset.dataset_id,
+            object_track_id=track_id,
+            parent_object_track_id=parent_id,
+        )
