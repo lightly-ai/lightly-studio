@@ -9,8 +9,10 @@ after each request of a `TestClient`, except GET, HEAD and OPTIONS requests. The
   object that it changes and keeps, `did_create` for an object that existed before the block, or
   no `did_create` for an object that it creates.
 
-The writes of the test setup are not requests, so the plugin does not check them. Interpolated
-cuboids are not checked, because the writes do not name the cuboids that an interpolation creates.
+The writes of the test setup are not requests, so the plugin does not check them. Commit them before
+the request, because the plugin counts a row that the request commits as a write of the request.
+Interpolated cuboids are not checked, because the writes do not name the cuboids that an
+interpolation creates.
 The routes in `EXEMPT_ROUTES` are not checked.
 
 The check does not see these writes:
