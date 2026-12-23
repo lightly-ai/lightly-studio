@@ -21,8 +21,9 @@ from lightly_studio.api.dependencies.sample_write_check import SampleWriteGuardD
 from lightly_studio.api.routes.api.collection import get_and_validate_collection_id
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.models.collection import CollectionTable
-from lightly_studio.resolvers import annotation_resolver, grid_filter_sample_ids
+from lightly_studio.resolvers import grid_filter_sample_ids
 from lightly_studio.resolvers.annotations.annotations_filter import AnnotationsFilter
+from lightly_studio.services import annotations_service
 
 bulk_delete_annotations_router = APIRouter()
 
@@ -110,7 +111,7 @@ def _delete_annotations(
         listener=listener, session=session, annotation_ids=annotation_ids
     ):
         return BulkDeleteAnnotationsResult(
-            deleted_count=annotation_resolver.delete_annotations_by_ids(
+            deleted_count=annotations_service.delete_existing_annotations(
                 session=session, annotation_ids=annotation_ids
             )
         )
