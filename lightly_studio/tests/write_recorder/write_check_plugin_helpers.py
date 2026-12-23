@@ -8,6 +8,7 @@ import pytest
 
 # Each test runs a test file of its own with the option on. The file shares this header.
 HEADER = """
+import contextlib
 from uuid import UUID
 
 from fastapi import FastAPI
@@ -31,6 +32,7 @@ from tests.helpers_resolvers import (
     create_image,
     cuboid_create,
 )
+from tests.write_recorder import helpers
 
 NEW_BOX = BoundingBoxCoordinates(x=1, y=2, width=3, height=4)
 

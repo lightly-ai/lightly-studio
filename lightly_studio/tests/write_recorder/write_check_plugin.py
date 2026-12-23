@@ -3,7 +3,7 @@
 With the option `--check-recorded-writes`, the plugin reads the annotations and captions before and
 after each request of a `TestClient`, except GET, HEAD and OPTIONS requests. The test fails if:
 - The request changes, creates or deletes one outside a `record_writes` block that names it. A
-  block that raises does not count, because a recorder keeps nothing of it.
+  block does not count if it raises or if its recorder raises, because nothing is recorded then.
 - A block names an object in `will_change` or `will_delete` after the request changed it.
 - A block names a deleted object only in `will_change`, or an object that existed before the block
   in `did_create`.
@@ -150,24 +150,33 @@ class _NamingRecorder(WriteRecorder):
     @override
     @contextlib.contextmanager
     def record(self, session: Session, action_type: ActionType) -> Iterator[RecordedWrites]:
+        existing = _read_all(session=session)
         with self.inner.record(session=session, action_type=action_type) as writes:
             naming_writes = _NamingWrites(writes=writes, session=session, recorded=self.recorded)
             yield naming_writes
-            # A recorder keeps nothing of a block that raises, so only this path counts.
-            self._keep(naming_writes=naming_writes)
+        # Nothing is recorded if the block or the inner recorder raises, so only this path counts.
+        self._keep(naming_writes=naming_writes, existing=existing)
 
-    def _keep(self, naming_writes: _NamingWrites) -> None:
-        """Keeps the state of the objects that the block named, and the wrong names."""
+    def _keep(self, naming_writes: _NamingWrites, existing: _Snapshot) -> None:
+        """Keeps the state of the objects that the block named, and the wrong names.
+
+        Args:
+            naming_writes: The names of the block.
+            existing: The objects that existed when the block started.
+        """
         for entity_type, late_ids in naming_writes.late_ids.items():
             self.problems.late_ids.setdefault(entity_type, set()).update(late_ids)
         for entity_type in EntityType:
             changed_ids = naming_writes.changed_ids.get(entity_type, set())
             deleted_ids = naming_writes.deleted_ids.get(entity_type, set())
             created_ids = naming_writes.created_ids.get(entity_type, set())
-            named_ids = changed_ids | deleted_ids | created_ids
+            before = self.recorded.ids_of(entity_type=entity_type)
+            # The request created these objects before the block, and no block named them. A name
+            # in this block does not record the create.
+            unnamed_ids = existing.ids_of(entity_type=entity_type) - before
+            named_ids = (changed_ids | deleted_ids | created_ids) - unnamed_ids
             if not named_ids:
                 continue
-            before = self.recorded.ids_of(entity_type=entity_type)
             current = _read_objects(session=naming_writes.session, object_ids=named_ids)
             after = current.ids_of(entity_type=entity_type)
             misnamed_ids = ((changed_ids - deleted_ids) & before - after) | (created_ids & before)
@@ -305,7 +314,11 @@ def _checked(send: _Send, reader: Engine) -> _Send:
 
 def _read_committed_snapshot(reader: Engine) -> _Snapshot:
     with Session(reader) as session:
-        return _read(session=session, narrow=lambda query, _: [query])
+        return _read_all(session=session)
+
+
+def _read_all(session: Session) -> _Snapshot:
+    return _read(session=session, narrow=lambda query, _: [query])
 
 
 def _read_objects(session: Session, object_ids: Collection[UUID]) -> _Snapshot:
