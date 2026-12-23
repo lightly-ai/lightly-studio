@@ -21,7 +21,7 @@ const adjacentSequences = vi.hoisted(() => ({
         | undefined
 }));
 
-vi.mock('$app/navigation', () => ({ goto: vi.fn(), afterNavigate: vi.fn() }));
+vi.mock('$app/navigation', () => ({ goto: vi.fn(), afterNavigate: vi.fn(), onNavigate: vi.fn() }));
 vi.mock('#lib/extensions/registry.ts', () => ({ registry: {} as SlotRegistry }));
 
 vi.mock('@tanstack/svelte-query', async (importOriginal) => ({
@@ -109,6 +109,7 @@ vi.mock('#lib/hooks/index.ts', async () => {
     return {
         useSettings,
         useEditLock,
+        useEndEditModeOnLeave: vi.fn(),
         useFeatureFlags: () => ({ featureFlags: readonly(featureFlags) }),
         useGlobalStorage: () => ({
             isEditingMode: writable(false),
