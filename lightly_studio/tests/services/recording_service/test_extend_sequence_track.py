@@ -16,8 +16,11 @@ from lightly_studio.resolvers import (
 from lightly_studio.services import recording_service
 from lightly_studio.services.recording_service import world_poses
 from lightly_studio.services.recording_service.world_poses import WorldPoses
+from lightly_studio.write_recorder.action_type import ActionType
+from lightly_studio.write_recorder.entity_type import EntityType
 from tests.services.recording_service import sequence_track_helpers
 from tests.services.recording_service.sequence_track_helpers import TrackSetup
+from tests.write_recorder.helpers import ListRecorder
 
 
 def test_extend_sequence_track__both_directions(db_session: Session) -> None:
@@ -152,6 +155,37 @@ def test_extend_sequence_track__shrink_into_gap_adds_manual_edge(db_session: Ses
         (3, True),
         (4, False),
     ]
+
+
+def test_extend_sequence_track__names_the_manual_copies(
+    db_session: Session, list_recorder: ListRecorder
+) -> None:
+    setup = sequence_track_helpers.create_track(session=db_session, tick_count=5, covered=[1])
+
+    _extend(session=db_session, setup=setup, start=1, end=4)
+
+    annotation_ids = _annotation_ids_by_seq_number(session=db_session, setup=setup)
+    [action] = list_recorder.actions
+    assert action.action_type == ActionType.ANNOTATION_UPDATE_TRACK_EXTENT
+    assert action.changed_ids == {}
+    # The cuboids on tick 2 and 3 are interpolated.
+    assert action.created_ids == {EntityType.ANNOTATION: {annotation_ids[4]}}
+
+
+def test_extend_sequence_track__names_the_deleted_cuboids_and_the_new_edge(
+    db_session: Session, list_recorder: ListRecorder
+) -> None:
+    setup = sequence_track_helpers.create_track(session=db_session, tick_count=5, covered=[0])
+    _extend(session=db_session, setup=setup, start=0, end=4)
+    annotation_ids = _annotation_ids_by_seq_number(session=db_session, setup=setup)
+
+    _extend(session=db_session, setup=setup, start=0, end=2)
+
+    _, action = list_recorder.actions
+    assert action.action_type == ActionType.ANNOTATION_UPDATE_TRACK_EXTENT
+    assert action.changed_ids == {EntityType.ANNOTATION: {annotation_ids[2]}}
+    assert action.deleted_ids == {EntityType.ANNOTATION: {annotation_ids[3], annotation_ids[4]}}
+    assert action.created_ids == {}
 
 
 def test_extend_sequence_track__retry_creates_nothing(db_session: Session) -> None:
@@ -298,6 +332,13 @@ def _set_interpolated(session: Session, setup: TrackSetup, seq_number: int) -> N
             annotation.cuboid_3d_details.model_dump() | {"interpolated": True}
         ),
     )
+
+
+def _annotation_ids_by_seq_number(session: Session, setup: TrackSetup) -> dict[int, UUID]:
+    return {
+        item.seq_number: item.annotation_id
+        for item in sequence_track_helpers.track_annotations(session=session, setup=setup)
+    }
 
 
 def _cuboids_by_seq_number(session: Session, setup: TrackSetup) -> dict[int, tuple[float, ...]]:

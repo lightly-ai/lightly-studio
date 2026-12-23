@@ -18,6 +18,7 @@ from lightly_studio.models.annotation.object_track import (
     TrackWithClassNameView,
 )
 from lightly_studio.resolvers import annotation_resolver, object_track_resolver
+from lightly_studio.services import object_track_service
 
 tracks_router = APIRouter(prefix="/datasets/{dataset_id}", tags=["tracks"])
 
@@ -52,7 +53,7 @@ def update_parent_track(  # noqa: PLR0913
 ) -> TrackWithClassNameView:
     """Update an object track's parent relationship."""
     write_guard.check_object_track_tree(object_track_id=track_id)
-    track = object_track_resolver.update_parent_track(
+    track = object_track_service.update_parent_track(
         session=session,
         dataset_id=dataset_id,
         object_track_id=track_id,

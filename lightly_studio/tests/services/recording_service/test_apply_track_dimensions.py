@@ -7,6 +7,8 @@ from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio.resolvers import evaluation_run_resolver
+from lightly_studio.write_recorder.action_type import ActionType
+from lightly_studio.write_recorder.entity_type import EntityType
 from tests.services.object_track_service import helpers
 from tests.services.recording_service import track_dimensions_helpers as track_helpers
 from tests.services.recording_service.track_dimensions_helpers import (
@@ -14,6 +16,7 @@ from tests.services.recording_service.track_dimensions_helpers import (
     SECOND_NS,
     SOURCE_SIZE,
 )
+from tests.write_recorder.helpers import ListRecorder
 
 
 def test_apply_track_dimensions(db_session: Session) -> None:
@@ -34,6 +37,35 @@ def test_apply_track_dimensions(db_session: Session) -> None:
     assert [snapshot.annotation_id for snapshot in view.after] == ids_by_tick
     assert view.before[0].cuboid.sx == OLD_SIZE[0]
     assert view.after[0].cuboid.sx == SOURCE_SIZE[0]
+
+
+def test_apply_track_dimensions__names_the_changed_cuboids(
+    db_session: Session, list_recorder: ListRecorder
+) -> None:
+    setup = track_helpers.create_track(session=db_session)
+
+    track_helpers.apply(session=db_session, setup=setup)
+
+    [action] = list_recorder.actions
+    assert action.action_type == ActionType.ANNOTATION_UPDATE_GEOMETRY
+    # The cuboid of tick 4 is the source, so its size stays.
+    changed_ids = {setup.annotation_ids[seq_number] for seq_number in (0, 1, 2)}
+    assert action.changed_ids == {EntityType.ANNOTATION: changed_ids}
+
+
+def test_apply_track_dimensions__no_change_records_nothing(
+    db_session: Session, list_recorder: ListRecorder
+) -> None:
+    setup = track_helpers.create_track(session=db_session)
+    track_helpers.apply(session=db_session, setup=setup)
+    list_recorder.actions.clear()
+
+    view = track_helpers.apply(session=db_session, setup=setup)
+
+    assert view is not None
+    assert view.changed_count == 0
+    assert view.after == view.before
+    assert list_recorder.actions == []
 
 
 def test_apply_track_dimensions__keeps_center_and_rotation(db_session: Session) -> None:

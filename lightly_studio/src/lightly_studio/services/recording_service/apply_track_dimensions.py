@@ -10,6 +10,9 @@ from lightly_studio.models.mcap_sequence_tracks import TrackDimensionsView
 from lightly_studio.resolvers import evaluation_run_resolver
 from lightly_studio.services.recording_service import track_cuboid_rows
 from lightly_studio.services.recording_service.get_ticks import get_ticks
+from lightly_studio.write_recorder import recorder
+from lightly_studio.write_recorder.action_type import ActionType
+from lightly_studio.write_recorder.entity_type import EntityType
 
 
 def apply_track_dimensions(  # noqa: PLR0913
@@ -24,6 +27,8 @@ def apply_track_dimensions(  # noqa: PLR0913
 
     Only the size changes. Each cuboid keeps its center, its rotation and its manual or
     interpolated state. Ticks without a cuboid stay empty.
+
+    The update is one write block, and the function commits it.
 
     Args:
         session: The database session.
@@ -55,19 +60,30 @@ def apply_track_dimensions(  # noqa: PLR0913
         raise ValueError("The source cuboid is not part of the track in this sequence.")
 
     before = [track_cuboid_rows.snapshot_of(row=row) for row in rows]
-    for row in rows:
-        row.details.sx = source.details.sx
-        row.details.sy = source.details.sy
-        row.details.sz = source.details.sz
-    after = [track_cuboid_rows.snapshot_of(row=row) for row in rows]
-    changed_count = sum(1 for old, new in zip(before, after) if old != new)
-    if changed_count > 0:
-        try:
+    size = _size_of(row=source)
+    changed_rows = [row for row in rows if _size_of(row=row) != size]
+    if not changed_rows:
+        return TrackDimensionsView(changed_count=0, before=before, after=before)
+    try:
+        with recorder.record_writes(
+            session=session, action_type=ActionType.ANNOTATION_UPDATE_GEOMETRY
+        ) as writes:
+            writes.will_change(
+                entity_type=EntityType.ANNOTATION,
+                entity_ids=[row.annotation.sample_id for row in changed_rows],
+            )
+            for row in changed_rows:
+                row.details.sx, row.details.sy, row.details.sz = size
+            after = [track_cuboid_rows.snapshot_of(row=row) for row in rows]
             # This also commits the new sizes.
             evaluation_run_resolver.mark_stale_by_collection_id(
                 session=session, collection_id=annotation_source_id
             )
-        except Exception:
-            session.rollback()
-            raise
-    return TrackDimensionsView(changed_count=changed_count, before=before, after=after)
+    except Exception:
+        session.rollback()
+        raise
+    return TrackDimensionsView(changed_count=len(changed_rows), before=before, after=after)
+
+
+def _size_of(row: track_cuboid_rows.TrackCuboidRow) -> tuple[float, float, float]:
+    return row.details.sx, row.details.sy, row.details.sz
