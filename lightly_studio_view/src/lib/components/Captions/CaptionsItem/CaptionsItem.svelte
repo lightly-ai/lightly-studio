@@ -40,7 +40,7 @@
     } = $props();
 
     const { gridViewSampleRenderingStore, gridViewThumbnailQualityStore } = useSettings();
-    const { isEditingMode, addReversibleAction } = useGlobalStorage();
+    const { isEditingMode, addReversibleAction, getHistoryGeneration } = useGlobalStorage();
     const CAPTION_PREVIEW_SIZE = 320;
 
     let objectFit = $derived($gridViewSampleRenderingStore); // Use store value directly
@@ -76,16 +76,20 @@
         const caption = captions.find((c) => c.sample_id === captionId);
         if (!caption) return;
 
+        const historyGeneration = getHistoryGeneration();
         try {
-            addCaptionDeleteToUndoStack({
-                text: caption.text ?? '',
-                parentSampleId: item.sample_id,
-                addReversibleAction,
-                createCaption,
-                deleteCaption,
-                refetch: onUpdate
-            });
             await deleteCaption(captionId);
+            // A clear, e.g. on navigation, means that the history belongs to another view.
+            if (getHistoryGeneration() === historyGeneration) {
+                addCaptionDeleteToUndoStack({
+                    text: caption.text ?? '',
+                    parentSampleId: caption.parent_sample_id,
+                    addReversibleAction,
+                    createCaption,
+                    deleteCaption,
+                    refetch: onUpdate
+                });
+            }
             toast.success('Caption deleted successfully');
             onUpdate();
         } catch (error) {

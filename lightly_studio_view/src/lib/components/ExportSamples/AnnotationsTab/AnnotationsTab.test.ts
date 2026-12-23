@@ -92,7 +92,8 @@ describe('AnnotationsTab', () => {
         mocks.exportCollectionAnnotationsPrepare.mockResolvedValue({
             data: { export_key: 'key123' }
         });
-        render(AnnotationsTab, { props: defaultProps });
+        const reportResult = vi.fn();
+        render(AnnotationsTab, { props: { ...defaultProps, onDownloadClick: () => reportResult } });
         await fireEvent.click(screen.getByTestId('submit-button-annotations'));
         await waitFor(() => {
             expect(mocks.exportCollectionAnnotationsPrepare).toHaveBeenCalledWith({
@@ -106,6 +107,7 @@ describe('AnnotationsTab', () => {
             expect(mocks.triggerDownload).toHaveBeenCalledWith(
                 expect.stringContaining('/export/download/key123')
             );
+            expect(reportResult).toHaveBeenCalledWith(true);
         });
     });
 
@@ -159,10 +161,12 @@ describe('AnnotationsTab', () => {
 
     it('shows an error message when the API fails', async () => {
         mocks.exportCollectionAnnotationsPrepare.mockRejectedValue(new Error('Network error'));
-        render(AnnotationsTab, { props: defaultProps });
+        const reportResult = vi.fn();
+        render(AnnotationsTab, { props: { ...defaultProps, onDownloadClick: () => reportResult } });
         await fireEvent.click(screen.getByTestId('submit-button-annotations'));
         await waitFor(() => {
             expect(screen.getByText(/Export failed/)).toBeInTheDocument();
+            expect(reportResult).toHaveBeenCalledWith(false);
         });
     });
 

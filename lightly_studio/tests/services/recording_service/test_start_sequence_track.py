@@ -10,7 +10,10 @@ from lightly_studio.resolvers import (
     object_track_resolver,
 )
 from lightly_studio.services import recording_service
+from lightly_studio.write_recorder.action_type import ActionType
+from lightly_studio.write_recorder.entity_type import EntityType
 from tests.services.recording_service import sequence_track_helpers
+from tests.write_recorder.helpers import ListRecorder
 
 
 def test_start_sequence_track(db_session: Session) -> None:
@@ -49,6 +52,44 @@ def test_start_sequence_track(db_session: Session) -> None:
         (view.object_track_number, [a.seq_number for a in view.annotations])
         for view in tracks.tracks
     ] == [(8, [0])]
+
+
+def test_start_sequence_track__names_the_cuboid(
+    db_session: Session, list_recorder: ListRecorder
+) -> None:
+    fixture, annotation_ids = sequence_track_helpers.create_sequence_with_cuboids(
+        session=db_session
+    )
+
+    recording_service.start_sequence_track(
+        session=db_session,
+        dataset_id=fixture.sequence_collection.dataset_id,
+        sequence_id=fixture.sample_id,
+        annotation_id=annotation_ids[0],
+    )
+
+    [action] = list_recorder.actions
+    assert action.action_type == ActionType.ANNOTATION_UPDATE_TRACK
+    assert action.changed_ids == {EntityType.ANNOTATION: {annotation_ids[0]}}
+
+
+@pytest.mark.usefixtures("failing_recorder")
+def test_start_sequence_track__failed_recorder_keeps_the_cuboid(db_session: Session) -> None:
+    fixture, annotation_ids = sequence_track_helpers.create_sequence_with_cuboids(
+        session=db_session
+    )
+
+    recording_service.start_sequence_track(
+        session=db_session,
+        dataset_id=fixture.sequence_collection.dataset_id,
+        sequence_id=fixture.sample_id,
+        annotation_id=annotation_ids[0],
+    )
+
+    annotation = annotation_resolver.get_by_id(session=db_session, annotation_id=annotation_ids[0])
+    assert annotation is not None
+    assert annotation.object_track_id is not None
+    assert annotation.cuboid_3d_details is not None
 
 
 def test_start_sequence_track__first_track_of_dataset_is_number_one(db_session: Session) -> None:

@@ -9,11 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Servers with several users can limit which samples a user may annotate: replace `get_sample_write_check` in `create_app`.
+- In the 3D workspace, set the dimensions of a cuboid once and copy them to its whole track with **Apply dimensions to track**.
+- Servers with several users can limit which samples a user may annotate, caption, tag or sample from: replace `get_sample_write_check` in `create_app`.
 
 ### Changed
 
 - Usage tracking in the GUI now reports failed server requests. A report has the error type and the HTTP status, but not the message, the response body or the request URL.
+- BREAKING: Renaming or deleting a tag through the REST API needs the new action `tag.manage` instead of `tag.write`. If you replace `get_policy`, allow the new action. Nothing changes for local use.
+- Python SDK: Deleting captions now deletes none of them when one does not exist. A remote connection checks this for each request of up to 1000 captions.
+- BREAKING: The response to deleting an annotation or a caption that does not exist now has the message in the key `error` instead of `detail`. Read `error` in API clients that show this message.
+- The response to deleting an annotation class that does not exist now has the ID of the class and says "Annotation class" instead of "Annotation label".
 
 ### Deprecated
 
@@ -21,12 +26,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- If you may not tag the selected samples, a new tag no longer stays in the tag list without samples.
 - Segmentation mask edits no longer lose pixels when you draw quickly or switch between the brush, the eraser and SLIC.
 - When a page fails because of an error in the GUI, the error page no longer says that the API is not reachable.
 - Delete or Backspace now deletes the selected segmentation mask and a box that you just drew.
+- Undo works again after LightlyStudio could not delete a caption.
+- Running a classifier now marks the evaluation runs of its annotation source as stale, so you know to recompute them.
 
 ### Security
 
+- The REST API reads, renames and deletes a tag, or adds and removes its samples, only if the tag is in the collection of the URL.
 - Usage tracking in the GUI no longer sends browser console errors. A report of an unhandled error now has only the error type, without the message or the stack trace.
 - Usage events from the GUI no longer contain the query string and the hash of page URLs. The hash can contain a camera name from your data.
 

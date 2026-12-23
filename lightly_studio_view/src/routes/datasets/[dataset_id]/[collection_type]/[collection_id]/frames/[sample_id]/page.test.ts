@@ -6,7 +6,7 @@ import { getFrameByIdOptions } from '#lib/api/lightly_studio_local/@tanstack/sve
 import type { SlotRegistry } from '#lib/extensions/index.ts';
 import { registry } from '#lib/extensions/registry.ts';
 import FakeSlotItem from '#lib/extensions/ExtensionSlot/FakeSlotItem.test.svelte';
-import type { PageData } from './$types';
+import type { PageData, PageLoadEvent } from './$types';
 
 const { queryClient } = vi.hoisted(() => ({ queryClient: { current: undefined as unknown } }));
 
@@ -40,6 +40,7 @@ vi.mock('#lib/components/SampleDetails/SampleDetailsPanel.svelte', async () => (
     default: (await import('./SampleDetailsPanelProbe.test.svelte')).default
 }));
 
+import { load } from './+page';
 import FramePage from './+page.svelte';
 import { probedCache } from './SampleDetailsPanelProbe.test.svelte';
 
@@ -81,5 +82,16 @@ describe('frame details page', () => {
         render(FramePage, { props: { data: pageData } });
 
         expect(screen.queryByTestId('fake-slot-item')).not.toBeInTheDocument();
+    });
+});
+
+describe('frame details page load', () => {
+    it('passes the collection and the frame of the URL to the page', async () => {
+        const params = { collection_id: 'collection-1', sample_id: 'frame-1' };
+
+        await expect(load({ params } as PageLoadEvent)).resolves.toEqual({
+            collection_id: 'collection-1',
+            sampleId: 'frame-1'
+        });
     });
 });

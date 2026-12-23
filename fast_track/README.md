@@ -52,47 +52,6 @@ GUARDRAILS=diff-size make run-guardrails
 BASE_REF=origin/develop make run-guardrails
 ```
 
-## Frontend coverage guardrail
-
-**What it does.** For every source file the PR touches, it computes the percentage
-of _lines added_ covered by tests. Each file must be at least **90%**.
-The guardrail does not run tests itself. It only reads a report produced in CI.
-
-| guardrail           | scope                                         | report                                 | env vars                                          |
-| ------------------- | --------------------------------------------- | -------------------------------------- | ------------------------------------------------- |
-| `frontend/coverage` | `lightly_studio_view/src/**/*.{ts,js,svelte}` | a full-suite vitest (Istanbul/v8) JSON | `FRONTEND_COVERAGE_JSON`, `FRONTEND_TESTS_PASSED` |
-
-`FRONTEND_COVERAGE_JSON` gives the path to the report. `FRONTEND_TESTS_PASSED` is
-`false` when the test run failed. The diff (`BASE_REF...HEAD`) gives the added line
-numbers per file. The verdict for each file combines these lines with the report.
-
-**When to expect a verdict.** A verdict appears only when the PR changes source in
-scope. Test files (`.test.*`, `.spec.*`) and type declarations (`.d.ts`) are out of
-scope. A PR that changes nothing in scope passes as `0 file(s) checked`.
-The workflow runs the full suite on a broader path filter. Therefore it skips the
-expensive step for PRs with no source change, but it still runs the suite for a PR
-that touches only excluded files (for example a test), which then gets a `0 file(s)
-checked` verdict.
-
-Verdicts:
-
-- no changed file in scope → pass, `0 file(s) checked`
-- report present → each file judged at 90%; a file the report omits fails
-- env var set but the file is missing → fail, `coverage report missing`
-- `FRONTEND_TESTS_PASSED=false` → fail, coverage is not judged on partial data
-- **env var unset** → pass, with a loud `coverage skipped` summary. Only the
-  local `make run-guardrails` path reaches this; CI always sets the var.
-
-To exercise it locally, produce a report and point the guardrail at it:
-
-```bash
-cd lightly_studio_view
-make test-coverage               # writes coverage/coverage-final.json
-cd ../fast_track
-FRONTEND_COVERAGE_JSON=$PWD/../lightly_studio_view/coverage/coverage-final.json \
-  GUARDRAILS=frontend/coverage make run-guardrails
-```
-
 ## Toolchain
 
 - **Node** floor enforced by `engine-strict` + `engines` (`>=24`); the exact

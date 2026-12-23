@@ -168,6 +168,21 @@ describe('VideoDetails', () => {
         expect(lastStartTimeS()).toBeNull();
     });
 
+    it('changes tags in the collection of the video, not in the root collection', () => {
+        const groupVideo = {
+            ...video,
+            sample: { ...video.sample, collection_id: 'video-collection-1' }
+        } as unknown as VideoView;
+
+        render(VideoDetails, {
+            props: { video: groupVideo, datasetId: 'dataset-1', onVideoUpdate: vi.fn() }
+        });
+        flushSync();
+
+        const tagProps = capturedProps.find((props) => 'tags' in props);
+        expect(tagProps?.collectionId).toBe('video-collection-1');
+    });
+
     it('does not reinitialize the frame controller when the same video is re-fetched', () => {
         const { rerender } = render(VideoDetails, {
             props: { video, datasetId: 'dataset-1', onVideoUpdate: vi.fn(), frameNumber: undefined }

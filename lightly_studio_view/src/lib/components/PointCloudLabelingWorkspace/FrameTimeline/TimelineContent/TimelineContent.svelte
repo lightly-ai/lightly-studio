@@ -9,6 +9,7 @@
     import { getTimelineViewport } from '../TimelineViewport';
     import { useTrackRowsHeight } from '../TrackTimelineRows/TrackRowsResizer';
     import { untrack } from 'svelte';
+    import type { SequenceWorkspaceProps } from '#lib/extensions/index.ts';
 
     interface Props {
         ticks: TickView[];
@@ -35,6 +36,7 @@
         showFrameTags?: boolean;
         onHideFrameTags?: () => void;
         frameTags?: TickTagView[];
+        sequenceWorkspace?: SequenceWorkspaceProps;
     }
 
     let {
@@ -57,7 +59,8 @@
         onHideObjectTracks,
         showFrameTags,
         onHideFrameTags,
-        frameTags
+        frameTags,
+        sequenceWorkspace
     }: Props = $props();
     const viewport = getTimelineViewport();
     const rowsHeight = useTrackRowsHeight();
@@ -171,6 +174,7 @@
             {frameTags}
             {rowsHeight}
             {getRowsRenderedHeight}
+            {sequenceWorkspace}
         />
         {#if activeIndex >= 0 && ticks.length > 0}
             <div

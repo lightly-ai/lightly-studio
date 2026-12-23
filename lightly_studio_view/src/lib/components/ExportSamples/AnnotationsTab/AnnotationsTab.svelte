@@ -25,8 +25,8 @@
         testId: string;
         /** Sample type whose annotations are being exported. */
         sampleType: 'image' | 'video';
-        /** Optional callback invoked when the download button is clicked. */
-        onDownloadClick?: () => void;
+        /** Optional callback invoked when the download button is clicked. Returns the callback that reports the result. */
+        onDownloadClick?: () => (success: boolean) => void;
     }
 
     let {
@@ -84,9 +84,10 @@
     <ExportDownloadButton
         isLoading={$isLoading}
         errorMessage={$errorMessage}
-        onclick={() => {
-            onDownloadClick?.();
-            handleDownload();
+        onclick={async () => {
+            const reportResult = onDownloadClick?.();
+            const success = await handleDownload();
+            reportResult?.(success);
         }}
         {testId}
     />

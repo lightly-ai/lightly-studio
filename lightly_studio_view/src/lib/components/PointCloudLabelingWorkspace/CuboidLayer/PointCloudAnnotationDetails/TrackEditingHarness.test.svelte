@@ -14,7 +14,9 @@
         editable,
         occupiedTrackIds,
         onAnnotationChange,
-        onTrackChange
+        onTrackChange,
+        onApplyDimensions,
+        isApplyingDimensions
     }: Props = $props();
 </script>
 
@@ -26,5 +28,7 @@
         {occupiedTrackIds}
         {onAnnotationChange}
         {onTrackChange}
+        {onApplyDimensions}
+        {isApplyingDimensions}
     />
 </QueryClientProvider>

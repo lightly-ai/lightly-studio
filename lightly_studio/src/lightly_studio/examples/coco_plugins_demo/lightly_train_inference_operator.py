@@ -18,12 +18,12 @@ from lightly_studio.plugins.operator_context import ExecutionContext, OperatorSc
 from lightly_studio.plugins.parameter import BaseParameter, FloatParameter, StringParameter
 from lightly_studio.resolvers import (
     annotation_label_resolver,
-    annotation_resolver,
     collection_resolver,
     image_resolver,
 )
 from lightly_studio.resolvers.image_filter import ImageFilter
 from lightly_studio.resolvers.sample_resolver.sample_filter import SampleFilter
+from lightly_studio.services import annotations_service
 
 DEFAULT_MODEL_NAME = "dinov3/convnext-tiny-ltdetr-coco"
 DEFAULT_SCORE_THRESHOLD = 0.5
@@ -138,7 +138,7 @@ class LightlyTrainObjectDetectionInferenceOperator(BaseOperator):
                 )
 
         if annotations_to_create:
-            annotation_resolver.create_many(
+            annotations_service.create_annotations(
                 session=session,
                 parent_collection_id=collection_id,
                 annotations=annotations_to_create,

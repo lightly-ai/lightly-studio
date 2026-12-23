@@ -333,12 +333,21 @@ def update_annotations(
         if update_input.object_track_id is not None
     ]
     # Only a new class also changes the other annotations of a track.
-    if any(update_input.label_name is not None for update_input in annotation_update_inputs):
-        write_guard.check_annotations_with_object_tracks(
-            annotation_ids=annotation_ids, object_track_ids=object_track_ids
-        )
-    else:
-        write_guard.check_annotations(annotation_ids=annotation_ids)
+    relabeled_annotation_ids = {
+        update_input.annotation_id
+        for update_input in annotation_update_inputs
+        if update_input.label_name is not None
+    }
+    write_guard.check_annotations_with_object_tracks(
+        annotation_ids=relabeled_annotation_ids,
+        object_track_ids=[
+            update_input.object_track_id
+            for update_input in annotation_update_inputs
+            if update_input.object_track_id is not None
+            and update_input.annotation_id in relabeled_annotation_ids
+        ],
+        single_annotation_ids=annotation_ids,
+    )
     with annotation_listener.notify_with_object_tracks_on_success(
         listener=listener,
         session=session,
@@ -412,13 +421,7 @@ def delete_annotation(
     with annotation_listener.notify_on_success(
         listener=listener, session=session, annotation_ids=[annotation_id]
     ):
-        try:
-            annotations_service.delete_annotation(session=session, annotation_id=annotation_id)
-        except ValueError as e:
-            raise HTTPException(
-                status_code=HTTP_STATUS_NOT_FOUND,
-                detail="Annotation not found",
-            ) from e
+        annotations_service.delete_annotation(session=session, annotation_id=annotation_id)
     return {"status": "deleted"}
 
 

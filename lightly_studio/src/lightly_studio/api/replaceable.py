@@ -46,8 +46,8 @@ class Replaceable:
             call it. The default does nothing.
         get_scene_update_frame_marker: Returns the frame marker of the SceneUpdate export. The
             default returns None: no extra frame tags or records.
-        get_sample_write_check: Returns the check that limits the samples whose annotations
-            a user may change. The default returns None: every sample.
+        get_sample_write_check: Returns the check that limits the samples whose annotations,
+            captions and tags a user may change. The default returns None: every sample.
     """
 
     get_identity: Callable[..., Identity] = identity.get_identity

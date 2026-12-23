@@ -322,7 +322,7 @@
                 {#if video?.sample?.sample_id}
                     <SegmentTags
                         tags={video.sample.tags ?? []}
-                        collectionId={datasetId}
+                        collectionId={(video.sample as SampleView).collection_id ?? datasetId}
                         sampleId={video.sample.sample_id}
                         onRefetch={onVideoUpdate}
                     />

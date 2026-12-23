@@ -15,14 +15,17 @@ from lightly_studio.resolvers import (
     collection_resolver,
     evaluation_run_resolver,
 )
+from lightly_studio.write_recorder import recorder
+from lightly_studio.write_recorder.action_type import ActionType
+from lightly_studio.write_recorder.entity_type import EntityType
 
 
 def create_annotations(
     session: Session,
     parent_collection_id: UUID,
     annotations: Sequence[AnnotationCreate],
-    collection_name: str | None,
-    covered_sample_ids: Sequence[UUID],
+    collection_name: str | None = None,
+    covered_sample_ids: Sequence[UUID] = (),
 ) -> list[UUID]:
     """Create annotations, record covered samples, and mark evaluation runs stale.
 
@@ -30,17 +33,40 @@ def create_annotations(
     annotations or covers new samples. A covered sample without annotations also changes the
     evaluation result.
 
+    The create is one write block, and the function commits it.
+
     Args:
         session: Database session for executing the operation.
         parent_collection_id: The ID of the collection of the annotated samples.
         annotations: The annotations to create.
         collection_name: The name of the annotation collection. None uses the default.
         covered_sample_ids: Parent samples to mark as covered, including samples without
-            annotations.
+            annotations. By default, the function covers no samples.
 
     Returns:
         The IDs of the new annotations, in the order of `annotations`.
     """
+    with recorder.record_writes(
+        session=session, action_type=ActionType.ANNOTATION_CREATE
+    ) as writes:
+        annotation_ids = _create_annotations(
+            session=session,
+            parent_collection_id=parent_collection_id,
+            annotations=annotations,
+            collection_name=collection_name,
+            covered_sample_ids=covered_sample_ids,
+        )
+        writes.did_create(entity_type=EntityType.ANNOTATION, entity_ids=annotation_ids)
+    return annotation_ids
+
+
+def _create_annotations(
+    session: Session,
+    parent_collection_id: UUID,
+    annotations: Sequence[AnnotationCreate],
+    collection_name: str | None,
+    covered_sample_ids: Sequence[UUID],
+) -> list[UUID]:
     try:
         annotation_collection_id = collection_resolver.get_or_create_child_collection(
             session=session,

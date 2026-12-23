@@ -6,7 +6,7 @@
         FallbackParams,
         SlotProps,
         WrapSlotName
-    } from '#lib/extensions/slots.ts';
+    } from '#lib/extensions/slots.d.ts';
 
     // A union over all slots, so a call site can only pair a slot name with its own props. A
     // wrap slot takes its default content as children; an add slot has none.

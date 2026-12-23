@@ -94,15 +94,14 @@ else
 	eval "npm run test:unit -- --run $$VITEST_ARGS"'
 endif
 
-# Full-suite line coverage for the Fast Track coverage guardrail, which reads
-# coverage/coverage-final.json rather than running tests itself.
+# Per-file coverage check run in CI. `make test` stays fast for local use.
 .PHONY: test-coverage
 test-coverage:
 ifeq ($(OS),Windows_NT)
-	npm run test:unit -- --run --coverage --coverage.reporter=json --coverage.reportOnFailure
+	npm run test:unit -- --run --coverage $(VITEST_ARGS)
 else
 	bash -c 'export NVM_DIR="$${HOME}/.nvm"; \
 	[ -s "$$NVM_DIR/nvm.sh" ] && . "$$NVM_DIR/nvm.sh"; \
 	nvm use; \
-	npm run test:unit -- --run --coverage --coverage.reporter=json --coverage.reportOnFailure'
+	eval "npm run test:unit -- --run --coverage $$VITEST_ARGS"'
 endif

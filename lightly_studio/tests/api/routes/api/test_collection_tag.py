@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Mapping
 from uuid import UUID
 
 import pytest
@@ -72,6 +73,56 @@ def test_create_tag_with_samples__rejects_empty_selection(
     assert response.status_code == HTTP_STATUS_UNPROCESSABLE_ENTITY
 
 
+def test_create_tag_with_samples_by_filter(db_session: Session, test_client: TestClient) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    images = create_images(
+        db_session=db_session,
+        collection_id=collection_id,
+        images=[ImageStub(path="a.png"), ImageStub(path="b.png")],
+    )
+    url = f"/api/collections/{collection_id}/tags/with_samples_by_filter"
+    body = {"name": "all", "filter": {"filter_type": "image"}}
+
+    response = test_client.post(url, json=body)
+
+    assert response.status_code == HTTP_STATUS_CREATED
+    assert _tagged_sample_ids(session=db_session, tag_id=UUID(response.json()["tag_id"])) == {
+        image.sample_id for image in images
+    }
+
+
+def test_create_tag_with_samples_by_filter__name_conflict(
+    db_session: Session, test_client: TestClient
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    create_image(session=db_session, collection_id=collection_id, file_path_abs="/a.png")
+    create_tag(session=db_session, collection_id=collection_id, tag_name="taken")
+
+    response = test_client.post(
+        f"/api/collections/{collection_id}/tags/with_samples_by_filter",
+        json={"name": "taken", "filter": {"filter_type": "image"}},
+    )
+
+    assert response.status_code == HTTP_STATUS_CONFLICT
+
+
+def test_create_tag_with_samples_by_filter__filter_of_other_sample_type(
+    db_session: Session, test_client: TestClient
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    create_image(session=db_session, collection_id=collection_id, file_path_abs="/a.png")
+
+    response = test_client.post(
+        f"/api/collections/{collection_id}/tags/with_samples_by_filter",
+        json={"name": "new", "filter": {"filter_type": "video"}},
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert (
+        tag_resolver.get_all_by_collection_id(session=db_session, collection_id=collection_id) == []
+    )
+
+
 def test_create_tag__unrelated_constraint_is_not_a_name_conflict(
     db_session: Session, test_client: TestClient, mocker: MockerFixture
 ) -> None:
@@ -131,7 +182,41 @@ def test_delete_tag__unknown_tag_returns_404(db_session: Session, test_client: T
     response = test_client.delete(f"/api/collections/{collection_id}/tags/{uuid.uuid4()}")
 
     assert response.status_code == HTTP_STATUS_NOT_FOUND
-    assert response.json() == {"detail": "tag not found"}
+    assert "not found in collection" in response.json()["error"]
+
+
+@pytest.mark.parametrize(
+    ("method", "suffix", "body"),
+    [
+        ("GET", "", None),
+        ("PATCH", "", {"name": "renamed"}),
+        ("DELETE", "", None),
+        ("DELETE", "/remove/samples", {"sample_ids": []}),
+    ],
+)
+def test_tag_routes__tag_of_other_collection(
+    db_session: Session,
+    test_client: TestClient,
+    method: str,
+    suffix: str,
+    body: Mapping[str, object] | None,
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    other_collection_id = create_collection(
+        session=db_session, collection_name="other"
+    ).collection_id
+    tag = create_tag(session=db_session, collection_id=other_collection_id, tag_name="kept")
+
+    response = test_client.request(
+        method=method,
+        url=f"/api/collections/{collection_id}/tags/{tag.tag_id}{suffix}",
+        json=body,
+    )
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+    kept_tag = tag_resolver.get_by_id(session=db_session, tag_id=tag.tag_id)
+    assert kept_tag is not None
+    assert kept_tag.name == "kept"
 
 
 def test_add_sample_ids_to_tag_id(db_session: Session, test_client: TestClient) -> None:

@@ -12,6 +12,7 @@ from pydantic import ValidationError
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
+from lightly_studio.api.dependencies.sample_write_check import SampleWriteGuard
 from lightly_studio.api.routes.api import sampling as sampling_api
 from lightly_studio.metadata import compute_typicality
 from lightly_studio.models.collection import SampleType
@@ -536,6 +537,7 @@ def test_create_sampling__passes_request_to_sampling(
                 )
             ],
         ),
+        write_guard=SampleWriteGuard(session=db_session, write_check=None),
     )
 
     config = spy.call_args.kwargs["config"]

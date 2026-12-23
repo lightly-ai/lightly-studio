@@ -198,15 +198,8 @@ export class SamplesPage {
         const createTagResponsePromise = this.page.waitForResponse(
             (response) =>
                 response.request().method() === 'POST' &&
-                /\/tags(?:\?|$)/.test(response.request().url()) &&
+                /\/tags(?:\/with_samples_by_filter)?(?:\?|$)/.test(response.request().url()) &&
                 response.status() === 201
-        );
-        const assignTagResponsePromise = this.page.waitForResponse(
-            (response) =>
-                response.request().method() === 'POST' &&
-                response.url().includes('/add/samples') &&
-                response.status() >= 200 &&
-                response.status() < 300
         );
 
         const tagInput = this.page.getByPlaceholder('Assign tag to selection');
@@ -215,7 +208,6 @@ export class SamplesPage {
         await this.page.getByRole('button', { name: `Create "${tagName}"` }).click();
 
         await createTagResponsePromise;
-        await assignTagResponsePromise;
         await waitForRequestsToSettle(this.page, '/tags');
         await expect(this.getTagsMenuItem(tagName)).toBeVisible();
     }

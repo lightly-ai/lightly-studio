@@ -2,6 +2,7 @@ import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { goto } from '$app/navigation';
+import * as sdkModule from '#lib/api/lightly_studio_local/sdk.gen.ts';
 import Page from './+page.svelte';
 import { load } from './+page';
 import type { PageData } from './$types';
@@ -34,6 +35,10 @@ vi.mock('#lib/components/PointCloudLabelingWorkspace/useStartSequenceTrack/index
 
 vi.mock('#lib/components/PointCloudLabelingWorkspace/useExtendSequenceTrack/index.ts', () => ({
     useExtendSequenceTrack: () => ({ handleExtendTrack: vi.fn() })
+}));
+
+vi.mock('#lib/components/PointCloudLabelingWorkspace/useApplyTrackDimensions/index.ts', () => ({
+    useApplyTrackDimensions: () => ({ handleApplyDimensions: vi.fn(), isApplying: () => false })
 }));
 
 vi.mock('#lib/components/PointCloudLabelingWorkspace/useDeleteSequenceTrack/index.ts', () => ({
@@ -325,6 +330,32 @@ describe('point-cloud sequence page load', () => {
             collectionId: 'sequence-collection',
             sequenceId: 'sequence',
             groupId: undefined
+        });
+    });
+
+    it('loads the hierarchy to find the MCAP group when the sequence collection is the root', async () => {
+        const collection = {
+            dataset_id: 'dataset',
+            collection_id: 'sequence-collection',
+            name: 'Sequences',
+            sample_type: 'sequence',
+            parent_collection_id: null
+        };
+        const groupCollection = { collection_id: 'group-collection', sample_type: 'group' };
+        const readCollectionHierarchy = vi
+            .spyOn(sdkModule, 'readCollectionHierarchy')
+            .mockResolvedValue({
+                data: [collection, groupCollection]
+            } as unknown as Awaited<ReturnType<typeof sdkModule.readCollectionHierarchy>>);
+
+        const result = await loadWith('', { collection, collectionHierarchy: [] });
+
+        expect(readCollectionHierarchy).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({ path: { collection_id: 'sequence-collection' } })
+        );
+        expect(result).toMatchObject({
+            annotationSourceCollectionId: 'group-collection',
+            collectionId: 'sequence-collection'
         });
     });
 });
