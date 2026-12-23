@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 import AnnotationCardFrame from './AnnotationCardFrame.svelte';
-import { fakeLayer } from './fakeLayer.testFixtures';
+import { fakeLayer } from './fakeLayer.testHelpers';
 
 const renderFrame = (
     context: Record<string, unknown>,

@@ -1,6 +1,6 @@
 import { render } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import UseSeedAnnotationSourceFilterHarness from './UseSeedAnnotationSourceFilter.harness.svelte';
+import UseSeedAnnotationSourceFilterHarness from './UseSeedAnnotationSourceFilterHarness.test.svelte';
 
 const mocks = vi.hoisted(() => ({
     collections: undefined as { collection_id: string; name: string }[] | undefined,

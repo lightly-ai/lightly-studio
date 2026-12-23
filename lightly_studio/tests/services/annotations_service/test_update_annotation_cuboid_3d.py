@@ -13,6 +13,9 @@ from lightly_studio.models.image import ImageTable
 from lightly_studio.services import annotations_service
 from lightly_studio.services.annotations_service.create_annotation import AnnotationCreateParams
 from lightly_studio.services.annotations_service.update_annotation import AnnotationUpdate
+from lightly_studio.write_recorder.action_type import ActionType
+from lightly_studio.write_recorder.entity_type import EntityType
+from tests.write_recorder.helpers import ListRecorder
 
 
 def test_update_annotation__cuboid_3d_geometry(
@@ -209,3 +212,46 @@ def test_update_annotation__cuboid_label_only(
     assert result.cuboid_3d_details is not None
     assert result.cuboid_3d_details.frame_id == "odom"
     assert result.cuboid_3d_details.px == 1.0
+
+
+def test_update_annotation_cuboid_3d__records_update(
+    db_session: Session,
+    collection: CollectionTable,
+    samples: list[ImageTable],
+    annotation_labels: list[AnnotationLabelTable],
+    list_recorder: ListRecorder,
+) -> None:
+    cuboid_3d = Cuboid3DCreate(
+        frame_id="odom",
+        px=1.0,
+        py=0.0,
+        pz=0.5,
+        qx=0.0,
+        qy=0.0,
+        qz=0.0,
+        qw=1.0,
+        sx=2.0,
+        sy=1.0,
+        sz=1.5,
+    )
+    annotation_id = annotations_service.create_annotation(
+        session=db_session,
+        annotation=AnnotationCreateParams(
+            annotation_label_id=annotation_labels[0].annotation_label_id,
+            annotation_type=AnnotationType.CUBOID_3D,
+            collection_id=collection.collection_id,
+            parent_sample_id=samples[0].sample_id,
+            cuboid_3d=cuboid_3d,
+        ),
+    ).sample_id
+    list_recorder.actions.clear()
+
+    annotations_service.update_annotation_cuboid_3d(
+        session=db_session,
+        annotation_id=annotation_id,
+        cuboid_3d=Cuboid3DCreate(**{**cuboid_3d.model_dump(), "px": 2.0}),
+    )
+
+    [action] = list_recorder.actions
+    assert action.action_type == ActionType.ANNOTATION_UPDATE_GEOMETRY
+    assert action.changed_ids == {EntityType.ANNOTATION: {annotation_id}}

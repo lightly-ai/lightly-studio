@@ -15,7 +15,7 @@ import {
     tagListLoading,
     tagListError,
     countSamplingPreselection
-} from './tests/setupTests';
+} from './tests/StudioSamplingWizard.testHelpers';
 
 async function advanced() {
     await fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));

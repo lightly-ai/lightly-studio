@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi.testclient import TestClient
+from httpx import Response
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
@@ -17,7 +20,7 @@ from lightly_studio.resolvers import (
 )
 from tests.api.annotation_listener import helpers
 from tests.api.annotation_listener.helpers import FakeListener
-from tests.services.recording_service import sequence_track_helpers
+from tests.services.recording_service import sequence_track_helpers, track_dimensions_helpers
 
 
 def test_listener__set_parent_track(
@@ -168,6 +171,56 @@ def test_listener__delete_sequence_track(
     assert listener.calls == [{tick_ids[0], tick_ids[1]}]
 
 
+def test_listener__apply_track_dimensions(
+    client: TestClient, db_session: Session, listener: FakeListener
+) -> None:
+    setup = track_dimensions_helpers.create_track(session=db_session)
+
+    response = _apply_track_dimensions(client=client, setup=setup)
+
+    assert response.status_code == HTTP_STATUS_OK
+    # The source cuboid of tick 4 keeps its size, tick 3 has no cuboid.
+    assert listener.calls == [set(setup.ticks[:3])]
+
+
+def test_listener__apply_track_dimensions__unchanged(
+    client: TestClient, db_session: Session, listener: FakeListener
+) -> None:
+    setup = track_dimensions_helpers.create_track(session=db_session)
+    _apply_track_dimensions(client=client, setup=setup)
+    listener.calls.clear()
+
+    response = _apply_track_dimensions(client=client, setup=setup)
+
+    assert response.status_code == HTTP_STATUS_OK
+    assert listener.calls == []
+
+
+def test_listener__restore_track_cuboids(
+    client: TestClient, db_session: Session, listener: FakeListener
+) -> None:
+    setup = track_dimensions_helpers.create_track(session=db_session)
+    applied = _apply_track_dimensions(client=client, setup=setup).json()
+    listener.calls.clear()
+
+    response = _restore_track_cuboids(client=client, setup=setup, cuboids=applied["before"])
+
+    assert response.status_code == HTTP_STATUS_OK
+    # Tick 3 has no cuboid.
+    assert listener.calls == [{setup.ticks[0], setup.ticks[1], setup.ticks[2], setup.ticks[4]}]
+
+
+def test_listener__restore_track_cuboids__nothing_restored(
+    client: TestClient, db_session: Session, listener: FakeListener
+) -> None:
+    setup = track_dimensions_helpers.create_track(session=db_session)
+
+    response = _restore_track_cuboids(client=client, setup=setup, cuboids=[])
+
+    assert response.status_code == HTTP_STATUS_OK
+    assert listener.calls == []
+
+
 def test_default_listener__extend_and_delete_sequence_track_read_no_ticks(
     db_session: Session, mocker: MockerFixture
 ) -> None:
@@ -194,3 +247,35 @@ def test_default_listener__extend_and_delete_sequence_track_read_no_ticks(
     assert extended.status_code == HTTP_STATUS_OK
     assert deleted.status_code == HTTP_STATUS_OK
     get_tick_ids.assert_not_called()
+
+
+def _apply_track_dimensions(
+    client: TestClient, setup: track_dimensions_helpers.TrackSetup
+) -> Response:
+    """Applies the size of the tick 4 cuboid to the track of `setup`."""
+    response: Response = client.post(
+        f"{_track_url(setup=setup)}/apply-dimensions",
+        json={
+            "source_annotation_id": str(setup.annotation_ids[4]),
+            "annotation_source_id": str(setup.source_id),
+        },
+    )
+    return response
+
+
+def _restore_track_cuboids(
+    client: TestClient, setup: track_dimensions_helpers.TrackSetup, cuboids: list[Any]
+) -> Response:
+    """Writes the cuboid snapshots `cuboids` back to the track of `setup`."""
+    response: Response = client.post(
+        f"{_track_url(setup=setup)}/restore-cuboids",
+        json={"annotation_source_id": str(setup.source_id), "cuboids": cuboids},
+    )
+    return response
+
+
+def _track_url(setup: track_dimensions_helpers.TrackSetup) -> str:
+    return (
+        f"/datasets/{setup.scene.dataset_id}/mcap-sequences/{setup.sequence_id}"
+        f"/tracks/{setup.track.object_track_id}"
+    )

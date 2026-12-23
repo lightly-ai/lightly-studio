@@ -7,7 +7,7 @@ import {
     readImageOptions
 } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import { createQueryAnnotationsCache } from './createQueryAnnotationsCache';
-import { segmentation } from './tests/helpers';
+import { segmentation } from './tests/maskEditStore.testHelpers';
 
 interface SampleData {
     annotations: AnnotationView[];

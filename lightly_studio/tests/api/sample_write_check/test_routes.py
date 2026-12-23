@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from typing import Any, NamedTuple
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.dependencies.models import Dependant
@@ -479,10 +479,21 @@ def test_sequence_track_routes__denied(
         client.delete(
             f"{url}/{track.track_id}", params={"annotation_source_id": str(track.source_id)}
         ),
+        client.post(
+            f"{url}/{track.track_id}/apply-dimensions",
+            json={
+                "source_annotation_id": str(uuid4()),
+                "annotation_source_id": str(track.source_id),
+            },
+        ),
+        client.post(
+            f"{url}/{track.track_id}/restore-cuboids",
+            json={"annotation_source_id": str(track.source_id), "cuboids": []},
+        ),
     ]
 
-    assert [response.status_code for response in responses] == [HTTP_STATUS_FORBIDDEN] * 3
-    assert write_check.calls == [(Action.ANNOTATION_WRITE, {sequence_id})] * 3
+    assert [response.status_code for response in responses] == [HTTP_STATUS_FORBIDDEN] * 5
+    assert write_check.calls == [(Action.ANNOTATION_WRITE, {sequence_id})] * 5
 
 
 def _create_client(session: Session, write_check: SampleWriteCheck) -> TestClient:

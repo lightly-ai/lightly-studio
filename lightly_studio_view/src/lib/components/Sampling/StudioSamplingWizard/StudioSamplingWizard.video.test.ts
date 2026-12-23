@@ -13,7 +13,7 @@ import {
     trackEvent,
     getMetadataInfo,
     previewTwo
-} from './tests/setupTests';
+} from './tests/StudioSamplingWizard.testHelpers';
 import { videoGridOptions } from '#lib/hooks/useVideos/index.ts';
 
 const viewParams = {

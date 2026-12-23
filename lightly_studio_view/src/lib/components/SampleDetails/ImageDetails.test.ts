@@ -32,7 +32,7 @@ vi.mock('$app/state', () => ({
     }
 }));
 vi.mock('./SampleDetailsPanel.svelte', async () => ({
-    default: (await import('./ImageDetailsPanel.stub.svelte')).default
+    default: (await import('./ImageDetailsPanelStub.test.svelte')).default
 }));
 vi.mock('#lib/hooks/useImage/useImage.ts', () => ({
     useImage: () => ({

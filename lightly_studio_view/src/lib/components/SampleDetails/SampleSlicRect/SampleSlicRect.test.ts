@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import type { ComponentProps } from 'svelte';
 import type { useCommitMaskStroke } from '../useCommitMaskStroke';
-import { mockAnnotationContext } from '../maskToolTestFixtures.svelte';
+import { mockAnnotationContext } from '../maskTool.testHelpers.svelte';
 import SampleSlicRect from './SampleSlicRect.svelte';
 
 type UseCommitMaskStrokeParams = Parameters<typeof useCommitMaskStroke>[0];
@@ -73,7 +73,7 @@ vi.mock(
 );
 
 vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', async () => {
-    const fixtures = await import('../maskToolTestFixtures.svelte');
+    const fixtures = await import('../maskTool.testHelpers.svelte');
     return {
         useAnnotationLabelContext: () => ({
             context: fixtures.mockAnnotationContext,

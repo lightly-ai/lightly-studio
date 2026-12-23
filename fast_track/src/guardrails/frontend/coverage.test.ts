@@ -78,6 +78,8 @@ describe('filterFrontendFiles', () => {
         'foo.test.ts',
         'foo.test.js',
         'foo.test.svelte',
+        'foo.testHelpers.ts',
+        'foo.testHelpers.svelte.ts',
         'foo.spec.ts',
         'foo.spec.js',
         'foo.spec.svelte',
