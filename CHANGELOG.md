@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Delete or Backspace now deletes the selected segmentation mask and a box that you just drew.
 - Undo works again after LightlyStudio could not delete a caption.
 - Running a classifier now marks the evaluation runs of its annotation source as stale, so you know to recompute them.
+- In the 3D workspace, playback no longer shows the old position of a cuboid for a moment after you edit it.
 
 ### Security
 
