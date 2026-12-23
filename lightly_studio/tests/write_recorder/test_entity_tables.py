@@ -44,6 +44,17 @@ def test_entity_tables__has_each_table_that_points_to_an_object() -> None:
     assert unlisted_table_names == _NOT_ENTITY_TABLES
 
 
+def test_entity_tables__has_each_entity_type() -> None:
+    assert set(ENTITY_TABLES) == set(EntityType)
+
+
+def test_entity_tables__keyed_by_the_sample_id() -> None:
+    for table_classes in ENTITY_TABLES.values():
+        for table_class in table_classes:
+            primary_key = class_mapper(table_class).primary_key
+            assert [column.name for column in primary_key] == ["sample_id"]
+
+
 def test_entity_tables__base_table_first() -> None:
     assert ENTITY_TABLES[EntityType.ANNOTATION][0] is AnnotationBaseTable
     assert ENTITY_TABLES[EntityType.CAPTION][0] is CaptionTable
@@ -89,8 +100,8 @@ def _tables_keyed_by_a_sample() -> set[sqlalchemy.Table]:
 def _tables_that_point_to_an_object() -> set[sqlalchemy.Table]:
     # The test setup imports all tables, so the metadata has each of them.
     object_tables = {
-        class_mapper(AnnotationBaseTable).local_table,
-        class_mapper(CaptionTable).local_table,
+        class_mapper(base_table_class).local_table
+        for base_table_class, *_ in ENTITY_TABLES.values()
     }
     return {
         table
