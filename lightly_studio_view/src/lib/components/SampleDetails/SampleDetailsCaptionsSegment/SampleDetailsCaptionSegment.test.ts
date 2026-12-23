@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import { useEditLock } from '#lib/hooks/useEditLock/useEditLock.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SampleDetailsCaptionSegment from './SampleDetailsCaptionSegment.svelte';
-import { TEST_EDIT_LOCK_HOLDER } from '#lib/hooks/useEditLock/testEditLockHolder.ts';
+import { TEST_EDIT_LOCK_HOLDER } from '#lib/hooks/useEditLock/editLockHolder.testHelpers.ts';
 
 const mocks = vi.hoisted(() => ({
     createCaption: vi.fn(),

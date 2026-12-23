@@ -6,13 +6,18 @@ import { getAnalyticsConfig } from '#lib/api/lightly_studio_local/sdk.gen.ts';
 // make the two modules import each other.
 import { useFeatureFlags } from '#lib/hooks/useFeatureFlags/useFeatureFlags.ts';
 import { get } from 'svelte/store';
-import { keepOnlyExceptionTypes } from './usePostHog.helpers';
+import { keepOnlyExceptionTypes, removeUrlDetails } from './usePostHog.helpers';
 
 // The backend reports this only while LIGHTLY_STUDIO_ANALYTICS_ENABLED is set, so one variable
 // opts out of tracking in both the Python package and here.
 const ANALYTICS_FEATURE = 'analytics';
 
+// The limit stops a page that keeps failing from filling the memory.
+const MAX_EARLY_ERRORS = 10;
+
 let initialized = false;
+// Errors from before PostHog starts, for example when a page crashes on first load.
+const earlyErrors: unknown[] = [];
 let readyPromise: Promise<boolean> | null = null;
 
 async function startInit(): Promise<boolean> {
@@ -43,7 +48,9 @@ async function startInit(): Promise<boolean> {
             capture_console_errors: false
         },
         enable_recording_console_log: false,
-        before_send: keepOnlyExceptionTypes
+        // Requests for feature flags contain page URLs but do not go through before_send.
+        disable_capture_url_hashes: true,
+        before_send: [keepOnlyExceptionTypes, removeUrlDetails]
     });
     posthog.register({ app_version: version });
     initialized = true;
@@ -59,8 +66,26 @@ async function startInit(): Promise<boolean> {
         posthog.identify(config.install_id);
     }
 
+    // Sent after identify, so that the errors belong to the visitor.
+    earlyErrors.splice(0).forEach((error) => posthog.captureException(error));
+
     return true;
 }
+
+/**
+ * Send the type of an error to PostHog. An error from before PostHog starts is sent when it
+ * starts. Nothing is sent when analytics is off.
+ *
+ * PostHog itself only sees unhandled errors. SvelteKit catches the errors of components and gives
+ * them to `handleError`, which calls this function.
+ */
+export const captureException = (error: unknown): void => {
+    if (initialized) {
+        posthog.captureException(error);
+        return;
+    }
+    if (earlyErrors.length < MAX_EARLY_ERRORS) earlyErrors.push(error);
+};
 
 /**
  * PostHog analytics hook for tracking user behavior and events.

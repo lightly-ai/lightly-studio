@@ -11,10 +11,15 @@ from lightly_studio.api.dependencies import (
     authorization,
     export,
     identity,
+    sample_write_check,
 )
 from lightly_studio.api.dependencies.annotation_listener import AnnotationListener
 from lightly_studio.api.dependencies.authorization import Policy
 from lightly_studio.api.dependencies.identity import Identity
+from lightly_studio.api.dependencies.sample_write_check import (
+    SampleWriteCheck,
+    SampleWriteGuard,
+)
 from lightly_studio.export.frame_marker import FrameMarker
 from lightly_studio.jobs import job_runner
 from lightly_studio.jobs.job_runner import JobRunner
@@ -41,6 +46,8 @@ class Replaceable:
             call it. The default does nothing.
         get_scene_update_frame_marker: Returns the frame marker of the SceneUpdate export. The
             default returns None: no extra frame tags or records.
+        get_sample_write_check: Returns the check that limits the samples whose annotations,
+            captions and tags a user may change. The default returns None: every sample.
     """
 
     get_identity: Callable[..., Identity] = identity.get_identity
@@ -51,6 +58,9 @@ class Replaceable:
     )
     get_scene_update_frame_marker: Callable[..., FrameMarker | None] = (
         export.get_scene_update_frame_marker
+    )
+    get_sample_write_check: Callable[..., SampleWriteCheck | None] = (
+        sample_write_check.get_sample_write_check
     )
 
 
@@ -64,4 +74,6 @@ NOT_REPLACEABLE: tuple[Callable[..., object], ...] = (
     # Set the user of the action context from `get_identity`, which is replaceable.
     action_context.set_action_context,
     action_context.set_operator_action_context,
+    # Calls the check from `get_sample_write_check`, which is replaceable.
+    SampleWriteGuard,
 )

@@ -1,8 +1,26 @@
 import type { Component, Snippet } from 'svelte';
+import type { exportCollectionSceneUpdateOptions } from '#lib/api/lightly_studio_local/index.ts';
+import type { TickView } from '#lib/api/lightly_studio_local/types.gen.ts';
 
 export interface NavigationHrefs {
     previousHref: string | null;
     nextHref: string | null;
+}
+
+// The scope of an export, as the SceneUpdate export tab receives it.
+export type SceneUpdateScope = Parameters<typeof exportCollectionSceneUpdateOptions>[0]['body'];
+
+// The props of the slots that show one MCAP sequence.
+export interface SequenceWorkspaceProps {
+    datasetId: string;
+    sequenceId: string;
+    ticks: TickView[];
+    /** Seq number of the active tick. */
+    currentTick: number;
+    /** Whether "Edit annotations" is on. */
+    isEditing: boolean;
+    /** Moves the workspace to the tick with this seq number. */
+    onSelectTick: (seqNumber: number) => void;
 }
 
 // Every slot and the props it passes to registered components. Slot names describe a place in
@@ -62,6 +80,33 @@ export interface SlotProps {
     // Wrap. The root collection item in the header, one line high. title is its default label.
     // A title argument to the fallback replaces the label.
     'nav.collection': { collectionId: string; title: string };
+
+    // The sequence slots are in the MCAP workspace only.
+
+    // Add. In the rows area of the timeline, as the first panel above "Frame tag tracks". It is
+    // inside the timeline viewport, so a component can read the viewport context with the
+    // exported TimelineTickGrid and TimelineLane. Each component is a full-width panel that
+    // scrolls with the rows. It counts for the rows resizer and the sticky header offsets, like
+    // the other panels. A registered component makes the rows area show, also when the other
+    // panels are hidden. A component that is hidden renders nothing. Without a component, the
+    // rows look as before.
+    'sequence.timeline.panel': SequenceWorkspaceProps;
+    // Add. In the side panel, between "Frame tags" and "Annotations". Shown only while the
+    // workspace shows a sequence. Each component is one Segment of the panel width and scrolls
+    // with the panel.
+    'sequence.side-panel.section': SequenceWorkspaceProps;
+    // Add. In the workspace header, after the layout toggles and before the divider. Each
+    // component is one toggle button of the size of the layout toggles. Render it with the
+    // exported WorkspaceLayoutToggles.
+    'sequence.header.toggle': { sequenceId: string };
+    // Add. In the SceneUpdate export tab, below the fields of the tab. setRequestQuery sets a
+    // query for this component only. Pass undefined to clear it. Prepare and write merge the
+    // queries in registration order. For duplicate keys the last component wins.
+    'export.scene-update.options': {
+        collectionId: string;
+        scope: SceneUpdateScope;
+        setRequestQuery: (query: Record<string, string> | undefined) => void;
+    };
 }
 
 // Use an add slot to put content next to the OSS content. Use a wrap slot only when another build

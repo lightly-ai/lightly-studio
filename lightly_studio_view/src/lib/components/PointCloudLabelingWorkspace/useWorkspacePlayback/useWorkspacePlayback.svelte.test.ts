@@ -3,7 +3,7 @@ import { flushSync } from 'svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PointCloudWorkspaceContext } from '../provider/types';
 import type { useWorkspacePlayback } from './useWorkspacePlayback.svelte';
-import Harness from './UseWorkspacePlaybackHarness.svelte';
+import Harness from './UseWorkspacePlaybackHarness.test.svelte';
 
 const capture = vi.hoisted(() => ({
     params: undefined as

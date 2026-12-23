@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolveStickyClass, useStickyClass } from '#lib/hooks/useStickyClass/useStickyClass.ts';
 import SampleDetailsAnnotationSegment from './SampleDetailsAnnotationSegmentTestWrapper.test.svelte';
 import { useAnnotationSourceGroupState } from './useAnnotationSourceGroupState';
-import { TEST_EDIT_LOCK_HOLDER } from '#lib/hooks/useEditLock/testEditLockHolder.ts';
+import { TEST_EDIT_LOCK_HOLDER } from '#lib/hooks/useEditLock/editLockHolder.testHelpers.ts';
 
 vi.mock('#lib/hooks/useSaveAnnotationClassColor/useSaveAnnotationClassColor.svelte.ts', () => ({
     useSaveAnnotationClassColor: () => ({ saveClassColor: vi.fn().mockResolvedValue(undefined) })
@@ -38,7 +38,7 @@ vi.mock(
     '../SampleDetailsSidePanel/SampleDetailsSidePanelAnnotation/SampleDetailsSidePanelAnnotation.svelte',
     async () => {
         const module =
-            await import('../SampleDetailsSidePanel/SampleDetailsSidePanelAnnotation/SampleDetailsSidePanelAnnotation.mock.svelte');
+            await import('../SampleDetailsSidePanel/SampleDetailsSidePanelAnnotation/SampleDetailsSidePanelAnnotationMock.test.svelte');
         return { default: module.default };
     }
 );

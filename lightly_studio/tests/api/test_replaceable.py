@@ -10,7 +10,13 @@ from fastapi.dependencies.models import Dependant
 from fastapi.routing import APIRoute, APIWebSocketRoute
 
 from lightly_studio.api import app as app_module
-from lightly_studio.api.dependencies import annotation_listener, authorization, export, identity
+from lightly_studio.api.dependencies import (
+    annotation_listener,
+    authorization,
+    export,
+    identity,
+    sample_write_check,
+)
 from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.dependencies.identity import Identity, IdentityDep, Role
 from lightly_studio.api.replaceable import NOT_REPLACEABLE, Replaceable
@@ -27,6 +33,7 @@ class TestReplaceable:
         assert replace.get_identity is identity.get_identity
         assert replace.get_policy is authorization.get_policy
         assert replace.get_scene_update_frame_marker is export.get_scene_update_frame_marker
+        assert replace.get_sample_write_check is sample_write_check.get_sample_write_check
 
     def test_init__replacement(self) -> None:
         replace = Replaceable(get_identity=_get_user)
@@ -34,6 +41,7 @@ class TestReplaceable:
         assert replace.get_identity is _get_user
         assert replace.get_policy is authorization.get_policy
         assert replace.get_scene_update_frame_marker is export.get_scene_update_frame_marker
+        assert replace.get_sample_write_check is sample_write_check.get_sample_write_check
 
     def test_fields(self) -> None:
         defaults = {field.name: field.default for field in dataclasses.fields(Replaceable)}
@@ -44,6 +52,7 @@ class TestReplaceable:
             "get_job_runner": job_runner.get_job_runner,
             "get_annotation_listener": annotation_listener.get_annotation_listener,
             "get_scene_update_frame_marker": export.get_scene_update_frame_marker,
+            "get_sample_write_check": sample_write_check.get_sample_write_check,
         }
 
 

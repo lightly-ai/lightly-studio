@@ -1,27 +1,34 @@
 <script lang="ts">
+    import { QueryClientProvider, type QueryClient } from '@tanstack/svelte-query';
     import type { ComponentProps } from 'svelte';
     import PointCloudAnnotationDetails from './PointCloudAnnotationDetails.svelte';
-    import WorkspaceStoryProvider from '#lib/components/PointCloudLabelingWorkspace/WorkspaceStoryProvider/index.ts';
+
+    interface Props extends ComponentProps<typeof PointCloudAnnotationDetails> {
+        client: QueryClient;
+    }
 
     let {
+        client,
         annotation,
         annotationSourceName,
         editable,
-        pointCount,
         occupiedTrackIds,
         onAnnotationChange,
-        onTrackChange
-    }: ComponentProps<typeof PointCloudAnnotationDetails> = $props();
+        onTrackChange,
+        onApplyDimensions,
+        isApplyingDimensions
+    }: Props = $props();
 </script>
 
-<WorkspaceStoryProvider>
+<QueryClientProvider {client}>
     <PointCloudAnnotationDetails
         {annotation}
         {annotationSourceName}
         {editable}
-        {pointCount}
         {occupiedTrackIds}
         {onAnnotationChange}
         {onTrackChange}
+        {onApplyDimensions}
+        {isApplyingDimensions}
     />
-</WorkspaceStoryProvider>
+</QueryClientProvider>

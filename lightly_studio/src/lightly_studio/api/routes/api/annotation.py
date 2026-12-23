@@ -13,6 +13,7 @@ from sqlmodel import col
 from lightly_studio.api.dependencies import annotation_listener, authorization
 from lightly_studio.api.dependencies.annotation_listener import AnnotationListenerDep
 from lightly_studio.api.dependencies.authorization import Action
+from lightly_studio.api.dependencies.sample_write_check import SampleWriteGuardDep
 from lightly_studio.api.routes.api import annotations as annotations_module
 from lightly_studio.api.routes.api.collection import get_and_validate_collection_id
 from lightly_studio.api.routes.api.status import HTTP_STATUS_NOT_FOUND
@@ -322,17 +323,36 @@ def update_annotations(
     ],
     annotation_update_inputs: Annotated[list[AnnotationUpdateInput], Body()],
     listener: AnnotationListenerDep,
+    write_guard: SampleWriteGuardDep,
 ) -> list[AnnotationBaseTable]:
     """Update multiple annotations in the database."""
-    with annotation_listener.notify_with_object_tracks_on_success(
-        listener=listener,
-        session=session,
-        annotation_ids=[update_input.annotation_id for update_input in annotation_update_inputs],
+    annotation_ids = [update_input.annotation_id for update_input in annotation_update_inputs]
+    object_track_ids = [
+        update_input.object_track_id
+        for update_input in annotation_update_inputs
+        if update_input.object_track_id is not None
+    ]
+    # Only a new class also changes the other annotations of a track.
+    relabeled_annotation_ids = {
+        update_input.annotation_id
+        for update_input in annotation_update_inputs
+        if update_input.label_name is not None
+    }
+    write_guard.check_annotations_with_object_tracks(
+        annotation_ids=relabeled_annotation_ids,
         object_track_ids=[
             update_input.object_track_id
             for update_input in annotation_update_inputs
             if update_input.object_track_id is not None
+            and update_input.annotation_id in relabeled_annotation_ids
         ],
+        single_annotation_ids=annotation_ids,
+    )
+    with annotation_listener.notify_with_object_tracks_on_success(
+        listener=listener,
+        session=session,
+        annotation_ids=annotation_ids,
+        object_track_ids=object_track_ids,
     ):
         return annotations_service.update_annotations(
             session=session,
@@ -394,8 +414,10 @@ def delete_annotation(
         UUID, Path(title="Annotation ID", description="ID of the annotation to delete")
     ],
     listener: AnnotationListenerDep,
+    write_guard: SampleWriteGuardDep,
 ) -> dict[str, str]:
     """Delete an annotation from the database."""
+    write_guard.check_annotations(annotation_ids=[annotation_id])
     with annotation_listener.notify_on_success(
         listener=listener, session=session, annotation_ids=[annotation_id]
     ):

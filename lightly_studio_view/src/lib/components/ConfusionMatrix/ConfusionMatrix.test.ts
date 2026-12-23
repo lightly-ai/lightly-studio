@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import ConfusionMatrix from './ConfusionMatrix.svelte';
-import { empty, small3Classes } from './fixtures';
+import { empty, small3Classes } from './ConfusionMatrix.testHelpers';
 import { OTHER_LABEL } from './topNMatrix';
 import { NO_GROUND_TRUTH_ROW_LABEL, NO_PREDICTION_COL_LABEL } from './types';
 

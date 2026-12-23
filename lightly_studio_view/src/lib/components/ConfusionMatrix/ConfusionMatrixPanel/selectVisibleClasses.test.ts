@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { selectVisibleClasses } from './selectVisibleClasses';
-import { small3Classes } from '../fixtures';
+import { small3Classes } from '../ConfusionMatrix.testHelpers';
 import type { ClassSetConfig } from '../ClassSetDialog/types';
 
 const baseConfig: ClassSetConfig = {

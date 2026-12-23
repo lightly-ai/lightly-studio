@@ -4,7 +4,7 @@ import { render } from '@testing-library/svelte';
 import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
 import type { CameraMode } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
 import { useCuboidDraft } from './useCuboidDraft.svelte';
-import CuboidDraftHarness from './CuboidDraftHarness.svelte';
+import CuboidDraftHarness from './CuboidDraftHarness.test.svelte';
 
 const mocks = vi.hoisted(() => ({ useThrelte: vi.fn() }));
 vi.mock('@threlte/core', () => ({ useThrelte: mocks.useThrelte }));

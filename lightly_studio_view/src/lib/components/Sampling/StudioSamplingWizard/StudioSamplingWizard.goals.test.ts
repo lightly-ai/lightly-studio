@@ -12,7 +12,7 @@ import {
     selectedSampleIdsByCollection,
     previewTwo,
     createTagWithSamples
-} from './tests/setupTests';
+} from './tests/StudioSamplingWizard.testHelpers';
 
 const picker = () => screen.getByRole('button', { name: /Change goal/ });
 async function choose(title: string) {

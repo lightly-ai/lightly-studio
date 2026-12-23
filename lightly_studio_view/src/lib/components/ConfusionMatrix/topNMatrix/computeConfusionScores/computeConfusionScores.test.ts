@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { computeConfusionScores } from './computeConfusionScores';
-import { small3Classes } from '../../fixtures';
+import { small3Classes } from '../../ConfusionMatrix.testHelpers';
 
 describe('computeConfusionScores', () => {
     it('sums off-diagonal mass per real class (as ground truth and prediction)', () => {

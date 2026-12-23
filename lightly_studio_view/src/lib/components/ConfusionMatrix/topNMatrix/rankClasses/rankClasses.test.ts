@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getRealClasses } from '../getRealClasses/getRealClasses';
 import { rankClasses } from './rankClasses';
-import { small3Classes } from '../../fixtures';
+import { small3Classes } from '../../ConfusionMatrix.testHelpers';
 
 describe('rankClasses', () => {
     it('most-confused matches the confusion ranking and least-confused reverses it', () => {

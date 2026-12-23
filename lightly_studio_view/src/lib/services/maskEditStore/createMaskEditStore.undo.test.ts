@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useReversibleActions } from '#lib/hooks/index.ts';
 import { annotationIds } from '#lib/services/annotationIdMap.ts';
 import type { StrokeOutcome } from './createMaskEditStore';
-import { createTestStore, maskFromBits, segmentation } from './tests/helpers';
+import { createTestStore, maskFromBits, segmentation } from './tests/maskEditStore.testHelpers';
 
 vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn() } }));
 

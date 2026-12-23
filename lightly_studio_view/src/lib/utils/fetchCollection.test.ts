@@ -33,13 +33,15 @@ describe('fetchCollection', () => {
 
         expect(result).toEqual(mockCollection);
         expect(readCollection).toHaveBeenCalledWith({
-            path: { collection_id: 'test-id' }
+            path: { collection_id: 'test-id' },
+            throwOnError: true
         });
     });
 
-    it('should throw error when API call fails', async () => {
-        vi.mocked(readCollection).mockRejectedValue(new Error('API Error'));
+    it('should keep the original error when the API call fails', async () => {
+        const networkError = new TypeError('Failed to fetch');
+        vi.mocked(readCollection).mockRejectedValue(networkError);
 
-        await expect(fetchCollection('test-id')).rejects.toThrow('Collection test-id not found');
+        await expect(fetchCollection('test-id')).rejects.toBe(networkError);
     });
 });

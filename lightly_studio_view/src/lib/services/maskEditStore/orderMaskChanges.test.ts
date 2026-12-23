@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { orderMaskChanges, type MaskChange } from './orderMaskChanges';
-import { maskFromBits } from './tests/helpers';
+import { maskFromBits } from './tests/maskEditStore.testHelpers';
 
 const change = (id: string, before: string | null, after: string | null): MaskChange => ({
     id,
