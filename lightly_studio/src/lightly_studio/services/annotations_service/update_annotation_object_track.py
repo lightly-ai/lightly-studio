@@ -13,6 +13,9 @@ from lightly_studio.resolvers import (
     object_track_resolver,
 )
 from lightly_studio.resolvers.annotation_resolver import annotation_helper
+from lightly_studio.write_recorder import recorder
+from lightly_studio.write_recorder.action_type import ActionType
+from lightly_studio.write_recorder.entity_type import EntityType
 
 
 def update_annotation_object_track(
@@ -26,7 +29,8 @@ def update_annotation_object_track(
 
     When ``create_new_track`` is set, a new track is created and the annotation
     is linked to it. When the annotation is removed from a track and no other
-    annotations or child tracks remain, the track is automatically deleted.
+    annotations or child tracks remain, the track is automatically deleted. The update is one
+    write block, and the function commits it.
 
     Args:
         session: Database session for executing the operation.
@@ -44,28 +48,32 @@ def update_annotation_object_track(
     if create_new_track and object_track_id is not None:
         raise ValueError("Cannot set both create_new_track and object_track_id.")
 
-    annotation = annotation_resolver.get_by_id(session=session, annotation_id=annotation_id)
-    if annotation is None:
-        raise ValueError(f"Annotation with id {annotation_id} does not exist.")
+    with recorder.record_writes(
+        session=session, action_type=ActionType.ANNOTATION_UPDATE_TRACK
+    ) as writes:
+        writes.will_change(entity_type=EntityType.ANNOTATION, entity_ids=[annotation_id])
+        annotation = annotation_resolver.get_by_id(session=session, annotation_id=annotation_id)
+        if annotation is None:
+            raise ValueError(f"Annotation with id {annotation_id} does not exist.")
 
-    if object_track_id is not None:
-        _validate_object_track(
-            session=session,
-            object_track_id=object_track_id,
-            collection_id=collection_id,
-        )
+        if object_track_id is not None:
+            _validate_object_track(
+                session=session,
+                object_track_id=object_track_id,
+                collection_id=collection_id,
+            )
 
-    if create_new_track:
-        object_track_id = _create_track(session=session, collection_id=collection_id)
+        if create_new_track:
+            object_track_id = _create_track(session=session, collection_id=collection_id)
 
-    old_track_id = annotation.object_track_id
-    _assign_track(session=session, annotation=annotation, object_track_id=object_track_id)
-    if old_track_id is not None and old_track_id != object_track_id:
-        _delete_empty_track(session=session, object_track_id=old_track_id)
-    updated = annotation_resolver.get_by_id(session=session, annotation_id=annotation_id)
-    if updated is None:
-        raise RuntimeError(f"Annotation {annotation_id} disappeared after update.")
-    return updated
+        old_track_id = annotation.object_track_id
+        _assign_track(session=session, annotation=annotation, object_track_id=object_track_id)
+        if old_track_id is not None and old_track_id != object_track_id:
+            _delete_empty_track(session=session, object_track_id=old_track_id)
+        updated = annotation_resolver.get_by_id(session=session, annotation_id=annotation_id)
+        if updated is None:
+            raise RuntimeError(f"Annotation {annotation_id} disappeared after update.")
+        return updated
 
 
 def _create_track(session: Session, collection_id: UUID) -> UUID:

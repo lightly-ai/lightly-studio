@@ -6,9 +6,9 @@ import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import { getAdjacentSamples } from '#lib/api/lightly_studio_local/sdk.gen.ts';
 import type * as DeleteNavigation from '#lib/hooks/useAnnotationDeleteNavigation/useAnnotationDeleteNavigation.ts';
 import type { MaskStroke } from '#lib/services/maskEditStore/index.ts';
-import { usePixelCanvases } from '#lib/testing/index.ts';
+import { usePixelCanvases } from '#lib/testing/mockPixelCanvas.testHelpers.ts';
 import QueryHarness from '#lib/testing/QueryHarness.test.svelte';
-import { mockAnnotationContext } from '../maskToolTestFixtures.svelte';
+import { mockAnnotationContext } from '../maskTool.testHelpers.svelte';
 import SampleEraserRect from './SampleEraserRect.svelte';
 
 const {
@@ -44,7 +44,7 @@ vi.mock('#lib/components/SampleAnnotation/utils.ts', () => ({
 }));
 
 vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', async () => {
-    const fixtures = await import('../maskToolTestFixtures.svelte');
+    const fixtures = await import('../maskTool.testHelpers.svelte');
     return {
         useAnnotationLabelContext: () => ({
             context: fixtures.mockAnnotationContext,

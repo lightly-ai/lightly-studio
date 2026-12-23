@@ -162,4 +162,4 @@ def test_delete_caption(db_session: Session, test_client: TestClient) -> None:
     # Try to delete again and expect a 404
     delete_response = test_client.delete(f"/api/collections/{collection_id}/captions/{sample_id}")
     assert delete_response.status_code == HTTP_STATUS_NOT_FOUND
-    assert delete_response.json() == {"detail": "Caption not found"}
+    assert delete_response.json() == {"error": f"Caption {sample_id} not found."}

@@ -11,7 +11,7 @@ import {
     previewTwo,
     trackEvent,
     setSources
-} from './tests/setupTests';
+} from './tests/StudioSamplingWizard.testHelpers';
 
 const boxes = {
     collection_id: 'boxes',

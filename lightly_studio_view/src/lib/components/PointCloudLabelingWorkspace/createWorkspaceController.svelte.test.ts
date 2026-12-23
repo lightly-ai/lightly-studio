@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/svelte';
 import { QueryClient } from '@tanstack/svelte-query';
 import { flushSync } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
-import Harness from './WorkspaceControllerHarness.svelte';
+import Harness from './WorkspaceControllerHarness.test.svelte';
 
 vi.mock('#lib/hooks/useTickDetails/useTickDetails.ts', () => ({
     useTickDetails: () => ({ tickDetails: { data: undefined } })

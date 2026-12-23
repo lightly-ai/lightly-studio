@@ -1,5 +1,5 @@
 import type { OperatorParameterColumn } from '#lib/hooks/index.ts';
-import { column } from '../fixtures';
+import { column } from '../Operator.testHelpers';
 import type { ParameterTableRow } from '../parameterTypeConfig';
 
 /** The two `str` columns a segmentation operator declares. `column()` already covers `prompt`. */

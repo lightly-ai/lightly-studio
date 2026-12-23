@@ -5,7 +5,7 @@ import type { AnnotationView, ImageAnnotationView } from '#lib/api/lightly_studi
 import AnnotationImageGridItem from './AnnotationImageGridItem.svelte';
 
 vi.mock('#lib/components/index.ts', async () => {
-    const module = await import('../AnnotationItem/AnnotationCanvas.mock.svelte');
+    const module = await import('../AnnotationItem/AnnotationCanvasMock.test.svelte');
     return { AnnotationCanvas: module.default };
 });
 

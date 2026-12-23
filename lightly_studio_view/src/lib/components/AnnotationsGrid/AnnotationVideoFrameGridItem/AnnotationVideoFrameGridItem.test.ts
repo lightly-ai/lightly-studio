@@ -8,7 +8,7 @@ import type {
 import AnnotationVideoFrameGridItem from './AnnotationVideoFrameGridItem.svelte';
 
 vi.mock('#lib/components/index.ts', async () => {
-    const module = await import('../AnnotationItem/AnnotationCanvas.mock.svelte');
+    const module = await import('../AnnotationItem/AnnotationCanvasMock.test.svelte');
     return { AnnotationCanvas: module.default };
 });
 

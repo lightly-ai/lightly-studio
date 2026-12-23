@@ -6,7 +6,7 @@ import * as tanstackQuery from '@tanstack/svelte-query';
 import * as svelteQueryGen from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import type { TickListView } from '#lib/api/lightly_studio_local/types.gen.ts';
 import type { useMcapSequenceTicks } from './useMcapSequenceTicks.svelte';
-import Harness from './UseMcapSequenceTicksHarness.svelte';
+import Harness from './UseMcapSequenceTicksHarness.test.svelte';
 
 describe('useMcapSequenceTicks', () => {
     const invalidateQueries = vi.fn();

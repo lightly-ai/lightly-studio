@@ -11,7 +11,7 @@ import {
     flushPromises,
     maskFromBits,
     segmentation
-} from '#lib/services/maskEditStore/tests/helpers.ts';
+} from '#lib/services/maskEditStore/tests/maskEditStore.testHelpers.ts';
 import { useCommitMaskStroke } from './useCommitMaskStroke';
 
 type LabelList = Pick<AnnotationLabelTable, 'annotation_label_name'>[];

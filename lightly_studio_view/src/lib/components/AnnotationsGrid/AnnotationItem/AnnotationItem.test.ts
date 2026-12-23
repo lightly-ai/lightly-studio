@@ -7,7 +7,7 @@ import { useHideAnnotations } from '#lib/hooks/useHideAnnotations.ts';
 import AnnotationItem from './AnnotationItem.svelte';
 
 vi.mock('#lib/components/index.ts', async () => {
-    const module = await import('./AnnotationCanvas.mock.svelte');
+    const module = await import('./AnnotationCanvasMock.test.svelte');
     return { AnnotationCanvas: module.default };
 });
 

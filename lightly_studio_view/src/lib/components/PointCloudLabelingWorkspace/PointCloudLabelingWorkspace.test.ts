@@ -63,7 +63,7 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) => ({
 }));
 
 vi.mock('./SceneViewport/SceneViewport.svelte', async () => ({
-    default: (await import('./SceneViewport/SceneViewportStub.svelte')).default
+    default: (await import('./SceneViewport/SceneViewportStub.test.svelte')).default
 }));
 
 // The workspace mounts the camera projection strip, which reads the tick details
@@ -82,6 +82,10 @@ vi.mock('./useDeleteSequenceTrack', () => ({
 
 vi.mock('./useExtendSequenceTrack', () => ({
     useExtendSequenceTrack: () => ({ handleExtendTrack: vi.fn() })
+}));
+
+vi.mock('./useApplyTrackDimensions', () => ({
+    useApplyTrackDimensions: () => ({ handleApplyDimensions: vi.fn(), isApplying: () => false })
 }));
 
 vi.mock('./FrameTimeline/useSequenceTracks.svelte', () => ({

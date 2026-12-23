@@ -6,7 +6,7 @@ import { useCustomSourceColors } from '#lib/hooks/index.ts';
 import { useAnnotationCollectionsFilter } from '#lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter.ts';
 import { getColorByLabel, getColorBySource, withAlpha } from '#lib/utils/index.ts';
 import SampleAnnotation from './SampleAnnotation.svelte';
-import SelectableSampleAnnotationHarness from './SelectableSampleAnnotationHarness.svelte';
+import SelectableSampleAnnotationHarness from './SelectableSampleAnnotationHarness.test.svelte';
 
 const BASE_ANNOTATION_FIELDS = {
     parent_sample_id: 'parent-sample-1',

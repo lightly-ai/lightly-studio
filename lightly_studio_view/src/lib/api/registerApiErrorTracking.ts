@@ -1,4 +1,5 @@
-import { usePostHog } from '#lib/hooks/index.ts';
+// Imported by its own path: the #lib/hooks barrel would load all hooks before the app starts.
+import { usePostHog } from '#lib/hooks/usePostHog.ts';
 import { ApiError } from './ApiError';
 import { client } from './lightly_studio_local/client.gen';
 

@@ -25,7 +25,12 @@ const testConfig = defineConfig({
             // Also report files that no test loads. The Fast Track coverage guardrail fails a
             // changed file that is not in the report, for example a file with only types.
             include: ['src/**/*.{ts,js,svelte}'],
-            exclude: ['src/**/*.stories.{ts,js,svelte}'],
+            exclude: [
+                'src/**/*.stories.{ts,js,svelte}',
+                // Tests and the helpers of tests and stories. The frontend guide has the names.
+                'src/**/*.{test,spec}.{ts,js,svelte}',
+                'src/**/*.testHelpers.{ts,svelte.ts}'
+            ],
             ignoreEmptyLines: true
         }
     },

@@ -1,4 +1,4 @@
-"""Caption transport that calls the resolvers in the same process."""
+"""Caption transport that calls the services and resolvers in the same process."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from uuid import UUID
 from lightly_studio.database import db_manager
 from lightly_studio.models.caption import CaptionCreate, CaptionView
 from lightly_studio.resolvers import caption_resolver
+from lightly_studio.services import captions_service
 
 
 class LocalCaptionTransport:
@@ -22,14 +23,18 @@ class LocalCaptionTransport:
 
     def add(self, parent_collection_id: UUID, captions: Sequence[CaptionCreate]) -> list[UUID]:
         """Add captions to samples. Return the IDs of the new captions."""
-        return caption_resolver.create_many(
+        return captions_service.create_captions(
             session=db_manager.persistent_session(),
             parent_collection_id=parent_collection_id,
             captions=captions,
         )
 
     def delete(self, caption_ids: Sequence[UUID]) -> None:
-        """Delete captions by ID."""
-        session = db_manager.persistent_session()
-        for caption_id in caption_ids:
-            caption_resolver.delete_caption(session=session, sample_id=caption_id)
+        """Delete captions by ID. Delete none if one does not exist.
+
+        Raises:
+            ValueError: If a caption does not exist.
+        """
+        captions_service.delete_captions(
+            session=db_manager.persistent_session(), caption_ids=caption_ids
+        )
