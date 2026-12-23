@@ -19,6 +19,12 @@ unlabeled data to a trained and evaluated model.
     [![Evaluate YOLO26 on Your Dataset with LightlyStudio](https://storage.googleapis.com/lightly-public/studio/tutorials/detection-model-evaluation/confusion-matrix-overview-crop.jpg)](yolo26-model-evaluation.md)
 
     Compare predictions against ground truth, use the confusion matrix and embeddings to find failure patterns, and export issues for relabeling.
+
+-   **[Auto-label Images with Any Model, Locally or on a Remote Server](labeling-with-your-own-model.md)**
+
+    [![Auto-label Images with Any Model, Locally or on a Remote Server](https://storage.googleapis.com/lightly-public/studio/tutorials/labeling-with-your-own-model/thumbnail.jpg)](labeling-with-your-own-model.md)
+
+    Serve a LightlyTrain detector, or any other model, and label images in the GUI with its suggestions. Run the model in LightlyStudio or on its own GPU server.
 </div>
 
 ## Embeddings
@@ -36,4 +42,15 @@ unlabeled data to a trained and evaluated model.
     [![Explore and Annotate Images with Embeddings](https://storage.googleapis.com/lightly-public/studio/docs/embedding_plot_v1.0.4.png)](imagenette-image-embeddings.md)
 
     Explore Imagenette in the embedding plot, use the lasso and legend to inspect groups of similar images, and annotate them group by group.
+</div>
+
+## Video
+
+<div class="grid cards wide" markdown>
+
+-   **[QA Egocentric Video Data with Epic-Kitchens-100](epic-kitchens-100.md)**
+
+    [![QA Egocentric Video Data with Epic-Kitchens-100](https://storage.googleapis.com/lightly-public/studio/tutorials/epic-kitchen/epickitchen_overview.png)](epic-kitchens-100.md)
+
+    Do QA on 37000 egocentric kitchen clips: find near-duplicates, low-quality clips, and narrations that do not match the video.
 </div>

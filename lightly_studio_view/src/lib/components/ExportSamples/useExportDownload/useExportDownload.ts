@@ -1,3 +1,4 @@
+import { getErrorMessage } from '#lib/api/ApiError.ts';
 import { writable, type Readable } from 'svelte/store';
 
 interface UseExportDownloadReturn {
@@ -39,7 +40,7 @@ export function useExportDownload(prepare: () => Promise<void>): UseExportDownlo
             await prepare();
             return true;
         } catch (e) {
-            errorMessage.set(`Export failed: ${String(e)}`);
+            errorMessage.set(`Export failed: ${getErrorMessage(e, 'Unknown error')}`);
             return false;
         } finally {
             isLoading.set(false);

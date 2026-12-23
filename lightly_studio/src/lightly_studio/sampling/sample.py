@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Final, Literal
 from uuid import UUID
 
-from sqlmodel import Session
-
-from lightly_studio.resolvers import collection_resolver
+from lightly_studio.models.sample_query import SampleQueryRequest
 from lightly_studio.sampling.sampling_config import (
     AnnotationClassBalancingStrategy,
     AnnotationClassToTarget,
@@ -18,10 +17,17 @@ from lightly_studio.sampling.sampling_config import (
     MetadataValueToTarget,
     MetadataWeightingStrategy,
     SamplingConfig,
-    SamplingStrategy,
+    Strategy,
     SubpartDiversityStrategy,
 )
-from lightly_studio.sampling.sampling_via_db import sampling_via_database
+from lightly_studio.transport import active_transport
+
+
+@dataclass(frozen=True)
+class SampleIdSnapshot:
+    """The sample IDs of a query result. A sampling from a snapshot sends the sample IDs."""
+
+    sample_ids: list[UUID]
 
 
 class Sampling:
@@ -52,8 +58,9 @@ class Sampling:
     sampling_among_narrow_images = query_narrow_images.sampling()
     ```
     See the `DatasetQuery.match()` documentation for more information on filtering.
-    By creating the `Sampling` instance, the query is executed. Further changes to the
-    query do not affect the sampling instance.
+    Further changes to the query do not affect the sampling instance. With the SQL path,
+    creating the `Sampling` instance runs the query. With the transport, each sampling
+    strategy finds the matching samples when it runs.
 
     # Performing single-strategy samplings.
 
@@ -126,22 +133,18 @@ class Sampling:
     """
 
     def __init__(
-        self,
-        dataset_id: UUID,
-        session: Session,
-        input_sample_ids: Iterable[UUID],
+        self, dataset_id: UUID, samples: SampleIdSnapshot | SampleQueryRequest, limit: int | None
     ) -> None:
         """Create the sampling interface.
 
         Args:
             dataset_id: Dataset in which the sampling is performed.
-            session: Database session to resolve sampling dependencies.
-            input_sample_ids: Candidate sample ids considered for sampling.
-                The iterable is consumed immediately to capture a stable snapshot.
+            samples: The candidate samples. A request sends the sampling through the transport.
+            limit: The maximum number of candidates of a request. None uses all.
         """
         self._dataset_id: Final[UUID] = dataset_id
-        self._session: Final[Session] = session
-        self._input_sample_ids: list[UUID] = list(input_sample_ids)
+        self._samples: Final[SampleIdSnapshot | SampleQueryRequest] = samples
+        self._limit: Final[int | None] = limit
 
     def metadata_weighting(
         self,
@@ -336,11 +339,7 @@ class Sampling:
         """
         annotation_source_id = None
         if annotation_source is not None:
-            annotation_source_id = collection_resolver.get_by_name(
-                session=self._session,
-                name=annotation_source,
-                parent_collection_id=self._dataset_id,
-            )
+            annotation_source_id = self._get_annotation_source_id(name=annotation_source)
             if annotation_source_id is None:
                 raise ValueError(f"Annotation source {annotation_source!r} not found.")
         strategy = SubpartDiversityStrategy(
@@ -358,7 +357,7 @@ class Sampling:
         self,
         n_samples_to_select: int,
         sampling_result_tag_name: str,
-        sampling_strategies: list[SamplingStrategy],
+        sampling_strategies: Sequence[Strategy],
         preselected_tag_name: str | None = None,
         selected_sequence_length: int | None = None,
     ) -> None:
@@ -386,8 +385,14 @@ class Sampling:
             strategies=sampling_strategies,
             selected_sequence_length=selected_sequence_length,
         )
-        sampling_via_database(
-            session=self._session,
-            config=config,
-            input_sample_ids=self._input_sample_ids,
+        compute = active_transport.get_transport().compute
+        if isinstance(self._samples, SampleIdSnapshot):
+            compute.sampling_by_ids(config=config, sample_ids=self._samples.sample_ids)
+            return
+        compute.sampling(config=config, request=self._samples, limit=self._limit)
+
+    def _get_annotation_source_id(self, name: str) -> UUID | None:
+        collection = active_transport.get_transport().collections.get_by_name(
+            name=name, parent_collection_id=self._dataset_id
         )
+        return None if collection is None else collection.collection_id

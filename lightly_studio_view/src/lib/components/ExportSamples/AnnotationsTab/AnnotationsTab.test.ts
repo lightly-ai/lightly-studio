@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AnnotationsTab from './AnnotationsTab.svelte';
-import { useVideoFilters } from '$lib/hooks';
+import { useVideoFilters } from '#lib/hooks/index.ts';
 
 const pageMock = vi.hoisted(() => ({ params: { collection_id: 'test-collection' } }));
 vi.mock('$app/state', () => ({ page: pageMock }));
@@ -11,13 +11,23 @@ const mocks = vi.hoisted(() => ({
     exportCollectionAnnotationsPrepare: vi.fn(),
     triggerDownload: vi.fn()
 }));
-vi.mock('$lib/api/lightly_studio_local', () => ({
+vi.mock('#lib/api/lightly_studio_local/index.ts', () => ({
     exportCollectionAnnotationsPrepare: mocks.exportCollectionAnnotationsPrepare,
-    SortDirection: { ASC: 'ASC', DESC: 'DESC' }
+    SortDirection: { ASC: 'ASC', DESC: 'DESC' },
+    SampleType: {
+        VIDEO: 'video',
+        VIDEO_FRAME: 'video_frame',
+        IMAGE: 'image',
+        ANNOTATION: 'annotation',
+        CAPTION: 'caption',
+        GROUP: 'group',
+        MCAP: 'mcap',
+        SEQUENCE: 'sequence'
+    }
 }));
 
 const imageFilterStore = writable(null);
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     useImageFilters: () => ({ imageFilter: imageFilterStore }),
     useVideoFilters: vi.fn()
 }));
@@ -44,11 +54,13 @@ describe('AnnotationsTab', () => {
         mocks.exportCollectionAnnotationsPrepare.mockReset();
         mocks.triggerDownload.mockReset();
         vi.mocked(useVideoFilters).mockReturnValue({
+            videoQueryExpression: writable(null),
+            updateQueryExpr: vi.fn(),
             videoFilter: writable(null),
             filterParams: writable(null),
             updateFilterParams: vi.fn(),
             updateSampleIds: vi.fn(),
-            updateEmbeddingRegion: vi.fn(),
+            updatePlotSelection: vi.fn(),
             videoSortBy: writable(null),
             updateSortBy: vi.fn()
         });
@@ -80,8 +92,8 @@ describe('AnnotationsTab', () => {
         mocks.exportCollectionAnnotationsPrepare.mockResolvedValue({
             data: { export_key: 'key123' }
         });
-        const onExportTriggered = vi.fn();
-        render(AnnotationsTab, { props: { ...defaultProps, onExportTriggered } });
+        const reportResult = vi.fn();
+        render(AnnotationsTab, { props: { ...defaultProps, onDownloadClick: () => reportResult } });
         await fireEvent.click(screen.getByTestId('submit-button-annotations'));
         await waitFor(() => {
             expect(mocks.exportCollectionAnnotationsPrepare).toHaveBeenCalledWith({
@@ -95,7 +107,7 @@ describe('AnnotationsTab', () => {
             expect(mocks.triggerDownload).toHaveBeenCalledWith(
                 expect.stringContaining('/export/download/key123')
             );
-            expect(onExportTriggered).toHaveBeenCalledWith(true);
+            expect(reportResult).toHaveBeenCalledWith(true);
         });
     });
 
@@ -105,11 +117,13 @@ describe('AnnotationsTab', () => {
         });
         const activeFilter = { filter_type: 'video' as const, width: { min: 100 } };
         vi.mocked(useVideoFilters).mockReturnValueOnce({
+            videoQueryExpression: writable(null),
+            updateQueryExpr: vi.fn(),
             videoFilter: writable(activeFilter),
             filterParams: writable(null),
             updateFilterParams: vi.fn(),
             updateSampleIds: vi.fn(),
-            updateEmbeddingRegion: vi.fn(),
+            updatePlotSelection: vi.fn(),
             videoSortBy: writable(null),
             updateSortBy: vi.fn()
         });
@@ -147,12 +161,12 @@ describe('AnnotationsTab', () => {
 
     it('shows an error message when the API fails', async () => {
         mocks.exportCollectionAnnotationsPrepare.mockRejectedValue(new Error('Network error'));
-        const onExportTriggered = vi.fn();
-        render(AnnotationsTab, { props: { ...defaultProps, onExportTriggered } });
+        const reportResult = vi.fn();
+        render(AnnotationsTab, { props: { ...defaultProps, onDownloadClick: () => reportResult } });
         await fireEvent.click(screen.getByTestId('submit-button-annotations'));
         await waitFor(() => {
             expect(screen.getByText(/Export failed/)).toBeInTheDocument();
-            expect(onExportTriggered).toHaveBeenCalledWith(false);
+            expect(reportResult).toHaveBeenCalledWith(false);
         });
     });
 

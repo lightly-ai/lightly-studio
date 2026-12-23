@@ -18,13 +18,15 @@
      * />
      * ```
      */
+    import { untrack, type Snippet } from 'svelte';
     import type { HTMLVideoAttributes } from 'svelte/elements';
-    import { cn } from '$lib/utils/shadcn.js';
+    import { cn } from '#lib/utils/shadcn.js';
     import { MEDIA_ERROR_MESSAGES } from './errors';
     import VideoControls from '../VideoControls/VideoControls.svelte';
     import VideoEventTimeline from '../VideoEventTimeline/VideoEventTimeline.svelte';
     import { useVideoPlayback } from './useVideoPlayback.svelte';
-    import type { VideoEvent } from '$lib/utils';
+    import type { VideoEvent } from '#lib/utils/index.ts';
+    import { providePortalTarget, usePortalTarget } from '#lib/contexts/PortalTarget.ts';
 
     interface VideoPlayerProps {
         /**
@@ -81,6 +83,14 @@
 
         /** Called when the user deletes an event. */
         onEventDelete?: (event: VideoEvent) => void;
+
+        /**
+         * Content drawn over the video, for example annotations. It is inside the
+         * fullscreen element, so it stays visible in fullscreen. Its layer covers the
+         * video box and lets clicks through; interactive content must set
+         * `pointer-events-auto`.
+         */
+        overlay?: Snippet;
     }
 
     let {
@@ -94,7 +104,8 @@
         editableEvents = false,
         onEventResize,
         onEventAdd,
-        onEventDelete
+        onEventDelete,
+        overlay
     }: VideoPlayerProps = $props();
 
     const defaultVideoProps: HTMLVideoAttributes = {
@@ -132,8 +143,15 @@
         getRegionEl: () => regionEl,
         getSrc: () => src,
         getStartTimeS: () => startTimeS,
-        initialMuted: defaultVideoProps.muted ?? true
+        initialMuted: untrack(() => mergedVideoProps.muted ?? true)
     });
+
+    // Read the parent target first. After providePortalTarget, this component gets its own target.
+    const getParentPortalTarget = usePortalTarget();
+    // A browser in full screen shows only the region, so the speed dropdown must render in it.
+    providePortalTarget(() =>
+        playback.isFullscreen && regionEl ? regionEl : getParentPortalTarget()
+    );
 
     // Prefer an explicit duration (known before metadata loads) for the scrubber
     // and the event bar, so both share the same coordinate system.
@@ -196,6 +214,11 @@
             }}
             onclick={playback.togglePlay}
         ></video>
+        {#if overlay}
+            <div class="pointer-events-none absolute inset-0">
+                {@render overlay()}
+            </div>
+        {/if}
         {#if sourceLoadError}
             <div
                 role="status"
@@ -211,12 +234,17 @@
         currentTimeS={playback.currentTimeS}
         durationS={effectiveDurationS}
         isPlaying={playback.isPlaying}
+        volume={playback.volume}
         isMuted={playback.isMuted}
         isFullscreen={playback.isFullscreen}
+        playbackRate={playback.playbackRate}
+        bufferedRanges={playback.bufferedRanges}
         onPlayPause={playback.togglePlay}
         onSeek={playback.seekTo}
+        onVolumeChange={playback.setVolume}
         onToggleMute={playback.toggleMute}
         onToggleFullscreen={playback.toggleFullscreen}
+        onPlaybackRateChange={playback.setPlaybackRate}
     >
         {#if showEvents || editableEvents}
             <VideoEventTimeline

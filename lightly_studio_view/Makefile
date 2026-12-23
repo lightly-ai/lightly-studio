@@ -31,6 +31,18 @@ else
 	npm run build'
 endif
 
+# Generates the language and API client sources, without the production bundle.
+.PHONY: prebuild
+prebuild:
+ifeq ($(OS),Windows_NT)
+	npm run prebuild
+else
+	bash -c 'export NVM_DIR="$${HOME}/.nvm"; \
+	[ -s "$$NVM_DIR/nvm.sh" ] && . "$$NVM_DIR/nvm.sh"; \
+	nvm use; \
+	npm run prebuild'
+endif
+
 # Fast build: skips npm ci, nvm install, and langium generate.
 # Assumes node_modules and generated language files are up to date.
 .PHONY: build-dirty
@@ -66,15 +78,20 @@ else
 	npm run format'
 endif
 
+# Extra arguments for Vitest, for example `make test VITEST_ARGS="--bail=1"`.
+VITEST_ARGS ?=
+# Passed through the environment and `eval` so that quoted arguments survive.
+export VITEST_ARGS
+
 .PHONY: test
 test:
 ifeq ($(OS),Windows_NT)
-	npm run test:unit -- --run
+	npm run test:unit -- --run $(VITEST_ARGS)
 else
 	bash -c 'export NVM_DIR="$${HOME}/.nvm"; \
 	[ -s "$$NVM_DIR/nvm.sh" ] && . "$$NVM_DIR/nvm.sh"; \
 	nvm use; \
-	npm run test:unit -- --run'
+	eval "npm run test:unit -- --run $$VITEST_ARGS"'
 endif
 
 # Full-suite line coverage for the Fast Track coverage guardrail, which reads

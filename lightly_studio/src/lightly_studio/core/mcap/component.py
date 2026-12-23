@@ -2,60 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from uuid import UUID
 
-from sqlmodel import Session
-
 from lightly_studio.models.mcap_group_component_definition import (
+    McapComponentView,
     McapDataType,
-    McapGroupComponentDefinitionTable,
 )
-from lightly_studio.resolvers import mcap_group_component_definition_resolver
-
-
-@dataclass(frozen=True)
-class McapComponentSpec:
-    """One component of an MCAP dataset, and the topics it is filled from.
-
-    The dataset is declared with one spec per sensor, and every recording indexed into
-    it is read through the same specs:
-
-    ```python
-    ls.McapComponentSpec(
-        name="front",
-        mcap_data_type=ls.McapDataType.VIDEO_FRAME,
-        topic="/cam/front/compressed_video",
-        camera_info_topic="/cam/front/camera_info",
-    )
-    ls.McapComponentSpec(
-        name="pcl_front",
-        mcap_data_type=ls.McapDataType.POINT_CLOUD,
-        topic="/lidar/points",
-        frame_id="livox_front_left",
-    )
-    ```
-    """
-
-    name: str
-    """The name the component is shown and looked up under, e.g. `"front"`."""
-    mcap_data_type: McapDataType
-    """Whether the component carries video frames or point clouds."""
-    topic: str
-    """The MCAP topic the data is read from, e.g. `"/cam/front/compressed_video"`."""
-    camera_info_topic: str | None = None
-    """The topic the calibration of a camera is published on. `None` for a lidar."""
-    frame_id: str | None = None
-    """The coordinate frame the data is in.
-
-    Set it for a lidar, whose frame is part of the message payload and is not read. The
-    frame of a camera comes from its camera info topic instead.
-    """
-
-    @property
-    def is_camera(self) -> bool:
-        """Whether the component is a camera. A lidar sets `frame_id` instead."""
-        return self.camera_info_topic is not None
+from lightly_studio.transport import active_transport
 
 
 class McapComponent:
@@ -73,16 +26,16 @@ class McapComponent:
     ```
     """
 
-    def __init__(self, session: Session, collection_id: UUID, name: str) -> None:
+    def __init__(self, group_collection_id: UUID, collection_id: UUID, name: str) -> None:
         """Initialize the component.
 
         Args:
-            session: Database session for resolver operations.
+            group_collection_id: The ID of the GROUP collection holding the component.
             collection_id: The ID of the component collection, which is also the ID of
                 its MCAP component definition.
             name: The name of the component in the group schema, e.g. `"front"`.
         """
-        self._session = session
+        self._group_collection_id = group_collection_id
         self._collection_id = collection_id
         self._name = name
 
@@ -135,17 +88,15 @@ class McapComponent:
             frame_id: The coordinate frame of the data, e.g. `intrinsics.frame_id` for a
                 camera.
         """
-        mcap_group_component_definition_resolver.update(
-            session=self._session,
-            collection_id=self._collection_id,
-            channel_id=channel_id,
-            frame_id=frame_id,
+        active_transport.get_transport().ingestion.update_mcap_component_definition(
+            collection_id=self._collection_id, channel_id=channel_id, frame_id=frame_id
         )
 
-    def _definition(self) -> McapGroupComponentDefinitionTable:
-        definition = mcap_group_component_definition_resolver.get_by_collection_id(
-            session=self._session, collection_id=self._collection_id
+    def _definition(self) -> McapComponentView:
+        components = active_transport.get_transport().collections.get_mcap_components(
+            group_collection_id=self._group_collection_id
         )
-        if definition is None:
-            raise RuntimeError(f"Component '{self._name}' has no MCAP component definition.")
-        return definition
+        for component in components:
+            if component.collection_id == self._collection_id:
+                return component
+        raise RuntimeError(f"Component '{self._name}' has no MCAP component definition.")

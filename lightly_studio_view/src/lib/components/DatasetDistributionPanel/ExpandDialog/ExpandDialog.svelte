@@ -1,11 +1,11 @@
 <script lang="ts">
     import DistributionPlotContainer from '../DistributionPlotContainer/DistributionPlotContainer.svelte';
-    import * as Dialog from '$lib/components/ui/dialog';
+    import * as Dialog from '#lib/components/ui/dialog/index.ts';
     import {
         BarChart,
         type CategoryCount,
         type CategoryCountSeries
-    } from '$lib/components/BarChart';
+    } from '#lib/components/BarChart/index.ts';
     import DistributionConfigDialog from '../DistributionConfigDialog/DistributionConfigDialog.svelte';
     import PanelHeader from '../PanelHeader/PanelHeader.svelte';
     import { selectVisibleCounts } from '../selectVisibleCounts';

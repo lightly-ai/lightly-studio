@@ -1,8 +1,8 @@
 <script lang="ts">
-    import { Ellipsis } from '@lucide/svelte';
+    import Ellipsis from '@lucide/svelte/icons/ellipsis';
     import type { WithElementRef, WithoutChildren } from 'bits-ui';
     import type { HTMLAttributes } from 'svelte/elements';
-    import { cn } from '$lib/utils/shadcn.js';
+    import { cn } from '#lib/utils/shadcn.js';
 
     let {
         ref = $bindable(null),

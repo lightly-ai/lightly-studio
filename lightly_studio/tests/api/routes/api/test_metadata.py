@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import re
-from unittest.mock import ANY
 from uuid import uuid4
 
 import pytest
@@ -88,7 +87,7 @@ def test_get_metadata_info__omits_histograms(
     assert metadata["min"] == 0.0
     assert metadata["max"] == 1.0
     assert metadata.get("histogram") is None
-    assert resolver.call_args.kwargs == {"session": ANY, "collection_id": collection_id}
+    assert resolver.call_args.kwargs == {"session": mocker.ANY, "collection_id": collection_id}
 
 
 def test_get_metadata_info__empty_response(test_client: TestClient, mocker: MockerFixture) -> None:
@@ -194,7 +193,7 @@ def test_get_metadata_value_counts(
         }
     }
     resolver.assert_called_once_with(
-        session=ANY, collection_id=collection_id, filters=ANY, fields=None, limit=20
+        session=mocker.ANY, collection_id=collection_id, filters=mocker.ANY, fields=None, limit=20
     )
     assert resolver.call_args.kwargs["collection_id"] == collection_id
     called_filters = resolver.call_args.kwargs["filters"]
@@ -266,7 +265,7 @@ def test_get_metadata_value_counts__optional_body(
     assert response.status_code == HTTP_STATUS_OK
     assert response.json() == {}
     resolver.assert_called_once_with(
-        session=ANY, collection_id=collection_id, filters=None, fields=None, limit=20
+        session=mocker.ANY, collection_id=collection_id, filters=None, fields=None, limit=20
     )
 
 
@@ -286,7 +285,7 @@ def test_get_metadata_value_counts__limit(
     )
     assert response.status_code == HTTP_STATUS_OK
     resolver.assert_called_once_with(
-        session=ANY, collection_id=collection_id, filters=None, fields=["city"], limit=limit
+        session=mocker.ANY, collection_id=collection_id, filters=None, fields=["city"], limit=limit
     )
 
 
@@ -414,3 +413,29 @@ def test_compute_similarity_metadata_missing_embedding_model(
 
     assert response.status_code == HTTP_STATUS_NOT_FOUND
     assert "Embedding model not found" in response.text
+
+
+def test_compute_similarity_metadata__type_mismatch(
+    test_client: TestClient, db_session: Session
+) -> None:
+    collection_id = fill_db_with_samples_and_embeddings(
+        session=db_session, n_samples=2, embedding_model_names=["test_embedding_model"]
+    )
+    query_tag = create_tag(session=db_session, collection_id=collection_id, tag_name="query_tag")
+    samples = image_resolver.get_all_by_collection_id(
+        session=db_session, collection_id=collection_id
+    ).samples
+    tag_resolver.add_sample_ids_to_tag_id(
+        session=db_session, tag_id=query_tag.tag_id, sample_ids=[samples[0].sample_id]
+    )
+    metadata_resolver.bulk_update_metadata(
+        session=db_session, sample_metadata=[(samples[0].sample_id, {"score": "high"})]
+    )
+
+    response = test_client.post(
+        f"/api/collections/{collection_id}/metadata/similarity/{query_tag.tag_id}",
+        json={"metadata_name": "score"},
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert "Value type mismatch" in response.json()["error"]

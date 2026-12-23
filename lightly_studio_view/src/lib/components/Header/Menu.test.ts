@@ -1,12 +1,14 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { writable } from 'svelte/store';
-import type { CollectionView } from '$lib/api/lightly_studio_local';
-import { useDatasetSplitDialog } from '$lib/components/DatasetSplit/useDatasetSplitDialog';
+import { useGlobalStorage } from '#lib/hooks/index.ts';
+import { useSamplingDialog } from '#lib/hooks/useSamplingDialog/useSamplingDialog.ts';
+import { get, writable } from 'svelte/store';
+import type { CollectionView } from '#lib/api/lightly_studio_local/index.ts';
+import { useDatasetSplitDialog } from '#lib/components/DatasetSplit/useDatasetSplitDialog/index.ts';
 import Menu from './Menu.svelte';
 import MenuDialogHost from './MenuDialogHost.svelte';
 
-vi.mock('$lib/components/DatasetSplit/useDatasetSplit/useDatasetSplit.svelte', () => ({
+vi.mock('#lib/components/DatasetSplit/useDatasetSplit/useDatasetSplit.svelte.ts', () => ({
     useDatasetSplit: () => ({
         sampleCount: 10,
         tags: writable([]),
@@ -91,4 +93,62 @@ describe('Split dataset menu', () => {
             expect(screen.queryByTestId('menu-dataset-split')).not.toBeInTheDocument();
         }
     );
+});
+
+describe('Export menu', () => {
+    it('is shown for sequence (MCAP) collections', async () => {
+        render(Menu, { collection: { ...collection, sample_type: 'sequence' } });
+        await openMenu();
+        expect(screen.getByTestId('menu-export')).toBeInTheDocument();
+    });
+});
+
+const { trackEvent } = vi.hoisted(() => ({ trackEvent: vi.fn() }));
+vi.mock('#lib/hooks/usePostHog.ts', () => ({ usePostHog: () => ({ trackEvent }) }));
+
+describe('Sampling menu', () => {
+    const { activePanel, setActivePanel } = useGlobalStorage();
+    const { isSamplingDialogOpen, closeSamplingDialog } = useSamplingDialog();
+    afterEach(() => {
+        setActivePanel('none');
+        closeSamplingDialog();
+        trackEvent.mockClear();
+    });
+
+    it.each(['image', 'video'] as const)(
+        'opens the %s panel and keeps it open on repeated selection',
+        async (sample_type) => {
+            render(Menu, {
+                collection: { ...collection, sample_type },
+                isImages: sample_type === 'image',
+                isVideos: sample_type === 'video'
+            });
+            await openMenu();
+            await fireEvent.pointerUp(screen.getByTestId('menu-sampling'));
+            expect(get(activePanel)).toBe('sampling');
+            expect(trackEvent).toHaveBeenCalledWith('tool_panel_opened', {
+                collection_id: collection.collection_id,
+                panel_type: 'sampling',
+                trigger: 'menu'
+            });
+            await openMenu();
+            await fireEvent.pointerUp(screen.getByTestId('menu-sampling'));
+            expect(get(activePanel)).toBe('sampling');
+            expect(
+                trackEvent.mock.calls.filter(([name]) => name === 'tool_panel_opened')
+            ).toHaveLength(1);
+            expect(get(isSamplingDialogOpen)).toBe(false);
+        }
+    );
+
+    it('opens the dialog for point clouds', async () => {
+        render(Menu, {
+            collection: { ...collection, sample_type: 'sequence' },
+            isPointClouds: true
+        });
+        await openMenu();
+        await fireEvent.pointerUp(screen.getByTestId('menu-sampling'));
+        expect(get(isSamplingDialogOpen)).toBe(true);
+        expect(get(activePanel)).toBe('none');
+    });
 });

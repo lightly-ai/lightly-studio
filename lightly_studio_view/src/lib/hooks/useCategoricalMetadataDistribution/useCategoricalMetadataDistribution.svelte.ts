@@ -2,10 +2,10 @@ import { createQuery } from '@tanstack/svelte-query';
 import type {
     MetadataValueCountsRequest,
     MetadataValueCountsView
-} from '$lib/api/lightly_studio_local';
-import { getMetadataValueCountsOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import { getMetadataValueCounts } from '$lib/api/lightly_studio_local/sdk.gen';
-import { MISSING_CATEGORICAL_VALUE, OTHER_CATEGORICAL_VALUE } from '$lib/services/types';
+} from '#lib/api/lightly_studio_local/index.ts';
+import { getMetadataValueCountsOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import { getMetadataValueCounts } from '#lib/api/lightly_studio_local/sdk.gen.ts';
+import { MISSING_CATEGORICAL_VALUE, OTHER_CATEGORICAL_VALUE } from '#lib/services/types.ts';
 import type { CategoricalMetadataBucket } from './types';
 
 const valueBucketId = (value: string | boolean): string =>
@@ -59,7 +59,7 @@ export const selectCategoricalDistributions = (
     );
 
 /** An image or video filter, tagged with its `filter_type`. */
-type MetadataValueCountsFilter = NonNullable<MetadataValueCountsRequest['filters']>;
+export type MetadataValueCountsFilter = NonNullable<MetadataValueCountsRequest['filters']>;
 
 export interface CategoricalMetadataDistributionOptions {
     collectionId: string;

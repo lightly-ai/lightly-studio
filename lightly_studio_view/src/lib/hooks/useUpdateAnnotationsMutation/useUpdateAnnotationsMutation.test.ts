@@ -8,7 +8,7 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) => {
 });
 
 const { trackEvent } = vi.hoisted(() => ({ trackEvent: vi.fn() }));
-vi.mock('$lib/hooks/usePostHog', () => ({
+vi.mock('#lib/hooks/usePostHog.ts', () => ({
     usePostHog: () => ({ trackEvent })
 }));
 
@@ -16,8 +16,13 @@ const { invalidateAnnotationGridQueries, useInvalidateAnnotationGridQueries } = 
     invalidateAnnotationGridQueries: vi.fn(),
     useInvalidateAnnotationGridQueries: vi.fn()
 }));
-vi.mock('$lib/hooks/useInvalidateAnnotationGridQueries', () => ({
+vi.mock('#lib/hooks/useInvalidateAnnotationGridQueries/index.ts', () => ({
     useInvalidateAnnotationGridQueries
+}));
+
+const { invalidateRedo } = vi.hoisted(() => ({ invalidateRedo: vi.fn() }));
+vi.mock('#lib/hooks/useReversibleActions.ts', () => ({
+    useReversibleActions: () => ({ invalidateRedo })
 }));
 
 describe('useUpdateAnnotationsMutation', () => {
@@ -33,9 +38,7 @@ describe('useUpdateAnnotationsMutation', () => {
 
     it('invalidates annotation-bearing grids and evaluation runs after a successful update', async () => {
         vi.mocked(createMutation).mockReturnValue({
-            mutate: (_vars: unknown, opts: { onSuccess: () => void }) => {
-                opts.onSuccess();
-            }
+            mutateAsync: vi.fn().mockResolvedValue(undefined)
         } as unknown as ReturnType<typeof createMutation>);
 
         const { updateAnnotations } = useUpdateAnnotationsMutation({
@@ -52,11 +55,74 @@ describe('useUpdateAnnotationsMutation', () => {
         });
     });
 
+    it('clears the redo history after a successful update', async () => {
+        vi.mocked(createMutation).mockReturnValue({
+            mutateAsync: vi.fn().mockResolvedValue(undefined)
+        } as unknown as ReturnType<typeof createMutation>);
+
+        const { updateAnnotations } = useUpdateAnnotationsMutation({
+            getCollectionId: () => 'col-1'
+        });
+        await updateAnnotations([{ annotation_id: 'ann-1', collection_id: 'col-1' }]);
+
+        expect(invalidateRedo).toHaveBeenCalledOnce();
+    });
+
+    it('keeps the redo history after an update that an undo or a redo sends', async () => {
+        const mutateAsync = vi.fn().mockResolvedValue(undefined);
+        vi.mocked(createMutation).mockReturnValue({
+            mutateAsync
+        } as unknown as ReturnType<typeof createMutation>);
+
+        const { updateAnnotations } = useUpdateAnnotationsMutation({
+            getCollectionId: () => 'col-1'
+        });
+        await updateAnnotations([{ annotation_id: 'ann-1', collection_id: 'col-1' }], undefined, {
+            fromHistory: true
+        });
+
+        expect(invalidateRedo).not.toHaveBeenCalled();
+        expect(mutateAsync).toHaveBeenCalledOnce();
+    });
+
+    it('keeps the redo history when the update fails', async () => {
+        vi.mocked(createMutation).mockReturnValue({
+            mutateAsync: vi.fn().mockRejectedValue(new Error('boom'))
+        } as unknown as ReturnType<typeof createMutation>);
+
+        const { updateAnnotations } = useUpdateAnnotationsMutation({
+            getCollectionId: () => 'col-1'
+        });
+        await expect(
+            updateAnnotations([{ annotation_id: 'ann-1', collection_id: 'col-1' }])
+        ).rejects.toThrow();
+
+        expect(invalidateRedo).not.toHaveBeenCalled();
+    });
+
+    it('sends the update to the collection that the caller passes', async () => {
+        const mutateAsync = vi.fn().mockResolvedValue(undefined);
+        vi.mocked(createMutation).mockReturnValue({
+            mutateAsync
+        } as unknown as ReturnType<typeof createMutation>);
+
+        const { updateAnnotations } = useUpdateAnnotationsMutation({
+            getCollectionId: () => 'col-current'
+        });
+        await updateAnnotations(
+            [{ annotation_id: 'ann-1', collection_id: 'col-1', label_name: 'dog' }],
+            'col-1'
+        );
+
+        expect(mutateAsync).toHaveBeenCalledWith(
+            expect.objectContaining({ path: { collection_id: 'col-1' } })
+        );
+        expect(invalidateAnnotationGridQueries).toHaveBeenCalledWith('col-1');
+    });
+
     it('fires annotation_label_updated when a single update with label_name succeeds', async () => {
         vi.mocked(createMutation).mockReturnValue({
-            mutate: (_vars: unknown, opts: { onSuccess: () => void }) => {
-                opts.onSuccess();
-            }
+            mutateAsync: vi.fn().mockResolvedValue(undefined)
         } as unknown as ReturnType<typeof createMutation>);
 
         const { updateAnnotations } = useUpdateAnnotationsMutation({
@@ -75,9 +141,7 @@ describe('useUpdateAnnotationsMutation', () => {
 
     it('fires annotations_bulk_labeled for multiple updates with label_names', async () => {
         vi.mocked(createMutation).mockReturnValue({
-            mutate: (_vars: unknown, opts: { onSuccess: () => void }) => {
-                opts.onSuccess();
-            }
+            mutateAsync: vi.fn().mockResolvedValue(undefined)
         } as unknown as ReturnType<typeof createMutation>);
 
         const { updateAnnotations } = useUpdateAnnotationsMutation({
@@ -95,11 +159,9 @@ describe('useUpdateAnnotationsMutation', () => {
         });
     });
 
-    it('fires annotation_label_updated with label_name undefined when a single update has no label_name', async () => {
+    it('fires no event when a single update has no label_name', async () => {
         vi.mocked(createMutation).mockReturnValue({
-            mutate: (_vars: unknown, opts: { onSuccess: () => void }) => {
-                opts.onSuccess();
-            }
+            mutateAsync: vi.fn().mockResolvedValue(undefined)
         } as unknown as ReturnType<typeof createMutation>);
 
         const { updateAnnotations } = useUpdateAnnotationsMutation({
@@ -113,10 +175,6 @@ describe('useUpdateAnnotationsMutation', () => {
             }
         ]);
 
-        expect(trackEvent).toHaveBeenCalledWith('annotation_label_updated', {
-            collection_id: 'col-1',
-            annotation_id: 'ann-1',
-            label_name: undefined
-        });
+        expect(trackEvent).not.toHaveBeenCalled();
     });
 });

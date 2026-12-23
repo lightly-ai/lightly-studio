@@ -1,4 +1,4 @@
-import { getColorByLabel, oklchHueWheelColor } from '$lib/utils';
+import { getColorByLabel, oklchHueWheelColor } from '#lib/utils/index.ts';
 import {
     EXCLUDED_BY_FILTERS_CATEGORY,
     HIDDEN_CATEGORY,
@@ -11,9 +11,9 @@ const OKLCH_CHROMA = 0.3;
 const RESERVED_CATEGORY_COUNT = 3;
 
 export const HIDDEN_COLOR = '#000000';
-export const NOT_FILTERED_COLOR = '#222222';
+export const NOT_FILTERED_COLOR = '#606060';
 export const FILTERED_COLOR = '#FF7220';
-export const UNASSIGNED_COLOR = '#666666';
+export const UNASSIGNED_COLOR = '#B0B0B0';
 
 interface LegendEntry {
     cat: number;

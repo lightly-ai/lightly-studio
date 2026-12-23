@@ -2,7 +2,7 @@ import { render, fireEvent, getByLabelText, queryByLabelText } from '@testing-li
 import { writable } from 'svelte/store';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import BrushTool from './BrushToolPopUp.svelte';
-import { BrushMode } from '$lib/contexts/SampleDetailsToolbar.svelte';
+import { BrushMode } from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
 
 let mockContext: {
     brush: {
@@ -26,14 +26,24 @@ const settingsStore = writable({
     key_toolbar_eraser: 'x'
 });
 
-vi.mock('$lib/hooks/useSettings', () => ({
+vi.mock('#lib/hooks/useSettings.ts', () => ({
     useSettings: () => ({
         settingsStore
     })
 }));
 
-vi.mock('$lib/contexts/SampleDetailsToolbar.svelte', () => {
+const mockUpdateLastAnnotationBrushDiameter = vi.fn();
+
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
+    useGlobalStorage: () => ({
+        updateLastAnnotationBrushDiameter: mockUpdateLastAnnotationBrushDiameter
+    })
+}));
+
+vi.mock('#lib/contexts/SampleDetailsToolbar.svelte.ts', async (importOriginal) => {
+    const original = await importOriginal<object>();
     return {
+        ...original,
         useSampleDetailsToolbarContext: () => ({
             context: mockContext,
             setBrushMode: (value: BrushMode) => {
@@ -46,7 +56,7 @@ vi.mock('$lib/contexts/SampleDetailsToolbar.svelte', () => {
     };
 });
 
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', () => ({
     useAnnotationLabelContext: () => ({
         context: mockAnnotationLabelContext,
         setAnnotationId(id: string | null) {
@@ -61,6 +71,8 @@ vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
     })
 }));
 
+const defaultProps = { collectionId: 'collection-1' };
+
 describe('BrushTool component', () => {
     beforeEach(() => {
         mockContext = {
@@ -69,14 +81,23 @@ describe('BrushTool component', () => {
                 size: 10
             }
         };
+        mockUpdateLastAnnotationBrushDiameter.mockClear();
         mockAnnotationLabelContext.annotationId = null;
+        mockAnnotationLabelContext.isDrawing = false;
         mockAnnotationLabelContext.lastCreatedAnnotationId = null;
         mockAnnotationLabelContext.isChangingBrushSize = false;
         mockAnnotationLabelContext.isOnAnnotationDetailsView = false;
     });
 
+    it('disables Done while the mask edits are saved', () => {
+        mockAnnotationLabelContext.annotationId = 'annotation-1';
+        const { container } = render(BrushTool, { props: { ...defaultProps, isPending: true } });
+
+        expect(getByLabelText(container, 'Done')).toBeDisabled();
+    });
+
     it('switches to eraser mode when eraser button is clicked', async () => {
-        const { container } = render(BrushTool);
+        const { container } = render(BrushTool, { props: defaultProps });
 
         const eraserButton = getByLabelText(container, 'Eraser mode');
 
@@ -86,7 +107,7 @@ describe('BrushTool component', () => {
     });
 
     it('switches back to brush mode when brush button is clicked', async () => {
-        const { container } = render(BrushTool);
+        const { container } = render(BrushTool, { props: defaultProps });
 
         const brushButton = getByLabelText(container, 'Brush mode');
 
@@ -95,18 +116,49 @@ describe('BrushTool component', () => {
         expect(mockContext.brush.mode).toBe('brush');
     });
 
-    it('updates brush size when slider changes', async () => {
-        const { getByRole } = render(BrushTool);
+    it('updates and saves brush size when slider changes', async () => {
+        const { getByRole } = render(BrushTool, { props: defaultProps });
 
-        const slider = getByRole('slider') as HTMLInputElement;
+        await fireEvent.input(getByRole('slider'), { target: { value: '1000' } });
 
-        await fireEvent.input(slider, { target: { value: '42' } });
+        expect(mockContext.brush.size).toBe(500);
+        expect(mockUpdateLastAnnotationBrushDiameter).toHaveBeenCalledWith('collection-1', 500);
+    });
 
-        expect(mockContext.brush.size).toBe(42);
+    it('updates and saves brush size when a size is typed', async () => {
+        const { getByLabelText } = render(BrushTool, { props: defaultProps });
+        const field = getByLabelText('Brush size in pixels');
+
+        await fireEvent.input(field, { target: { value: '37' } });
+        await fireEvent.keyDown(field, { key: 'Enter' });
+
+        expect(mockContext.brush.size).toBe(37);
+        expect(mockUpdateLastAnnotationBrushDiameter).toHaveBeenCalledWith('collection-1', 37);
+    });
+
+    it('does not switch mode when typing a shortcut key in the size field', async () => {
+        const { getByLabelText } = render(BrushTool, { props: defaultProps });
+
+        await fireEvent.keyDown(getByLabelText('Brush size in pixels'), { key: 'x' });
+
+        expect(mockContext.brush.mode).toBe('brush');
+    });
+
+    it('steps by about 10% when pressing Alt and scrolling', async () => {
+        mockContext.brush.size = 100;
+        render(BrushTool, { props: defaultProps });
+
+        await fireEvent.wheel(window, { deltaY: -100, altKey: true });
+        expect(mockContext.brush.size).toBe(110);
+        expect(mockUpdateLastAnnotationBrushDiameter).toHaveBeenCalledWith('collection-1', 110);
+
+        mockContext.brush.size = 100;
+        await fireEvent.wheel(window, { deltaY: 100, altKey: true });
+        expect(mockContext.brush.size).toBe(90);
     });
 
     it('increases brush size when pressing Alt and scrolling up', async () => {
-        render(BrushTool);
+        render(BrushTool, { props: defaultProps });
 
         await fireEvent.wheel(window, { deltaY: -100, altKey: true });
 
@@ -114,7 +166,7 @@ describe('BrushTool component', () => {
     });
 
     it('decreases brush size when pressing Alt and scrolling down', async () => {
-        render(BrushTool);
+        render(BrushTool, { props: defaultProps });
 
         await fireEvent.wheel(window, { deltaY: 100, altKey: true });
 
@@ -122,7 +174,7 @@ describe('BrushTool component', () => {
     });
 
     it('does not update brush size when pressing Alt and scrolling horizontally', async () => {
-        render(BrushTool);
+        render(BrushTool, { props: defaultProps });
 
         await fireEvent.wheel(window, { deltaX: 100, deltaY: 0, altKey: true });
 
@@ -131,7 +183,7 @@ describe('BrushTool component', () => {
     });
 
     it('updates brush size when pressing Alt and scrolling outside the popup', async () => {
-        render(BrushTool);
+        render(BrushTool, { props: defaultProps });
 
         await fireEvent.wheel(document.body, { deltaY: -100, altKey: true });
 
@@ -141,7 +193,7 @@ describe('BrushTool component', () => {
     it('toggles changing brush size flag while handling Alt + wheel', async () => {
         vi.useFakeTimers();
         try {
-            render(BrushTool);
+            render(BrushTool, { props: defaultProps });
 
             await fireEvent.wheel(window, { deltaY: -100, altKey: true });
             expect(mockAnnotationLabelContext.isChangingBrushSize).toBe(true);
@@ -154,19 +206,19 @@ describe('BrushTool component', () => {
     });
 
     it('keeps brush size within min/max bounds when pressing Alt and scrolling', async () => {
-        render(BrushTool);
+        render(BrushTool, { props: defaultProps });
 
         mockContext.brush.size = 1;
         await fireEvent.wheel(window, { deltaY: 100, altKey: true });
         expect(mockContext.brush.size).toBe(1);
 
-        mockContext.brush.size = 100;
+        mockContext.brush.size = 500;
         await fireEvent.wheel(window, { deltaY: -100, altKey: true });
-        expect(mockContext.brush.size).toBe(100);
+        expect(mockContext.brush.size).toBe(500);
     });
 
     it('does not update brush size when Alt is not pressed', async () => {
-        render(BrushTool);
+        render(BrushTool, { props: defaultProps });
 
         await fireEvent.wheel(window, { deltaY: -100 });
 
@@ -174,7 +226,7 @@ describe('BrushTool component', () => {
     });
 
     it('does not update brush size when wheel target is an input element', async () => {
-        const { getByRole } = render(BrushTool);
+        const { getByRole } = render(BrushTool, { props: defaultProps });
         const slider = getByRole('slider');
 
         await fireEvent.wheel(slider, { deltaY: -100, altKey: true });
@@ -183,7 +235,7 @@ describe('BrushTool component', () => {
     });
 
     it('switches to eraser mode when eraser shortcut is pressed', async () => {
-        render(BrushTool);
+        render(BrushTool, { props: defaultProps });
 
         await fireEvent.keyDown(window, { key: 'x' });
 
@@ -192,7 +244,7 @@ describe('BrushTool component', () => {
 
     it('switches to brush mode when brush shortcut is pressed', async () => {
         mockContext.brush.mode = 'eraser';
-        render(BrushTool);
+        render(BrushTool, { props: defaultProps });
 
         await fireEvent.keyDown(window, { key: 'r' });
 
@@ -201,9 +253,9 @@ describe('BrushTool component', () => {
 
     it('completes the editing by click', async () => {
         mockAnnotationLabelContext.annotationId = 'annotation-1';
-        const { container } = render(BrushTool);
+        const { container } = render(BrushTool, { props: defaultProps });
 
-        const finishButton = getByLabelText(container, 'Finish');
+        const finishButton = getByLabelText(container, 'Done');
         expect(finishButton).toBeEnabled();
 
         await fireEvent.click(finishButton);
@@ -212,19 +264,26 @@ describe('BrushTool component', () => {
         expect(mockAnnotationLabelContext.lastCreatedAnnotationId).toBeNull();
     });
 
-    it('disables the Finish button when no annotation is active', () => {
-        const { container } = render(BrushTool);
+    it('disables the Done button when no annotation is active', () => {
+        const { container } = render(BrushTool, { props: defaultProps });
 
-        const finishButton = getByLabelText(container, 'Finish');
+        const finishButton = getByLabelText(container, 'Done');
 
         expect(finishButton).toBeDisabled();
     });
 
-    it('hides the Finish button on annotation details view', async () => {
-        mockAnnotationLabelContext.isOnAnnotationDetailsView = true;
-        const { container } = render(BrushTool);
+    it('disables Done while drawing', () => {
+        mockAnnotationLabelContext.annotationId = 'annotation-1';
+        mockAnnotationLabelContext.isDrawing = true;
+        const view = render(BrushTool, { props: defaultProps });
+        expect(view.getByRole('button', { name: 'Done' })).toBeDisabled();
+    });
 
-        const finishButton = queryByLabelText(container, 'Finish');
+    it('hides the Done button on annotation details view', async () => {
+        mockAnnotationLabelContext.isOnAnnotationDetailsView = true;
+        const { container } = render(BrushTool, { props: defaultProps });
+
+        const finishButton = queryByLabelText(container, 'Done');
 
         expect(finishButton).toBeNull();
     });

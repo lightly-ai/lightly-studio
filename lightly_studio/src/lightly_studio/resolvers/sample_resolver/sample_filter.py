@@ -1,6 +1,6 @@
 """SampleFilter class."""
 
-from typing import Literal, Optional
+from typing import Literal
 from uuid import UUID
 
 from sqlalchemy.orm import aliased
@@ -11,12 +11,14 @@ from lightly_studio.core.dataset_query import query_translation
 from lightly_studio.database import db_array
 from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable
 from lightly_studio.models.annotation_label import AnnotationLabelTable
+from lightly_studio.models.collection import SampleType
 from lightly_studio.models.evaluation_annotation_metric import EvaluationAnnotationMetricTable
 from lightly_studio.models.evaluation_confusion_matrix import ConfusionCell
 from lightly_studio.models.metadata import SampleMetadataTable
 from lightly_studio.models.query_expr import QueryExpr
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.tag import TagTable
+from lightly_studio.resolvers import named_filters
 from lightly_studio.resolvers.annotations.annotations_filter import AnnotationsFilter
 from lightly_studio.resolvers.metadata_resolver import metadata_filter
 from lightly_studio.resolvers.metadata_resolver.metadata_filter import MetadataFilter
@@ -28,12 +30,14 @@ class SampleFilter(RegionSampleIdsFilter):
     """Encapsulates filter parameters for querying samples."""
 
     filter_type: Literal["sample"] = "sample"
-    tag_ids: Optional[list[UUID]] = None
-    metadata_filters: Optional[list[MetadataFilter]] = None
-    sample_ids: Optional[list[UUID]] = None
-    has_captions: Optional[bool] = None
-    annotations_filter: Optional[AnnotationsFilter] = None
-    confusion_cell: Optional[ConfusionCell] = None
+    tag_ids: list[UUID] | None = None
+    metadata_filters: list[MetadataFilter] | None = None
+    sample_ids: list[UUID] | None = None
+    has_captions: bool | None = None
+    annotations_filter: AnnotationsFilter | None = None
+    confusion_cell: ConfusionCell | None = None
+    named_filters: dict[str, list[str]] | None = None
+    """Chosen values by filter name. A sample must match all filters that have values."""
 
     # Query expression filter
     #
@@ -42,9 +46,9 @@ class SampleFilter(RegionSampleIdsFilter):
     # Important note: The expression can (and usually will) reference fields outside of SampleTable.
     # It is caller's responsibility to ensure that the necessary joins are present in the query
     # before applying this filter.
-    query_expr: Optional[QueryExpr] = None
+    query_expr: QueryExpr | None = None
 
-    def apply(self, query: QueryType) -> QueryType:
+    def apply(self, query: QueryType, sample_type: SampleType | None = None) -> QueryType:
         """Apply the filters to the given query."""
         query = self._apply_sample_ids_filter(query)
         query = self._apply_annotation_filters(query)
@@ -52,10 +56,11 @@ class SampleFilter(RegionSampleIdsFilter):
         query = self._apply_confusion_cell_filter(query)
         query = self._apply_metadata_filters(query)
         query = self._apply_captions_filter(query)
+        query = self._apply_named_filters(query=query)
         query = self._apply_region_sample_ids_filter(
             query, sample_id_column=col(SampleTable.sample_id)
         )
-        return self._apply_query_expr_filter(query)
+        return self._apply_query_expr_filter(query=query, sample_type=sample_type)
 
     def _apply_sample_ids_filter(self, query: QueryType) -> QueryType:
         if self.sample_ids:
@@ -87,17 +92,26 @@ class SampleFilter(RegionSampleIdsFilter):
     def _apply_confusion_cell_filter(self, query: QueryType) -> QueryType:
         if self.confusion_cell is None:
             return query
-        sample_ids_subquery = self._build_confusion_cell_subquery(self.confusion_cell)
-        return query.where(col(SampleTable.sample_id).in_(sample_ids_subquery))
+        # Compute the cell's samples once per query. With a low row estimate, Postgres can
+        # otherwise run the subquery again for every row of the outer query, which takes
+        # minutes on large datasets. MATERIALIZED is needed because Postgres inlines a CTE
+        # that is used once. A correlated EXISTS, used elsewhere for this, made grid pages
+        # much slower here.
+        cell_samples = (
+            self._build_confusion_cell_subquery(self.confusion_cell)
+            .cte()
+            .prefix_with("MATERIALIZED")
+        )
+        return query.where(col(SampleTable.sample_id).in_(select(cell_samples.c.sample_id)))
 
     def _build_confusion_cell_subquery(self, confusion_cell: ConfusionCell) -> SelectOfScalar[UUID]:
         # Resolve the cell to its samples with a subquery against the persisted
-        # pairing metrics, joining annotation labels by name (unique per dataset),
-        # mirroring the tag-filter subquery pattern. Each side is handled
-        # independently: a real label inner-joins its annotation/label and matches by
-        # name; a null label (synthetic margin bucket) instead requires that side's
-        # annotation id to be NULL (false positive when gt is null, false negative
-        # when pred is null). The model rejects the both-null combination upstream.
+        # pairing metrics, joining annotation labels by name (unique per dataset).
+        # Each side is handled independently: a real label inner-joins its
+        # annotation/label and matches by name; a null label (synthetic margin bucket)
+        # instead requires that side's annotation id to be NULL (false positive when gt
+        # is null, false negative when pred is null). The model rejects the both-null
+        # combination upstream.
         gt_annotation = aliased(AnnotationBaseTable)
         pred_annotation = aliased(AnnotationBaseTable)
         gt_label = aliased(AnnotationLabelTable)
@@ -163,8 +177,19 @@ class SampleFilter(RegionSampleIdsFilter):
             return query.where(col(SampleTable.captions).any())
         return query.where(~col(SampleTable.captions).any())
 
-    def _apply_query_expr_filter(self, query: QueryType) -> QueryType:
+    def _apply_named_filters(self, query: QueryType) -> QueryType:
+        for name, values in (self.named_filters or {}).items():
+            condition = named_filters.build_condition(name=name, values=values)
+            if condition is not None:
+                query = query.where(condition)
+        return query
+
+    def _apply_query_expr_filter(
+        self, query: QueryType, sample_type: SampleType | None = None
+    ) -> QueryType:
         if self.query_expr is None:
             return query
-        match_expression = query_translation.to_match_expression(self.query_expr.match_expr)
+        match_expression = query_translation.to_match_expression(
+            expr=self.query_expr.match_expr, sample_type=sample_type
+        )
         return query.where(match_expression.get())

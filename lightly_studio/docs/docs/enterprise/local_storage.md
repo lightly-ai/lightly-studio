@@ -12,8 +12,8 @@ work for the Lightly-hosted deployment. If you use Lightly-hosted, use
 
 ## How It Works
 
-When you call `ls.connect()`, LightlyStudio stores file references in the
-shared PostgreSQL database. It does **not** upload files into LightlyStudio,
+When you call `ls.connect()`, LightlyStudio stores file references on the
+server. It does **not** upload files into LightlyStudio,
 copy them into the container, or rewrite their paths. It reads images and videos
 directly from your storage when the GUI needs them. The database stores metadata and
 file paths, not the media itself.
@@ -113,7 +113,7 @@ absolute paths under your storage root.
     dataset.add_samples_from_coco(
         annotations_json="/mnt/datasets/dataset_c/instances_train.json",
         images_path="/mnt/datasets/dataset_c/images",
-        annotation_type=ls.AnnotationType.SEGMENTATION_MASK,
+        annotation_task=ls.AnnotationFileTask.INSTANCE_SEGMENTATION,
     )
     ```
 

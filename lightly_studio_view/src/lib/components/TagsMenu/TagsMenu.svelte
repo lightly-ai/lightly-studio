@@ -1,33 +1,61 @@
 <script lang="ts">
-    import type { GridType } from '$lib/types';
-    import Segment from '$lib/components/Segment/Segment.svelte';
-    import { Checkbox } from '$lib/components';
-    import type { TagView } from '$lib/services/types';
-    import { useTags } from '$lib/hooks/useTags/useTags.js';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+    import { useSidePanelTabs } from '#lib/components/SidePanelTabs/index.ts';
+    import type { GridType } from '#lib/types.ts';
+    import Segment from '#lib/components/Segment/Segment.svelte';
+    import { FilterList } from '#lib/components/FilterList/index.ts';
+    import type { TagView } from '#lib/services/types.ts';
+    import { useTags } from '#lib/hooks/useTags/useTags.js';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
     import {
         createTag,
+        createTagWithSamplesByFilter,
         addSampleIdsToTagId,
         addSamplesToTagByFilter,
         deleteTag,
         renameTag
-    } from '$lib/api/lightly_studio_local';
+    } from '#lib/api/lightly_studio_local/index.ts';
     import TagAssignInput from './TagAssignInput.svelte';
     import TagRenameInput from './TagRenameInput.svelte';
     import TagActionMenu from './TagActionMenu.svelte';
     import { toast } from 'svelte-sonner';
     import { get } from 'svelte/store';
-    import { usePostHog } from '$lib/hooks';
-    import useAuth from '$lib/hooks/useAuth/useAuth';
-    import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
+    import { useInvalidateAnnotationGridQueries, usePostHog } from '#lib/hooks/index.ts';
+    import useAuth from '#lib/hooks/useAuth/useAuth.ts';
+    import { hasMinimumRole } from '#lib/hooks/useAuth/hasMinimumRole.ts';
 
-    let { collection_id, gridType }: Parameters<typeof useTags>[0] & { gridType: GridType } =
-        $props();
+    let {
+        collection_id,
+        gridType,
+        supportsSampling = false,
+        allowAssign = true
+    }: {
+        collection_id: string;
+        gridType: GridType;
+        supportsSampling?: boolean;
+        /** Set to false for views without a selection to assign tags to, so they only filter. */
+        allowAssign?: boolean;
+    } = $props();
 
-    const tagKind = $derived(gridType === 'annotations' ? 'annotation' : 'sample');
+    const { open } = useSidePanelTabs({ getCollectionId: () => collection_id });
+    const isAnnotationGrid = $derived(gridType === 'annotations');
 
-    const { tags, tagsSelected, tagSelectionToggle, loadTags, clearTagSelected } = $derived(
-        useTags({ collection_id, kind: [tagKind] })
+    const {
+        tags,
+        tagsSelected,
+        tagSelectionToggle,
+        setTagsSelected,
+        filterToTag,
+        loadTags,
+        clearTagSelected
+    } = useTags({ collection_id: () => collection_id });
+
+    const tagById = $derived(new Map($tags.map((tag) => [tag.tag_id, tag])));
+    const tagItems = $derived(
+        $tags.map((tag) => ({
+            id: tag.tag_id,
+            label: tag.name,
+            selected: $tagsSelected.has(tag.tag_id)
+        }))
     );
 
     const {
@@ -39,17 +67,24 @@
 
     const selectedSampleIds = $derived(getSelectedSampleIds(collection_id));
     const hasSelection = $derived(
-        tagKind === 'annotation'
+        isAnnotationGrid
             ? ($selectedSampleAnnotationCropIds[collection_id]?.size ?? 0) > 0
             : $selectedSampleIds.size > 0
     );
     const selectedIds = $derived(
-        tagKind === 'annotation'
+        isAnnotationGrid
             ? ($selectedSampleAnnotationCropIds[collection_id] ?? new Set<string>())
             : $selectedSampleIds
     );
 
     const { trackEvent } = usePostHog();
+    const invalidateGridQueries = useInvalidateAnnotationGridQueries();
+
+    // "Show on thumbnails" can show the tags of each sample, so the grids load again too.
+    function refreshAfterTagChange() {
+        loadTags();
+        invalidateGridQueries(collection_id);
+    }
     const { user } = useAuth();
     const canManageTags = $derived(hasMinimumRole(user?.role, 'labeler'));
 
@@ -62,22 +97,38 @@
 
     // Tag by filter when the selection is still an unmodified select-all (do not send
     // a potentially large ID list), else fall back to the ID-list path.
-    function assignSelectionToTag(tag_id: string) {
+    function getSelectAllFilter() {
         const snapshot = get(
-            tagKind === 'annotation'
+            isAnnotationGrid
                 ? getSelectAllAnnotationSnapshot(collection_id)
                 : getSelectAllSnapshot(collection_id)
         );
-        const isUnmodifiedSelectAll = snapshot != null && snapshot.size === selectedIds.size;
-        if (isUnmodifiedSelectAll) {
-            return addSamplesToTagByFilter({
-                path: { collection_id, tag_id },
-                body: { filter: snapshot.filter }
-            });
+        return snapshot?.size === selectedIds.size ? snapshot.filter : null;
+    }
+
+    function assignSelectionToTag(tag_id: string) {
+        const filter = getSelectAllFilter();
+        if (filter) {
+            return addSamplesToTagByFilter({ path: { collection_id, tag_id }, body: { filter } });
         }
         return addSampleIdsToTagId({
             path: { collection_id, tag_id },
             body: { sample_ids: [...selectedIds] }
+        });
+    }
+
+    // One request, so that a refused assignment does not leave an empty tag.
+    function createTagWithSelection(name: string) {
+        const filter = getSelectAllFilter();
+        if (filter) {
+            return createTagWithSamplesByFilter({
+                path: { collection_id },
+                body: { name, filter }
+            });
+        }
+        return createTag({
+            path: { collection_id },
+            body: { name, sample_ids: [...selectedIds] }
         });
     }
 
@@ -89,7 +140,7 @@
             try {
                 trackEvent('samples_tagged', {
                     collection_id,
-                    tag_kind: tagKind,
+                    grid_type: gridType,
                     sample_count: snapshotCount,
                     is_new_tag: isNewTag
                 });
@@ -110,22 +161,14 @@
                 }
                 trackTagged(false);
             } else {
-                const createResponse = await createTag({
-                    path: { collection_id },
-                    body: { name, kind: tagKind }
-                });
-                if (createResponse.error || !createResponse.data?.tag_id) {
+                const response = await createTagWithSelection(name);
+                if (response.error) {
                     toast.error('Failed to create tag. Please try again.');
-                    return;
-                }
-                const assignResponse = await assignSelectionToTag(createResponse.data.tag_id);
-                if (assignResponse.error) {
-                    toast.error('Failed to assign tag. Please try again.');
                     return;
                 }
                 trackTagged(true);
             }
-            loadTags();
+            refreshAfterTagChange();
         } catch (error) {
             console.error('Failed to assign tag', error);
             toast.error('Failed to assign tag. Please try again.');
@@ -153,13 +196,19 @@
             }
 
             clearTagSelected(tag.tag_id);
-            loadTags();
+            refreshAfterTagChange();
             toast.success('Tag deleted successfully');
         } catch {
             toast.error('Failed to delete tag. Please try again.');
         } finally {
             deletingTagId = null;
         }
+    }
+
+    function sampleTag(tagId: string) {
+        openActionsTagId = null;
+        filterToTag(tagId);
+        open('sampling', 'tag_menu');
     }
 
     async function openRename(tag: TagView, event: MouseEvent) {
@@ -190,7 +239,7 @@
             }
 
             cancelRename();
-            loadTags();
+            refreshAfterTagChange();
         } catch {
             toast.error('Failed to rename tag. Please try again.');
         } finally {
@@ -200,55 +249,55 @@
 </script>
 
 <Segment title="Tags">
-    <div class="mb-3 w-full space-y-1">
-        <div class="space-y-1">
-            {#each $tags as tag (tag.tag_id)}
-                <div class="flex items-center gap-2 py-0.5" data-testid="tag-menu-item">
-                    <div class="min-w-0 flex-1">
-                        {#if editingTagId === tag.tag_id}
-                            <TagRenameInput
-                                {tag}
-                                {renamingTagId}
-                                tagsSelected={$tagsSelected}
-                                onTagSelectionToggle={tagSelectionToggle}
-                                onSave={handleRename}
-                                onCancel={cancelRename}
-                            />
-                        {:else}
-                            <Checkbox
-                                name={tag.tag_id}
-                                isChecked={$tagsSelected.has(tag.tag_id)}
-                                label={tag.name}
-                                onCheckedChange={() => tagSelectionToggle(tag.tag_id)}
-                            />
-                        {/if}
-                    </div>
-                    {#if canManageTags && editingTagId !== tag.tag_id}
-                        <TagActionMenu
-                            {tag}
-                            open={openActionsTagId === tag.tag_id}
-                            {deletingTagId}
-                            {renamingTagId}
-                            onOpenChange={(open) => {
-                                openActionsTagId = open ? tag.tag_id : null;
-                            }}
-                            onCloseAutoFocus={(event) => {
-                                if (suppressCloseAutoFocusTagId === tag.tag_id) {
-                                    event.preventDefault();
-                                    suppressCloseAutoFocusTagId = null;
-                                }
-                            }}
-                            onRename={openRename}
-                            onDelete={handleDeleteTag}
-                        />
-                    {/if}
-                </div>
-            {:else}
-                <p>No tags yet</p>
-            {/each}
-        </div>
+    <div class="mb-3 w-full space-y-2">
+        <FilterList
+            items={tagItems}
+            onToggle={tagSelectionToggle}
+            onSelectionChange={setTagsSelected}
+            testId="tags-menu"
+            showSearch
+            searchPlaceholder="Search tags…"
+            emptyText="No tags yet"
+            customRowId={editingTagId}
+            paged={false}
+        >
+            {#snippet customRow(item)}
+                {@const tag = tagById.get(item.id)!}
+                <TagRenameInput
+                    {tag}
+                    {renamingTagId}
+                    tagsSelected={$tagsSelected}
+                    onTagSelectionToggle={tagSelectionToggle}
+                    onSave={handleRename}
+                    onCancel={cancelRename}
+                />
+            {/snippet}
+            {#snippet trailing(item)}
+                {@const tag = tagById.get(item.id)!}
+                {#if canManageTags}
+                    <TagActionMenu
+                        {tag}
+                        open={openActionsTagId === tag.tag_id}
+                        {deletingTagId}
+                        {renamingTagId}
+                        onOpenChange={(open) => {
+                            openActionsTagId = open ? tag.tag_id : null;
+                        }}
+                        onCloseAutoFocus={(event) => {
+                            if (suppressCloseAutoFocusTagId === tag.tag_id) {
+                                event.preventDefault();
+                                suppressCloseAutoFocusTagId = null;
+                            }
+                        }}
+                        onSample={supportsSampling ? sampleTag : undefined}
+                        onRename={openRename}
+                        onDelete={handleDeleteTag}
+                    />
+                {/if}
+            {/snippet}
+        </FilterList>
 
-        {#if canManageTags}
+        {#if canManageTags && allowAssign}
             <TagAssignInput
                 options={$tags}
                 {hasSelection}

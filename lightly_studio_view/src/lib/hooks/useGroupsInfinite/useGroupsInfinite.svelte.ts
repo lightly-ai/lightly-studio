@@ -1,8 +1,8 @@
-import { getAllGroupsInfiniteOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import { getAllGroupsInfiniteOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import { createInfiniteQuery, useQueryClient } from '@tanstack/svelte-query';
 import { writable } from 'svelte/store';
-import type { GroupView } from '$lib/api/lightly_studio_local/types.gen';
-import { GRID_PAGE_SIZE } from '$lib/constants';
+import type { GroupView } from '#lib/api/lightly_studio_local/types.gen.ts';
+import { GRID_PAGE_SIZE } from '#lib/constants.ts';
 
 /**
  * A Svelte hook for infinite scrolling of groups data with pagination support.

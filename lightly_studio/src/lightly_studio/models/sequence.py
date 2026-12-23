@@ -5,7 +5,6 @@ A sequence is a sample that puts other samples in order: every linked sample get
 at. Identity is the sequence sample's ``sample_id``, the same pattern as Group.
 """
 
-from typing import Optional
 from uuid import UUID
 
 from sqlalchemy import BigInteger, UniqueConstraint
@@ -27,7 +26,28 @@ class SampleSequenceLinkCreate(SQLModel):
 
     sample_id: UUID
     seq_number: int
-    timestamp_ns: Optional[int] = None
+    timestamp_ns: int | None = None
+
+
+class SampleSequenceLinkAddRequest(SQLModel):
+    """Request body to put samples in the slots of a sequence."""
+
+    links: list[SampleSequenceLinkCreate]
+    """The samples to put in the sequence and the slot of each."""
+
+
+class SampleSequenceLinkView(SQLModel):
+    """One slot of a sequence and the sample in it.
+
+    Attributes:
+        sample_id: The ID of the sample in the slot, not of the sequence.
+        seq_number: The position of the slot in the sequence.
+        timestamp_ns: The capture time in nanoseconds. None if it is not known.
+    """
+
+    sample_id: UUID
+    seq_number: int
+    timestamp_ns: int | None
 
 
 class SampleSequenceLinkTable(SQLModel, table=True):
@@ -42,4 +62,4 @@ class SampleSequenceLinkTable(SQLModel, table=True):
     sequence_sample_id: UUID = Field(foreign_key="sequence.sample_id", index=True)
     seq_number: int
     # BigInteger: epoch nanoseconds overflow a 32-bit INTEGER on PostgreSQL.
-    timestamp_ns: Optional[int] = Field(default=None, sa_type=BigInteger)
+    timestamp_ns: int | None = Field(default=None, sa_type=BigInteger)

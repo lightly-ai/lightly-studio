@@ -1,11 +1,11 @@
 <script lang="ts">
-    import { Input } from '$lib/components/ui/input';
+    import { Input } from '#lib/components/ui/input/index.ts';
 
     interface Props {
         count: number | null;
         percentage: number | null;
         onCountChange: (value: number) => void;
-        onPercentageChange: (value: number) => void;
+        onPercentageChange?: (value: number) => void;
     }
 
     const { count, percentage, onCountChange, onPercentageChange }: Props = $props();
@@ -27,9 +27,10 @@
         <Input
             id="n-samples-percentage"
             type="number"
-            aria-label="Percentage of filtered samples"
+            aria-label="Percentage of available samples"
+            disabled={!onPercentageChange}
             value={percentage ?? ''}
-            oninput={(e) => onPercentageChange((e.target as HTMLInputElement).valueAsNumber)}
+            oninput={(e) => onPercentageChange?.((e.target as HTMLInputElement).valueAsNumber)}
             min="0"
             step="any"
             placeholder="%"

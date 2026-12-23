@@ -7,11 +7,12 @@
         useHasEmbeddings,
         usePostHog,
         useRecomputeEvaluationRun
-    } from '$lib/hooks';
-    import { type SelectItem } from '$lib/components/Select';
-    import { Button } from '$lib/components';
-    import { Tooltip } from '$lib/components/ui/tooltip';
-    import { RefreshCw, TriangleAlert } from '@lucide/svelte';
+    } from '#lib/hooks/index.ts';
+    import { type SelectItem } from '#lib/components/Select/index.ts';
+    import { Button } from '#lib/components/index.ts';
+    import { Tooltip } from '#lib/components/ui/tooltip/index.ts';
+    import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+    import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
     import OrderByControl from './OrderByControl.svelte';
 
     const STALE_WARNING =

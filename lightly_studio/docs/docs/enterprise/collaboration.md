@@ -14,8 +14,10 @@ Admins invite teammates and assign each of them a role on the Users page under
 
 - **Viewer**: explore and export data without changing it.
 - **Labeler**: create tags and edit annotations.
-- **Editor**: everything a labeler can do, plus configure the workspace.
-- **Admin**: everything an editor can do, plus manage members and their roles.
+- **Editor**: everything a labeler can do, plus add data, create collections, run tools,
+  change settings, and use the Python client.
+- **Admin**: everything an editor can do, plus delete collections and datasets, and manage
+  cloud storage credentials, members, and roles.
 
 ## Permissions
 
@@ -25,5 +27,25 @@ Admins invite teammates and assign each of them a role on the Users page under
 | Export data | ✔ | ✔ | ✔ | ✔ |
 | Create and apply tags | ✗ | ✔ | ✔ | ✔ |
 | Edit annotations and labels | ✗ | ✔ | ✔ | ✔ |
+| Create annotation classes | ✗ | ✗ | ✔ | ✔ |
+| Add samples and embeddings, edit metadata | ✗ | ✗ | ✔ | ✔ |
 | Few-Shot Classifier, Sampling, Plugins, and Settings | ✗ | ✗ | ✔ | ✔ |
+| Write MCAP annotation exports to S3 (a chosen path or `labels/` in the recordings' bucket) | ✗ | ✗ | ✔ | ✔ |
+| Create and duplicate collections | ✗ | ✗ | ✔ | ✔ |
+| Delete collections and datasets | ✗ | ✗ | ✗ | ✔ |
+| Use the Python client (`ls.connect()`) | ✗ | ✗ | ✔ | ✔ |
+| Create, list, and revoke own API keys | ✗ | ✗ | ✔ | ✔ |
+| View and change cloud storage credentials | ✗ | ✗ | ✗ | ✔ |
 | Manage users and roles | ✗ | ✗ | ✗ | ✔ |
+
+The server checks the role on each request, not only the GUI. A request above the
+user's role gets `403 Forbidden`.
+
+## Python Client and API Keys
+
+The Python client calls `ls.connect()` and talks to the server through its API. It has
+the same role as the user in the GUI, so the table above applies to Python scripts too.
+
+Editors and admins connect with an API key. Each user creates, lists, and revokes their
+own keys on the API keys page. A key acts with its owner's role. If an admin lowers a
+user's role below editor, the user's keys are revoked.

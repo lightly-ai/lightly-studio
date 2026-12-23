@@ -1,1 +1,0 @@
-export { buildTooltipFormatter } from './buildTooltipFormatter';

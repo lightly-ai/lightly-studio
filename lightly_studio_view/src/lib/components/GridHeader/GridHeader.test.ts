@@ -2,10 +2,10 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { writable } from 'svelte/store';
-import GridHeaderTest from './GridHeaderTest.test.svelte';
+import GridHeaderTest from './GridHeaderTestWrapper.test.svelte';
 import '@testing-library/jest-dom';
 
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => ({
         updateSampleSize: vi.fn(),
         sampleSize: writable({ width: 4 })
@@ -123,7 +123,7 @@ describe('GridHeader', () => {
             }
         });
 
-        const bar = container.querySelector('.my-2')!;
+        const bar = container.querySelector('.mb-2')!;
         // Full layout: measured flex-nowrap so overflow is observable.
         expect(screen.getByTestId('compact-state')).toHaveTextContent('full');
         expect(bar).toHaveClass('flex-nowrap');

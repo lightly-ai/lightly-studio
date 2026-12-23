@@ -23,8 +23,11 @@ from lightly_studio.dataset.env import (
 logger = logging.getLogger(__name__)
 
 APP_LAUNCHED = "app_launched"
-ENTERPRISE_CONNECTION_ATTEMPTED = "enterprise_connection_attempted"
-ENTERPRISE_CONNECTION_ESTABLISHED = "enterprise_connection_established"
+EMBEDDINGS_ADDED = "embeddings_added"
+EXPORT_TRIGGERED = "export_triggered"
+LABELING_MODEL_REGISTERED = "labeling_model_registered"
+REMOTE_EMBEDDER_REGISTERED = "remote_embedder_registered"
+SAMPLES_INGESTED = "samples_ingested"
 
 
 class NoOpTracker(Tracker):
@@ -81,7 +84,7 @@ def track(event: str, properties: Mapping[str, object]) -> None:
 
 
 def track_exception(exc: BaseException) -> None:
-    """Report an exception with its full stack trace.
+    """Report the type of an exception and where it happened in LightlyStudio.
 
     Never raises. Tracking is best effort and must not be able to break the caller.
 
@@ -132,9 +135,21 @@ def _create_tracker() -> Tracker:
     if not LIGHTLY_STUDIO_ANALYTICS_ENABLED:
         return NoOpTracker()
 
-    project_api_key = posthog_project.get_project_key(cohort.get_cohort())
-    tracker = PostHogTracker(project_api_key=project_api_key, host=LIGHTLY_STUDIO_POSTHOG_HOST)
-    # PostHog delivers from a background thread and registers no exit hook of its own, so a
-    # short-lived process would drop the event without this.
-    atexit.register(shutdown)
-    return tracker
+    try:
+        project_api_key = posthog_project.get_project_key(cohort.get_cohort())
+        tracker = PostHogTracker(project_api_key=project_api_key, host=LIGHTLY_STUDIO_POSTHOG_HOST)
+        # PostHog delivers from a background thread and registers no exit hook of its own, so a
+        # short-lived process would drop the event without this.
+        atexit.register(shutdown)
+        return tracker
+    except Exception:
+        logger.warning(
+            "Could not initialize the analytics tracker. Tracking is disabled.", exc_info=True
+        )
+        return NoOpTracker()
+
+
+# The tracker initializes eagerly so all events fired before start_gui() reach PostHog.
+# When analytics is off (e.g. in the test suite), no PostHogTracker is built at import time.
+if LIGHTLY_STUDIO_ANALYTICS_ENABLED:
+    _get_tracker()

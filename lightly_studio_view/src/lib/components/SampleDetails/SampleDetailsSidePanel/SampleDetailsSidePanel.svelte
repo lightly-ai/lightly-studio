@@ -1,16 +1,16 @@
 <script lang="ts">
-    import { Card, CardContent } from '$lib/components';
+    import { Card, CardContent } from '#lib/components/index.ts';
     import {
         type AnnotationView,
         type CaptionView,
         type TagTable
-    } from '$lib/api/lightly_studio_local';
-    import SegmentTags from '$lib/components/SegmentTags/SegmentTags.svelte';
+    } from '#lib/api/lightly_studio_local/index.ts';
+    import SegmentTags from '#lib/components/SegmentTags/SegmentTags.svelte';
     import SampleDetailsAnnotationSegment from '../SampleDetailsAnnotationSegment/SampleDetailsAnnotationSegment.svelte';
     import SampleDetailsCaptionSegment from '../SampleDetailsCaptionsSegment/SampleDetailsCaptionSegment.svelte';
     import SampleDetailsClassificationSegment from '../SampleDetailsClassificationSegment/SampleDetailsClassificationSegment.svelte';
     import { type Snippet } from 'svelte';
-    import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
+    import { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
 
     type Props = {
         sample: {
@@ -24,6 +24,8 @@
         collectionId: string;
         isPanModeEnabled: boolean;
         metadataItem?: Snippet;
+        /** Content at the top of the panel, above the tags. */
+        header?: Snippet;
     };
     let {
         annotationsIdsToHide = $bindable<Set<string>>(new Set()),
@@ -31,7 +33,8 @@
         onUpdate,
         collectionId,
         isPanModeEnabled,
-        metadataItem
+        metadataItem,
+        header
     }: Props = $props();
 
     const { context: annotationLabelContext } = useAnnotationLabelContext();
@@ -58,8 +61,9 @@
 <Card className="h-full">
     <CardContent className="h-full flex flex-col">
         <div
-            class="flex h-full min-h-0 flex-col space-y-4 overflow-y-auto dark:[color-scheme:dark]"
+            class="flex h-full min-h-0 flex-col space-y-4 overflow-y-auto px-1 dark:[color-scheme:dark]"
         >
+            {@render header?.()}
             {#key sample.sample_id}
                 <SegmentTags
                     tags={sample.tags ?? []}
@@ -68,22 +72,20 @@
                     onRefetch={onUpdate}
                 />
             {/key}
-            {#if sample.annotations}
-                <SampleDetailsAnnotationSegment
-                    bind:annotationsIdsToHide
-                    {collectionId}
-                    {isPanModeEnabled}
-                    refetch={onUpdate}
-                    annotations={sample.annotations}
-                    sampleId={sample.sample_id}
-                />
-                <SampleDetailsClassificationSegment
-                    {collectionId}
-                    refetch={onUpdate}
-                    annotations={sample.annotations}
-                    sampleId={sample.sample_id}
-                />
-            {/if}
+            <SampleDetailsAnnotationSegment
+                bind:annotationsIdsToHide
+                {collectionId}
+                {isPanModeEnabled}
+                refetch={onUpdate}
+                annotations={sample.annotations ?? []}
+                sampleId={sample.sample_id}
+            />
+            <SampleDetailsClassificationSegment
+                {collectionId}
+                refetch={onUpdate}
+                annotations={sample.annotations ?? []}
+                sampleId={sample.sample_id}
+            />
 
             <SampleDetailsCaptionSegment
                 refetch={onUpdate}

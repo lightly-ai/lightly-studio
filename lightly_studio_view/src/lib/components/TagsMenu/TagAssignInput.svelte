@@ -1,8 +1,8 @@
 <script lang="ts">
-    import { Input } from '$lib/components/ui/input/index.js';
-    import { Tooltip } from '$lib/components/ui/tooltip';
-    import type { TagView } from '$lib/services/types';
-    import { Button } from '$lib/components';
+    import { Input } from '#lib/components/ui/input/index.js';
+    import { Tooltip } from '#lib/components/ui/tooltip/index.ts';
+    import type { TagView } from '#lib/services/types.ts';
+    import { Button } from '#lib/components/index.ts';
 
     interface Props {
         options: TagView[];
@@ -91,7 +91,7 @@
     </div>
 {/snippet}
 
-<div class="relative pt-2">
+<div class="relative pt-2" data-onboarding-tag-assign>
     {#if showSelectionHint}
         <Tooltip
             content="Select items in the grid, then assign or create a tag here."

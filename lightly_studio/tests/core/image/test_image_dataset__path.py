@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 from pytest_mock import MockerFixture as Mocker
+from sqlmodel import Session
 
 from lightly_studio import ImageDataset
 from lightly_studio.core.file_outcome_report import AllInputFilesFailedError
@@ -13,12 +14,15 @@ from lightly_studio.core.image import add_images
 from lightly_studio.embed import embedder_registry
 from lightly_studio.embed.embedder_registry import EmbedderRegistry
 from lightly_studio.embed.random_embedder import RandomEmbedder
+from lightly_studio.transport import active_transport
+from tests.helpers_resolvers import count_sample_embeddings
 
 
 class TestDataset:
+    @pytest.mark.usefixtures("both_transports")
     def test_dataset_add_images_from_path__valid(
         self,
-        patch_collection: None,  # noqa: ARG002
+        db_session: Session,
         tmp_path: Path,
     ) -> None:
         images_path = tmp_path / "my_dataset"
@@ -48,11 +52,37 @@ class TestDataset:
             "image6.jpg",
         }
         # Check that embeddings were created
-        assert all(len(sample.sample_table.embeddings) == 1 for sample in samples)
+        assert all(
+            count_sample_embeddings(session=db_session, sample_id=sample.sample_id) == 1
+            for sample in samples
+        )
 
-    def test_dataset_add_images_from_path__file_path(
+    def test_dataset_add_images_from_path__relative_path(
         self,
         patch_collection: None,  # noqa: ARG002
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        mocker: Mocker,
+    ) -> None:
+        dataset = ImageDataset.create(name="test_dataset")
+        transport = mocker.Mock()
+        mocker.patch.object(active_transport._active, "transport", transport)
+        monkeypatch.chdir(tmp_path)
+
+        dataset.add_images_from_path(path="images", embed=False)
+
+        transport.ingestion.add_images_from_path.assert_called_once_with(
+            collection_id=dataset.collection_id,
+            path=str(tmp_path / "images"),
+            allowed_extensions=None,
+            embed=False,
+            tag_depth=0,
+            limit=None,
+        )
+
+    @pytest.mark.usefixtures("both_transports")
+    def test_dataset_add_images_from_path__file_path(
+        self,
         tmp_path: Path,
     ) -> None:
         images_path = tmp_path / "file.txt"
@@ -62,6 +92,7 @@ class TestDataset:
         with pytest.raises(ValueError, match=r"File is not an image:.*file.txt"):
             dataset.add_images_from_path(path=images_path)
 
+    @pytest.mark.usefixtures("both_transports")
     def test_dataset_add_images_from_path__non_existent_dir(
         self,
         patch_collection: None,  # noqa: ARG002
@@ -73,9 +104,9 @@ class TestDataset:
         with pytest.raises(ValueError, match=r"Path does not exist:.*non_existent"):
             dataset.add_images_from_path(path=images_path)
 
+    @pytest.mark.usefixtures("both_transports")
     def test_dataset_add_images_from_path__empty_dir(
         self,
-        patch_collection: None,  # noqa: ARG002
         tmp_path: Path,
     ) -> None:
         images_path = tmp_path / "empty"
@@ -102,9 +133,9 @@ class TestDataset:
             dataset.add_images_from_path(path=images_path)
         assert len(list(dataset)) == 0
 
+    @pytest.mark.usefixtures("both_transports")
     def test_dataset_add_images_from_path__recursion(
         self,
-        patch_collection: None,  # noqa: ARG002
         tmp_path: Path,
     ) -> None:
         images_path = tmp_path / "my_dataset"
@@ -122,9 +153,9 @@ class TestDataset:
         dataset.add_images_from_path(path=images_path / "*.*")
         assert len(list(dataset)) == 3
 
+    @pytest.mark.usefixtures("both_transports")
     def test_dataset_add_images_from_path__allowed_extensions(
         self,
-        patch_collection: None,  # noqa: ARG002
         tmp_path: Path,
     ) -> None:
         images_path = tmp_path / "my_dataset"
@@ -148,9 +179,9 @@ class TestDataset:
         )
         assert len(list(dataset_allowed_extensions)) == 2
 
+    @pytest.mark.usefixtures("both_transports")
     def test_dataset_add_images_from_path__duplication(
         self,
-        patch_collection: None,  # noqa: ARG002
         caplog: pytest.LogCaptureFixture,
         tmp_path: Path,
     ) -> None:
@@ -186,9 +217,10 @@ class TestDataset:
         assert "Examples 'already_present':" in log_text
         assert f"{images_path}" in log_text
 
+    @pytest.mark.usefixtures("both_transports")
     def test_dataset_add_images_from_path__dont_embed(
         self,
-        patch_collection: None,  # noqa: ARG002
+        db_session: Session,
         tmp_path: Path,
     ) -> None:
         _create_sample_images([tmp_path / "image1.jpg"])
@@ -199,11 +231,12 @@ class TestDataset:
         # Check that embeddings were not created
         samples = dataset.query().to_list()
         assert len(samples) == 1
-        assert len(samples[0].sample_table.embeddings) == 0
+        assert count_sample_embeddings(session=db_session, sample_id=samples[0].sample_id) == 0
 
+    @pytest.mark.usefixtures("both_transports")
     def test_dataset_add_images_from_path__embedder_dimension_mismatch(
         self,
-        patch_collection: None,  # noqa: ARG002
+        db_session: Session,
         mocker: Mocker,
         tmp_path: Path,
     ) -> None:
@@ -217,7 +250,7 @@ class TestDataset:
         with pytest.raises(ValueError, match=r"does not match"):
             dataset.add_images_from_path(path=tmp_path / "second")
         # The new image is stored without an embedding
-        assert _embedding_count_by_file_name(dataset=dataset) == {
+        assert _embedding_count_by_file_name(session=db_session, dataset=dataset) == {
             "image1.jpg": 1,
             "image2.jpg": 0,
         }
@@ -226,14 +259,14 @@ class TestDataset:
         dataset.add_images_from_path(path=tmp_path / "second")
 
         # Adding the images again with the right embedder embeds the image
-        assert _embedding_count_by_file_name(dataset=dataset) == {
+        assert _embedding_count_by_file_name(session=db_session, dataset=dataset) == {
             "image1.jpg": 1,
             "image2.jpg": 1,
         }
 
+    @pytest.mark.usefixtures("both_transports")
     def test_dataset_add_images_from_path__limit(
         self,
-        patch_collection: None,  # noqa: ARG002
         tmp_path: Path,
     ) -> None:
         images_path = tmp_path / "my_dataset"
@@ -254,9 +287,9 @@ class TestDataset:
         # The loaded files are a subset of the available files.
         assert {s.file_name for s in samples} <= {p.name for p in created}
 
+    @pytest.mark.usefixtures("both_transports")
     def test_dataset_add_images_from_path__limit_larger_than_total(
         self,
-        patch_collection: None,  # noqa: ARG002
         tmp_path: Path,
     ) -> None:
         images_path = tmp_path / "my_dataset"
@@ -273,10 +306,10 @@ class TestDataset:
 
         assert len(list(dataset)) == 2
 
+    @pytest.mark.usefixtures("both_transports")
     @pytest.mark.parametrize("limit", [0, -1])
     def test_dataset_add_images_from_path__invalid_limit(
         self,
-        patch_collection: None,  # noqa: ARG002
         tmp_path: Path,
         limit: int,
     ) -> None:
@@ -284,10 +317,10 @@ class TestDataset:
         with pytest.raises(ValueError, match=r"limit must be greater than 0"):
             dataset.add_images_from_path(path=tmp_path, limit=limit)
 
+    @pytest.mark.usefixtures("both_transports")
     @pytest.mark.parametrize("tag_depth", [-1, -5])
     def test_dataset_add_images_from_path__invalid_tag_depth(
         self,
-        patch_collection: None,  # noqa: ARG002
         tmp_path: Path,
         tag_depth: int,
     ) -> None:
@@ -295,9 +328,10 @@ class TestDataset:
         with pytest.raises(ValueError, match="tag_depth must be non-negative"):
             dataset.add_images_from_path(path=tmp_path, tag_depth=tag_depth)
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_images_from_path_calls_tag_samples_by_directory(
         self,
-        patch_collection: None,  # noqa: ARG002
+        db_session: Session,
         tmp_path: Path,
         mocker: Mocker,
     ) -> None:
@@ -310,7 +344,7 @@ class TestDataset:
         dataset.add_images_from_path(path=str(tmp_path), tag_depth=0, embed=False)
 
         spy_tagger.assert_called_once_with(
-            session=dataset.session,
+            session=db_session,
             collection_id=dataset.collection_id,
             input_path=str(tmp_path),
             sample_ids=mocker.ANY,
@@ -331,8 +365,8 @@ def _patch_registry(mocker: Mocker, embedder: RandomEmbedder) -> None:
     mocker.patch.object(embedder_registry, "get_registry", return_value=registry)
 
 
-def _embedding_count_by_file_name(dataset: ImageDataset) -> dict[str, int]:
+def _embedding_count_by_file_name(session: Session, dataset: ImageDataset) -> dict[str, int]:
     return {
-        sample.file_name: len(sample.sample_table.embeddings)
+        sample.file_name: count_sample_embeddings(session=session, sample_id=sample.sample_id)
         for sample in dataset.query().to_list()
     }

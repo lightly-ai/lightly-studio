@@ -1,8 +1,8 @@
 <script lang="ts">
-    import { Plus } from '@lucide/svelte';
+    import Plus from '@lucide/svelte/icons/plus';
     import { Portal } from 'bits-ui';
-    import { Select, SelectMenuItem } from '$lib/components/Select';
-    import { STRATEGY_OPTIONS, type StrategyType } from '$lib/hooks/useStrategyBuilder';
+    import { Select, SelectMenuItem } from '#lib/components/Select/index.ts';
+    import { STRATEGY_OPTIONS, type StrategyType } from '#lib/hooks/useStrategyBuilder/index.ts';
 
     interface Props {
         diversityDisabledReason?: string;

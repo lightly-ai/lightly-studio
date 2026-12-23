@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
-    import useAuth from '$lib/hooks/useAuth/useAuth';
+    import { hasMinimumRole } from '#lib/hooks/useAuth/hasMinimumRole.ts';
+    import useAuth from '#lib/hooks/useAuth/useAuth.ts';
     import SelectableBox from '../SelectableBox/SelectableBox.svelte';
 
     let { isSelected = false }: { isSelected?: boolean } = $props();

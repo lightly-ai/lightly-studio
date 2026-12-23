@@ -73,6 +73,8 @@ def _get_load_options() -> LoaderOption:
             joinedload(AnnotationBaseTable.annotation_label),
             joinedload(AnnotationBaseTable.object_detection_details),
             joinedload(AnnotationBaseTable.segmentation_details),
+            joinedload(AnnotationBaseTable.polygon_details),
+            joinedload(AnnotationBaseTable.cuboid_3d_details),
             selectinload(AnnotationBaseTable.sample).options(selectinload(SampleTable.tags)),
         ),
     )
@@ -96,6 +98,7 @@ def get_all_by_collection_id(  # noqa: PLR0913
     text_embedding: list[float] | None = None,
     sample_ids: list[UUID] | None = None,
     order_by: list[OrderByExpression] | None = None,
+    priority_sample_ids: Sequence[UUID] | None = None,
 ) -> GetAllSamplesByCollectionIdResult:
     """Retrieve samples for a specific collection with optional filtering."""
     # Resolve any embedding-plot region selection to concrete sample ids on the filter before the
@@ -121,6 +124,11 @@ def get_all_by_collection_id(  # noqa: PLR0913
         text_embedding=text_embedding,
     )
 
+    priority = (
+        db_array.in_array(column=col(ImageTable.sample_id), values=priority_sample_ids).desc()
+        if priority_sample_ids
+        else None
+    )
     if distance_expr is not None and embedding_model_id is not None:
         return _get_all_with_similarity(
             session=session,
@@ -130,6 +138,7 @@ def get_all_by_collection_id(  # noqa: PLR0913
             pagination=pagination,
             filters=filters,
             sample_ids=sample_ids,
+            priority=priority,
         )
     return _get_all_without_similarity(
         session=session,
@@ -138,6 +147,7 @@ def get_all_by_collection_id(  # noqa: PLR0913
         filters=filters,
         sample_ids=sample_ids,
         order_by=order_by,
+        priority=priority,
     )
 
 
@@ -149,6 +159,7 @@ def _get_all_with_similarity(  # noqa: PLR0913
     pagination: Paginated | None,
     filters: ImageFilter | None,
     sample_ids: list[UUID] | None,
+    priority: ColumnElement[bool] | None,
 ) -> GetAllSamplesByCollectionIdResult:
     """Get samples with similarity search - returns (ImageTable, float) tuples."""
     load_options = _get_load_options()
@@ -190,6 +201,8 @@ def _get_all_with_similarity(  # noqa: PLR0913
             db_array.in_array(column=col(ImageTable.sample_id), values=sample_ids)
         )
 
+    if priority is not None:
+        samples_query = samples_query.order_by(priority)
     samples_query = samples_query.order_by(distance_expr, col(ImageTable.file_path_abs).asc())
 
     if pagination is not None:
@@ -216,6 +229,7 @@ def _get_all_without_similarity(  # noqa: PLR0913
     pagination: Paginated | None,
     filters: ImageFilter | None,
     sample_ids: list[UUID] | None,
+    priority: ColumnElement[bool] | None,
     order_by: list[OrderByExpression] | None,
 ) -> GetAllSamplesByCollectionIdResult:
     """Get samples without similarity search.
@@ -272,6 +286,8 @@ def _get_all_without_similarity(  # noqa: PLR0913
 
     # Append the primary sort value to the SELECT so it can be returned per row.
     # Secondary expressions only contribute joins and ORDER BY.
+    if priority is not None:
+        samples_query = samples_query.order_by(priority)
     ordered_query = order_by[0].apply_with_order_value(samples_query)
     for expr in order_by[1:]:
         ordered_query = expr.apply_joins(ordered_query)

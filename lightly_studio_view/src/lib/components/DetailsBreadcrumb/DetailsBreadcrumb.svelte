@@ -6,10 +6,13 @@
         BreadcrumbList,
         BreadcrumbPage,
         BreadcrumbSeparator
-    } from '$lib/components/ui/breadcrumb/index.js';
-    import { routeHelpers } from '$lib/routes';
-    import { Home, Database, ComponentIcon, SquareDashed } from '@lucide/svelte';
-    import type { CollectionView } from '$lib/api/lightly_studio_local';
+    } from '#lib/components/ui/breadcrumb/index.js';
+    import { routeHelpers } from '#lib/routes.ts';
+    import Home from '@lucide/svelte/icons/home';
+    import Database from '@lucide/svelte/icons/database';
+    import ComponentIcon from '@lucide/svelte/icons/component';
+    import SquareDashed from '@lucide/svelte/icons/square-dashed';
+    import type { CollectionView } from '#lib/api/lightly_studio_local/index.ts';
     import { page } from '$app/state';
 
     const {

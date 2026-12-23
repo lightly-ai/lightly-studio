@@ -1,15 +1,15 @@
 import { render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom';
-import type { AnnotationView, ImageAnnotationView } from '$lib/api/lightly_studio_local';
+import type { AnnotationView, ImageAnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import AnnotationImageGridItem from './AnnotationImageGridItem.svelte';
 
-vi.mock('$lib/components', async () => {
-    const module = await import('../AnnotationItem/AnnotationCanvas.mock.svelte');
+vi.mock('#lib/components/index.ts', async () => {
+    const module = await import('../AnnotationItem/AnnotationCanvasMock.test.svelte');
     return { AnnotationCanvas: module.default };
 });
 
-vi.mock('$lib/hooks/useSettings', async () => {
+vi.mock('#lib/hooks/useSettings.ts', async () => {
     const { writable } = await import('svelte/store');
     return {
         useSettings: () => ({

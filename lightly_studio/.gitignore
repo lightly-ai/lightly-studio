@@ -19,7 +19,10 @@ dataset_examples
 # Generated API schema
 openapi.json
 
-# Coverage artifacts from `make test-coverage`. `.coverage.*` are the per-worker
+# Cache file for make export-schema (skips re-export when Python sources unchanged)
+.schema-cache
+
+# Coverage artifacts from `make test-postgres-coverage`. `.coverage.*` are the per-worker
 # shards pytest-cov writes under `-n auto`; an interrupted run leaves them behind.
 coverage.json
 .coverage

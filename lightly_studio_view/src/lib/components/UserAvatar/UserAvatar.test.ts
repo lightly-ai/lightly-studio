@@ -65,7 +65,7 @@ describe('UserAvatar', () => {
         expect(apiKeysButton.getAttribute('href')).toBe('/workspace/api-keys');
     });
 
-    it('should not render users menu item for editor user', async () => {
+    it('should render API keys but not users menu item for editor user', async () => {
         const editorUser = {
             username: 'editor',
             email: 'editor@example.com',
@@ -78,6 +78,9 @@ describe('UserAvatar', () => {
 
         const usersButton = queryByRole('link', { name: /users/i });
         expect(usersButton).toBeNull();
+        expect(queryByRole('link', { name: /api keys/i })?.getAttribute('href')).toBe(
+            '/workspace/api-keys'
+        );
     });
 
     it('should not render users menu item for labeler user', async () => {
@@ -93,6 +96,7 @@ describe('UserAvatar', () => {
 
         const usersButton = queryByRole('link', { name: /users/i });
         expect(usersButton).toBeNull();
+        expect(queryByRole('link', { name: /api keys/i })).toBeNull();
     });
 
     it('should not render admin menu items for viewer user', async () => {

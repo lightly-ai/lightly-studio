@@ -1,5 +1,5 @@
-import type { SamplingRequest } from '$lib/api/lightly_studio_local/types.gen';
-import type { StrategyInstance } from '$lib/hooks/useStrategyBuilder';
+import type { SamplingRequest } from '#lib/api/lightly_studio_local/types.gen.ts';
+import type { StrategyInstance } from '#lib/hooks/useStrategyBuilder/index.ts';
 import { getMetadataKey } from './strategyApiMapping';
 
 export function getMetadataComputations(

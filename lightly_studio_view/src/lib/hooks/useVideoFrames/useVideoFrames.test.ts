@@ -5,14 +5,14 @@ import type {
     VideoFrameView,
     SampleView,
     FrameView
-} from '$lib/api/lightly_studio_local';
-import * as api from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
+import * as api from '#lib/api/lightly_studio_local/index.ts';
 import { get } from 'svelte/store';
 
 type MockGetAllFramesResponse = Awaited<ReturnType<typeof api.getAllFrames>>;
 
-vi.mock('$lib/api/lightly_studio_local', async () => {
-    const actual = await vi.importActual('$lib/api/lightly_studio_local');
+vi.mock('#lib/api/lightly_studio_local/index.ts', async () => {
+    const actual = await vi.importActual('#lib/api/lightly_studio_local/index.ts');
     return {
         ...actual,
         getAllFrames: vi.fn()
@@ -62,6 +62,8 @@ describe('useVideoFrames', () => {
             sample_id: 'frame-1',
             frame_number: 0,
             frame_timestamp_s: 0,
+            width: 1920,
+            height: 1080,
             sample: mockFrameSample1,
             video: mockVideoData
         },
@@ -69,6 +71,8 @@ describe('useVideoFrames', () => {
             sample_id: 'frame-2',
             frame_number: 1,
             frame_timestamp_s: 0.033,
+            width: 1920,
+            height: 1080,
             sample: mockFrameSample2,
             video: mockVideoData
         }

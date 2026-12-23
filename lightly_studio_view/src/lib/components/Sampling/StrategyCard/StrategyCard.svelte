@@ -1,11 +1,14 @@
 <script lang="ts">
-    import { ChevronDown, ChevronRight, Copy, Trash2 } from '@lucide/svelte';
-    import { Button } from '$lib/components';
+    import ChevronDown from '@lucide/svelte/icons/chevron-down';
+    import ChevronRight from '@lucide/svelte/icons/chevron-right';
+    import Copy from '@lucide/svelte/icons/copy';
+    import Trash2 from '@lucide/svelte/icons/trash-2';
+    import { Button } from '#lib/components/index.ts';
     import {
         Collapsible,
         CollapsibleContent,
         CollapsibleTrigger
-    } from '$lib/components/ui/collapsible';
+    } from '#lib/components/ui/collapsible/index.ts';
 
     import {
         STRATEGY_LABELS,
@@ -16,7 +19,7 @@
         type StrategyParams,
         type StrategySummaryTag,
         type ClassBalancingParams
-    } from '$lib/hooks/useStrategyBuilder';
+    } from '#lib/hooks/useStrategyBuilder/index.ts';
     import DeduplicationForm from '../forms/DeduplicationForm/DeduplicationForm.svelte';
     import MetadataBalancingForm from '../forms/MetadataBalancingForm/MetadataBalancingForm.svelte';
     import MetadataWeightingForm from '../forms/MetadataWeightingForm/MetadataWeightingForm.svelte';
@@ -24,7 +27,7 @@
     import ClassBalancingForm from '../forms/ClassBalancingForm/ClassBalancingForm.svelte';
     import SubpartDiversityForm from '../forms/SubpartDiversityForm/SubpartDiversityForm.svelte';
     import StrengthField from '../forms/StrengthField/StrengthField.svelte';
-    import Typography from '$lib/components/Typography/Typography.svelte';
+    import Typography from '#lib/components/Typography/Typography.svelte';
 
     type MetadataBalancingParams = Extract<
         StrategyInstance,

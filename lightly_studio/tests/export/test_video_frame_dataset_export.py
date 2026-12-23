@@ -10,11 +10,15 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+from av import container
+from fsspec.implementations.local import LocalFileSystem
 from PIL import Image as PILImage
-from pytest_mock import MockerFixture
+from pytest_mock import MockerFixture, MockType
 
 from lightly_studio.core.dataset_query import VideoFrameSampleField
 from lightly_studio.core.video.video_dataset import VideoDataset
+from lightly_studio.database import db_manager
 from lightly_studio.export import video_frame_dataset_export
 from lightly_studio.models.annotation.annotation_base import (
     AnnotationCreate,
@@ -35,7 +39,7 @@ def _create_dataset_with_local_video(tmp_path: Path, *, num_frames: int = 3) -> 
     video_path = tmp_path / "test_video.mp4"
     create_video_file(video_path, width=100, height=100, num_frames=num_frames, fps=30)
     create_video_with_frames(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         video=VideoStub(
             path=str(video_path),
@@ -61,18 +65,20 @@ class TestVideoFrameDatasetExport:
         """
         dataset = VideoDataset.create(name="test_video_dataset")
         video_with_frames = create_video_with_frames(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             video=VideoStub(
                 path="/abs/dir/video_001.mp4", width=3, height=2, duration_s=2.0, fps=1.0
             ),
         )
         label = create_annotation_label(
-            session=dataset.session, root_collection_id=dataset.collection_id, label_name="dog"
+            session=db_manager.persistent_session(),
+            root_collection_id=dataset.collection_id,
+            label_name="dog",
         )
         frame_0 = video_with_frames.frame_sample_ids[0]
         annotation_resolver.create_many(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             parent_collection_id=video_with_frames.video_frames_collection_id,
             annotations=[
                 AnnotationCreate(
@@ -144,6 +150,16 @@ class TestVideoFrameDatasetExport:
         assert len(exported_files) == 1
         assert exported_files[0].name == "test_video-0-mp4.png"
 
+    @pytest.mark.usefixtures("patch_collection")
+    def test_to_image_files__unsupported_extension(self, tmp_path: Path) -> None:
+        dataset = _create_dataset_with_local_video(tmp_path=tmp_path, num_frames=1)
+        frames = dataset.frames()
+
+        with pytest.raises(ValueError, match=r"Unsupported image extension '\.gif'"):
+            frames.export(query=frames.query()).to_image_files(
+                output_dir=tmp_path, extension=".gif"
+            )
+
 
 def test_video_frame_to_image__coco_uses_absolute_video_path(
     patch_collection: None,  # noqa: ARG001
@@ -151,7 +167,7 @@ def test_video_frame_to_image__coco_uses_absolute_video_path(
     """COCO exports reference the absolute video path and the frame number."""
     dataset = VideoDataset.create(name="test_video_dataset")
     create_video_with_frames(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         video=VideoStub(
             path="/abs/dir/video_001.mp4", width=640, height=480, duration_s=1.0, fps=1.0
@@ -175,7 +191,7 @@ def test_video_frame_to_image__yolo_pascal_use_relative_video_name(
     """YOLO and Pascal VOC exports reference the relative video name and the frame number."""
     dataset = VideoDataset.create(name="test_video_dataset")
     create_video_with_frames(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         video=VideoStub(
             path="/abs/dir/video_001.mp4", width=640, height=480, duration_s=1.0, fps=1.0
@@ -193,6 +209,118 @@ def test_video_frame_to_image__yolo_pascal_use_relative_video_name(
     assert image.height == 480
 
 
+def test_video_frame_to_image__rotated_frame_uses_display_size(
+    patch_collection: None,  # noqa: ARG001
+) -> None:
+    dataset = VideoDataset.create(name="test_video_dataset")
+    create_video_with_frames(
+        session=db_manager.persistent_session(),
+        collection_id=dataset.collection_id,
+        video=VideoStub(
+            path="/abs/dir/video_001.mp4",
+            width=640,
+            height=480,
+            duration_s=1.0,
+            fps=1.0,
+            rotation_deg=90,
+        ),
+    )
+    frame = next(iter(dataset.frames()))
+
+    image = video_frame_dataset_export.video_frame_to_image(
+        sample=frame, image_id=7, use_relative_filename=False
+    )
+
+    assert (image.width, image.height) == (480, 640)
+
+
+def test_export_frames_from_video__no_frames(tmp_path: Path) -> None:
+    exported_paths = video_frame_dataset_export._export_frames_from_video(
+        video_path=str(tmp_path / "video.mp4"),
+        frames=[],
+        fs=LocalFileSystem(),
+        output_dir=str(tmp_path),
+        extension=".png",
+    )
+
+    assert exported_paths == []
+
+
+def test_export_frames_from_video__exports_only_requested_frames(
+    tmp_path: Path, mocker: MockerFixture
+) -> None:
+    num_video_frames = 12
+    # Without a duration, the padding comes from the largest requested frame number.
+    two_digit_frame_number = 10
+    video_path = create_video_file(
+        output_path=tmp_path / "test_video.mp4", num_frames=num_video_frames
+    )
+    frames = [
+        _frame_stub(mocker=mocker, frame_number=1, duration_s=None),
+        _frame_stub(mocker=mocker, frame_number=two_digit_frame_number, duration_s=None),
+    ]
+
+    exported_paths = video_frame_dataset_export._export_frames_from_video(
+        video_path=str(video_path),
+        frames=frames,
+        fs=LocalFileSystem(),
+        output_dir=str(tmp_path),
+        extension=".png",
+    )
+
+    assert exported_paths == [
+        f"{tmp_path}/test_video-01-mp4.png",
+        f"{tmp_path}/test_video-10-mp4.png",
+    ]
+
+
+def test_export_frames_from_video__missing_frame(tmp_path: Path, mocker: MockerFixture) -> None:
+    video_path = create_video_file(output_path=tmp_path / "test_video.mp4", num_frames=3)
+    frame = _frame_stub(mocker=mocker, frame_number=5, duration_s=None)
+
+    with pytest.raises(ValueError, match=r"Frames \[5\] not found in video"):
+        video_frame_dataset_export._export_frames_from_video(
+            video_path=str(video_path),
+            frames=[frame],
+            fs=LocalFileSystem(),
+            output_dir=str(tmp_path),
+            extension=".png",
+        )
+
+
+def test_export_frames_from_video__invalid_video(tmp_path: Path, mocker: MockerFixture) -> None:
+    video_path = tmp_path / "broken.mp4"
+    video_path.write_bytes(b"not a video")
+    frame = _frame_stub(mocker=mocker, frame_number=0, duration_s=1.0)
+
+    with pytest.raises(ValueError, match=r"Could not open video"):
+        video_frame_dataset_export._export_frames_from_video(
+            video_path=str(video_path),
+            frames=[frame],
+            fs=LocalFileSystem(),
+            output_dir=str(tmp_path),
+            extension=".png",
+        )
+
+
+def test_export_frames_from_video__decode_error(tmp_path: Path, mocker: MockerFixture) -> None:
+    video_path = create_video_file(output_path=tmp_path / "test_video.mp4", num_frames=3)
+    video_container = mocker.MagicMock()
+    video_container.decode.side_effect = OSError("corrupt packet")
+    mocker.patch.object(container, "open", return_value=video_container)
+    frame = _frame_stub(mocker=mocker, frame_number=0, duration_s=1.0)
+
+    with pytest.raises(ValueError, match=r"Could not decode frames .*: corrupt packet"):
+        video_frame_dataset_export._export_frames_from_video(
+            video_path=str(video_path),
+            frames=[frame],
+            fs=LocalFileSystem(),
+            output_dir=str(tmp_path),
+            extension=".png",
+        )
+    video_container.close.assert_called_once()
+
+
 def test_video_frame_filename() -> None:
     assert (
         video_frame_dataset_export._video_frame_filename(
@@ -205,6 +333,16 @@ def test_video_frame_filename() -> None:
     )
 
 
+def test_video_frame_filename__dash_in_format() -> None:
+    with pytest.raises(ValueError, match=r"Video format cannot contain '-' but found mp-4"):
+        video_frame_dataset_export._video_frame_filename(
+            video_filename="video.mp-4",
+            decode_index=0,
+            zero_padding=1,
+            file_extension=".png",
+        )
+
+
 def test_frame_to_pil_image__applies_rotation(mocker: MockerFixture) -> None:
     pil_image = PILImage.new("RGB", (20, 10), color=(255, 0, 0))
     frame = mocker.MagicMock()
@@ -213,3 +351,20 @@ def test_frame_to_pil_image__applies_rotation(mocker: MockerFixture) -> None:
     rotated = video_frame_dataset_export._frame_to_pil_image(frame=frame, rotation_deg=90)
 
     assert rotated.size == (10, 20)
+
+
+def test_frame_to_pil_image__unsupported_rotation(mocker: MockerFixture) -> None:
+    frame = mocker.MagicMock()
+    frame.to_image.return_value = PILImage.new("RGB", (20, 10))
+
+    with pytest.raises(ValueError, match=r"Unsupported rotation_deg=45"):
+        video_frame_dataset_export._frame_to_pil_image(frame=frame, rotation_deg=45)
+
+
+def _frame_stub(mocker: MockerFixture, frame_number: int, duration_s: float | None) -> MockType:
+    """Create a stand-in for a `VideoFrameSample` of a 30 fps video."""
+    parent_video = mocker.MagicMock(duration_s=duration_s, fps=30.0)
+    frame: MockType = mocker.MagicMock(
+        frame_number=frame_number, rotation_deg=0, parent_video=parent_video
+    )
+    return frame

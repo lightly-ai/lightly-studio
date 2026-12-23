@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
-    import { ImageSizeControl } from '$lib/components';
+    import { ImageSizeControl } from '#lib/components/index.ts';
 
     interface GridHeaderProps {
         showImageSizeControl?: boolean;
@@ -51,7 +51,7 @@
 
 <div
     bind:this={barEl}
-    class="my-2 flex min-w-0 items-center gap-x-4 gap-y-2"
+    class="mb-2 flex min-h-10 min-w-0 items-center gap-x-4 gap-y-2"
     class:flex-nowrap={!compact}
     class:flex-wrap={compact}
 >

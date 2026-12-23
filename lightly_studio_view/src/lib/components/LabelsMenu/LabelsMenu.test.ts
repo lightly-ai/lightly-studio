@@ -1,9 +1,14 @@
 import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { writable, type Writable } from 'svelte/store';
+import { get, writable, type Writable } from 'svelte/store';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import LabelsMenu from './LabelsMenu.svelte';
-import type { Annotation } from '$lib/types';
+import type { Annotation } from '#lib/types.ts';
+import { useUnannotatedSamplesFilter } from '#lib/hooks/index.ts';
+
+vi.mock('#lib/hooks/useSaveAnnotationClassColor/useSaveAnnotationClassColor.svelte.ts', () => ({
+    useSaveAnnotationClassColor: () => ({ saveClassColor: vi.fn().mockResolvedValue(undefined) })
+}));
 
 const mocks = vi.hoisted(() => ({
     selectedCollectionIds: null as unknown as Writable<string[]>,
@@ -13,7 +18,7 @@ const mocks = vi.hoisted(() => ({
     toggleClassVisibility: vi.fn()
 }));
 
-vi.mock('$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter', async () => {
+vi.mock('#lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter.ts', async () => {
     const { derived, writable } = await import('svelte/store');
     mocks.selectedCollectionIds = writable<string[]>([]);
     mocks.allSourcesHidden = writable<boolean>(false);
@@ -27,7 +32,7 @@ vi.mock('$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilte
     };
 });
 
-vi.mock('$lib/hooks/useSettings', async () => {
+vi.mock('#lib/hooks/useSettings.ts', async () => {
     const { writable } = await import('svelte/store');
     mocks.enforceColoringByClassStore = writable<boolean>(false);
     return {
@@ -37,10 +42,11 @@ vi.mock('$lib/hooks/useSettings', async () => {
     };
 });
 
-vi.mock('$lib/hooks/useCustomLabelColors', async () => {
+vi.mock('#lib/hooks/useCustomLabelColors.ts', async () => {
     const { writable } = await import('svelte/store');
     return {
         useCustomLabelColors: () => ({
+            customColorsStore: writable({}),
             customLabelColorsStore: writable({}),
             colorVersion: writable(0),
             getCustomColor: () => undefined,
@@ -52,7 +58,7 @@ vi.mock('$lib/hooks/useCustomLabelColors', async () => {
     };
 });
 
-vi.mock('$lib/hooks/useAnnotationClassVisibility/useAnnotationClassVisibility', async () => {
+vi.mock('#lib/hooks/useAnnotationClassVisibility/useAnnotationClassVisibility.ts', async () => {
     const { writable } = await import('svelte/store');
     mocks.hiddenClassNamesStore = writable<string[]>([]);
     return {
@@ -73,6 +79,16 @@ vi.mock('$lib/hooks/useAnnotationClassVisibility/useAnnotationClassVisibility', 
     };
 });
 
+const { includeUnannotatedSamples, setIncludeUnannotatedSamples } = useUnannotatedSamplesFilter();
+
+const noAnnotationsRow: Annotation = {
+    label_name: 'No annotations',
+    current_count: 2,
+    total_count: 3,
+    selected: false,
+    isNoAnnotationsRow: true
+};
+
 describe('LabelsMenu', () => {
     const twoLabels = writable<Annotation[]>([
         { label_name: 'car', current_count: 1, total_count: 1, selected: true },
@@ -80,7 +96,8 @@ describe('LabelsMenu', () => {
     ]);
     const defaultProps = {
         annotationFilterRows: twoLabels,
-        onToggleAnnotationFilter: vi.fn()
+        onToggleAnnotationFilter: vi.fn(),
+        onSelectionChange: vi.fn()
     };
 
     beforeEach(() => {
@@ -89,6 +106,7 @@ describe('LabelsMenu', () => {
         mocks.enforceColoringByClassStore.set(false);
         mocks.hiddenClassNamesStore.set([]);
         mocks.toggleClassVisibility.mockReset();
+        setIncludeUnannotatedSamples(false);
     });
 
     it('shows class color legends when only one source is selected', () => {
@@ -118,6 +136,75 @@ describe('LabelsMenu', () => {
         expect(screen.getByText('person')).toBeInTheDocument();
     });
 
+    it('selects every class with "Select all"', async () => {
+        const onSelectionChange = vi.fn();
+        render(LabelsMenu, {
+            ...defaultProps,
+            onSelectionChange,
+            annotationFilterRows: writable<Annotation[]>([
+                { label_name: 'car', current_count: 1, total_count: 1, selected: true },
+                { label_name: 'person', current_count: 1, total_count: 1, selected: false }
+            ])
+        });
+
+        await userEvent.click(screen.getByRole('button', { name: 'Select all' }));
+
+        expect(onSelectionChange).toHaveBeenCalledWith(['car', 'person']);
+    });
+
+    it('shows the no annotations row without a color legend or visibility toggle', () => {
+        mocks.selectedCollectionIds.set(['col-a']);
+        render(LabelsMenu, {
+            ...defaultProps,
+            showVisibilityToggle: true,
+            annotationFilterRows: writable<Annotation[]>([
+                noAnnotationsRow,
+                { label_name: 'car', current_count: 1, total_count: 1, selected: false }
+            ])
+        });
+
+        expect(screen.getByText('No annotations')).toBeInTheDocument();
+        expect(screen.getByText('2 of 3')).toBeInTheDocument();
+        expect(screen.getAllByTestId('label-color-legend')).toHaveLength(1);
+        expect(screen.getAllByTestId('label-visibility-toggle')).toHaveLength(1);
+    });
+
+    it('toggles the no annotations filter, not a class named like its item', async () => {
+        const onToggleAnnotationFilter = vi.fn();
+        render(LabelsMenu, {
+            ...defaultProps,
+            onToggleAnnotationFilter,
+            annotationFilterRows: writable<Annotation[]>([
+                noAnnotationsRow,
+                { label_name: 'no-annotations', total_count: 1, selected: false }
+            ])
+        });
+
+        await userEvent.click(screen.getByRole('checkbox', { name: 'No annotations' }));
+        expect(get(includeUnannotatedSamples)).toBe(true);
+        expect(onToggleAnnotationFilter).not.toHaveBeenCalled();
+
+        await userEvent.click(screen.getByRole('checkbox', { name: 'no-annotations' }));
+        expect(onToggleAnnotationFilter).toHaveBeenCalledWith('no-annotations');
+    });
+
+    it('selects the no annotations row and the classes with "Select all"', async () => {
+        const onSelectionChange = vi.fn();
+        render(LabelsMenu, {
+            ...defaultProps,
+            onSelectionChange,
+            annotationFilterRows: writable<Annotation[]>([
+                noAnnotationsRow,
+                { label_name: 'car', current_count: 1, total_count: 1, selected: false }
+            ])
+        });
+
+        await userEvent.click(screen.getByRole('button', { name: 'Select all' }));
+
+        expect(get(includeUnannotatedSamples)).toBe(true);
+        expect(onSelectionChange).toHaveBeenCalledWith(['car']);
+    });
+
     it('shows a zero count when the filter matches no annotations of a label', () => {
         render(LabelsMenu, {
             ...defaultProps,
@@ -126,7 +213,7 @@ describe('LabelsMenu', () => {
             ])
         });
 
-        expect(screen.getByTestId('label-menu-label-count')).toHaveTextContent('0 of 8');
+        expect(screen.getByTestId('labels-menu-count')).toHaveTextContent('0 of 8');
     });
 
     it('explains the empty list when every annotation source is unchecked', () => {

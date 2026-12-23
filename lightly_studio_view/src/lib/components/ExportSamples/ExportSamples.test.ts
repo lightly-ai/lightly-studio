@@ -1,21 +1,23 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { writable } from 'svelte/store';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import ExportSamples from './ExportSamples.svelte';
 
 const pageMock = vi.hoisted(() => ({
     params: { collection_id: 'test-collection' },
+    route: { id: null },
     data: { collection: { sample_type: 'image' } }
 }));
 vi.mock('$app/state', () => ({ page: pageMock }));
 
 const mocks = vi.hoisted(() => ({
     exportCollectionPrepare: vi.fn(),
-    triggerDownload: vi.fn()
+    triggerDownload: vi.fn(),
+    trackExportTriggered: vi.fn()
 }));
 
-vi.mock('$lib/api/lightly_studio_local', async (importOriginal) => {
-    const actual = await importOriginal<typeof import('$lib/api/lightly_studio_local')>();
+vi.mock('#lib/api/lightly_studio_local/index.ts', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('#lib/api/lightly_studio_local/index.ts')>();
     return {
         ...actual,
         exportCollectionPrepare: mocks.exportCollectionPrepare
@@ -31,62 +33,69 @@ vi.mock('./useExportDownload', async (importOriginal) => {
 });
 
 const isExportDialogOpenStore = writable(true);
+const filteredSampleCountStore = writable(100);
 
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     useExportDialog: () => ({
         isExportDialogOpen: isExportDialogOpenStore,
         openExportDialog: vi.fn(),
         closeExportDialog: vi.fn()
     }),
     useGlobalStorage: () => ({
-        filteredSampleCount: writable(100)
+        filteredSampleCount: filteredSampleCountStore
     }),
     useAnnotationCollections: () => ({ data: [] }),
     useImageFilters: () => ({ imageFilter: writable(null) }),
-    useVideoFilters: () => ({ videoFilter: writable(null) })
+    useVideoFilters: () => ({ videoFilter: writable(null) }),
+    useMcapSequenceFilters: () => ({ mcapSequenceFilter: writable(null) })
 }));
 
 vi.mock('./useExportTracking/useExportTracking', () => ({
     useExportTracking: () => ({
         handleAnnotationDownloadClick: vi.fn(),
-        trackExportTriggered: vi.fn(),
+        trackExportTriggered: mocks.trackExportTriggered,
         trackDialogDefaultFormatSet: vi.fn(),
         trackFormatSelectOpened: vi.fn(),
-        trackFormatSelected: vi.fn(),
-        trackExportDownloadClicked: vi.fn()
+        trackFormatSelected: vi.fn()
     })
 }));
 
-vi.mock('$env/static/public', () => ({
-    PUBLIC_LIGHTLY_STUDIO_API_URL: 'http://localhost:8000/'
-}));
-
 describe('ExportSamples', () => {
-    beforeEach(() => {
-        mocks.exportCollectionPrepare.mockReset();
-        mocks.triggerDownload.mockReset();
-        isExportDialogOpenStore.set(true);
-    });
+    it('reports each export with its own sample count when the dialog is reopened mid-export', async () => {
+        let resolveFirst!: (value: { data: { export_key: string } }) => void;
+        let rejectSecond!: (error: Error) => void;
+        mocks.exportCollectionPrepare
+            .mockReturnValueOnce(new Promise((resolve) => (resolveFirst = resolve)))
+            .mockReturnValueOnce(new Promise((_, reject) => (rejectSecond = reject)));
 
-    it('the export-type select is enabled when no export is in progress', () => {
         render(ExportSamples);
         expect(screen.getByTestId('export-type-select')).not.toBeDisabled();
-    });
-
-    it('disables the export-type select while an export is pending and re-enables it on completion', async () => {
-        let resolveExport!: () => void;
-        mocks.exportCollectionPrepare.mockReturnValue(
-            new Promise<{ data: { export_key: string } }>((resolve) => {
-                resolveExport = () => resolve({ data: { export_key: 'key123' } });
-            })
-        );
-
-        render(ExportSamples);
-
         await fireEvent.click(screen.getByTestId('submit-button-samples'));
         await waitFor(() => expect(screen.getByTestId('export-type-select')).toBeDisabled());
 
-        resolveExport();
-        await waitFor(() => expect(screen.getByTestId('export-type-select')).not.toBeDisabled());
+        isExportDialogOpenStore.set(false);
+        await waitFor(() =>
+            expect(screen.queryByTestId('submit-button-samples')).not.toBeInTheDocument()
+        );
+        filteredSampleCountStore.set(5);
+        isExportDialogOpenStore.set(true);
+        await fireEvent.click(await screen.findByTestId('submit-button-samples'));
+
+        resolveFirst({ data: { export_key: 'key123' } });
+        await waitFor(() =>
+            expect(mocks.trackExportTriggered).toHaveBeenLastCalledWith(
+                expect.objectContaining({ exportType: 'samples', sampleCount: 100, success: true })
+            )
+        );
+        expect(screen.getByTestId('export-type-select')).toBeDisabled();
+
+        rejectSecond(new Error('Network error'));
+        await waitFor(() =>
+            expect(mocks.trackExportTriggered).toHaveBeenLastCalledWith(
+                expect.objectContaining({ exportType: 'samples', sampleCount: 5, success: false })
+            )
+        );
+        expect(mocks.trackExportTriggered).toHaveBeenCalledTimes(2);
+        expect(screen.getByTestId('export-type-select')).not.toBeDisabled();
     });
 });

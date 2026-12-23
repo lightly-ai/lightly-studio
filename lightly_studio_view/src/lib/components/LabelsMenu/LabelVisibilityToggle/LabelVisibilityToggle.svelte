@@ -1,6 +1,7 @@
 <script lang="ts">
-    import { Eye, EyeOff } from '@lucide/svelte';
-    import { Tooltip } from '$lib/components/ui/tooltip';
+    import Eye from '@lucide/svelte/icons/eye';
+    import EyeOff from '@lucide/svelte/icons/eye-off';
+    import { Tooltip } from '#lib/components/ui/tooltip/index.ts';
 
     interface Props {
         /** Whether the annotation class is hidden */

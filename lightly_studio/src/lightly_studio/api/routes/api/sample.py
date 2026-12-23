@@ -8,6 +8,9 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Path
 from pydantic import BaseModel, Field
 
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
+from lightly_studio.api.dependencies.sample_write_check import SampleWriteGuardDep
 from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_CREATED,
     HTTP_STATUS_NOT_FOUND,
@@ -70,6 +73,7 @@ def read_samples(
 @sample_router.post(
     "/collections/{collection_id}/samples/{sample_id}/tag/{tag_id}",
     status_code=HTTP_STATUS_CREATED,
+    dependencies=[Depends(authorization.require(action=Action.TAG_WRITE))],
 )
 def add_tag_to_sample(
     session: SessionDep,
@@ -79,8 +83,10 @@ def add_tag_to_sample(
         UUID, Path(title="Collection Id", description="The ID of the collection")
     ],
     tag_id: UUID,
+    write_guard: SampleWriteGuardDep,
 ) -> bool:
     """Add sample to a tag."""
+    write_guard.check_samples(action=Action.TAG_WRITE, sample_ids=[sample_id])
     sample = sample_resolver.get_by_id(session=session, sample_id=sample_id)
     if not sample:
         raise HTTPException(
@@ -94,7 +100,10 @@ def add_tag_to_sample(
     return True
 
 
-@sample_router.delete("/collections/{collection_id}/samples/{sample_id}/tag/{tag_id}")
+@sample_router.delete(
+    "/collections/{collection_id}/samples/{sample_id}/tag/{tag_id}",
+    dependencies=[Depends(authorization.require(action=Action.TAG_WRITE))],
+)
 def remove_tag_from_sample(
     session: SessionDep,
     tag_id: UUID,
@@ -103,8 +112,10 @@ def remove_tag_from_sample(
         UUID, Path(title="Collection Id", description="The ID of the collection")
     ],
     sample_id: UUID,
+    write_guard: SampleWriteGuardDep,
 ) -> bool:
     """Remove sample from a tag."""
+    write_guard.check_samples(action=Action.TAG_WRITE, sample_ids=[sample_id])
     sample = sample_resolver.get_by_id(session=session, sample_id=sample_id)
     if not sample:
         raise HTTPException(

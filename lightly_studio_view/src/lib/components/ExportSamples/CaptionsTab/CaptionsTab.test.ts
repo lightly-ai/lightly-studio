@@ -10,13 +10,13 @@ const mocks = vi.hoisted(() => ({
     exportCollectionCaptionsPrepare: vi.fn(),
     triggerDownload: vi.fn()
 }));
-vi.mock('$lib/api/lightly_studio_local', async (importOriginal) => ({
+vi.mock('#lib/api/lightly_studio_local/index.ts', async (importOriginal) => ({
     ...(await importOriginal()),
     exportCollectionCaptionsPrepare: mocks.exportCollectionCaptionsPrepare
 }));
 
 const imageFilterStore = writable(null);
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     useImageFilters: () => ({ imageFilter: imageFilterStore })
 }));
 
@@ -43,8 +43,8 @@ describe('CaptionsTab', () => {
 
     it('calls the API with correct arguments on download and triggers the download URL', async () => {
         mocks.exportCollectionCaptionsPrepare.mockResolvedValue({ data: { export_key: 'key123' } });
-        const onExportTriggered = vi.fn();
-        render(CaptionsTab, { props: { onExportTriggered } });
+        const reportResult = vi.fn();
+        render(CaptionsTab, { props: { onDownloadClick: () => reportResult } });
         await fireEvent.click(screen.getByTestId('submit-button-captions'));
         await waitFor(() => {
             expect(mocks.exportCollectionCaptionsPrepare).toHaveBeenCalledWith({
@@ -54,18 +54,18 @@ describe('CaptionsTab', () => {
             expect(mocks.triggerDownload).toHaveBeenCalledWith(
                 expect.stringContaining('/export/download/key123')
             );
-            expect(onExportTriggered).toHaveBeenCalledWith(true);
+            expect(reportResult).toHaveBeenCalledWith(true);
         });
     });
 
     it('shows an error message when the API fails', async () => {
         mocks.exportCollectionCaptionsPrepare.mockRejectedValue(new Error('Network error'));
-        const onExportTriggered = vi.fn();
-        render(CaptionsTab, { props: { onExportTriggered } });
+        const reportResult = vi.fn();
+        render(CaptionsTab, { props: { onDownloadClick: () => reportResult } });
         await fireEvent.click(screen.getByTestId('submit-button-captions'));
         await waitFor(() => {
             expect(screen.getByText(/Export failed/)).toBeInTheDocument();
-            expect(onExportTriggered).toHaveBeenCalledWith(false);
+            expect(reportResult).toHaveBeenCalledWith(false);
         });
     });
 

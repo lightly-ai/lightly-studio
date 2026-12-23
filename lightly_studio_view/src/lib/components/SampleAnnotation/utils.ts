@@ -1,19 +1,29 @@
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import {
     isObjectDetectionAnnotation,
+    isPolygonAnnotation,
     isSegmentationMaskAnnotation,
-    type Annotation,
-    type ObjectDetectionAnnotationView
-} from '$lib/services/types';
-import type { BoundingBox } from '$lib/types';
+    type Annotation
+} from '#lib/services/types.ts';
+import type { CustomColor } from '#lib/hooks/createCustomColorStore/index.ts';
+import type { BoundingBox } from '#lib/types.ts';
+import {
+    getColorByLabel,
+    getColorBySource,
+    MIN_POLYGON_PART_VERTICES,
+    withAlpha,
+    type PolygonPart
+} from '#lib/utils/index.ts';
 
 export function getBoundingBox(annotation: Annotation): BoundingBox {
-    let boundingBox: ObjectDetectionAnnotationView | null | undefined;
+    let boundingBox: BoundingBox | null | undefined;
 
     if (isObjectDetectionAnnotation(annotation)) {
         boundingBox = annotation.object_detection_details;
     } else if (isSegmentationMaskAnnotation(annotation)) {
         boundingBox = annotation.segmentation_details;
+    } else if (isPolygonAnnotation(annotation)) {
+        boundingBox = annotation.polygon_details;
     } else {
         throw new Error(
             `Annotation type is not supported for bounding box extraction: ${annotation.annotation_type}`
@@ -28,12 +38,61 @@ export function getBoundingBox(annotation: Annotation): BoundingBox {
     };
 }
 
+const STROKE_ALPHA = 1;
+const FILL_ALPHA = 0.4;
+const DISABLED_ALPHA = 0.1;
+
+export type AnnotationHighlight = 'active' | 'disabled' | 'auto';
+
+interface AnnotationColorSettings {
+    colorBySource: boolean;
+    collectionIdToName: Record<string, string>;
+    customLabelColors: Record<string, CustomColor>;
+    customSourceColors: Record<string, CustomColor>;
+    highlight: AnnotationHighlight;
+}
+
+/** The colors of an annotation: by its source or by its class, a custom color first. */
+export const getAnnotationColors = (
+    annotation: Pick<Annotation, 'annotation_label' | 'annotation_collection_id'>,
+    settings: AnnotationColorSettings
+) => {
+    const label = annotation.annotation_label.annotation_label_name;
+    const colorSource = settings.colorBySource
+        ? settings.collectionIdToName[annotation.annotation_collection_id]
+        : undefined;
+    const customColor =
+        colorSource !== undefined
+            ? settings.customSourceColors[colorSource]
+            : settings.customLabelColors[label];
+    const getColor = (alpha: number) =>
+        colorSource !== undefined
+            ? getColorBySource(colorSource, alpha)
+            : getColorByLabel(label, alpha);
+
+    const stroke = customColor?.color ?? getColor(STROKE_ALPHA).color;
+    const fill = customColor?.color ?? getColor(FILL_ALPHA).color;
+    const isDisabled = settings.highlight === 'disabled';
+    return {
+        colorText: getColor(STROKE_ALPHA),
+        colorStroke: isDisabled ? withAlpha(stroke, DISABLED_ALPHA) : stroke,
+        colorFill: getHighlightedFill(fill, settings.highlight),
+        customAlpha: customColor?.alpha
+    };
+};
+
+const getHighlightedFill = (fill: string, highlight: AnnotationHighlight) => {
+    if (highlight === 'disabled') return withAlpha(fill, DISABLED_ALPHA);
+    if (highlight === 'active') return withAlpha(fill, 0);
+    return fill;
+};
+
 /*
 We do have situations when smaller annotations can be covered by bigger one, 
 and not reachable for click.
 If we sort them, the last one should be at the end of the list and clickable first.
 */
-export const sortByAnnotationArea = (a: Annotation, b: Annotation) => {
+const sortByAnnotationArea = (a: Annotation, b: Annotation) => {
     const bbox1 = getBoundingBox(a);
     const bbox2 = getBoundingBox(b);
 
@@ -121,43 +180,6 @@ export const encodeBinaryMaskToRLE = (mask: Uint8Array): number[] => {
     return rle;
 };
 
-export const applyBrushToMask = (
-    mask: Uint8Array,
-    imageWidth: number,
-    imageHeight: number,
-    path: { x: number; y: number }[],
-    radius: number,
-    value: 0 | 1
-) => {
-    const r2 = radius * radius;
-
-    // Apply the brush for each point along the stroke path.
-    for (const p of path) {
-        // Round brush center to the nearest pixel.
-        const cx = Math.round(p.x);
-        const cy = Math.round(p.y);
-
-        const minX = Math.max(0, cx - radius);
-        const maxX = Math.min(imageWidth - 1, cx + radius);
-        const minY = Math.max(0, cy - radius);
-        const maxY = Math.min(imageHeight - 1, cy + radius);
-
-        // Iterate only over pixels inside the bounding box.
-        for (let y = minY; y <= maxY; y++) {
-            for (let x = minX; x <= maxX; x++) {
-                const dx = x - cx;
-                const dy = y - cy;
-
-                // Check whether the pixel lies inside the circular brush
-                // using squared distance from the center.
-                if (dx * dx + dy * dy <= r2) {
-                    mask[y * imageWidth + x] = value;
-                }
-            }
-        }
-    }
-};
-
 export const decodeRLEToBinaryMask = (rle: number[], width: number, height: number): Uint8Array => {
     const mask = new Uint8Array(width * height);
     let idx = 0;
@@ -189,6 +211,13 @@ export const rleToSvgPath = (rle: number[], width: number): string => {
     });
     return strips.join('');
 };
+
+// One subpath per part, filled with `evenodd` as labelformat's `multipolygon_to_mask` does in
+// evaluation. Overlapping parts stack their fills.
+export const polygonPartToSvgPath = (part: PolygonPart): string =>
+    part.length < MIN_POLYGON_PART_VERTICES
+        ? ''
+        : `M${part.map(([x, y]) => `${x} ${y}`).join('L')}Z`;
 
 const getRunStrips = (start: number, count: number, width: number): string[] => {
     const strips: string[] = [];

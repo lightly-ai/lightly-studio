@@ -1,17 +1,17 @@
 <script lang="ts">
     import { page } from '$app/state';
-    import { exportCollectionYoutubeVisPrepare } from '$lib/api/lightly_studio_local';
-    import { PUBLIC_LIGHTLY_STUDIO_API_URL } from '$env/static/public';
+    import { exportCollectionYoutubeVisPrepare } from '#lib/api/lightly_studio_local/index.ts';
+    import { PUBLIC_LIGHTLY_STUDIO_API_URL } from '$app/env/public';
     import { useExportDownload, triggerDownload } from '../useExportDownload';
     import ExportDownloadButton from '../ExportDownloadButton/ExportDownloadButton.svelte';
-    import { useVideoFilters } from '$lib/hooks';
+    import { useVideoFilters } from '#lib/hooks/index.ts';
 
     interface Props {
-        onDownloadClick?: () => void;
-        onExportTriggered?: (success: boolean) => void;
+        /** Optional callback invoked when the download button is clicked. Returns the callback that reports the result. */
+        onDownloadClick?: () => (success: boolean) => void;
     }
 
-    let { onDownloadClick, onExportTriggered }: Props = $props();
+    let { onDownloadClick }: Props = $props();
 
     const collectionId = page.params.collection_id!;
     const { videoFilter } = useVideoFilters();
@@ -21,7 +21,7 @@
             path: { collection_id: collectionId },
             body: { video_filter: $videoFilter }
         });
-        if (response.error) throw new Error(JSON.stringify(response.error));
+        if (response.error) throw response.error;
         const exportKey = response.data?.export_key;
         if (!exportKey) throw new Error('Unexpected empty response data');
         triggerDownload(
@@ -38,9 +38,9 @@
         isLoading={$isLoading}
         errorMessage={$errorMessage}
         onclick={async () => {
-            onDownloadClick?.();
+            const reportResult = onDownloadClick?.();
             const success = await handleDownload();
-            onExportTriggered?.(success);
+            reportResult?.(success);
         }}
         testId="submit-button-youtube-vis-instance-segmentations"
     />

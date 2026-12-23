@@ -1,4 +1,4 @@
-import { isTextInputTarget } from '$lib/utils';
+import { isTextInputTarget } from '#lib/utils/index.ts';
 
 const MOVEMENT_KEY_CODES = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD']);
 const KEYBOARD_PAN_SPEED_PX_PER_SECOND = 600;
@@ -121,26 +121,18 @@ export const useKeyboardPan = ({
         keyboardPanAnimationFrameId = requestAnimationFrame(onKeyboardPanFrame);
     };
 
-    const handleWindowKeyDown = (event: KeyboardEvent) => {
-        if (!isKeyboardPanContextActive) return;
-        if (!isPanEnabled() || !isZoomEnabled()) return;
-        if (isTextInputTarget(event.target)) return;
+    const handleSpaceKeyDown = (event: KeyboardEvent) => {
+        event.preventDefault();
+        if (event.repeat) return;
 
-        if (isSpaceKey(event)) {
-            event.preventDefault();
-            if (event.repeat) return;
+        isSpacePanActive = true;
+        if (pressedMovementKeys.size === 0) return;
 
-            isSpacePanActive = true;
-            if (pressedMovementKeys.size > 0) {
-                panWithKeyboard(1 / 60);
-                ensureKeyboardPanLoop();
-            }
-            return;
-        }
+        panWithKeyboard(1 / 60);
+        ensureKeyboardPanLoop();
+    };
 
-        const movementCode = getMovementCode(event);
-        if (!movementCode) return;
-
+    const handleMovementKeyDown = (event: KeyboardEvent, movementCode: string) => {
         const isFirstMovementKeydownForCode = !pressedMovementKeys.has(movementCode);
         pressedMovementKeys.add(movementCode);
         if (!isSpacePanActive) return;
@@ -150,6 +142,22 @@ export const useKeyboardPan = ({
 
         panWithKeyboard(1 / 60);
         ensureKeyboardPanLoop();
+    };
+
+    const handleWindowKeyDown = (event: KeyboardEvent) => {
+        if (!isKeyboardPanContextActive) return;
+        if (!isPanEnabled() || !isZoomEnabled()) return;
+        if (isTextInputTarget(event.target)) return;
+
+        if (isSpaceKey(event)) {
+            handleSpaceKeyDown(event);
+            return;
+        }
+
+        const movementCode = getMovementCode(event);
+        if (movementCode) {
+            handleMovementKeyDown(event, movementCode);
+        }
     };
 
     const handleWindowKeyUp = (event: KeyboardEvent) => {

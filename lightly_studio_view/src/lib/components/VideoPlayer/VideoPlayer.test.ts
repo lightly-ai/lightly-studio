@@ -1,8 +1,17 @@
-import { describe, it, expect } from 'vitest';
-import { render } from '@testing-library/svelte';
+import { createRawSnippet } from 'svelte';
+import { describe, it, expect, onTestFinished, vi } from 'vitest';
+import { render, within } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
 import VideoPlayer from './VideoPlayer.svelte';
+import { VideoPlayer as ExportedVideoPlayer } from '.';
+import VideoPlayerPortalHarness from './VideoPlayerPortalHarness.test.svelte';
 
 describe('VideoPlayer', () => {
+    it('is exported for use outside this folder', () => {
+        const { container } = render(ExportedVideoPlayer, { props: { src: 'a.mp4' } });
+        expect(container.querySelector('video')).toBeTruthy();
+    });
+
     it('should render video element', () => {
         const { container } = render(VideoPlayer, { props: { src: 'test-video.mp4' } });
         const video = container.querySelector('video');
@@ -103,11 +112,12 @@ describe('VideoPlayer', () => {
     });
 
     it('should support unmuted video', () => {
-        const { container } = render(VideoPlayer, {
+        const { container, getByRole } = render(VideoPlayer, {
             props: { src: 'test-video.mp4', videoProps: { muted: false } }
         });
         const video = container.querySelector('video') as HTMLVideoElement;
         expect(video?.muted).toBe(false);
+        expect(getByRole('button', { name: /^mute/i })).toBeInTheDocument();
     });
 
     it('should support different preload options', () => {
@@ -122,8 +132,24 @@ describe('VideoPlayer', () => {
         const { getByRole, getByLabelText } = render(VideoPlayer, {
             props: { src: 'test-video.mp4' }
         });
-        expect(getByRole('slider')).toBeTruthy();
+        expect(getByRole('slider', { name: 'Seek' })).toBeTruthy();
         expect(getByLabelText('Play')).toBeTruthy();
+    });
+
+    it('renders the speed menu in the parent portal target outside full screen', async () => {
+        // bits-ui Select uses pointer-capture APIs that jsdom does not implement.
+        Element.prototype.hasPointerCapture = vi.fn(() => false);
+        Element.prototype.setPointerCapture = vi.fn();
+        Element.prototype.releasePointerCapture = vi.fn();
+        const portalTarget = document.createElement('div');
+        document.body.appendChild(portalTarget);
+        const user = userEvent.setup();
+        const { getByLabelText } = render(VideoPlayerPortalHarness, { props: { portalTarget } });
+
+        await user.click(getByLabelText('Playback speed'));
+
+        expect(await within(portalTarget).findByRole('option', { name: '1.5×' })).toBeTruthy();
+        portalTarget.remove();
     });
 
     it('should not render an event bar when no events are given', () => {
@@ -190,5 +216,27 @@ describe('VideoPlayer', () => {
         });
 
         expect(getByTestId('delete-event-button')).toBeTruthy();
+    });
+
+    it('keeps the overlay inside the element that goes fullscreen', async () => {
+        const fullscreenTargets: Element[] = [];
+        // jsdom has no Fullscreen API, so record the element that requests it.
+        HTMLElement.prototype.requestFullscreen = async function (this: HTMLElement) {
+            fullscreenTargets.push(this);
+        };
+        onTestFinished(() => {
+            delete (HTMLElement.prototype as Partial<HTMLElement>).requestFullscreen;
+        });
+        const overlay = createRawSnippet(() => ({
+            render: () => '<div data-testid="video-overlay"></div>'
+        }));
+        const { getByRole, getByTestId } = render(VideoPlayer, {
+            props: { src: 'test-video.mp4', overlay }
+        });
+
+        await userEvent.click(getByRole('button', { name: 'Full screen' }));
+
+        expect(fullscreenTargets).toHaveLength(1);
+        expect(fullscreenTargets[0]).toContainElement(getByTestId('video-overlay'));
     });
 });

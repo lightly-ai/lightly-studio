@@ -1,5 +1,5 @@
-import type { CategoricalMetadataBucket } from '$lib/hooks/useCategoricalMetadataDistribution/types';
-import type { CategoricalMetadataValue } from '$lib/services/types';
+import type { CategoricalMetadataBucket } from '#lib/hooks/useCategoricalMetadataDistribution/types.ts';
+import type { CategoricalMetadataValue } from '#lib/services/types.ts';
 
 type SelectableBucket = Exclude<CategoricalMetadataBucket, { kind: 'other' }>;
 export type FilterOption = { bucket: SelectableBucket; retained: boolean };
@@ -10,9 +10,10 @@ export function buildOptions(
 ): FilterOption[] {
     const selectable = buckets.filter((b): b is SelectableBucket => b.kind !== 'other');
     const returned: FilterOption[] = selectable.map((bucket) => ({ bucket, retained: false }));
+    const listedValues = new Set(selectable.map((b) => b.value));
     const uniqueSelected = [...new Map(selectedValues.map((v) => [JSON.stringify(v), v])).values()];
     const retained: FilterOption[] = uniqueSelected
-        .filter((value) => !selectable.some((b) => Object.is(b.value, value)))
+        .filter((value) => !listedValues.has(value))
         .map((value) => ({
             bucket:
                 value === null

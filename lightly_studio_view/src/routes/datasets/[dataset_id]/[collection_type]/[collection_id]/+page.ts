@@ -1,6 +1,6 @@
 import { error, redirect } from '@sveltejs/kit';
-import { SampleType } from '$lib/api/lightly_studio_local';
-import { routeHelpers } from '$lib/routes';
+import { SampleType } from '#lib/api/lightly_studio_local/index.ts';
+import { routeHelpers } from '#lib/routes.ts';
 import type { PageLoad } from './$types';
 
 const sampleTypeRoutes: Partial<
@@ -12,7 +12,7 @@ const sampleTypeRoutes: Partial<
     [SampleType.ANNOTATION]: routeHelpers.toAnnotations,
     [SampleType.CAPTION]: routeHelpers.toCaptions,
     [SampleType.GROUP]: routeHelpers.toGroups,
-    [SampleType.SEQUENCE]: routeHelpers.toPointClouds
+    [SampleType.SEQUENCE]: routeHelpers.toMcapSequences
 };
 
 export const load: PageLoad = async ({ parent, params }) => {

@@ -1,16 +1,16 @@
 <script lang="ts">
-    import { GroupsGrid } from '$lib/components/GroupsGrid';
-    import { useGroupsInfinite } from '$lib/hooks/useGroupsInfinite';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-    import { page } from '$app/stores';
-    import { routeHelpers } from '$lib/routes';
+    import { GroupsGrid } from '#lib/components/GroupsGrid/index.ts';
+    import { useGroupsInfinite } from '#lib/hooks/useGroupsInfinite/index.ts';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+    import { page } from '$app/state';
+    import { routeHelpers } from '#lib/routes.ts';
     import { goto } from '$app/navigation';
-    import type { GroupView } from '$lib/api/lightly_studio_local';
-    import { isImageView, isVideoView } from '$lib/utils';
+    import type { GroupView } from '#lib/api/lightly_studio_local/index.ts';
+    import { isImageView, isVideoView } from '#lib/utils/index.ts';
 
-    const collectionId = $derived($page.params.collection_id!);
-    const collectionType = $derived($page.params.collection_type!);
-    const datasetId = $derived($page.params.dataset_id!);
+    const collectionId = $derived(page.params.collection_id!);
+    const collectionType = $derived(page.params.collection_type!);
+    const datasetId = $derived(page.params.dataset_id!);
 
     const { data, query, loadMore, totalCount } = useGroupsInfinite(() => collectionId);
     const { setfilteredSampleCount } = useGlobalStorage();

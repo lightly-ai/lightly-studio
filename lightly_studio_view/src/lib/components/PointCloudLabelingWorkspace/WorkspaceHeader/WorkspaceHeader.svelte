@@ -1,69 +1,67 @@
 <script lang="ts">
-    import { Boxes, ComponentIcon, Database, Home, Maximize2, Minimize2 } from '@lucide/svelte';
-    import { Button } from '$lib/components';
-    import {
-        Breadcrumb,
-        BreadcrumbItem,
-        BreadcrumbLink,
-        BreadcrumbList,
-        BreadcrumbPage,
-        BreadcrumbSeparator
-    } from '$lib/components/ui/breadcrumb/index.js';
+    import Maximize2 from '@lucide/svelte/icons/maximize-2';
+    import Minimize2 from '@lucide/svelte/icons/minimize-2';
+    import WorkspaceBreadcrumb from './WorkspaceBreadcrumb.svelte';
+    import { Button } from '#lib/components/index.ts';
+    import { WorkspaceLayoutToggles, type LayoutToggle } from '../WorkspaceLayoutToggles';
     import type { WorkspaceCrumb } from '../types';
+    import { ExtensionSlot } from '#lib/extensions/index.ts';
+    import { registry } from '#lib/extensions/registry.ts';
 
+    /** Inputs and callbacks for workspace header. */
     interface Props {
+        /** Sequence displayed by the labeling workspace. */
         sequenceId: string;
         /** Dataset -> collection -> sample path of the point cloud being labeled. */
         sourcePath?: readonly WorkspaceCrumb[];
+        /** Whether the workspace container is in browser fullscreen mode. */
         isFullscreen: boolean;
+        /** Enters or leaves browser fullscreen mode. */
         onToggleFullscreen: () => void;
+        /** Icon toggles that show or hide the workspace panels. */
+        layoutToggles?: readonly LayoutToggle[];
+        /** Shows or hides the panel with the given toggle id. */
+        onToggleLayout?: (id: string) => void;
+        /** Href of a sequence in this screen. Without it, the header actions slot does not render. */
+        toSampleHref?: (sampleId: string) => string;
     }
 
-    let { sequenceId, sourcePath = [], isFullscreen, onToggleFullscreen }: Props = $props();
+    let {
+        sequenceId,
+        sourcePath = [],
+        isFullscreen,
+        onToggleFullscreen,
+        layoutToggles = [],
+        onToggleLayout = () => {},
+        toSampleHref
+    }: Props = $props();
 
-    const iconFor = (index: number) => {
-        if (index === 0) return Home;
-        if (index === 1) return Database;
-        if (index === 2) return ComponentIcon;
-        return Boxes;
-    };
+    const hasToggles = $derived(
+        layoutToggles.length > 0 || (registry['sequence.header.toggle']?.length ?? 0) > 0
+    );
 </script>
 
 <header
     class="flex shrink-0 items-center justify-between border-b pb-2"
     data-testid="workspace-header"
 >
-    {#if sourcePath.length > 0}
-        <Breadcrumb data-testid="workspace-breadcrumb">
-            <BreadcrumbList>
-                {#each sourcePath as crumb, index (crumb.label + index)}
-                    {@const Icon = iconFor(index)}
-                    <BreadcrumbItem>
-                        {#if crumb.href}
-                            <BreadcrumbLink href={crumb.href} class="flex items-center gap-2">
-                                <Icon class="h-4 w-4" />
-                                <span class="max-w-[180px] truncate">{crumb.label}</span>
-                            </BreadcrumbLink>
-                        {:else}
-                            <BreadcrumbPage class="flex items-center gap-2">
-                                <Icon class="h-4 w-4" />
-                                <span>{crumb.label}</span>
-                            </BreadcrumbPage>
-                        {/if}
-                    </BreadcrumbItem>
-                    {#if index < sourcePath.length - 1}
-                        <BreadcrumbSeparator />
-                    {/if}
-                {/each}
-            </BreadcrumbList>
-        </Breadcrumb>
-    {:else}
-        <div class="flex items-center gap-2 truncate text-sm font-medium">
-            <span class="truncate">Point-cloud labeling</span>
-            <span class="truncate text-xs text-muted-foreground">· {sequenceId}</span>
-        </div>
-    {/if}
+    <ExtensionSlot name="sample.details.breadcrumb" props={{ sampleId: sequenceId }}>
+        <WorkspaceBreadcrumb {sequenceId} {sourcePath} />
+    </ExtensionSlot>
     <div class="flex shrink-0 items-center gap-1">
+        {#if toSampleHref}
+            <ExtensionSlot
+                name="sample.details.header-actions"
+                props={{ sampleId: sequenceId, toSampleHref }}
+            />
+        {/if}
+        {#if layoutToggles.length > 0}
+            <WorkspaceLayoutToggles toggles={layoutToggles} onToggle={onToggleLayout} />
+        {/if}
+        <ExtensionSlot name="sequence.header.toggle" props={{ sequenceId }} />
+        {#if hasToggles}
+            <div class="mx-1 h-5 w-px bg-border"></div>
+        {/if}
         <Button
             variant="ghost"
             icon={isFullscreen ? Minimize2 : Maximize2}
@@ -72,3 +70,10 @@
         />
     </div>
 </header>
+<!-- Hidden when the slot renders nothing, so it takes no space. The notice controls handle their
+     keys themselves. Keyed, so the lock of the previous sequence never applies to the next one. -->
+<div class="my-2 shrink-0 empty:hidden" data-ignore-shortcuts>
+    {#key sequenceId}
+        <ExtensionSlot name="sample.details.notice" props={{ sampleId: sequenceId }} />
+    {/key}
+</div>

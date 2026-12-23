@@ -1,7 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { writable, type Writable } from 'svelte/store';
-import { SampleType, type VideoFilter, type VideoFrameFilter } from '$lib/api/lightly_studio_local';
-import type { TextEmbedding } from '$lib/hooks/useGlobalStorage';
+import {
+    SampleType,
+    type VideoFilter,
+    type VideoFrameFilter
+} from '#lib/api/lightly_studio_local/index.ts';
+import type { TextEmbedding } from '#lib/hooks/useGlobalStorage.ts';
 import type { VideoFilterParams } from '../useVideoFilters/useVideoFilters';
 import { useAdjacentFrames } from './useAdjacentFrames';
 
@@ -12,7 +16,8 @@ const videoFilterParamsStore: Writable<VideoFilterParams | null> = writable(null
 const textEmbeddingStore = writable<TextEmbedding | undefined>(undefined);
 
 vi.mock('../useAdjacentSamples/useAdjacentSamples', () => ({
-    useAdjacentSamples: (...args: unknown[]) => useAdjacentSamplesMock(...args)
+    useAdjacentSamples: (getParams: () => unknown) =>
+        useAdjacentSamplesMock({ params: getParams() })
 }));
 
 vi.mock('../useFramesFilter/useFramesFilter', () => ({
@@ -50,7 +55,7 @@ describe('useAdjacentFrames', () => {
             frame_number: { min: 1, max: 2 }
         });
 
-        const result = useAdjacentFrames({ sampleId: 'frame-1', collectionId: 'col-1' });
+        const result = useAdjacentFrames(() => ({ sampleId: 'frame-1', collectionId: 'col-1' }));
 
         expect(useAdjacentSamplesMock).toHaveBeenCalledWith({
             params: {
@@ -77,7 +82,7 @@ describe('useAdjacentFrames', () => {
     it('falls back to default filters when frameFilter is null', () => {
         frameFilterStore.set(null);
 
-        useAdjacentFrames({ sampleId: 'frame-2', collectionId: 'col-2' });
+        useAdjacentFrames(() => ({ sampleId: 'frame-2', collectionId: 'col-2' }));
 
         expect(useAdjacentSamplesMock).toHaveBeenCalledWith({
             params: {
@@ -110,7 +115,7 @@ describe('useAdjacentFrames', () => {
         });
         textEmbeddingStore.set({ embedding: [0.1, 0.2], queryText: 'car' });
 
-        useAdjacentFrames({ sampleId: 'frame-3', collectionId: 'col-3', fromVideos: true });
+        useAdjacentFrames(() => ({ sampleId: 'frame-3', collectionId: 'col-3', fromVideos: true }));
 
         expect(useAdjacentSamplesMock).toHaveBeenCalledWith({
             params: {

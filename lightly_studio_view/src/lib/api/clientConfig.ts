@@ -1,4 +1,4 @@
-import { PUBLIC_LIGHTLY_STUDIO_API_URL } from '$env/static/public';
+import { PUBLIC_LIGHTLY_STUDIO_API_URL } from '$app/env/public';
 import type { CreateClientConfig } from './lightly_studio_local/client.gen';
 
 // Called by the generated client on initialization. Reading the base URL from the app env,

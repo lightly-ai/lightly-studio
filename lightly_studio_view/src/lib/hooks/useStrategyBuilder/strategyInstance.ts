@@ -38,6 +38,9 @@ export function generateStrategyInstanceId(): string {
     return String(fallback);
 }
 
+export function createStrategyInstance<T extends StrategyType>(
+    type: T
+): Extract<StrategyInstance, { type: T }>;
 export function createStrategyInstance(type: StrategyType): StrategyInstance {
     return {
         id: generateStrategyInstanceId(),

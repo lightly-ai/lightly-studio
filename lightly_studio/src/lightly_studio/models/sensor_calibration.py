@@ -5,6 +5,8 @@ from uuid import UUID, uuid4
 from sqlalchemy import ARRAY, Float, UniqueConstraint
 from sqlmodel import Column, Field, SQLModel
 
+from lightly_studio.models.tag import MAX_SAMPLE_IDS_PER_REQUEST
+
 _K_LENGTH = 9
 
 
@@ -25,6 +27,22 @@ class SensorCalibrationCreate(SensorCalibrationBase):
     """Must be an MCAP group component definition with ``mcap_data_type=video_frame``."""
     k: list[float] = Field(min_length=_K_LENGTH, max_length=_K_LENGTH)
     """Row-major ``camera_info.k`` (3x3 intrinsics matrix), length 9."""
+
+
+class SensorCalibrationAddRequest(SQLModel):
+    """Request body to add sensor calibrations to MCAP recordings."""
+
+    sensor_calibrations: list[SensorCalibrationCreate] = Field(
+        max_length=MAX_SAMPLE_IDS_PER_REQUEST
+    )
+    """The sensor calibrations to add."""
+
+
+class SensorCalibrationAddResponse(SQLModel):
+    """Response body with the IDs of the new sensor calibrations, in the order of the request."""
+
+    sensor_calibration_ids: list[UUID]
+    """The IDs of the new sensor calibrations."""
 
 
 class SensorCalibrationTable(SensorCalibrationBase, table=True):

@@ -36,8 +36,15 @@ export interface PerformanceLimits {
 }
 
 export async function gotoFirstPage(page: Page): Promise<void> {
+    await dismissOnboarding(page);
     await page.goto('/');
-    await expect(page.getByTestId('sample-grid-item').first()).toBeVisible({ timeout: 10000 });
+    await expect(page.getByTestId('sample-grid-item').first()).toBeVisible();
+}
+
+async function dismissOnboarding(page: Page): Promise<void> {
+    await page.addInitScript(() => {
+        localStorage.setItem('lightly-studio:onboarding-invitation:v1', 'shown');
+    });
 }
 
 type Pages = {
@@ -55,6 +62,7 @@ type Pages = {
 export const test = base.extend<Pages>({
     annotationsPage: async ({ page }, use) => {
         // Set up the fixture.
+        await dismissOnboarding(page);
         const annotationsPage = new AnnotationsPage(page);
         await annotationsPage.goto();
 
@@ -70,6 +78,7 @@ export const test = base.extend<Pages>({
 
     samplesPage: async ({ page }, use) => {
         // Set up the fixture.
+        await dismissOnboarding(page);
         const samplesPage = new SamplesPage(page);
         await samplesPage.goto();
 
@@ -84,6 +93,7 @@ export const test = base.extend<Pages>({
     },
     captionsPage: async ({ page }, use) => {
         // Set up the fixture.
+        await dismissOnboarding(page);
         const captionsPage = new CaptionsPage(page);
         await captionsPage.goto();
 
@@ -92,6 +102,7 @@ export const test = base.extend<Pages>({
     },
     captionsVideoFramePage: async ({ page }, use) => {
         // Set up the fixture.
+        await dismissOnboarding(page);
         const captionsPage = new CaptionsPage(page);
         // For a video dataset, captions are on the third menu level (index 2).
         await captionsPage.goto(2);
@@ -102,6 +113,7 @@ export const test = base.extend<Pages>({
 
     videosPage: async ({ page }, use) => {
         // Set up the fixture.
+        await dismissOnboarding(page);
         const videosPage = new VideosPage(page);
         await videosPage.goto();
 
@@ -111,6 +123,7 @@ export const test = base.extend<Pages>({
 
     videoFramesPage: async ({ page }, use) => {
         // Set up the fixture.
+        await dismissOnboarding(page);
         const videoFramesPage = new VideoFramesPage(page);
         await videoFramesPage.goto();
 
@@ -376,6 +389,9 @@ export async function setNetworkThrottling(page: Page, preset: NetworkPreset): P
 }
 
 // Helper function to check if element is in viewport (like IntersectionObserver).
+// Virtualized grids unmount tiles while scrolling settles. A count() check followed by evaluate()
+// races with that, and evaluate() then waits for an element that never comes back. evaluateAll()
+// reads the DOM once and returns false when the element is not mounted.
 export const isInViewport = async ({
     element,
     viewport
@@ -383,14 +399,15 @@ export const isInViewport = async ({
     element: Locator;
     viewport: Locator;
 }) => {
-    const count = await element.count();
-    if (count === 0 || (await element.isVisible()) === false) {
-        return false;
-    }
     const viewportRect = await viewport.evaluate((el: Element) => el.getBoundingClientRect());
-    return await element.evaluate((el: Element, viewportRect: DOMRect) => {
+    return await element.evaluateAll((els: Element[], viewportRect: DOMRect) => {
+        const [el] = els;
+        if (!el) return false;
         const rect = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        const isVisible = rect.width > 0 && rect.height > 0 && style.visibility !== 'hidden';
         return (
+            isVisible &&
             rect.top >= viewportRect.top &&
             rect.left >= viewportRect.left &&
             rect.bottom <= viewportRect.bottom &&

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -20,11 +21,19 @@ from pytest_mock import MockerFixture
 
 import lightly_studio
 from lightly_studio import ImageDataset
+from lightly_studio.analytics import tracking
+from lightly_studio.database import db_manager
 from lightly_studio.embed import embed_samples, embedder_registry, public_api
 from lightly_studio.embed.embedder_registry import EmbedderRegistry
 from lightly_studio.embed.remote import connection
-from lightly_studio.embed.remote.errors import RemoteEmbedderConfigError
-from lightly_studio.resolvers import collection_embedding_model_resolver, embedding_model_resolver
+from lightly_studio.embed.remote.errors import RemoteEmbedderConfigError, RemoteEmbedderError
+from lightly_studio.resolvers import (
+    collection_embedding_model_resolver,
+    embedding_model_resolver,
+    sample_embedding_resolver,
+)
+from lightly_studio.transport.remote import http_requests
+from tests.helpers_resolvers import count_sample_embeddings
 
 _EMBEDDING_DIMENSION = 7
 
@@ -95,7 +104,7 @@ def test_register_default_embedder__embeds_added_images(tmp_path: Path) -> None:
     dataset.add_images_from_path(path=images_path)
 
     default_model = collection_embedding_model_resolver.get_default_model_by_collection_id(
-        session=dataset.session, collection_id=dataset.collection_id
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
     )
     assert default_model is not None
     assert default_model.name == "fixed_model"
@@ -103,10 +112,19 @@ def test_register_default_embedder__embeds_added_images(tmp_path: Path) -> None:
     samples = dataset.query().to_list()
     assert len(samples) == 2
     for sample in samples:
-        embeddings = sample.sample_table.embeddings
-        assert len(embeddings) == 1
+        assert (
+            count_sample_embeddings(
+                session=db_manager.persistent_session(), sample_id=sample.sample_id
+            )
+            == 1
+        )
         # The embedding is linked to the registered embedder's model.
-        assert embeddings[0].embedding_model_id == default_model.embedding_model_id
+        embeddings = sample_embedding_resolver.get_by_sample_ids(
+            session=db_manager.persistent_session(),
+            sample_ids=[sample.sample_id],
+            embedding_model_id=default_model.embedding_model_id,
+        )
+        assert len(embeddings) == 1
         # The vector comes from the registered embedder: its dimension and value.
         assert embeddings[0].embedding.shape == (_EMBEDDING_DIMENSION,)
         assert np.array_equal(embeddings[0].embedding, np.ones(_EMBEDDING_DIMENSION))
@@ -116,16 +134,22 @@ def test_register_default_embedder__embeds_added_images(tmp_path: Path) -> None:
 def test_register_remote_embedder(tmp_path: Path, mocker: MockerFixture) -> None:
     dataset = _create_dataset(tmp_path=tmp_path)
     _serve(embedder=_ServerEmbedder(), mocker=mocker)
+    track = mocker.patch.object(tracking, "track")
 
     lightly_studio.register_remote_embedder(
         dataset=dataset, url="http://embedder.test", api_key="k"
     )
 
+    track.assert_called_once_with(
+        event=tracking.REMOTE_EMBEDDER_REGISTERED, properties={"source": "sdk"}
+    )
     text_embedding = embed_samples.embed_text_for_collection(
-        session=dataset.session, collection_id=dataset.collection_id, text="a cat"
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id, text="a cat"
     )
     image_embedding = embed_samples.embed_image_for_collection(
-        session=dataset.session, collection_id=dataset.collection_id, image_bytes=_png_bytes()
+        session=db_manager.persistent_session(),
+        collection_id=dataset.collection_id,
+        image_bytes=_png_bytes(),
     )
     assert text_embedding == [2.0] * _EMBEDDING_DIMENSION
     assert image_embedding == [2.0] * _EMBEDDING_DIMENSION
@@ -157,6 +181,50 @@ def test_register_remote_embedder__unknown_space(tmp_path: Path, mocker: MockerF
     _assert_no_remote_embedder(dataset=dataset)
 
 
+@pytest.mark.parametrize("connect_transport", ["remote"], indirect=True)
+@pytest.mark.usefixtures("patch_collection")
+def test_register_remote_embedder__remote(
+    tmp_path: Path, mocker: MockerFixture, connect_transport: Callable[[], None]
+) -> None:
+    session = db_manager.persistent_session()
+    dataset = _create_dataset(tmp_path=tmp_path)
+    _serve(embedder=_ServerEmbedder(), mocker=mocker)
+    connect_transport()
+    post_spy = mocker.spy(http_requests, "post")
+
+    lightly_studio.register_remote_embedder(
+        dataset=dataset, url="http://embedder.test", api_key="k"
+    )
+
+    post_spy.assert_called_once()
+    (embedding_model,) = embedding_model_resolver.get_all_by_dataset_id(
+        session=session, dataset_id=dataset.dataset_id
+    )
+    assert embedding_model.remote_embedder_url == "http://embedder.test"
+    assert embedding_model.api_key == "k"
+
+
+@pytest.mark.parametrize("connect_transport", ["remote"], indirect=True)
+@pytest.mark.usefixtures("patch_collection")
+def test_register_remote_embedder__remote_unknown_space(
+    tmp_path: Path, mocker: MockerFixture, connect_transport: Callable[[], None]
+) -> None:
+    session = db_manager.persistent_session()
+    dataset = _create_dataset(tmp_path=tmp_path)
+    _serve(embedder=_ServerEmbedder(space_key="other_model"), mocker=mocker)
+    connect_transport()
+
+    with pytest.raises(
+        RemoteEmbedderError, match=r"'other_model'.*Known spaces: \['fixed_model'\]"
+    ):
+        lightly_studio.register_remote_embedder(dataset=dataset, url="http://embedder.test")
+
+    (embedding_model,) = embedding_model_resolver.get_all_by_dataset_id(
+        session=session, dataset_id=dataset.dataset_id
+    )
+    assert embedding_model.remote_embedder_url is None
+
+
 def _create_dataset(tmp_path: Path) -> ImageDataset:
     """Create a dataset embedded with a precalculated embedder in the ``fixed_model`` space."""
     lightly_studio.register_default_embedder(embedder=_FixedImageEmbedder())
@@ -185,7 +253,7 @@ def _png_bytes() -> bytes:
 
 def _assert_no_remote_embedder(dataset: ImageDataset) -> None:
     (embedding_model,) = embedding_model_resolver.get_all_by_dataset_id(
-        session=dataset.session, dataset_id=dataset.dataset_id
+        session=db_manager.persistent_session(), dataset_id=dataset.dataset_id
     )
     assert embedding_model.remote_embedder_url is None
     assert embedding_model.api_key is None

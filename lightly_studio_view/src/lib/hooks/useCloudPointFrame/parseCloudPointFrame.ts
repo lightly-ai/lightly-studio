@@ -1,5 +1,5 @@
 import { tableFromIPC, type Table } from 'apache-arrow';
-import type { PointBatch } from '$lib/components/PointCloudViewer';
+import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
 import type { CloudPointFrame, Vec3 } from './types';
 
 /** Identifies the channel and fallback timestamp a raw frame buffer came from. */

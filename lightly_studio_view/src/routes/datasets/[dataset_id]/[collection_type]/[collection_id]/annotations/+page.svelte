@@ -1,23 +1,16 @@
 <script lang="ts">
-    import { AnnotationsGrid } from '$lib/components';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-    import { useTags } from '$lib/hooks/useTags/useTags';
+    import { AnnotationsGrid } from '#lib/components/index.ts';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+    import { useTags } from '#lib/hooks/useTags/useTags.ts';
 
     import { page } from '$app/state';
 
-    const datasetId = $derived(page.params.dataset_id!);
     const collectionId = $derived(page.params.collection_id!);
 
     const { lastGridType, sampleSize } = useGlobalStorage();
 
-    // Use root collection ID for tags - tags should always use root collection, not child collections
-    const tagsCollectionId = $derived(datasetId ?? collectionId);
-
-    const { clearTagsSelected } = $derived(
-        useTags({
-            collection_id: tagsCollectionId
-        })
-    );
+    // The grid loads the tags.
+    const { clearTagsSelected } = useTags({ collection_id: () => collectionId, autoLoad: false });
 
     $effect(() => {
         if ($lastGridType !== 'annotations') {

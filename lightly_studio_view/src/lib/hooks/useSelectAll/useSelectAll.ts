@@ -1,18 +1,21 @@
 import { get } from 'svelte/store';
 import { toast } from 'svelte-sonner';
-import type { GridType } from '$lib/types';
-import type { TagByFilterBody } from '$lib/api/lightly_studio_local';
-import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-import { useImageFilters } from '$lib/hooks/useImageFilters/useImageFilters';
-import { useVideoFilters, buildVideoFilter } from '$lib/hooks/useVideoFilters/useVideoFilters';
-import { useFramesFilter } from '$lib/hooks/useFramesFilter/useFramesFilter';
-import { getFrameFilter } from '$lib/hooks/useFramesFilter/frameFilter';
-import { useSelectedAnnotationsFilter } from '$lib/hooks/useAnnotationsFilter/useAnnotationsFilter';
-import { useAnnotationPlotSelection } from '$lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations';
+import type { GridType } from '#lib/types.ts';
+import type { TagByFilterBody } from '#lib/api/lightly_studio_local/index.ts';
+import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+import { toParamGetter, type HookParam } from '#lib/hooks/hookParam/index.ts';
+import { useImageFilters } from '#lib/hooks/useImageFilters/useImageFilters.ts';
+import { useVideoFilters } from '#lib/hooks/useVideoFilters/useVideoFilters.ts';
+import { useFramesFilter } from '#lib/hooks/useFramesFilter/useFramesFilter.ts';
+import { getFrameFilter } from '#lib/hooks/useFramesFilter/frameFilter.ts';
+import { useSelectedAnnotationsFilter } from '#lib/hooks/useAnnotationsFilter/useAnnotationsFilter.ts';
+import { useAnnotationPlotSelection } from '#lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations.ts';
+import { useMcapSequenceFilters } from '#lib/hooks/useMcapSequenceFilters/useMcapSequenceFilters.ts';
 import { fetchSampleIdsForImages } from './fetchSampleIdsForImages';
 import { fetchSampleIdsForVideos } from './fetchSampleIdsForVideos';
 import { fetchSampleIdsForVideoFrames } from './fetchSampleIdsForVideoFrames';
 import { fetchSampleIdsForAnnotations } from './fetchSampleIdsForAnnotations';
+import { fetchSampleIdsForMcapSequences } from './fetchSampleIdsForMcapSequences';
 
 type SnapshotFilter = TagByFilterBody['filter'];
 
@@ -21,10 +24,14 @@ const GRID_FILTER_TYPE = {
     images: 'image',
     videos: 'video',
     video_frames: 'video_frame',
-    annotations: 'annotations'
+    annotations: 'annotations',
+    mcap_sequences: 'mcap_sequence'
 } as const satisfies Partial<Record<GridType, SnapshotFilter['filter_type']>>;
 
-export function useSelectAll(collectionId: string, gridType: GridType) {
+export function useSelectAll(
+    collectionIdParam: HookParam<string>,
+    gridTypeParam: HookParam<GridType>
+) {
     const {
         setAllSelectedSampleIds,
         setAllSelectedAnnotationCropIds,
@@ -34,12 +41,30 @@ export function useSelectAll(collectionId: string, gridType: GridType) {
         clearSelectAllAnnotationSnapshot
     } = useGlobalStorage();
     const { imageFilter, filterParams: imageFilterParams } = useImageFilters();
-    const { filterParams: videoFilterParams } = useVideoFilters();
+    const { videoFilter } = useVideoFilters();
     const { filterParams: frameFilterParams } = useFramesFilter();
-    const { annotationFilter } = useSelectedAnnotationsFilter(collectionId);
-    const { annotationPlotRegion } = useAnnotationPlotSelection();
+    const { annotationFilter } = useSelectedAnnotationsFilter(collectionIdParam);
+    const { annotationPlotRegion, annotationPlotPickedSampleIds } = useAnnotationPlotSelection();
+    const { mcapSequenceFilter } = useMcapSequenceFilters();
 
-    let isLoading = false;
+    const loadingGrids = new Set<string>();
+
+    // A lasso is geometry; the backend resolves it to sample ids when fetching /
+    // tagging, so select-all carries the region, not a list. Picks are a list.
+    const getAnnotationFilterWithPlotSelection = () => {
+        const plotRegion = get(annotationPlotRegion);
+        const pickedSampleIds = get(annotationPlotPickedSampleIds);
+        const hasPickedSampleIds = pickedSampleIds.length > 0;
+        if (plotRegion === null && !hasPickedSampleIds) {
+            return get(annotationFilter);
+        }
+        return {
+            ...get(annotationFilter),
+            filter_type: GRID_FILTER_TYPE.annotations,
+            embedding_region: plotRegion ?? undefined,
+            sample_ids: hasPickedSampleIds ? pickedSampleIds : undefined
+        };
+    };
 
     /**
      * Resolve this grid's filter once, returning both the ID fetch and the filter to snapshot. The
@@ -49,7 +74,10 @@ export function useSelectAll(collectionId: string, gridType: GridType) {
      * `filter_type` discriminant — a `null`/`undefined` filter collapses to a conditionless typed
      * one, matching everything.
      */
-    const resolveGrid = (): {
+    const resolveGrid = (
+        collectionId: string,
+        gridType: GridType
+    ): {
         snapshotFilter: SnapshotFilter | null;
         fetchIds: () => Promise<string[]>;
     } => {
@@ -67,7 +95,7 @@ export function useSelectAll(collectionId: string, gridType: GridType) {
                 };
             }
             case 'videos': {
-                const filter = buildVideoFilter(get(videoFilterParams));
+                const filter = get(videoFilter);
                 return {
                     snapshotFilter: { ...filter, filter_type: GRID_FILTER_TYPE.videos },
                     fetchIds: () => fetchSampleIdsForVideos(collectionId, filter)
@@ -81,20 +109,17 @@ export function useSelectAll(collectionId: string, gridType: GridType) {
                 };
             }
             case 'annotations': {
-                // The plot selection is geometry; the backend resolves it to sample ids when
-                // fetching / tagging, so select-all also carries the region, not a list.
-                const plotRegion = get(annotationPlotRegion);
-                const filter =
-                    plotRegion !== null
-                        ? {
-                              ...get(annotationFilter),
-                              filter_type: GRID_FILTER_TYPE.annotations,
-                              embedding_region: plotRegion
-                          }
-                        : get(annotationFilter);
+                const filter = getAnnotationFilterWithPlotSelection();
                 return {
                     snapshotFilter: { ...filter, filter_type: GRID_FILTER_TYPE.annotations },
                     fetchIds: () => fetchSampleIdsForAnnotations(collectionId, filter)
+                };
+            }
+            case 'mcap_sequences': {
+                const filter = get(mcapSequenceFilter);
+                return {
+                    snapshotFilter: { ...filter, filter_type: GRID_FILTER_TYPE.mcap_sequences },
+                    fetchIds: () => fetchSampleIdsForMcapSequences(collectionId, filter)
                 };
             }
             default:
@@ -103,13 +128,16 @@ export function useSelectAll(collectionId: string, gridType: GridType) {
     };
 
     const handleSelectAll = async () => {
-        if (isLoading) return;
-        isLoading = true;
+        const collectionId = toParamGetter(collectionIdParam)();
+        const gridType = toParamGetter(gridTypeParam)();
+        const grid = `${collectionId}:${gridType}`;
+        if (loadingGrids.has(grid)) return;
+        loadingGrids.add(grid);
 
         const toastId = toast.loading('Selecting all samples...');
 
         try {
-            const { snapshotFilter, fetchIds } = resolveGrid();
+            const { snapshotFilter, fetchIds } = resolveGrid(collectionId, gridType);
             const sampleIds = await fetchIds();
             const isAnnotation = gridType === 'annotations';
 
@@ -138,7 +166,7 @@ export function useSelectAll(collectionId: string, gridType: GridType) {
         } catch {
             toast.error('Failed to select all samples', { id: toastId });
         } finally {
-            isLoading = false;
+            loadingGrids.delete(grid);
         }
     };
 

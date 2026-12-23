@@ -1,12 +1,14 @@
 """Utility functions for building database queries."""
 
-from typing import Literal, Optional
+from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import or_
+from sqlalchemy import ColumnElement, and_, or_
+from sqlalchemy.orm import aliased
 from sqlmodel import col, select
 from sqlmodel.sql.expression import SelectOfScalar
 
+from lightly_studio.models.collection import SampleType
 from lightly_studio.models.range import FloatRange
 from lightly_studio.models.video import VideoFrameTable, VideoTable
 from lightly_studio.resolvers.annotations.annotations_filter import AnnotationsFilter
@@ -20,12 +22,12 @@ class VideoFilter(GridFilterBase):
     """Encapsulates filter parameters for querying videos."""
 
     filter_type: Literal["video"] = "video"
-    width: Optional[FilterDimensions] = None
-    height: Optional[FilterDimensions] = None
-    fps: Optional[FloatRange] = None
-    duration_s: Optional[FloatRange] = None
-    sample_filter: Optional[SampleFilter] = None
-    frame_annotation_filter: Optional[AnnotationsFilter] = None
+    width: FilterDimensions | None = None
+    height: FilterDimensions | None = None
+    fps: FloatRange | None = None
+    duration_s: FloatRange | None = None
+    sample_filter: SampleFilter | None = None
+    frame_annotation_filter: AnnotationsFilter | None = None
 
     def apply(self, query: QueryType) -> QueryType:
         """Apply the filters to the given query."""
@@ -34,7 +36,7 @@ class VideoFilter(GridFilterBase):
         query = self._apply_duration_filters(query)
 
         if self.sample_filter:
-            query = self.sample_filter.apply(query)
+            query = self.sample_filter.apply(query=query, sample_type=SampleType.VIDEO)
         if self.frame_annotation_filter is not None:
             query = self._apply_annotation_filter(query)
 
@@ -83,31 +85,62 @@ class VideoFilter(GridFilterBase):
         return query
 
     def _apply_annotation_filter(self, query: QueryType) -> QueryType:
-        """For videos, annotation filters match frame or direct video annotations."""
-        assert self.frame_annotation_filter is not None
+        """For videos, annotation filters match frame or direct video annotations.
 
-        frame_filtered_video_ids_subquery = select(VideoFrameTable.parent_sample_id)
-        frame_filtered_video_ids_subquery = (
-            self.frame_annotation_filter.apply_to_parent_sample_query(
-                query=frame_filtered_video_ids_subquery,
-                sample_id_column=col(VideoFrameTable.sample_id),
-            )
-        )
+        A video is unannotated only if neither the video nor one of its frames has an
+        annotation in the selected annotation sources.
+        """
+        annotations_filter = self.frame_annotation_filter
+        if annotations_filter is None:
+            raise RuntimeError("Expected `self.frame_annotation_filter` to be set.")
 
-        video_filtered_video_ids_subquery = select(VideoTable.sample_id)
-        video_filtered_video_ids_subquery = (
-            self.frame_annotation_filter.apply_to_parent_sample_query(
-                query=video_filtered_video_ids_subquery,
-                sample_id_column=col(VideoTable.sample_id),
-            )
+        is_matching = _has_matching_video_or_frame_annotation(annotations_filter=annotations_filter)
+        if not annotations_filter.include_unannotated_samples:
+            return query.where(is_matching)
+        is_unannotated = _has_no_video_or_frame_annotation_in_sources(
+            annotations_filter=annotations_filter
         )
-
-        return query.where(
-            or_(
-                col(VideoTable.sample_id).in_(frame_filtered_video_ids_subquery),
-                col(VideoTable.sample_id).in_(video_filtered_video_ids_subquery),
-            )
-        )
+        if not annotations_filter.has_annotation_predicates():
+            return query.where(is_unannotated)
+        return query.where(or_(is_matching, is_unannotated))
 
     def _select_sample_ids(self) -> SelectOfScalar[UUID]:
         return select(VideoTable.sample_id).join(VideoTable.sample)
+
+
+def _has_matching_video_or_frame_annotation(
+    annotations_filter: AnnotationsFilter,
+) -> ColumnElement[bool]:
+    """Whether the video or one of its frames has an annotation that matches the filter."""
+    frame = aliased(VideoFrameTable)
+    has_matching_frame = (
+        select(frame.sample_id)
+        .where(col(frame.parent_sample_id) == col(VideoTable.sample_id))
+        .where(annotations_filter.has_matching_annotation(parent_sample_id=col(frame.sample_id)))
+        .exists()
+    )
+    return or_(
+        annotations_filter.has_matching_annotation(parent_sample_id=col(VideoTable.sample_id)),
+        has_matching_frame,
+    )
+
+
+def _has_no_video_or_frame_annotation_in_sources(
+    annotations_filter: AnnotationsFilter,
+) -> ColumnElement[bool]:
+    """Whether neither the video nor its frames have an annotation in the selected sources.
+
+    Written as NOT EXISTS AND NOT EXISTS, so that PostgreSQL plans each as an anti-join.
+    It does not for NOT (EXISTS OR EXISTS).
+    """
+    frame = aliased(VideoFrameTable)
+    has_annotated_frame = (
+        select(frame.sample_id)
+        .where(col(frame.parent_sample_id) == col(VideoTable.sample_id))
+        .where(annotations_filter.has_annotation_in_sources(parent_sample_id=col(frame.sample_id)))
+        .exists()
+    )
+    return and_(
+        ~annotations_filter.has_annotation_in_sources(parent_sample_id=col(VideoTable.sample_id)),
+        ~has_annotated_frame,
+    )

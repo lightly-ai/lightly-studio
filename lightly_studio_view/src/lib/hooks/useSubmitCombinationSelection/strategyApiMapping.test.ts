@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { StrategyInstance } from '$lib/hooks/useStrategyBuilder';
+import type { StrategyInstance } from '#lib/hooks/useStrategyBuilder/index.ts';
 import { getMetadataKey, toApiStrategy } from './strategyApiMapping';
 
 const defaultDiversity: StrategyInstance = {
@@ -106,17 +106,17 @@ describe('toApiStrategy', () => {
         });
     });
 
-    it('maps deduplication to deduplication strategy with null embedding model, strength and min distance', () => {
+    it.each([0, 0.0001, 0.25])('maps a deduplication distance of %s to the API', (distance) => {
         expect(
             toApiStrategy({
                 ...defaultDeduplication,
-                params: { strength: 2, stopping_condition_minimum_distance: 0.25 }
+                params: { strength: 2, stopping_condition_minimum_distance: distance }
             })
         ).toEqual({
             strategy_name: 'deduplication',
             embedding_model_name: null,
             strength: 2,
-            stopping_condition_minimum_distance: 0.25
+            stopping_condition_minimum_distance: distance
         });
     });
 

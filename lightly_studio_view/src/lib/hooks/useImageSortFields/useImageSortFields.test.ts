@@ -1,9 +1,9 @@
 import { get, writable } from 'svelte/store';
 import { flushSync } from 'svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MetadataInfoView } from '$lib/api/lightly_studio_local';
-import type { EvaluationRunMetricsInfoView } from '$lib/api/lightly_studio_local/types.gen';
-import { useImageSortFields } from './useImageSortFields.svelte';
+import type { MetadataInfoView } from '#lib/api/lightly_studio_local/index.ts';
+import type { EvaluationRunMetricsInfoView } from '#lib/api/lightly_studio_local/types.gen.ts';
+import { formatEvaluationMetricLabel, useImageSortFields } from './useImageSortFields.svelte';
 
 const metadataInfo = writable<MetadataInfoView[]>([]);
 
@@ -14,11 +14,11 @@ const metricsInfoMock: { data: EvaluationRunMetricsInfoView[] | null; dataUpdate
     dataUpdatedAt: 0
 };
 
-vi.mock('$lib/hooks/useMetadataFilters/useMetadataFilters', () => ({
+vi.mock('#lib/hooks/useMetadataFilters/useMetadataFilters.ts', () => ({
     useMetadataFilters: () => ({ metadataInfo })
 }));
 
-vi.mock('$lib/hooks/useEvaluationSampleMetricsInfo/useEvaluationSampleMetricsInfo', () => ({
+vi.mock('#lib/hooks/useEvaluationSampleMetricsInfo/useEvaluationSampleMetricsInfo.ts', () => ({
     useEvaluationSampleMetricsInfo: () => metricsInfoMock
 }));
 
@@ -27,6 +27,16 @@ describe('useImageSortFields', () => {
         metadataInfo.set([]);
         metricsInfoMock.data = null;
         metricsInfoMock.dataUpdatedAt = 0;
+    });
+
+    it.each([
+        ['tp', 'Correct predictions (TP) · model'],
+        ['fp', 'Extra predictions (FP) · model'],
+        ['fn', 'Missed objects (FN) · model'],
+        ['custom_metric', 'model.custom_metric'],
+        ['constructor', 'model.constructor']
+    ])('formats %s without changing custom metric names', (metricName, label) => {
+        expect(formatEvaluationMetricLabel('model', metricName)).toBe(label);
     });
 
     describe('allSortFields', () => {

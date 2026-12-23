@@ -1,6 +1,7 @@
 """Example script demonstrating model evaluation capabilities."""
 
 from collections import defaultdict
+from collections.abc import Sequence
 from time import perf_counter
 
 from environs import Env
@@ -10,11 +11,8 @@ from lightly_studio.core.dataset_query import ImageSampleField
 from lightly_studio.core.image.image_dataset import ImageDataset
 from lightly_studio.database import db_manager
 from lightly_studio.evaluation.image_dataset_evaluate import ObjectDetectionEvaluationConfig
-from lightly_studio.models.evaluation_run import EvaluationRunTable
-from lightly_studio.resolvers import (
-    evaluation_run_resolver,
-    evaluation_sample_metric_resolver,
-)
+from lightly_studio.models.evaluation_run import EvaluationRunView
+from lightly_studio.models.evaluation_sample_metric import EvaluationSampleMetricView
 
 DATASET_NAME = "evaluation_example_dataset"
 GT_ANNOTATION_SOURCE = "ground_truth"
@@ -24,12 +22,9 @@ TAGGED_SAMPLES_EVALUATION_NAME = "eval-tagged-samples"
 ALL_SAMPLES_EVALUATION_NAME = "eval-all-samples"
 
 
-def get_evaluation_run(dataset: ImageDataset, name: str) -> EvaluationRunTable:
+def get_evaluation_run(dataset: ImageDataset, name: str) -> EvaluationRunView:
     """Return the evaluation run with the given name."""
-    evaluation_runs = evaluation_run_resolver.get_all_by_dataset_id(
-        session=dataset.session,
-        dataset_id=dataset.dataset_id,
-    )
+    evaluation_runs = dataset.evaluate().list_runs()
     evaluation_run = next((run for run in evaluation_runs if run.name == name), None)
     if evaluation_run is None:
         raise ValueError(f"Could not resolve evaluation run: {name}")
@@ -40,14 +35,14 @@ def print_evaluation_metrics(dataset: ImageDataset, name: str) -> None:
     """Print metric bounds and per-sample metrics for an evaluation run."""
     evaluation_run = get_evaluation_run(dataset=dataset, name=name)
 
-    metric_list = evaluation_sample_metric_resolver.get_metric_list_by_evaluation_run_id(
-        session=dataset.session,
-        evaluation_run_id=evaluation_run.id,
-    )
+    sample_metrics = dataset.evaluate().sample_metrics(run_id=evaluation_run.id)
+    values_by_metric: dict[str, list[float]] = defaultdict(list)
+    for sample_metric in sample_metrics:
+        values_by_metric[sample_metric.metric_name].append(sample_metric.value)
     print(f"\n=== {name} Evaluation ===")
     print("\n=== Metric Bounds ===")
-    for metric in sorted(metric_list, key=lambda x: x.metric_name):
-        print(f"- {metric.metric_name}: min={metric.min_value:.2f}, max={metric.max_value:.2f}")
+    for metric_name, values in sorted(values_by_metric.items()):
+        print(f"- {metric_name}: min={min(values):.2f}, max={max(values):.2f}")
 
     metrics = dataset.evaluate().metrics(run_id=evaluation_run.id)
     print("\n=== Aggregate Metrics ===")
@@ -55,19 +50,11 @@ def print_evaluation_metrics(dataset: ImageDataset, name: str) -> None:
     if metrics.accuracy is not None:
         print(f"- accuracy={metrics.accuracy:.3f}")
 
-    print_per_sample_metrics(dataset=dataset, evaluation_run=evaluation_run)
+    print_per_sample_metrics(sample_metrics=sample_metrics)
 
 
-def print_per_sample_metrics(
-    dataset: ImageDataset,
-    evaluation_run: EvaluationRunTable,
-) -> None:
+def print_per_sample_metrics(sample_metrics: Sequence[EvaluationSampleMetricView]) -> None:
     """Print true/false positive and false negative counts per sample."""
-    sample_metrics = evaluation_sample_metric_resolver.get_all_by_evaluation_run_id(
-        session=dataset.session,
-        evaluation_run_id=evaluation_run.id,
-    )
-
     metrics_by_sample: dict[str, dict[str, float]] = defaultdict(dict)
     for row in sample_metrics:
         metrics_by_sample[str(row.sample_id)][row.metric_name] = row.value

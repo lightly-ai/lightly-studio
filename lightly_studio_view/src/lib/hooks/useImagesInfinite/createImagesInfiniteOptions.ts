@@ -1,8 +1,8 @@
 import type { InfiniteData } from '@tanstack/svelte-query';
 import { infiniteQueryOptions } from '@tanstack/svelte-query';
-import type { ReadImagesError, ReadImagesResponse } from '$lib/api/lightly_studio_local';
-import { readImages } from '$lib/api/lightly_studio_local';
-import { createMetadataFilters } from '$lib/hooks/useMetadataFilters/useMetadataFilters';
+import type { ReadImagesResponse } from '#lib/api/lightly_studio_local/index.ts';
+import { readImages } from '#lib/api/lightly_studio_local/index.ts';
+import { createMetadataFilters } from '#lib/hooks/useMetadataFilters/useMetadataFilters.ts';
 import { buildRequestBody } from './buildRequestBody';
 import type { ImagesInfiniteParams, SamplesQueryKey } from './types';
 
@@ -28,6 +28,7 @@ export const createImagesInfiniteOptions = (params: ImagesInfiniteParams) => {
         params.mode,
         params.mode === 'normal' ? params.filters : params.classifierSamples,
         {
+            priority_sample_ids: params.priority_sample_ids,
             metadata_filters: metadataFilters,
             text_embedding: params.text_embedding,
             query_expr: params.query_expr
@@ -37,7 +38,7 @@ export const createImagesInfiniteOptions = (params: ImagesInfiniteParams) => {
 
     return infiniteQueryOptions<
         ReadImagesResponse,
-        ReadImagesError,
+        Error,
         InfiniteData<ReadImagesResponse>,
         SamplesQueryKey,
         number

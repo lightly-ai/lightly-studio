@@ -29,5 +29,17 @@ describe('formatMetadataValue', () => {
     it('formats small objects on one line', () => {
         expect(formatMetadataValue({ a: 1, b: 'x' })).toBe('{a: 1, b: x}');
         expect(formatMetadataValue({})).toBe('{}');
+        expect(formatMetadataValue({ a: [1, 2], b: null })).toBe('{a: [1, 2], b: null}');
+    });
+
+    it('formats long arrays inline', () => {
+        expect(formatMetadataValue([1, 2, 3, { a: 1 }])).toBe('[1, 2, 3, {a: 1}]');
+    });
+
+    it('formats large or nested objects on separate lines', () => {
+        expect(formatMetadataValue({ a: 1, b: 2, c: 3, d: 4 })).toBe(
+            '{\na: 1\nb: 2\nc: 3\nd: 4\n}'
+        );
+        expect(formatMetadataValue({ a: { b: 1 } })).toBe('{\na: {b: 1}\n}');
     });
 });

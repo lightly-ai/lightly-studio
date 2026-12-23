@@ -21,6 +21,7 @@ from labelformat.model.multipolygon import MultiPolygon
 from labelformat.model.video import Video
 from sqlmodel import Session
 
+from lightly_studio.core.video import frame_decoding
 from lightly_studio.core.video.video_sample import VideoSample
 from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable, AnnotationType
 from lightly_studio.models.video import VideoFrameTable
@@ -196,11 +197,16 @@ def _build_videos_and_frame_map(
     for yvis_id, sample in enumerate(samples, start=1):
         sample_frames = frames_by_video_id[sample.sample_id]
         length = len(sample_frames)
+        # The rotation comes from the video track, so all frames of a video have the same one
+        rotation_deg = sample_frames[0].rotation_deg if sample_frames else 0
+        width, height = frame_decoding.get_display_size(
+            width=int(sample.width), height=int(sample.height), rotation_deg=rotation_deg
+        )
         videos[sample.sample_id] = Video(
             id=yvis_id,
             filename=Path(sample.file_name).name,
-            width=int(sample.width),
-            height=int(sample.height),
+            width=width,
+            height=height,
             number_of_frames=length,
         )
 

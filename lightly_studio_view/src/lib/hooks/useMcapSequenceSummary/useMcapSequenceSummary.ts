@@ -1,20 +1,23 @@
-import { getSummaryOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import type { McapSequenceSummary } from '$lib/api/lightly_studio_local/types.gen';
+import { getSummaryOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import type { McapSequenceSummary } from '#lib/api/lightly_studio_local/types.gen.ts';
 import { createQuery, useQueryClient, type CreateQueryResult } from '@tanstack/svelte-query';
 
 export const useMcapSequenceSummary = ({
     getDatasetId,
-    getSequenceId
+    getSequenceId,
+    getEnabled = () => true
 }: {
     getDatasetId: () => string;
     getSequenceId: () => string;
+    getEnabled?: () => boolean;
 }): { summary: CreateQueryResult<McapSequenceSummary, Error>; refetch: () => void } => {
     const client = useQueryClient();
-    const summary = createQuery(() =>
-        getSummaryOptions({
+    const summary = createQuery(() => ({
+        ...getSummaryOptions({
             path: { dataset_id: getDatasetId(), sequence_id: getSequenceId() }
-        })
-    );
+        }),
+        enabled: getEnabled()
+    }));
     const refetch = () => {
         client.invalidateQueries({
             queryKey: getSummaryOptions({

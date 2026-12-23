@@ -1,7 +1,10 @@
 import { render, screen } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import EvaluationRunConfusionMatrixSection from './EvaluationRunConfusionMatrixSection.svelte';
-import { coco80Classes, small3Classes } from '$lib/components/ConfusionMatrix/fixtures';
+import {
+    coco80Classes,
+    small3Classes
+} from '#lib/components/ConfusionMatrix/ConfusionMatrix.testHelpers.ts';
 
 const queryState = vi.hoisted(() => ({
     isLoading: false,
@@ -13,6 +16,8 @@ const queryState = vi.hoisted(() => ({
 const filtersMock = vi.hoisted(() => ({
     updateConfusionCell: vi.fn()
 }));
+
+const trackEvent = vi.hoisted(() => vi.fn());
 
 const echartsMock = vi.hoisted(() => {
     let clickHandler: ((params: { value?: unknown }) => void) | undefined;
@@ -31,15 +36,15 @@ const echartsMock = vi.hoisted(() => {
 });
 
 vi.mock('$app/state', () => ({
-    page: { params: { dataset_id: 'ds-1' } }
+    page: { params: { dataset_id: 'ds-1', collection_id: 'images-1' } }
 }));
 
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     useEvaluationConfusionMatrix: vi.fn(() => queryState),
-    usePostHog: vi.fn(() => ({ trackEvent: vi.fn(), init: vi.fn() }))
+    usePostHog: vi.fn(() => ({ trackEvent, init: vi.fn() }))
 }));
 
-vi.mock('$lib/hooks/useImageFilters/useImageFilters', () => ({
+vi.mock('#lib/hooks/useImageFilters/useImageFilters.ts', () => ({
     useImageFilters: vi.fn(() => filtersMock)
 }));
 
@@ -69,6 +74,7 @@ const defaultProps = { evaluationRunId: 'run-1', datasetId: 'ds-1' };
 describe('EvaluationRunConfusionMatrixSection', () => {
     beforeEach(() => {
         filtersMock.updateConfusionCell.mockClear();
+        trackEvent.mockClear();
     });
 
     it('shows a spinner while loading', () => {
@@ -201,6 +207,28 @@ describe('EvaluationRunConfusionMatrixSection', () => {
             evaluation_run_id: 'run-1',
             gt_label: 'cat',
             pred_label: null
+        });
+    });
+
+    it.each([
+        ['a cell in the matrix', 'car', 'person', 6],
+        ['a cell with labels outside the matrix', 'dog', 'cat', 0]
+    ])('tracks the sample count of %s', (_, predLabel, gtLabel, sampleCount) => {
+        queryState.isLoading = false;
+        queryState.isError = false;
+        queryState.data = small3Classes;
+        queryState.error = undefined;
+
+        render(EvaluationRunConfusionMatrixSection, { props: defaultProps });
+
+        echartsMock.getClickHandler()?.({ value: [predLabel, gtLabel, 1, 0] });
+
+        expect(trackEvent).toHaveBeenCalledWith('confusion_matrix_cell_clicked', {
+            collection_id: 'images-1',
+            evaluation_run_id: 'run-1',
+            actual_label: gtLabel,
+            predicted_label: predLabel,
+            sample_count: sampleCount
         });
     });
 });

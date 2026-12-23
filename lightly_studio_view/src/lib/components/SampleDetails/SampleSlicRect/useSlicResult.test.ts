@@ -1,15 +1,15 @@
 import { render, waitFor } from '@testing-library/svelte';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { loadSuperpixelsForImage } from '$lib/utils/slic';
-import { maskToDataUrl } from '$lib/components/SampleAnnotation/utils';
-import SlicResultHarness from './SlicResultHarness.svelte';
+import { loadSuperpixelsForImage } from '#lib/utils/slic.ts';
+import { maskToDataUrl } from '#lib/components/SampleAnnotation/utils.ts';
+import SlicResultHarness from './SlicResultHarness.test.svelte';
 
-vi.mock('$lib/utils/slic', () => ({ loadSuperpixelsForImage: vi.fn() }));
-vi.mock('$lib/components/SampleAnnotation/utils', () => ({
+vi.mock('#lib/utils/slic.ts', () => ({ loadSuperpixelsForImage: vi.fn() }));
+vi.mock('#lib/components/SampleAnnotation/utils.ts', () => ({
     maskToDataUrl: vi.fn(() => 'data:image/png;base64,boundaries')
 }));
 vi.mock(
-    '$lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/parseColor',
+    '#lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/parseColor.ts',
     () => ({ default: () => ({ r: 0, g: 0, b: 255, a: 255 }) })
 );
 const result = {
@@ -48,8 +48,15 @@ it('loads boundaries, clears them on size changes, and reports failures', async 
     expect(load).toHaveBeenLastCalledWith({ imageUrl: 'a', level: 'fine' });
     expect(view.getByRole('status')).toHaveTextContent('computing');
     expect(view.queryByRole('img')).not.toBeInTheDocument();
-    pending.reject(new Error('load failed'));
+    const error = new Error('load failed');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    pending.reject(error);
     await waitFor(() => expect(view.getByRole('status')).toHaveTextContent('error'));
+    expect(log).toHaveBeenCalledWith('AI-assisted labeling computation failed', {
+        level: 'fine',
+        error
+    });
+    log.mockRestore();
 });
 
 it.each(['resolve', 'reject'] as const)(

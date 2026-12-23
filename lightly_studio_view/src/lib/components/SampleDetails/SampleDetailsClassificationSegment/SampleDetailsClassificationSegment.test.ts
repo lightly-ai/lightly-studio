@@ -1,9 +1,17 @@
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'svelte-sonner';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useEditLock } from '#lib/hooks/useEditLock/useEditLock.ts';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SampleDetailsClassificationSegment from './SampleDetailsClassificationSegment.svelte';
+import { AnnotationClassNotAvailableError } from '#lib/hooks/useCreateLabel/useCreateLabel.ts';
+import SampleDetailsSidePanelAnnotation from '#lib/components/SampleDetails/SampleDetailsSidePanel/SampleDetailsSidePanelAnnotation/SampleDetailsSidePanelAnnotation.svelte';
+import { TEST_EDIT_LOCK_HOLDER } from '#lib/hooks/useEditLock/editLockHolder.testHelpers.ts';
+
+vi.mock('#lib/hooks/useSaveAnnotationClassColor/useSaveAnnotationClassColor.svelte.ts', () => ({
+    useSaveAnnotationClassColor: () => ({ saveClassColor: vi.fn().mockResolvedValue(undefined) })
+}));
 
 const mocks = vi.hoisted(() => ({
     collections: [] as { collection_id: string; name: string }[],
@@ -17,21 +25,30 @@ const mocks = vi.hoisted(() => ({
     refetchRootCollection: vi.fn(),
     addReversibleAction: vi.fn(),
     isEditingMode: undefined as unknown as { set: (value: boolean) => void },
-    enforceColoringByClassStore: undefined as unknown as { set: (value: boolean) => void }
+    enforceColoringByClassStore: undefined as unknown as { set: (value: boolean) => void },
+    userRole: 'labeler' as string | undefined
 }));
 
 vi.mock('$app/state', () => ({
-    page: { params: { dataset_id: 'dataset-1' } }
+    page: { params: { dataset_id: 'dataset-1' }, data: { globalStorage: mocks } }
 }));
 
-// The classification segment imports useAnnotationCollections through the `$lib/hooks`
+vi.mock('#lib/hooks/useAnnotation/useAnnotation.ts', () => ({
+    useAnnotation: () => ({ annotation: {}, refetch: vi.fn() })
+}));
+
+vi.mock('#lib/hooks/useAuth/useAuth.ts', () => ({
+    default: () => ({ user: mocks.userRole ? { role: mocks.userRole } : undefined })
+}));
+
+// The classification segment imports useAnnotationCollections through the `#lib/hooks/index.ts`
 // barrel; mocking the underlying module replaces the barrel re-export too.
-vi.mock('$lib/hooks/useAnnotationCollections/useAnnotationCollections', () => ({
-    useAnnotationCollections: vi.fn(() => ({ data: mocks.collections }))
+vi.mock('#lib/hooks/useAnnotationCollections/useAnnotationCollections.ts', () => ({
+    useAnnotationCollections: vi.fn(() => ({ data: mocks.collections, isSuccess: true }))
 }));
 
 // Drives the grid-filter seeded collapse: sources missing from the selection start collapsed.
-vi.mock('$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter', async () => {
+vi.mock('#lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter.ts', async () => {
     const { readable } = await import('svelte/store');
     return {
         useAnnotationCollectionsFilter: vi.fn(() => ({
@@ -43,7 +60,7 @@ vi.mock('$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilte
     };
 });
 
-vi.mock('$lib/hooks/useGlobalStorage', async () => {
+vi.mock('#lib/hooks/useGlobalStorage.ts', async () => {
     const { writable } = await import('svelte/store');
     const isEditingMode = writable(false);
     mocks.isEditingMode = isEditingMode;
@@ -55,7 +72,7 @@ vi.mock('$lib/hooks/useGlobalStorage', async () => {
     };
 });
 
-vi.mock('$lib/hooks/useSettings', async () => {
+vi.mock('#lib/hooks/useSettings.ts', async () => {
     const { writable } = await import('svelte/store');
     const enforceColoringByClassStore = writable(false);
     mocks.enforceColoringByClassStore = enforceColoringByClassStore;
@@ -69,7 +86,7 @@ vi.mock('$lib/hooks/useSettings', async () => {
 // The component reads annotationLabelContext (annotationSource to tag a new classification's
 // source, lastCreatedAnnotationId to keep its group expanded) and sets the last created id on
 // create; the real hook throws when rendered without a provider.
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', () => ({
     useAnnotationLabelContext: vi.fn(() => ({
         context: {
             annotationSource: null,
@@ -79,27 +96,28 @@ vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
     }))
 }));
 
-vi.mock('$lib/hooks/useAnnotationLabels/useAnnotationLabels', () => ({
+vi.mock('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts', () => ({
     useAnnotationLabels: vi.fn(() => ({ data: mocks.annotationLabels }))
 }));
 
-vi.mock('$lib/hooks/useCreateAnnotation/useCreateAnnotation', () => ({
+vi.mock('#lib/hooks/useCreateAnnotation/useCreateAnnotation.ts', () => ({
     useCreateAnnotation: vi.fn(() => ({ createAnnotation: mocks.createAnnotation }))
 }));
 
-vi.mock('$lib/hooks/useDeleteAnnotation/useDeleteAnnotation', () => ({
+vi.mock('#lib/hooks/useDeleteAnnotation/useDeleteAnnotation.ts', () => ({
     useDeleteAnnotation: vi.fn(() => ({ deleteAnnotation: mocks.deleteAnnotation }))
 }));
 
-vi.mock('$lib/hooks/useCreateLabel/useCreateLabel', () => ({
+vi.mock('#lib/hooks/useCreateLabel/useCreateLabel.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/hooks/useCreateLabel/useCreateLabel.ts')>()),
     useCreateLabel: vi.fn(() => ({ createLabel: mocks.createLabel }))
 }));
 
-vi.mock('$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation', () => ({
+vi.mock('#lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation.ts', () => ({
     useUpdateAnnotationsMutation: vi.fn(() => ({ updateAnnotations: mocks.updateAnnotations }))
 }));
 
-vi.mock('$lib/hooks/useCollection/useCollection', () => ({
+vi.mock('#lib/hooks/useCollection/useCollection.ts', () => ({
     useCollectionWithChildren: vi.fn(() => ({ refetch: mocks.refetchRootCollection }))
 }));
 
@@ -107,10 +125,11 @@ vi.mock('svelte-sonner', () => ({
     toast: { success: vi.fn(), error: vi.fn() }
 }));
 
-vi.mock('$lib/hooks/useCustomLabelColors', async () => {
+vi.mock('#lib/hooks/useCustomLabelColors.ts', async () => {
     const { writable } = await import('svelte/store');
     return {
         useCustomLabelColors: () => ({
+            customColorsStore: writable({}),
             customLabelColorsStore: writable({}),
             getCustomColor: () => undefined,
             setCustomColor: vi.fn(),
@@ -156,12 +175,16 @@ describe('SampleDetailsClassificationSegment', () => {
         mocks.lastCreatedAnnotationId = null;
         mocks.annotationLabels = [];
         mocks.deleteAnnotation.mockReset().mockResolvedValue(undefined);
-        mocks.createAnnotation.mockReset().mockResolvedValue({ sample_id: 'created-1' });
+        mocks.createAnnotation.mockReset().mockResolvedValue({
+            sample_id: 'created-1',
+            annotation_label: { annotation_label_name: 'cat' }
+        });
         mocks.createLabel.mockReset();
         mocks.updateAnnotations.mockReset().mockResolvedValue(undefined);
         mocks.addReversibleAction.mockReset();
         mocks.isEditingMode.set(false);
         mocks.enforceColoringByClassStore.set(false);
+        mocks.userRole = 'labeler';
         // The component logs the caught error alongside the toast on every failure path.
         vi.spyOn(console, 'error').mockImplementation(() => {});
     });
@@ -199,6 +222,56 @@ describe('SampleDetailsClassificationSegment', () => {
     };
 
     const deleteButton = () => screen.getByRole('button', { name: 'Delete classification' });
+
+    it.each([false, true])('copies with an existing source: %s', async (existing) => {
+        mocks.isEditingMode.set(true);
+        mocks.annotationLabels = [catLabel];
+        mocks.collections = [groundTruthSource];
+        if (existing) mocks.collections.push({ collection_id: 'human', name: 'Human' });
+        mocks.createAnnotation.mockRejectedValueOnce(new Error('offline'));
+        const onClick = vi.fn();
+        const { container } = render(SampleDetailsSidePanelAnnotation, {
+            annotation: createClassification('c1', groundTruthSource.collection_id, 'cat'),
+            isSelected: false,
+            onClick,
+            onUpdate: vi.fn(),
+            onToggleShowAnnotation: vi.fn(),
+            onDeleteAnnotation: vi.fn()
+        });
+        expect(container.querySelector('button button')).toBeNull();
+        screen.getByRole('button', { name: 'Select cat annotation' }).focus();
+        await userEvent.keyboard('{Enter} ');
+        expect(onClick).toHaveBeenCalledTimes(2);
+        onClick.mockClear();
+        await userEvent.click(screen.getByLabelText('Duplicate to another annotation source'));
+        expect(onClick).not.toHaveBeenCalled();
+        const input = screen.getByRole('combobox', { name: 'Annotation source' });
+        // A blank name and the annotation's own source offer nothing to pick.
+        await userEvent.type(input, ' ');
+        expect(screen.queryByRole('option', { name: /Create:/ })).not.toBeInTheDocument();
+        await userEvent.type(input, `${groundTruthSource.name}{Enter}`);
+        expect(screen.queryByRole('option', { name: /Create:/ })).not.toBeInTheDocument();
+        expect(mocks.createAnnotation).not.toHaveBeenCalled();
+        await userEvent.clear(input);
+        await userEvent.type(input, existing ? 'Human' : ' Human ');
+        await userEvent.click(
+            screen.getByRole('option', { name: existing ? 'Human' : 'Create: Human' })
+        );
+        expect(input).toHaveValue(existing ? 'Human' : ' Human ');
+        expect(toast.error).toHaveBeenCalled();
+        await userEvent.keyboard('{Enter}');
+        await waitFor(() =>
+            expect(
+                screen.queryByRole('combobox', { name: 'Annotation source' })
+            ).not.toBeInTheDocument()
+        );
+        expect(mocks.createAnnotation).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                annotation_collection_name: 'Human',
+                annotation_label_id: 'label-cat'
+            })
+        );
+    });
 
     it('renders a flat list without source groups for a single source', () => {
         mocks.collections = [groundTruthSource];
@@ -302,17 +375,50 @@ describe('SampleDetailsClassificationSegment', () => {
         expect(screen.getByText('zebra')).toBeInTheDocument();
     });
 
-    it('shows confidence value when present', () => {
-        mocks.collections = [groundTruthSource];
-        const annotations = [
-            createClassification('c1', groundTruthSource.collection_id, 'bird', 0.95)
-        ];
+    it.each([0, 0.95])(
+        'keeps classification confidence %s when switching modes',
+        async (confidence) => {
+            mocks.collections = [groundTruthSource];
+            mocks.annotationLabels = [catLabel];
+            const annotations = [
+                createClassification('c1', groundTruthSource.collection_id, 'cat', confidence)
+            ];
+            render(SampleDetailsClassificationSegment, { props: { ...defaultProps, annotations } });
 
-        render(SampleDetailsClassificationSegment, { props: { ...defaultProps, annotations } });
+            expect(screen.getByText(`Confidence: ${confidence}`)).toBeInTheDocument();
+            mocks.isEditingMode.set(true);
+            expect(await screen.findByRole('combobox')).toHaveTextContent('cat');
+            expect(screen.getByText(`Confidence: ${confidence}`)).toBeInTheDocument();
+        }
+    );
 
-        expect(screen.getByText('bird')).toBeInTheDocument();
-        expect(screen.getByText('Confidence: 0.95')).toBeInTheDocument();
-    });
+    it.each([0, 0.95])(
+        'keeps spatial annotation confidence %s when switching modes',
+        async (confidence) => {
+            mocks.annotationLabels = [catLabel];
+            render(SampleDetailsSidePanelAnnotation, {
+                annotation: {
+                    ...createClassification(
+                        'a1',
+                        groundTruthSource.collection_id,
+                        'cat',
+                        confidence
+                    ),
+                    annotation_type: 'object_detection'
+                },
+                isSelected: false,
+                onClick: vi.fn(),
+                onUpdate: vi.fn(),
+                onToggleShowAnnotation: vi.fn(),
+                onDeleteAnnotation: vi.fn()
+            });
+
+            expect(screen.getByText(`Confidence: ${confidence}`)).toBeInTheDocument();
+            mocks.isEditingMode.set(true);
+            expect(await screen.findByRole('combobox')).toHaveTextContent('cat');
+            expect(screen.getByText(`Confidence: ${confidence}`)).toBeInTheDocument();
+        }
+    );
 
     it('does not show confidence line when confidence is null', () => {
         mocks.collections = [groundTruthSource];
@@ -326,12 +432,9 @@ describe('SampleDetailsClassificationSegment', () => {
         expect(screen.queryByText(/Confidence:/)).not.toBeInTheDocument();
     });
 
-    it('shows source group color markers when multiple sources are visible and enforce coloring is disabled', () => {
+    it('keeps source colors when one source starts hidden', () => {
         mocks.collections = [groundTruthSource, predictionsSource];
-        mocks.selectedCollectionIds = [
-            groundTruthSource.collection_id,
-            predictionsSource.collection_id
-        ];
+        mocks.selectedCollectionIds = [groundTruthSource.collection_id];
         mocks.enforceColoringByClassStore.set(false);
         const annotations = [
             createClassification('c1', groundTruthSource.collection_id, 'cat'),
@@ -418,11 +521,11 @@ describe('SampleDetailsClassificationSegment', () => {
 
             expect(mocks.deleteAnnotation).toHaveBeenCalledTimes(1);
             expect(mocks.deleteAnnotation).toHaveBeenCalledWith('c1', 'classification');
-            expect(mocks.addReversibleAction).toHaveBeenCalledTimes(1);
             expect(deleteButton()).toBeDisabled();
 
             resolveDelete();
             await waitFor(() => expect(deleteButton()).not.toBeDisabled());
+            expect(mocks.addReversibleAction).toHaveBeenCalledTimes(1);
         });
 
         it('allows another attempt once a failed delete settles', async () => {
@@ -431,6 +534,7 @@ describe('SampleDetailsClassificationSegment', () => {
 
             await user.click(deleteButton());
             await waitFor(() => expect(toast.error).toHaveBeenCalled());
+            expect(mocks.addReversibleAction).not.toHaveBeenCalled();
             await user.click(deleteButton());
 
             expect(mocks.deleteAnnotation).toHaveBeenCalledTimes(2);
@@ -458,6 +562,7 @@ describe('SampleDetailsClassificationSegment', () => {
         });
 
         it('creates the class first when the typed name is new', async () => {
+            mocks.userRole = 'editor';
             mocks.createLabel.mockResolvedValue({
                 annotation_label_id: 'label-otter',
                 annotation_label_name: 'otter'
@@ -474,6 +579,22 @@ describe('SampleDetailsClassificationSegment', () => {
             );
             expect(mocks.createAnnotation).toHaveBeenCalledWith(
                 expect.objectContaining({ annotation_label_id: 'label-otter' })
+            );
+        });
+
+        it('shows the class error when the class cannot be created', async () => {
+            mocks.userRole = 'editor';
+            mocks.createLabel.mockRejectedValue(new AnnotationClassNotAvailableError('zebra'));
+            const user = await openDraftRow();
+
+            await user.type(screen.getByTestId('select-list-input'), 'zebra{Enter}');
+
+            await waitFor(() => expect(toast.error).toHaveBeenCalled());
+            expect(mocks.createLabel).toHaveBeenCalled();
+            expect(mocks.createAnnotation).not.toHaveBeenCalled();
+            expect(toast.error).toHaveBeenCalledTimes(1);
+            expect(toast.error).toHaveBeenCalledWith(
+                'Class "zebra" is no longer available. Choose another class.'
             );
         });
 
@@ -515,8 +636,7 @@ describe('SampleDetailsClassificationSegment', () => {
                     }
                 ])
             );
-            // The undo entry is pushed before the request, so the old class can be restored.
-            expect(mocks.addReversibleAction).toHaveBeenCalledTimes(1);
+            await waitFor(() => expect(mocks.addReversibleAction).toHaveBeenCalledTimes(1));
         });
 
         it('reports an error when the update fails', async () => {
@@ -527,6 +647,40 @@ describe('SampleDetailsClassificationSegment', () => {
             await user.click(screen.getByRole('option', { name: 'dog' }));
 
             await waitFor(() => expect(toast.error).toHaveBeenCalled());
+            expect(mocks.addReversibleAction).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('empty state copy', () => {
+        it('shows edit guidance for users who can edit when there are no classifications', () => {
+            mocks.userRole = 'labeler';
+            render(SampleDetailsClassificationSegment, { props: defaultProps });
+
+            expect(screen.getByTestId('empty-state-message')).toHaveTextContent(
+                'No classifications. Click Edit annotations to add one.'
+            );
+        });
+
+        it('shows plain "No classifications." without edit guidance for viewer role', () => {
+            mocks.userRole = 'viewer';
+            render(SampleDetailsClassificationSegment, { props: defaultProps });
+
+            expect(screen.getByTestId('empty-state-message')).toHaveTextContent(
+                'No classifications.'
+            );
+        });
+
+        it('shows plain "No classifications." while the edit lock is not open', () => {
+            useEditLock().setEditLock('locked', TEST_EDIT_LOCK_HOLDER);
+            render(SampleDetailsClassificationSegment, { props: defaultProps });
+
+            expect(screen.getByTestId('empty-state-message')).toHaveTextContent(
+                /^No classifications\.$/
+            );
+        });
+
+        afterEach(() => {
+            useEditLock().setEditLock('open', TEST_EDIT_LOCK_HOLDER);
         });
     });
 });

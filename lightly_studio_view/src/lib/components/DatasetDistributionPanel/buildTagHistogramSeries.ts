@@ -1,4 +1,4 @@
-import type { HistogramData, HistogramSeries } from '$lib/components/Histogram';
+import type { HistogramData, HistogramSeries } from '#lib/components/Histogram/index.ts';
 
 export interface HistogramComparison {
     id: string;

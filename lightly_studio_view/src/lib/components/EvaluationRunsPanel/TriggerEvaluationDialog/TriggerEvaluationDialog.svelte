@@ -1,16 +1,17 @@
 <script lang="ts">
-    import * as Dialog from '$lib/components/ui/dialog';
-    import { Input } from '$lib/components/ui/input';
-    import { Label } from '$lib/components/ui/label';
-    import Select from '$lib/components/Select/Select.svelte';
-    import { Button } from '$lib/components';
-    import { useAnnotationCollections } from '$lib/hooks/useAnnotationCollections/useAnnotationCollections';
-    import ObjectDetectionConfigFields from './ObjectDetectionConfigFields.svelte';
+    import * as Dialog from '#lib/components/ui/dialog/index.ts';
+    import { Input } from '#lib/components/ui/input/index.ts';
+    import { Label } from '#lib/components/ui/label/index.ts';
+    import Select from '#lib/components/Select/Select.svelte';
+    import { Button } from '#lib/components/index.ts';
+    import { useAnnotationCollections } from '#lib/hooks/useAnnotationCollections/useAnnotationCollections.ts';
+    import MatchingSettingsFields from './MatchingSettingsFields.svelte';
     import { useTriggerEvaluation } from './useTriggerEvaluation.svelte';
     import {
         buildEvaluationRunBody,
         canSubmitEvaluation,
         defaultEvaluationRunName,
+        hasMatchingSettings,
         sourceMatchesTask,
         type EvaluationTaskType
     } from './TriggerEvaluationDialog.helpers';
@@ -32,6 +33,7 @@
 
     const taskTypeItems: { value: TaskType; label: string }[] = [
         { value: 'object_detection', label: 'Object Detection' },
+        { value: 'instance_segmentation', label: 'Instance Segmentation' },
         { value: 'classification', label: 'Classification' },
         { value: 'semantic_segmentation', label: 'Semantic Segmentation' }
     ];
@@ -104,15 +106,15 @@
         <Dialog.Content class="border-border bg-background sm:max-w-[480px]">
             <form onsubmit={handleSubmit} data-testid="trigger-evaluation-form">
                 <Dialog.Header>
-                    <Dialog.Title class="text-foreground">Start evaluation</Dialog.Title>
+                    <Dialog.Title class="text-foreground">New evaluation</Dialog.Title>
                     <Dialog.Description class="text-foreground">
-                        Evaluate predictions against ground truth on this dataset.
+                        Find mistakes by comparing predictions with your reference annotations.
                     </Dialog.Description>
                 </Dialog.Header>
 
                 <div class="grid gap-4 py-4">
                     <div class="grid gap-2">
-                        <Label class="text-foreground">Evaluation type</Label>
+                        <Label class="text-foreground">Task to evaluate</Label>
                         <Select
                             items={taskTypeItems}
                             value={taskType}
@@ -137,7 +139,7 @@
                             data-testid="no-matching-sources-warning"
                         >
                             No annotation sources with matching annotations were found for this
-                            evaluation type.
+                            task.
                         </p>
                     {:else}
                         <div class="grid gap-2">
@@ -169,13 +171,9 @@
                         </p>
                     {/if}
 
-                    {#if taskType === 'object_detection'}
-                        <ObjectDetectionConfigFields bind:iouThreshold bind:classwise />
+                    {#if hasMatchingSettings(taskType)}
+                        <MatchingSettingsFields bind:iouThreshold bind:classwise />
                     {/if}
-
-                    <p class="text-xs text-muted-foreground" data-testid="evaluation-duration-note">
-                        Evaluation runs on the full dataset and may take a while to complete.
-                    </p>
                 </div>
 
                 <Dialog.Footer>

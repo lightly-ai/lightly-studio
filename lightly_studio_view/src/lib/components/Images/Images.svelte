@@ -1,38 +1,47 @@
 <script lang="ts">
-    import { useDimensions } from '$lib/hooks/useDimensions/useDimensions';
-    import { type TextEmbedding, useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+    import { getImagePreviewOrder } from '#lib/contexts/ImagePreviewOrder.ts';
+    import { useDimensions } from '#lib/hooks/useDimensions/useDimensions.ts';
+    import type { DimensionBounds } from '#lib/services/loadDimensionBounds.ts';
+    import {
+        useAnnotationCollectionsFilter,
+        useOnboarding,
+        useTileFields,
+        useUnannotatedSamplesFilter
+    } from '#lib/hooks/index.ts';
+    import { type TextEmbedding, useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
     import {
         useMetadataFilters,
         createMetadataFilters
-    } from '$lib/hooks/useMetadataFilters/useMetadataFilters';
-    import { useSettings } from '$lib/hooks/useSettings';
-    import { useSelectedAnnotationsFilter } from '$lib/hooks/useAnnotationsFilter/useAnnotationsFilter';
-    import { useTags } from '$lib/hooks/useTags/useTags';
-    import { routeHelpers } from '$lib/routes';
+    } from '#lib/hooks/useMetadataFilters/useMetadataFilters.ts';
+    import { useSettings } from '#lib/hooks/useSettings.ts';
+    import { useSelectedAnnotationsFilter } from '#lib/hooks/useAnnotationsFilter/useAnnotationsFilter.ts';
+    import { useTags } from '#lib/hooks/useTags/useTags.ts';
+    import { openImageDetails } from '#lib/utils/openDetails/index.ts';
     import { onMount } from 'svelte';
     import type { Readable } from 'svelte/store';
     import {
         useImagesInfinite,
         type ImagesInfiniteParams
-    } from '$lib/hooks/useImagesInfinite/useImagesInfinite';
-    import { useScrollRestoration } from '$lib/hooks/useScrollRestoration/useScrollRestoration';
-    import { useImageFilters } from '$lib/hooks/useImageFilters/useImageFilters';
-    import type { ImageView } from '$lib/api/lightly_studio_local';
-    import { goto } from '$app/navigation';
+    } from '#lib/hooks/useImagesInfinite/useImagesInfinite.ts';
+    import { useScrollRestoration } from '#lib/hooks/useScrollRestoration/useScrollRestoration.ts';
+    import { useImageFilters } from '#lib/hooks/useImageFilters/useImageFilters.ts';
+    import type { ImageView } from '#lib/api/lightly_studio_local/index.ts';
     import { isEqual } from 'lodash-es';
     import { mergeExternalFilters, paramsWithoutExternalFilters } from './syncFilterParams';
-    import { clearPlotSelectionForCollection } from '$lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection';
+    import { clearPlotSelectionForCollection } from '#lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection.ts';
     import { GridContainer } from '../GridContainer';
     import { Grid } from '../Grid';
     import { GridItem } from '../GridItem';
-    import { getGridImageURL } from '$lib/utils';
-    import { selectRangeByAnchor } from '$lib/utils/selectRangeByAnchor';
+    import { getGridImageURL, getLoadedPageItems, TILE_FIELD_FILENAME } from '#lib/utils/index.ts';
+    import { selectRangeByAnchor } from '#lib/utils/selectRangeByAnchor.ts';
     import { page } from '$app/state';
+    import { SampleGridItemSlot } from '#lib/extensions/index.ts';
     import SampleImageGridItem from '../SampleImageGridItem/SampleImageGridItem.svelte';
+    import { IMAGE_TILE_FIELD_GRID } from '#lib/components/TileFieldsMenu/index.ts';
     import BulkClassificationPanelContainer from '../BulkClassificationPanel/BulkClassificationPanelContainer.svelte';
 
     // Import the settings hook
-    const { gridViewSampleRenderingStore, showSampleFilenamesStore } = useSettings();
+    const { gridViewSampleRenderingStore } = useSettings();
 
     type ImagesProps = {
         collection_id: string;
@@ -44,17 +53,15 @@
     const { selectedAnnotationFilterIdsArray: selectedAnnotationFilterIds } =
         useSelectedAnnotationsFilter();
 
-    const { tagsSelected } = $derived.by(() =>
-        useTags({
-            collection_id,
-            kind: ['sample']
-        })
-    );
+    const { tagsSelected } = useTags({ collection_id: () => collection_id });
 
     const { dimensionsValues: dimensions } = useDimensions();
-    const { metadataValues, categoricalMetadataValues } = $derived.by(() =>
-        useMetadataFilters(collection_id)
-    );
+    const { includeUnannotatedSamples } = useUnannotatedSamplesFilter();
+    const { selectedCollectionIds: selectedAnnotationSourceIds, allSourcesHidden } =
+        useAnnotationCollectionsFilter();
+    // Without sources, every image is unannotated, so the "No annotations" filter matches all.
+    const filtersUnannotatedImages = $derived($includeUnannotatedSamples && !$allSourcesHidden);
+    const { metadataValues, categoricalMetadataValues } = useMetadataFilters(() => collection_id);
 
     const {
         getCollectionVersion,
@@ -66,6 +73,12 @@
     } = useGlobalStorage();
     const columnCount = $derived($sampleSize.width);
 
+    const { shownTileFields } = useTileFields();
+    const tileFields = $derived(
+        $shownTileFields(collection_id, IMAGE_TILE_FIELD_GRID.defaultFieldIds)
+    );
+    const showFilenames = $derived(tileFields.includes(TILE_FIELD_FILENAME));
+
     const samplesParams = $derived({
         collection_id,
         mode: 'normal' as const,
@@ -73,6 +86,9 @@
             annotation_label_ids: $selectedAnnotationFilterIds?.length
                 ? $selectedAnnotationFilterIds
                 : undefined,
+            include_unannotated_samples: filtersUnannotatedImages || undefined,
+            // An image counts as unannotated when the selected sources have no annotation on it.
+            collection_ids: filtersUnannotatedImages ? $selectedAnnotationSourceIds : undefined,
             tag_ids: $tagsSelected.size > 0 ? Array.from($tagsSelected) : undefined,
             dimensions: $dimensions ?? undefined
         },
@@ -113,8 +129,11 @@
         updateFilterParams(mergeExternalFilters(baseParams, currentParams));
     });
 
+    const previewOrder = getImagePreviewOrder();
+    const priorityIds = $derived(previewOrder?.idsFor(collection_id));
     const { samples: infiniteSamples } = useImagesInfinite(() => ({
         ...$filterParams,
+        priority_sample_ids: priorityIds,
         collection_id: collection_id,
         query_expr: $imageQueryExpression?.query_expr,
         sort_by: $textEmbedding ? undefined : ($imageSortBy ?? undefined)
@@ -137,40 +156,67 @@
     const { initialize, savePosition, getRestoredPosition } =
         useScrollRestoration('samples_scroll');
 
-    onMount(async () => {
+    onMount(() => {
         initialize();
-        // Load collection version for caching
-        await getCollectionVersion(collection_id);
 
-        // Get the grid view rendering mode from settings
+        // Called by the onboarding "Open sample" button to navigate to the first
+        // visible sample without relying on synthetic DOM event dispatch.
+        // Registered synchronously so Svelte can invoke the returned cleanup on unmount.
+        function handleOpenFirstSample() {
+            const firstSample = samples[0];
+            if (firstSample) handleOnDoubleClick(firstSample.sample_id);
+        }
+        const cleanupOnboarding =
+            useOnboarding().registerOpenFirstSampleHandler(handleOpenFirstSample);
 
-        isReady = true;
+        // Load collection version for caching; guard isReady against stale updates.
+        let mounted = true;
+        getCollectionVersion(collection_id).then(() => {
+            if (mounted) isReady = true;
+        });
+
+        return () => {
+            mounted = false;
+            cleanupOnboarding();
+        };
     });
 
     const confusionCell = $derived(
         $filterParams.mode === 'normal' ? $filterParams.filters?.confusion_cell : undefined
     );
+    const namedFilters = $derived(
+        $filterParams.mode === 'normal' ? $filterParams.filters?.named_filters : undefined
+    );
 
     const filterHash = $derived.by(() => {
         const parts = [
             $selectedAnnotationFilterIds.join(','),
-            $imageQueryExpression?.query_expr_str || '',
+            $imageQueryExpression?.query_expr_str,
             Array.from($tagsSelected).join(','),
-            `${$dimensions?.min_width}-${$dimensions?.max_width}`,
-            `${$dimensions?.min_height}-${$dimensions?.max_height}`,
+            ...dimensionsHashParts($dimensions),
             // Hash the effective metadata filters, not the raw slider values, so
             // /metadata/info seeding full-range values does not change the scroll
             // key and yank the grid to the top.
             JSON.stringify(createMetadataFilters($metadataValues, $categoricalMetadataValues)),
-            $textEmbedding?.queryText || '',
+            $textEmbedding?.queryText,
             confusionCell ? JSON.stringify(confusionCell) : '',
-            JSON.stringify($imageSortBy)
+            namedFilters ? JSON.stringify(namedFilters) : '',
+            filtersUnannotatedImages ? `unannotated:${$selectedAnnotationSourceIds.join(',')}` : '',
+            JSON.stringify($imageSortBy),
+            priorityIds ? 'sampling-preview' : ''
         ];
 
         return parts.filter(Boolean).join('|');
     });
 
-    const initialScrollPosition = $derived(getRestoredPosition(filterHash));
+    function dimensionsHashParts(dimensions: DimensionBounds | null) {
+        return [
+            `${dimensions?.min_width}-${dimensions?.max_width}`,
+            `${dimensions?.min_height}-${dimensions?.max_height}`
+        ];
+    }
+
+    const initialScrollPosition = $derived(priorityIds ? 0 : getRestoredPosition(filterHash));
 
     function handleScroll(event: Event) {
         const scrollTop = (event.target as HTMLElement).scrollTop;
@@ -201,14 +247,12 @@
 
     function handleOnDoubleClick(sampleId: string) {
         if (datasetId && collectionType) {
-            goto(
-                routeHelpers.toSample({
-                    sampleId,
-                    datasetId,
-                    collectionType,
-                    collectionId: collection_id
-                })
-            );
+            openImageDetails({
+                sampleId,
+                datasetId,
+                collectionType,
+                collectionId: collection_id
+            });
         }
     }
 
@@ -281,7 +325,7 @@
                     {#snippet gridItem({ index, style, width, height })}
                         {#if samples[index]}
                             {#key samples[index].sample_id}
-                                {@const displayTextOnImage = $showSampleFilenamesStore
+                                {@const displayTextOnImage = showFilenames
                                     ? samples[index].file_name
                                     : samples[index].captions?.[0]?.text}
                                 <GridItem
@@ -314,6 +358,14 @@
                                         tileWidth={width}
                                         tileHeight={height}
                                         {displayTextOnImage}
+                                        {tileFields}
+                                    />
+                                    <SampleGridItemSlot
+                                        sampleId={samples[index].sample_id}
+                                        pageSampleIds={getLoadedPageItems(samples, index).map(
+                                            (sample) => sample.sample_id
+                                        )}
+                                        {width}
                                     />
                                 </GridItem>
                             {/key}

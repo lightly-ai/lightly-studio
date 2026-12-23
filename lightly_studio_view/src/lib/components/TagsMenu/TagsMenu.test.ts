@@ -2,17 +2,18 @@ import {
     addSampleIdsToTagId,
     addSamplesToTagByFilter,
     createTag,
+    createTagWithSamplesByFilter,
     deleteTag,
     renameTag
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
-import { readable } from 'svelte/store';
+import { get, readable, writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import TagsMenu from './TagsMenu.svelte';
-import type { TagByFilterBody } from '$lib/api/lightly_studio_local';
-import type { TagView } from '$lib/services/types';
+import type { TagByFilterBody } from '#lib/api/lightly_studio_local/index.ts';
+import type { TagView } from '#lib/services/types.ts';
 import { toast } from 'svelte-sonner';
-import useAuth from '$lib/hooks/useAuth/useAuth';
+import useAuth from '#lib/hooks/useAuth/useAuth.ts';
 
 type SelectAllSnapshot = { filter: TagByFilterBody['filter']; size: number };
 
@@ -23,16 +24,22 @@ const mocks = vi.hoisted(() => ({
     selectedSampleAnnotationCropIds: {} as Record<string, Set<string>>,
     selectAllSnapshotByCollection: {} as Record<string, SelectAllSnapshot | null>,
     selectAllAnnotationSnapshotByCollection: {} as Record<string, SelectAllSnapshot | null>,
+
+    trackEvent: vi.fn(),
     loadTags: vi.fn(),
+    invalidateGridQueries: vi.fn(),
     tagSelectionToggle: vi.fn(),
+
+    setTagsSelected: vi.fn(),
     clearTagSelected: vi.fn()
 }));
 
-vi.mock('$lib/api/lightly_studio_local', async () => {
-    const actual = await vi.importActual('$lib/api/lightly_studio_local');
+vi.mock('#lib/api/lightly_studio_local/index.ts', async () => {
+    const actual = await vi.importActual('#lib/api/lightly_studio_local/index.ts');
     return {
         ...actual,
         createTag: vi.fn(),
+        createTagWithSamplesByFilter: vi.fn(),
         addSampleIdsToTagId: vi.fn(),
         addSamplesToTagByFilter: vi.fn(),
         deleteTag: vi.fn(),
@@ -40,18 +47,33 @@ vi.mock('$lib/api/lightly_studio_local', async () => {
     };
 });
 
-vi.mock('$lib/hooks/useTags/useTags.js', () => ({
+const activePanel = writable('none');
+vi.mock('#lib/hooks/useTags/useTags.js', () => ({
     useTags: vi.fn(() => ({
         tags: readable(mocks.tags),
         tagsSelected: readable(mocks.tagsSelected),
         tagSelectionToggle: mocks.tagSelectionToggle,
+        filterToTag: (id: string) => {
+            mocks.tagsSelected = new Set([id]);
+        },
+        setTagsSelected: mocks.setTagsSelected,
         loadTags: mocks.loadTags,
         clearTagSelected: mocks.clearTagSelected
     }))
 }));
 
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/hooks/useInvalidateAnnotationGridQueries/index.ts', () => ({
+    useInvalidateAnnotationGridQueries: () => mocks.invalidateGridQueries
+}));
+
+vi.mock('#lib/hooks/usePostHog.ts', () => ({
+    usePostHog: () => ({ trackEvent: mocks.trackEvent })
+}));
+
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => ({
+        activePanel,
+        setActivePanel: activePanel.set,
         getSelectedSampleIds: (collectionId: string) =>
             readable(mocks.selectedSampleIdsByCollection[collectionId] ?? new Set<string>()),
         selectedSampleAnnotationCropIds: readable(mocks.selectedSampleAnnotationCropIds),
@@ -69,14 +91,13 @@ vi.mock('svelte-sonner', () => ({
     }
 }));
 
-vi.mock('$lib/hooks/useAuth/useAuth', () => ({
+vi.mock('#lib/hooks/useAuth/useAuth.ts', () => ({
     default: vi.fn()
 }));
 
 const sampleTag: TagView = {
     tag_id: 'tag-1',
     name: 'Vehicle',
-    kind: 'sample',
     created_at: new Date('2024-01-01T00:00:00.000Z'),
     updated_at: new Date('2024-01-01T00:00:00.000Z')
 };
@@ -86,6 +107,7 @@ const mockResponse = new Response(null, { status: 200 });
 
 describe('TagsMenu', () => {
     beforeEach(() => {
+        activePanel.set('none');
         vi.clearAllMocks();
         vi.mocked(useAuth).mockReturnValue({
             user: undefined,
@@ -114,7 +136,6 @@ describe('TagsMenu', () => {
             data: {
                 tag_id: 'created-tag-id',
                 name: 'Created Tag',
-                kind: 'sample',
                 created_at: new Date('2024-01-03T00:00:00.000Z'),
                 updated_at: new Date('2024-01-03T00:00:00.000Z')
             },
@@ -148,6 +169,79 @@ describe('TagsMenu', () => {
         await fireEvent.click(screen.getByRole('button', { name: optionLabel }));
     }
 
+    it('filters to one tag and opens sampling', async () => {
+        mocks.tagsSelected.add('other');
+        render(TagsMenu, { collection_id: 'c', gridType: 'images', supportsSampling: true });
+        await fireEvent.click(screen.getByTestId('tag-actions-trigger-tag-1'));
+        await fireEvent.click(
+            await screen.findByRole('button', { name: 'Filter to this tag and sample' })
+        );
+        expect(mocks.tagsSelected).toEqual(new Set(['tag-1']));
+        expect(get(activePanel)).toBe('sampling');
+        expect(mocks.trackEvent).toHaveBeenCalledWith('tool_panel_opened', {
+            collection_id: 'c',
+            panel_type: 'sampling',
+            trigger: 'tag_menu'
+        });
+    });
+
+    it('shows the tag search for a single tag', () => {
+        render(TagsMenu, {
+            props: {
+                collection_id: 'collection-1',
+                gridType: 'images'
+            }
+        });
+
+        expect(screen.getByPlaceholderText('Search tags…')).toBeVisible();
+        expect(screen.getByTestId('tags-menu-item')).toBeVisible();
+        expect(screen.getByTestId('tags-menu-name')).toHaveTextContent('Vehicle');
+    });
+
+    it('toggles a tag from its row', async () => {
+        render(TagsMenu, {
+            props: {
+                collection_id: 'collection-1',
+                gridType: 'images'
+            }
+        });
+
+        await fireEvent.click(screen.getByRole('checkbox', { name: 'Vehicle' }));
+
+        expect(mocks.tagSelectionToggle).toHaveBeenCalledWith('tag-1');
+    });
+
+    it('selects all tags and clears the selection', async () => {
+        mocks.tags = [sampleTag, { ...sampleTag, tag_id: 'tag-2', name: 'Person' }];
+        mocks.tagsSelected = new Set(['tag-1']);
+
+        render(TagsMenu, {
+            props: {
+                collection_id: 'collection-1',
+                gridType: 'images'
+            }
+        });
+
+        await fireEvent.click(screen.getByRole('button', { name: 'Select all' }));
+        expect(mocks.setTagsSelected).toHaveBeenCalledWith(['tag-1', 'tag-2']);
+
+        await fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+        expect(mocks.setTagsSelected).toHaveBeenCalledWith([]);
+    });
+
+    it('shows an empty message without tags', () => {
+        mocks.tags = [];
+
+        render(TagsMenu, {
+            props: {
+                collection_id: 'collection-1',
+                gridType: 'images'
+            }
+        });
+
+        expect(screen.getByText('No tags yet')).toBeVisible();
+    });
+
     it('assigns an existing tag to the selected samples', async () => {
         mocks.selectedSampleIdsByCollection = {
             'collection-1': new Set(['sample-1', 'sample-2'])
@@ -176,6 +270,19 @@ describe('TagsMenu', () => {
 
         expect(createTag).not.toHaveBeenCalled();
         expect(mocks.loadTags).toHaveBeenCalled();
+        expect(mocks.invalidateGridQueries).toHaveBeenCalledWith('collection-1');
+    });
+
+    it('hides the assign input when allowAssign is false', () => {
+        render(TagsMenu, {
+            props: {
+                collection_id: 'collection-1',
+                gridType: 'captions',
+                allowAssign: false
+            }
+        });
+
+        expect(screen.queryByPlaceholderText('Assign tag to selection')).not.toBeInTheDocument();
     });
 
     it('tags by filter when the selection is an unmodified select-all', async () => {
@@ -212,7 +319,7 @@ describe('TagsMenu', () => {
     });
 
     it('tags by the annotation filter when the annotation select-all is unmodified', async () => {
-        mocks.tags = [{ ...sampleTag, kind: 'annotation' }];
+        mocks.tags = [sampleTag];
         mocks.selectedSampleAnnotationCropIds = {
             'collection-1': new Set(['annotation-1', 'annotation-2'])
         };
@@ -276,46 +383,71 @@ describe('TagsMenu', () => {
         expect(addSamplesToTagByFilter).not.toHaveBeenCalled();
     });
 
-    it('creates an annotation tag and assigns it to the selected annotations', async () => {
+    async function createNewTag(name: string) {
+        const input = screen.getByPlaceholderText('Assign tag to selection');
+        await fireEvent.focus(input);
+        await fireEvent.input(input, { target: { value: name } });
+        await fireEvent.keyDown(input, { key: 'Enter' });
+    }
+
+    it('creates an annotation tag with the selected annotations in one request', async () => {
         mocks.tags = [];
         mocks.selectedSampleAnnotationCropIds = {
             'collection-1': new Set(['annotation-1', 'annotation-2'])
         };
+        render(TagsMenu, { collection_id: 'collection-1', gridType: 'annotations' });
 
-        render(TagsMenu, {
-            props: {
-                collection_id: 'collection-1',
-                gridType: 'annotations'
-            }
+        await createNewTag('New Annotation Tag');
+
+        await waitFor(() => expect(mocks.loadTags).toHaveBeenCalled());
+        expect(createTag).toHaveBeenCalledExactlyOnceWith({
+            path: { collection_id: 'collection-1' },
+            body: { name: 'New Annotation Tag', sample_ids: ['annotation-1', 'annotation-2'] }
         });
+        expect(addSampleIdsToTagId).not.toHaveBeenCalled();
+    });
 
-        const input = screen.getByPlaceholderText('Assign tag to selection');
-        await fireEvent.focus(input);
-        await fireEvent.input(input, { target: { value: 'New Annotation Tag' } });
-        await fireEvent.keyDown(input, { key: 'Enter' });
-
-        await waitFor(() => {
-            expect(createTag).toHaveBeenCalledWith({
-                path: {
-                    collection_id: 'collection-1'
-                },
-                body: {
-                    name: 'New Annotation Tag',
-                    kind: 'annotation'
-                }
-            });
+    it('creates a tag by filter when the selection is an unmodified select-all', async () => {
+        mocks.selectedSampleIdsByCollection = {
+            'collection-1': new Set(['sample-1', 'sample-2'])
+        };
+        mocks.selectAllSnapshotByCollection = {
+            'collection-1': { filter: { filter_type: 'image' }, size: 2 }
+        };
+        vi.mocked(createTagWithSamplesByFilter).mockResolvedValue({
+            data: sampleTag,
+            error: undefined,
+            request: mockRequest,
+            response: mockResponse
         });
+        render(TagsMenu, { collection_id: 'collection-1', gridType: 'images' });
 
-        expect(addSampleIdsToTagId).toHaveBeenCalledWith({
-            path: {
-                collection_id: 'collection-1',
-                tag_id: 'created-tag-id'
-            },
-            body: {
-                sample_ids: ['annotation-1', 'annotation-2']
-            }
+        await createNewTag('All');
+
+        await waitFor(() => expect(mocks.loadTags).toHaveBeenCalled());
+        expect(createTagWithSamplesByFilter).toHaveBeenCalledExactlyOnceWith({
+            path: { collection_id: 'collection-1' },
+            body: { name: 'All', filter: { filter_type: 'image' } }
         });
-        expect(mocks.loadTags).toHaveBeenCalled();
+        expect(createTag).not.toHaveBeenCalled();
+    });
+
+    it('shows a toast when the server refuses the new tag', async () => {
+        mocks.selectedSampleIdsByCollection = { 'collection-1': new Set(['sample-1']) };
+        vi.mocked(createTag).mockResolvedValue({
+            data: undefined,
+            error: { error: 'You may not change these samples.' },
+            request: mockRequest,
+            response: new Response(null, { status: 403 })
+        } as unknown as Awaited<ReturnType<typeof createTag>>);
+        render(TagsMenu, { collection_id: 'collection-1', gridType: 'images' });
+
+        await createNewTag('New');
+
+        await waitFor(() =>
+            expect(toast.error).toHaveBeenCalledWith('Failed to create tag. Please try again.')
+        );
+        expect(mocks.loadTags).not.toHaveBeenCalled();
     });
 
     it('disables tag assignment when no samples are selected', () => {
@@ -348,7 +480,7 @@ describe('TagsMenu', () => {
         expect(screen.queryByTestId('tag-actions-trigger-tag-1')).not.toBeInTheDocument();
     });
 
-    it('shows tag mutations for labelers', () => {
+    it('lets labelers manage tags without offering sampling', async () => {
         vi.mocked(useAuth).mockReturnValue({
             user: { username: 'labeler', email: 'labeler@example.com', role: 'labeler' },
             token: 'labeler-token',
@@ -364,6 +496,9 @@ describe('TagsMenu', () => {
 
         expect(screen.getByPlaceholderText('Assign tag to selection')).toBeVisible();
         expect(screen.getByTestId('tag-actions-trigger-tag-1')).toBeVisible();
+        await fireEvent.click(screen.getByTestId('tag-actions-trigger-tag-1'));
+        expect(await screen.findByRole('button', { name: 'Rename tag' })).toBeVisible();
+        expect(screen.queryByText('Filter to this tag and sample')).not.toBeInTheDocument();
     });
 
     it('shows a toast when tag assignment throws unexpectedly', async () => {
@@ -412,6 +547,7 @@ describe('TagsMenu', () => {
 
         expect(mocks.clearTagSelected).toHaveBeenCalledWith('tag-1');
         expect(mocks.loadTags).toHaveBeenCalled();
+        expect(mocks.invalidateGridQueries).toHaveBeenCalledWith('collection-1');
         expect(toast.success).toHaveBeenCalledWith('Tag deleted successfully');
     });
 
@@ -471,6 +607,7 @@ describe('TagsMenu', () => {
                 }
             });
             expect(mocks.loadTags).toHaveBeenCalled();
+            expect(mocks.invalidateGridQueries).toHaveBeenCalledWith('collection-1');
             expect(mocks.clearTagSelected).not.toHaveBeenCalled();
             expect(screen.queryByTestId('rename-tag-form-tag-1')).not.toBeInTheDocument();
             expect(toast.success).not.toHaveBeenCalled();

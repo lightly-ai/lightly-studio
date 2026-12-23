@@ -5,20 +5,34 @@
      * Owns no playback state; calls back on user intent (see {@link VideoPlayer}).
      */
     import type { Snippet } from 'svelte';
-    import { Play, Pause, Volume2, VolumeX, Maximize, Minimize } from '@lucide/svelte';
-    import { cn } from '$lib/utils/shadcn.js';
-    import { formatTime, clampPercent, timeFromClientX } from './VideoControls.helpers';
+    import Play from '@lucide/svelte/icons/play';
+    import Pause from '@lucide/svelte/icons/pause';
+    import Maximize from '@lucide/svelte/icons/maximize';
+    import Minimize from '@lucide/svelte/icons/minimize';
+    import { cn } from '#lib/utils/shadcn.js';
+    import { formatDuration } from '#lib/utils/index.ts';
+    import { timeFromClientX, toTrackPercent, type BufferedRange } from './VideoControls.helpers';
+    import { PlaybackRateSelect } from './PlaybackRateSelect';
+    import { BufferedRanges } from './BufferedRanges';
+    import { VolumeControl } from './VolumeControl';
 
     interface VideoControlsProps {
         currentTimeS: number;
         durationS: number;
         isPlaying: boolean;
+        /** Volume from 0 to 1. */
+        volume: number;
         isMuted: boolean;
         isFullscreen: boolean;
+        playbackRate: number;
+        /** Spans that the browser has downloaded, drawn as lighter bars on the track. */
+        bufferedRanges?: BufferedRange[];
         onPlayPause: () => void;
         onSeek: (timeS: number) => void;
+        onVolumeChange: (volume: number) => void;
         onToggleMute: () => void;
         onToggleFullscreen: () => void;
+        onPlaybackRateChange: (rate: number) => void;
         /**
          * Optional content (e.g. an event bar) rendered below the transport
          * buttons. It sits in the same padded, full-width column as the scrubber,
@@ -32,12 +46,17 @@
         currentTimeS,
         durationS,
         isPlaying,
+        volume,
         isMuted,
         isFullscreen,
+        playbackRate,
+        bufferedRanges = [],
         onPlayPause,
         onSeek,
+        onVolumeChange,
         onToggleMute,
         onToggleFullscreen,
+        onPlaybackRateChange,
         children,
         class: className
     }: VideoControlsProps = $props();
@@ -52,9 +71,7 @@
     let trackEl: HTMLDivElement | null = $state(null);
     let isDragging = false;
 
-    const playedPercent = $derived(
-        durationS > 0 ? clampPercent((currentTimeS / durationS) * 100) : 0
-    );
+    const playedPercent = $derived(toTrackPercent(currentTimeS, durationS));
 
     function seekToPointer(event: PointerEvent) {
         if (!trackEl) return;
@@ -105,7 +122,7 @@
         aria-valuemin={0}
         aria-valuemax={durationS}
         aria-valuenow={currentTimeS}
-        aria-valuetext={`${formatTime(currentTimeS)} of ${formatTime(durationS)}`}
+        aria-valuetext={`${formatDuration(currentTimeS)} of ${formatDuration(durationS)}`}
         onpointerdown={handlePointerDown}
         onpointermove={handlePointerMove}
         onpointerup={(event) => stopDragging(event.pointerId)}
@@ -114,6 +131,7 @@
         onkeydown={handleKeyDown}
     >
         <div class="absolute top-1/2 h-1 w-full -translate-y-1/2 rounded-full bg-white/25"></div>
+        <BufferedRanges ranges={bufferedRanges} {durationS} />
         <div
             class="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-primary"
             style={`width: ${playedPercent}%;`}
@@ -139,23 +157,14 @@
         </button>
 
         <span class="tabular-nums text-white/90">
-            {formatTime(currentTimeS)} / {formatTime(durationS)}
+            {formatDuration(currentTimeS)} / {formatDuration(durationS)}
         </span>
 
         <div class="flex-1"></div>
 
-        <button
-            type="button"
-            class={buttonClass}
-            aria-label={isMuted ? 'Unmute' : 'Mute'}
-            onclick={onToggleMute}
-        >
-            {#if isMuted}
-                <VolumeX class="size-4" />
-            {:else}
-                <Volume2 class="size-4" />
-            {/if}
-        </button>
+        <PlaybackRateSelect {playbackRate} {onPlaybackRateChange} />
+
+        <VolumeControl {volume} {isMuted} {onVolumeChange} {onToggleMute} {buttonClass} />
 
         <button
             type="button"

@@ -1,8 +1,8 @@
 <script lang="ts">
     import { goto } from '$app/navigation';
-    import type { SampleView, VideoFrameView } from '$lib/api/lightly_studio_local';
-    import { routeHelpers } from '$lib/routes';
-    import { getGridFrameURL, getGridThumbnailRequestSize } from '$lib/utils';
+    import type { SampleView, VideoFrameView } from '#lib/api/lightly_studio_local/index.ts';
+    import { routeHelpers } from '#lib/routes.ts';
+    import { getGridFrameURL, getGridThumbnailRequestSize } from '#lib/utils/index.ts';
     import VideoFrameAnnotationItem from '../VideoFrameAnnotationItem/VideoFrameAnnotationItem.svelte';
     import { page } from '$app/state';
 
@@ -53,8 +53,8 @@
     <VideoFrameAnnotationItem
         width={size}
         height={size}
-        sampleWidth={videoFrame.video.width}
-        sampleHeight={videoFrame.video.height}
+        sampleWidth={videoFrame.width}
+        sampleHeight={videoFrame.height}
         sample={videoFrame}
     />
 </div>

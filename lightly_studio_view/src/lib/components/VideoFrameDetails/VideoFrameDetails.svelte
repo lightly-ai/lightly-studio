@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { type FrameView } from '$lib/api/lightly_studio_local';
-    import { Button, Segment } from '$lib/components';
+    import { type FrameView } from '#lib/api/lightly_studio_local/index.ts';
+    import { Button, Segment } from '#lib/components/index.ts';
 
     let {
         frame,
@@ -19,8 +19,9 @@
         </div>
         <div class="flex items-center gap-2">
             <span class="font-medium">Timestamp:</span>
-            <span data-testid="current-frame-timestamp">{frame.frame_timestamp_s.toFixed(3)} s</span
-            >
+            <span data-testid="current-frame-timestamp">
+                {frame.frame_timestamp_s.toFixed(3)} s
+            </span>
         </div>
     </div>
 

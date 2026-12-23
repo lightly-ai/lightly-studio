@@ -10,6 +10,9 @@ from pydantic import BaseModel, StrictInt
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Field, select
 
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
+from lightly_studio.api.dependencies.sample_write_check import SampleWriteGuardDep
 from lightly_studio.api.routes.api.collection import get_and_validate_collection_id
 from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_CONFLICT,
@@ -19,11 +22,14 @@ from lightly_studio.api.routes.api.status import (
 )
 from lightly_studio.api.routes.api.validators import Paginated
 from lightly_studio.database.db_manager import SessionDep
+from lightly_studio.errors import TagNameConflictError
 from lightly_studio.models.collection import CollectionTable, SampleType
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.tag import (
+    TagBase,
     TagCreate,
     TagCreateBody,
+    TagCreateWithSamplesBody,
     TagRenameBody,
     TagTable,
     TagView,
@@ -41,6 +47,7 @@ tag_router = APIRouter()
     "/collections/{collection_id}/tags",
     response_model=TagView,
     status_code=HTTP_STATUS_CREATED,
+    dependencies=[Depends(authorization.require(action=Action.TAG_WRITE))],
 )
 def create_tag(
     session: SessionDep,
@@ -50,22 +57,63 @@ def create_tag(
         Depends(get_and_validate_collection_id),
     ],
     body: TagCreateBody,
+    write_guard: SampleWriteGuardDep,
 ) -> TagTable:
     """Create a new tag in the database."""
-    collection_id = collection.collection_id
+    write_guard.check_samples(action=Action.TAG_WRITE, sample_ids=body.sample_ids)
+    return _create_tag(session=session, collection_id=collection.collection_id, body=body)
+
+
+@tag_router.post(
+    "/collections/{collection_id}/tags/with_samples",
+    response_model=TagView,
+    status_code=HTTP_STATUS_CREATED,
+    dependencies=[Depends(authorization.require(action=Action.TAG_WRITE))],
+)
+def create_tag_with_samples(
+    session: SessionDep,
+    collection: Annotated[CollectionTable, Depends(get_and_validate_collection_id)],
+    body: TagCreateWithSamplesBody,
+    write_guard: SampleWriteGuardDep,
+) -> TagTable:
+    """Create a tag and assign its initial samples in a single transaction."""
+    write_guard.check_samples(action=Action.TAG_WRITE, sample_ids=body.sample_ids)
+    return _create_tag(session=session, collection_id=collection.collection_id, body=body)
+
+
+class TagCreateWithSamplesByFilterBody(TagBase):
+    """Body to create a tag with every sample that a grid filter matches."""
+
+    filter: GridFilter
+
+
+@tag_router.post(
+    "/collections/{collection_id}/tags/with_samples_by_filter",
+    response_model=TagView,
+    status_code=HTTP_STATUS_CREATED,
+    dependencies=[Depends(authorization.require(action=Action.TAG_WRITE))],
+)
+def create_tag_with_samples_by_filter(
+    session: SessionDep,
+    collection: Annotated[CollectionTable, Depends(get_and_validate_collection_id)],
+    body: TagCreateWithSamplesByFilterBody,
+    write_guard: SampleWriteGuardDep,
+) -> TagTable:
+    """Create a tag with every sample that a grid filter matches, in a single transaction."""
+    checked_sample_ids_query = write_guard.check_query(
+        action=Action.TAG_WRITE,
+        sample_ids_query=build_sample_ids_query(
+            session=session, collection_id=collection.collection_id, grid_filter=body.filter
+        ),
+    )
+    tag = TagCreate(name=body.name, collection_id=collection.collection_id)
     try:
-        return tag_resolver.create(
-            session=session,
-            tag=TagCreate(**body.model_dump(exclude_unset=True), collection_id=collection_id),
+        return tag_resolver.create_from_query(
+            session=session, tag=tag, sample_ids_query=checked_sample_ids_query
         )
-    except IntegrityError as e:
-        raise HTTPException(
-            status_code=HTTP_STATUS_CONFLICT,
-            detail=f"""
-                Tag with name {body.name} already exists
-                in the collection {collection_id}.
-            """,
-        ) from e
+    except IntegrityError as exc:
+        _raise_if_name_exists(session=session, tag=tag, cause=exc)
+        raise
 
 
 @tag_router.get("/collections/{collection_id}/tags", response_model=list[TagView])
@@ -109,7 +157,11 @@ def read_tag(
     return tag
 
 
-@tag_router.patch("/collections/{collection_id}/tags/{tag_id}", response_model=TagView)
+@tag_router.patch(
+    "/collections/{collection_id}/tags/{tag_id}",
+    response_model=TagView,
+    dependencies=[Depends(authorization.require(action=Action.TAG_MANAGE))],
+)
 def rename_tag(
     session: SessionDep,
     collection: Annotated[
@@ -144,7 +196,10 @@ def rename_tag(
     return tag
 
 
-@tag_router.delete("/collections/{collection_id}/tags/{tag_id}")
+@tag_router.delete(
+    "/collections/{collection_id}/tags/{tag_id}",
+    dependencies=[Depends(authorization.require(action=Action.TAG_MANAGE))],
+)
 def delete_tag(
     session: SessionDep,
     # collection_id is needed for the generator
@@ -169,6 +224,7 @@ class SampleIdsBody(BaseModel):
 @tag_router.post(
     "/collections/{collection_id}/tags/{tag_id}/add/samples",
     status_code=HTTP_STATUS_CREATED,
+    dependencies=[Depends(authorization.require(action=Action.TAG_WRITE))],
 )
 def add_sample_ids_to_tag_id(
     session: SessionDep,
@@ -179,6 +235,7 @@ def add_sample_ids_to_tag_id(
     ],
     tag_id: UUID,
     body: SampleIdsBody,
+    write_guard: SampleWriteGuardDep,
 ) -> bool:
     """Add sample_ids to a tag_id."""
     tag = tag_resolver.get_by_id(session=session, tag_id=tag_id)
@@ -195,6 +252,7 @@ def add_sample_ids_to_tag_id(
         )
 
     sample_ids = body.sample_ids if body.sample_ids else []
+    write_guard.check_samples(action=Action.TAG_WRITE, sample_ids=sample_ids)
     tag_resolver.add_sample_ids_to_tag_id(session=session, tag_id=tag_id, sample_ids=sample_ids)
     return True
 
@@ -212,6 +270,7 @@ class TagByFilterBody(BaseModel):
 @tag_router.post(
     "/collections/{collection_id}/tags/{tag_id}/add/samples_by_filter",
     status_code=HTTP_STATUS_CREATED,
+    dependencies=[Depends(authorization.require(action=Action.TAG_WRITE))],
 )
 def add_samples_to_tag_by_filter(
     session: SessionDep,
@@ -221,6 +280,7 @@ def add_samples_to_tag_by_filter(
     ],
     tag_id: Annotated[UUID, Path(title="Tag Id")],
     body: TagByFilterBody,
+    write_guard: SampleWriteGuardDep,
 ) -> bool:
     """Tag every sample a grid filter matches.
 
@@ -242,8 +302,11 @@ def add_samples_to_tag_by_filter(
     sample_ids_query = build_sample_ids_query(
         session=session, collection_id=collection_id, grid_filter=body.filter
     )
+    checked_sample_ids_query = write_guard.check_query(
+        action=Action.TAG_WRITE, sample_ids_query=sample_ids_query
+    )
     tag_resolver.add_samples_to_tag_from_query(
-        session=session, tag_id=tag_id, sample_ids_query=sample_ids_query
+        session=session, tag_id=tag_id, sample_ids_query=checked_sample_ids_query
     )
     return True
 
@@ -274,6 +337,7 @@ class SplitDatasetResult(BaseModel):
     "/collections/{collection_id}/tags/split",
     response_model=list[SplitDatasetResult],
     status_code=HTTP_STATUS_CREATED,
+    dependencies=[Depends(authorization.require(action=Action.TAG_WRITE))],
 )
 def split_dataset(
     session: SessionDep,
@@ -283,6 +347,7 @@ def split_dataset(
         Depends(get_and_validate_collection_id),
     ],
     body: SplitDatasetBody,
+    write_guard: SampleWriteGuardDep,
 ) -> list[SplitDatasetResult]:
     """Randomly partition matching image or video samples into new tags."""
     try:
@@ -305,6 +370,7 @@ def split_dataset(
                     )
                 )
             )
+        write_guard.check_samples(action=Action.TAG_WRITE, sample_ids=sample_ids)
         counts = tag_resolver.split_samples(
             session=session,
             collection_id=collection.collection_id,
@@ -337,11 +403,13 @@ def _validate_split_filter(collection: CollectionTable, grid_filter: GridFilter 
 
 @tag_router.delete(
     "/collections/{collection_id}/tags/{tag_id}/remove/samples",
+    dependencies=[Depends(authorization.require(action=Action.TAG_WRITE))],
 )
 def remove_thing_ids_to_tag_id(
     session: SessionDep,
     tag_id: UUID,
     body: SampleIdsBody,
+    write_guard: SampleWriteGuardDep,
 ) -> bool:
     """Add thing_ids to a tag_id."""
     tag = tag_resolver.get_by_id(session=session, tag_id=tag_id)
@@ -352,7 +420,29 @@ def remove_thing_ids_to_tag_id(
         )
 
     sample_ids = body.sample_ids if body.sample_ids else []
+    write_guard.check_samples(action=Action.TAG_WRITE, sample_ids=sample_ids)
     tag_resolver.remove_sample_ids_from_tag_id(
         session=session, tag_id=tag_id, sample_ids=sample_ids
     )
     return True
+
+
+def _create_tag(
+    session: SessionDep, collection_id: UUID, body: TagCreateBody | TagCreateWithSamplesBody
+) -> TagTable:
+    tag = TagCreate(name=body.name, collection_id=collection_id)
+    try:
+        return tag_resolver.create(session=session, tag=tag, sample_ids=body.sample_ids)
+    except IntegrityError as exc:
+        _raise_if_name_exists(session=session, tag=tag, cause=exc)
+        raise
+
+
+def _raise_if_name_exists(session: SessionDep, tag: TagCreate, cause: IntegrityError) -> None:
+    existing_tag = tag_resolver.get_by_name(
+        session=session, tag_name=tag.name, collection_id=tag.collection_id
+    )
+    if existing_tag is not None:
+        raise TagNameConflictError(
+            f"Tag with name {tag.name} already exists in the collection {tag.collection_id}."
+        ) from cause

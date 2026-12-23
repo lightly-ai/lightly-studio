@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable
 from typing import Any
 
 from mcap.exceptions import DecoderNotFoundError
@@ -22,48 +22,12 @@ DYNAMIC_TRANSFORM_TOPIC = "/tf"
 
 # Dynamic transforms captured in this window before and after the requested time are
 # used. The window holds a message of every transform published at 10 Hz or faster.
-_DYNAMIC_TRANSFORM_WINDOW_NS = 100_000_000
+DYNAMIC_TRANSFORM_WINDOW_NS = 100_000_000
 
-
-def dynamic_edges_until(
-    mcap_reader: McapReader,
-    path: str,
-    topic: str,
-    frame_ids: Sequence[str],
-) -> list[tuple[str, str]]:
-    """Returns dynamic edges read from the start of a topic until frames are seen.
-
-    Reading stops once every frame id has appeared as a parent or a child. The pose
-    and the stamp are not read. An edge with a blank frame name is skipped. If the
-    topic ends first, the edges seen so far are returned.
-
-    Args:
-        mcap_reader: The seeking reader of the open file.
-        path: The path or URI of the MCAP file, used in error messages.
-        topic: The topic the dynamic transforms are published on.
-        frame_ids: The coordinate frames to find.
-
-    Returns:
-        The parent and child frame id of each edge seen, in order, once each.
-
-    Raises:
-        McapAccessError: If a message on the topic cannot be decoded.
-    """
-    needed = set(frame_ids)
-    edges: dict[tuple[str, str], None] = {}
-    seen: set[str] = set()
-    try:
-        for _, _, _, decoded_message in mcap_reader.iter_decoded_messages(topics=[topic]):
-            _collect_frame_edges(
-                decoded_message=decoded_message, path=path, topic=topic, edges=edges, seen=seen
-            )
-            if needed <= seen:
-                break
-    except (DecoderNotFoundError, UnicodeDecodeError, ValueError) as exc:
-        raise McapAccessError(
-            f"Cannot decode the messages of topic '{topic}' in '{path}': {exc}"
-        ) from exc
-    return list(edges)
+# Before its first edge and after its last edge, a dynamic transform keeps the pose of that
+# edge for this time. A localization node often starts to publish some hundred
+# milliseconds after the sensors.
+DYNAMIC_TRANSFORM_HOLD_NS = 1_000_000_000
 
 
 def read_intrinsic(messages: Iterable[tuple[int, Any]], topic: str) -> CameraIntrinsics:
@@ -141,7 +105,7 @@ def dynamic_transforms_near(
 ) -> list[StaticTransform]:
     """Returns, per child frame, the transform captured closest to a time.
 
-    Only the transforms captured within `_DYNAMIC_TRANSFORM_WINDOW_NS` of the time are
+    Only the transforms captured within `DYNAMIC_TRANSFORM_WINDOW_NS` of the time are
     used. Returns none if the topic is not in the file.
 
     Args:
@@ -160,27 +124,46 @@ def dynamic_transforms_near(
     """
     if not topic_in_file:
         return []
-    closest_by_child: dict[str, StaticTransform] = {}
-    try:
-        for _, _, message, decoded_message in mcap_reader.iter_decoded_messages(
-            topics=[topic],
-            start_time=max(timestamp_ns - _DYNAMIC_TRANSFORM_WINDOW_NS, 0),
-            end_time=timestamp_ns + _DYNAMIC_TRANSFORM_WINDOW_NS + 1,
-        ):
-            for transform in transforms.from_decoded_message(
-                decoded_message, log_time_ns=message.log_time
-            ):
-                offset_ns = abs(transform.timestamp_ns - timestamp_ns)
-                if offset_ns > _DYNAMIC_TRANSFORM_WINDOW_NS:
-                    continue
-                closest = closest_by_child.get(transform.child_frame_id)
-                if closest is None or offset_ns < abs(closest.timestamp_ns - timestamp_ns):
-                    closest_by_child[transform.child_frame_id] = transform
-    except (DecoderNotFoundError, UnicodeDecodeError, ValueError) as exc:
-        raise McapAccessError(
-            f"Cannot decode the messages of topic '{topic}' in '{path}': {exc}"
-        ) from exc
-    return list(closest_by_child.values())
+    edges = _read_dynamic_edges(
+        mcap_reader=mcap_reader,
+        path=path,
+        topic=topic,
+        start_ns=max(timestamp_ns - DYNAMIC_TRANSFORM_WINDOW_NS, 0),
+        end_ns=timestamp_ns + DYNAMIC_TRANSFORM_WINDOW_NS + 1,
+    )
+    # The edges are read by log time. Without the edges outside the window, an edge is
+    # not known to be the first or the last of its child frame, so none is held.
+    edges_in_window = [
+        edge
+        for edge in edges
+        if abs(edge.timestamp_ns - timestamp_ns) <= DYNAMIC_TRANSFORM_WINDOW_NS
+    ]
+    return closest_dynamic_transforms(edges=edges_in_window, timestamp_ns=timestamp_ns)
+
+
+def closest_dynamic_transforms(
+    edges: Iterable[StaticTransform], timestamp_ns: int
+) -> list[StaticTransform]:
+    """Returns the edge closest to `timestamp_ns` for each child frame.
+
+    An edge captured more than `DYNAMIC_TRANSFORM_WINDOW_NS` from `timestamp_ns` is
+    left out. If all edges of a child frame are captured after `timestamp_ns`, or all
+    before it, its closest edge is used up to `DYNAMIC_TRANSFORM_HOLD_NS` away.
+
+    Give the closest edge before and after the window for each child frame. Then only
+    the first and the last edge of a recording are held, not an edge next to a gap.
+    """
+    edges_by_child: dict[str, list[StaticTransform]] = {}
+    for transform in edges:
+        edges_by_child.setdefault(transform.child_frame_id, []).append(transform)
+
+    closest_edges: list[StaticTransform] = []
+    for child_edges in edges_by_child.values():
+        closest = min(child_edges, key=lambda edge: abs(edge.timestamp_ns - timestamp_ns))
+        max_offset_ns = _max_offset_ns(edges=child_edges, timestamp_ns=timestamp_ns)
+        if abs(closest.timestamp_ns - timestamp_ns) <= max_offset_ns:
+            closest_edges.append(closest)
+    return closest_edges
 
 
 def transforms_of_message(
@@ -205,29 +188,34 @@ def transforms_of_message(
         return []
 
 
-def _collect_frame_edges(
-    decoded_message: Any,
-    path: str,
-    topic: str,
-    edges: dict[tuple[str, str], None],
-    seen: set[str],
-) -> None:
-    """Adds the frame names of one message, or skips a message that has none.
+def _read_dynamic_edges(
+    mcap_reader: McapReader, path: str, topic: str, start_ns: int, end_ns: int
+) -> list[StaticTransform]:
+    """Returns the dynamic edges whose log time is in `[start_ns, end_ns)`.
 
-    An edge with a blank parent or child frame name is skipped.
+    Raises:
+        McapAccessError: If a message on the topic cannot be decoded.
     """
+    edges: list[StaticTransform] = []
     try:
-        message_edges = transforms.frame_edges(decoded_message)
-    except McapAccessError:
-        logger.warning(
-            "Cannot read the frame names of a message of topic '%s' in '%s'. It is skipped.",
-            topic,
-            path,
-        )
-        return
-    for parent_frame_id, child_frame_id in message_edges:
-        if not parent_frame_id.strip() or not child_frame_id.strip():
-            continue
-        edges.setdefault((parent_frame_id, child_frame_id), None)
-        seen.add(parent_frame_id)
-        seen.add(child_frame_id)
+        for _, _, message, decoded_message in mcap_reader.iter_decoded_messages(
+            topics=[topic], start_time=start_ns, end_time=end_ns
+        ):
+            edges.extend(
+                transforms.from_decoded_message(decoded_message, log_time_ns=message.log_time)
+            )
+    except (DecoderNotFoundError, UnicodeDecodeError, ValueError) as exc:
+        raise McapAccessError(
+            f"Cannot decode the messages of topic '{topic}' in '{path}': {exc}"
+        ) from exc
+    return edges
+
+
+def _max_offset_ns(edges: Iterable[StaticTransform], timestamp_ns: int) -> int:
+    """Returns how far from `timestamp_ns` the closest edge of one child frame can be."""
+    timestamps_ns = [edge.timestamp_ns for edge in edges]
+    is_before_first_edge = min(timestamps_ns) > timestamp_ns
+    is_after_last_edge = max(timestamps_ns) < timestamp_ns
+    if is_before_first_edge or is_after_last_edge:
+        return DYNAMIC_TRANSFORM_HOLD_NS
+    return DYNAMIC_TRANSFORM_WINDOW_NS

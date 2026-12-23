@@ -4,42 +4,44 @@
         CardContent,
         MetadataSegment,
         SegmentTags,
+        SidePanelToggleButton,
         VideoDetailsNavigation,
         VideoFrameDetails,
         VideoPlayer
-    } from '$lib/components';
+    } from '#lib/components/index.ts';
     import {
         AnnotationType,
         type FrameView,
         type SampleView,
         type VideoView
-    } from '$lib/api/lightly_studio_local';
+    } from '#lib/api/lightly_studio_local/index.ts';
     import {
-        getVideoURLById,
+        getDetailVideoURLById,
         isWholeVideoClassificationAnnotation,
         toVideoEvents,
         type VideoEvent
-    } from '$lib/utils';
-    import VideoSampleMetadata from '$lib/components/VideoSampleMetadata/VideoSampleMetadata.svelte';
-    import SampleDetailsCaptionSegment from '$lib/components/SampleDetails/SampleDetailsCaptionsSegment/SampleDetailsCaptionSegment.svelte';
-    import SampleDetailsClassificationSegment from '$lib/components/SampleDetails/SampleDetailsClassificationSegment/SampleDetailsClassificationSegment.svelte';
-    import { createAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-    import SelectClassDialog from '$lib/components/SelectClassDialog/SelectClassDialog.svelte';
-    import { useVideoFrames } from '$lib/hooks/useVideoFrames/useVideoFrames';
-    import { useVideoFrameAnnotations } from '$lib/hooks/useVideoFrameAnnotations/useVideoFrameAnnotations';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-    import { useUpdateAnnotationsMutation } from '$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation';
-    import { useAnnotationLabels } from '$lib/hooks/useAnnotationLabels/useAnnotationLabels';
-    import { useCreateAnnotation } from '$lib/hooks/useCreateAnnotation/useCreateAnnotation';
-    import { useCreateLabel } from '$lib/hooks/useCreateLabel/useCreateLabel';
-    import { useSelectClassDialog } from '$lib/hooks/useSelectClassDialog/useSelectClassDialog';
-    import { useDeleteAnnotation } from '$lib/hooks/useDeleteAnnotation/useDeleteAnnotation';
+    } from '#lib/utils/index.ts';
+    import VideoSampleMetadata from '#lib/components/VideoSampleMetadata/VideoSampleMetadata.svelte';
+    import SampleDetailsCaptionSegment from '#lib/components/SampleDetails/SampleDetailsCaptionsSegment/SampleDetailsCaptionSegment.svelte';
+    import SampleDetailsClassificationSegment from '#lib/components/SampleDetails/SampleDetailsClassificationSegment/SampleDetailsClassificationSegment.svelte';
+    import { createAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
+    import SelectClassDialog from '#lib/components/SelectClassDialog/SelectClassDialog.svelte';
+    import { useVideoFrames } from '#lib/hooks/useVideoFrames/useVideoFrames.ts';
+    import { useVideoFrameAnnotations } from '#lib/hooks/useVideoFrameAnnotations/useVideoFrameAnnotations.ts';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+    import { useUpdateAnnotationsMutation } from '#lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation.ts';
+    import { useAnnotationLabels } from '#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts';
+    import { useCreateAnnotation } from '#lib/hooks/useCreateAnnotation/useCreateAnnotation.ts';
+    import { getCreateLabelErrorMessage, useCreateLabel } from '#lib/hooks/index.ts';
+    import { useSelectClassDialog } from '#lib/hooks/useSelectClassDialog/useSelectClassDialog.ts';
+    import { useDeleteAnnotation } from '#lib/hooks/useDeleteAnnotation/useDeleteAnnotation.ts';
     import { onMount, untrack } from 'svelte';
     import { toast } from 'svelte-sonner';
-    import { routeHelpers } from '$lib/routes';
+    import { cn } from '#lib/utils/shadcn.ts';
+    import { routeHelpers } from '#lib/routes.ts';
     import VideoFrameAnnotationItem, {
         type PrerenderedAnnotation
-    } from '$lib/components/VideoFrameAnnotationItem/VideoFrameAnnotationItem.svelte';
+    } from '#lib/components/VideoFrameAnnotationItem/VideoFrameAnnotationItem.svelte';
 
     type VideoDetailsProps = {
         video: VideoView;
@@ -63,7 +65,7 @@
     );
 
     // Reuse the global "Edit annotations" toggle to enable event editing.
-    const { isEditingMode } = useGlobalStorage();
+    const { isEditingMode, isSampleDetailsSidePanelCollapsed } = useGlobalStorage();
 
     // Events live on the video's own collection; labels are shared per dataset.
     const eventCollectionId = untrack(
@@ -133,7 +135,9 @@
             onVideoUpdate();
             toast.success('Event created successfully');
         } catch (error) {
-            toast.error('Failed to create event. Please try again.');
+            toast.error(
+                getCreateLabelErrorMessage(error, 'Failed to create event. Please try again.')
+            );
             console.error('Error creating event:', error);
         }
     }
@@ -157,9 +161,7 @@
     } = untrack(() => useVideoFrames({ video }));
 
     // Pre-render all frame annotations as dataURLs for efficient playback
-    const frameAnnotationMap = $derived(
-        useVideoFrameAnnotations({ frames: $videoFrames, imageWidth: video.width })
-    );
+    const frameAnnotationMap = $derived(useVideoFrameAnnotations({ frames: $videoFrames }));
 
     // Get prerendered annotations for current frame
     const prerenderedAnnotations = $derived.by((): PrerenderedAnnotation[] | undefined => {
@@ -224,32 +226,23 @@
         return () => stopFrameSyncLoop();
     });
 
-    let videoFrameContainerEl: HTMLDivElement | null = $state(null);
     let videoWidth = $state(0);
     let videoHeight = $state(0);
-    let overlayTop = $state(0);
-    let overlayLeft = $state(0);
 
-    let resizeObserver: ResizeObserver;
-
-    // Align the annotation overlay to the <video> box, not the full player chrome.
+    // The annotation overlay fills the <video> box; its size changes on fullscreen.
     $effect(() => {
-        if (!videoEl || !videoFrameContainerEl) return;
+        const el = videoEl;
+        if (!el) return;
 
         const updateOverlaySize = () => {
-            if (!videoEl || !videoFrameContainerEl) return;
-            const videoRect = videoEl.getBoundingClientRect();
-            const containerRect = videoFrameContainerEl.getBoundingClientRect();
-            overlayLeft = videoRect.left - containerRect.left;
-            overlayTop = videoRect.top - containerRect.top;
+            const videoRect = el.getBoundingClientRect();
             videoWidth = videoRect.width;
             videoHeight = videoRect.height;
         };
         updateOverlaySize();
 
-        resizeObserver = new ResizeObserver(updateOverlaySize);
-        resizeObserver.observe(videoEl);
-        resizeObserver.observe(videoFrameContainerEl);
+        const resizeObserver = new ResizeObserver(updateOverlaySize);
+        resizeObserver.observe(el);
 
         return () => resizeObserver.disconnect();
     });
@@ -267,16 +260,23 @@
 </script>
 
 <div class="flex h-full min-h-0 w-full flex-col">
+    <div class="flex shrink-0 justify-end pb-2">
+        <SidePanelToggleButton />
+    </div>
     <div class="flex min-h-0 flex-1 gap-4">
-        <Card className="flex h-full min-h-0 w-[60vw] flex-col overflow-hidden">
+        <Card
+            className={cn(
+                'flex h-full min-h-0 flex-col overflow-hidden',
+                $isSampleDetailsSidePanelCollapsed ? 'flex-1' : 'w-[60vw]'
+            )}
+        >
             <CardContent className="flex min-h-0 flex-1 flex-col overflow-hidden">
                 <div
-                    bind:this={videoFrameContainerEl}
                     class="video-frame-container relative min-h-0 flex-1 overflow-hidden rounded-lg bg-black"
                 >
                     <VideoDetailsNavigation />
                     <VideoPlayer
-                        src={getVideoURLById(video.sample_id)}
+                        src={getDetailVideoURLById(video.sample_id)}
                         bind:videoEl
                         {startTimeS}
                         events={videoEvents}
@@ -293,29 +293,31 @@
                             onended,
                             onseeked
                         }}
-                    />
-
-                    {#if $currentFrame && videoWidth > 0}
-                        <div
-                            class="pointer-events-none absolute"
-                            style={`top: ${overlayTop}px; left: ${overlayLeft}px; width: ${videoWidth}px; height: ${videoHeight}px;`}
-                        >
-                            <VideoFrameAnnotationItem
-                                width={videoWidth}
-                                height={videoHeight}
-                                sample={$currentFrame}
-                                showLabel={true}
-                                sampleWidth={video.width}
-                                sampleHeight={video.height}
-                                {prerenderedAnnotations}
-                            />
-                        </div>
-                    {/if}
+                    >
+                        {#snippet overlay()}
+                            {#if $currentFrame && videoWidth > 0}
+                                <VideoFrameAnnotationItem
+                                    width={videoWidth}
+                                    height={videoHeight}
+                                    sample={$currentFrame}
+                                    showLabel={true}
+                                    sampleWidth={$currentFrame.width}
+                                    sampleHeight={$currentFrame.height}
+                                    {prerenderedAnnotations}
+                                />
+                            {/if}
+                        {/snippet}
+                    </VideoPlayer>
                 </div>
             </CardContent>
         </Card>
 
-        <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <Card
+            className={cn(
+                'min-h-0 flex-1 flex-col overflow-hidden',
+                $isSampleDetailsSidePanelCollapsed ? 'hidden' : 'flex'
+            )}
+        >
             <CardContent className="h-full overflow-y-auto">
                 {#if video?.sample?.sample_id}
                     <SegmentTags

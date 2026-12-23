@@ -2,12 +2,12 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { readable } from 'svelte/store';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SortDirection } from '$lib/api/lightly_studio_local';
-import type { MetadataInfoView } from '$lib/api/lightly_studio_local';
-import type { EvaluationRunMetricsInfoView } from '$lib/api/lightly_studio_local/types.gen';
-import type { TextEmbedding } from '$lib/hooks/useGlobalStorage';
+import { SortDirection } from '#lib/api/lightly_studio_local/index.ts';
+import type { MetadataInfoView } from '#lib/api/lightly_studio_local/index.ts';
+import type { EvaluationRunMetricsInfoView } from '#lib/api/lightly_studio_local/types.gen.ts';
+import type { TextEmbedding } from '#lib/hooks/useGlobalStorage.ts';
 import ImageOrderBy from './ImageOrderBy.svelte';
-import type { ImageSortExpr } from '$lib/hooks/useImagesInfinite/types';
+import type { ImageSortExpr } from '#lib/hooks/useImagesInfinite/types.d.ts';
 
 const mocks = vi.hoisted(() => ({
     imageSortByValue: null as ImageSortExpr[] | null,
@@ -18,27 +18,27 @@ const mocks = vi.hoisted(() => ({
     capturedDatasetIdGetter: undefined as (() => string) | undefined
 }));
 
-vi.mock('$lib/hooks/useImageFilters/useImageFilters', () => ({
+vi.mock('#lib/hooks/useImageFilters/useImageFilters.ts', () => ({
     useImageFilters: () => ({
         imageSortBy: readable(mocks.imageSortByValue),
         updateSortBy: mocks.updateSortBy
     })
 }));
 
-vi.mock('$lib/hooks/useMetadataFilters/useMetadataFilters', () => ({
+vi.mock('#lib/hooks/useMetadataFilters/useMetadataFilters.ts', () => ({
     useMetadataFilters: () => ({
         metadataInfo: readable(mocks.metadataInfoValue)
     })
 }));
 
-vi.mock('$lib/hooks/useEvaluationSampleMetricsInfo/useEvaluationSampleMetricsInfo', () => ({
+vi.mock('#lib/hooks/useEvaluationSampleMetricsInfo/useEvaluationSampleMetricsInfo.ts', () => ({
     useEvaluationSampleMetricsInfo: ({ datasetId }: { datasetId: () => string }) => {
         mocks.capturedDatasetIdGetter = datasetId;
         return mocks.metricsProxy;
     }
 }));
 
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => ({
         textEmbedding: readable(mocks.textEmbeddingValue)
     })
@@ -67,13 +67,13 @@ describe('ImageOrderBy', () => {
         expect(screen.getByTestId('sort-by-trigger')).toHaveTextContent('Sort by');
     });
 
-    it('shows a tooltip on hover over the sort trigger', async () => {
+    it('keeps the sort trigger free of a hover tooltip', async () => {
         const user = userEvent.setup();
         render(ImageOrderBy, { props: { collectionId: 'col1', datasetId: 'ds1' } });
 
         await user.hover(screen.getByTestId('sort-by-trigger'));
 
-        expect(screen.getByRole('tooltip')).toHaveTextContent('Sort items by attribute');
+        expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
     });
 
     it('shows the selected field label in the trigger', () => {
@@ -344,44 +344,75 @@ describe('ImageOrderBy', () => {
         ]);
     });
 
-    it('lists evaluation metric fields in the dropdown as [run_name].[metric_name]', async () => {
+    it.each([
+        [SortDirection.DESC, 'Highest'],
+        [SortDirection.ASC, 'Lowest']
+    ])(
+        'keeps direction clear without a dropdown tooltip in %s order',
+        async (direction, directionLabel) => {
+            const user = userEvent.setup();
+            mocks.metricsProxy.data = [
+                { run_name: 'model', metrics: [{ metric_name: 'fp', min_value: 0, max_value: 12 }] }
+            ];
+            mocks.imageSortByValue = [
+                {
+                    source: 'evaluation_metric',
+                    evaluation_run_name: 'model',
+                    metric_name: 'fp',
+                    direction
+                }
+            ];
+            render(ImageOrderBy, { props: { collectionId: 'col1', datasetId: 'ds1' } });
+            expect(screen.getByTestId('sort-by-trigger')).toHaveTextContent(
+                'Extra predictions (FP) · model'
+            );
+            expect(screen.getByTestId('sort-direction-button')).toHaveAccessibleName(
+                `${directionLabel} first`
+            );
+            await user.hover(screen.getByTestId('sort-by-trigger'));
+            expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+        }
+    );
+
+    it('groups choices across evaluations by metric and selects the matching run', async () => {
         const user = userEvent.setup();
         mocks.metricsProxy.data = [
             {
                 run_name: 'run1',
                 metrics: [
                     { metric_name: 'precision', min_value: 0, max_value: 1 },
-                    { metric_name: 'recall', min_value: 0, max_value: 1 }
+                    { metric_name: 'fp', min_value: 0, max_value: 12 }
+                ]
+            },
+            {
+                run_name: 'run2',
+                metrics: [
+                    { metric_name: 'precision', min_value: 0, max_value: 1 },
+                    { metric_name: 'fp', min_value: 0, max_value: 12 }
                 ]
             }
         ];
         render(ImageOrderBy, { props: { collectionId: 'col1', datasetId: 'ds1' } });
 
         await user.click(screen.getByTestId('sort-by-trigger'));
-
-        expect(screen.getByTestId('sort-field-run1-precision')).toHaveTextContent('run1.precision');
-        expect(screen.getByTestId('sort-field-run1-recall')).toHaveTextContent('run1.recall');
-    });
-
-    it('selects an evaluation metric field', async () => {
-        const user = userEvent.setup();
-        mocks.metricsProxy.data = [
-            {
-                run_name: 'run1',
-                metrics: [{ metric_name: 'precision', min_value: 0, max_value: 1 }]
-            }
-        ];
-        render(ImageOrderBy, { props: { collectionId: 'col1', datasetId: 'ds1' } });
-
-        await user.click(screen.getByTestId('sort-by-trigger'));
-        await user.click(screen.getByTestId('sort-field-run1-precision'));
+        expect(screen.getByRole('group', { name: 'precision' })).toContainElement(
+            screen.getByTestId('sort-field-run1-precision')
+        );
+        expect(screen.getByRole('group', { name: 'precision' })).toContainElement(
+            screen.getByTestId('sort-field-run2-precision')
+        );
+        expect(screen.getByRole('group', { name: 'Extra predictions (FP)' })).toContainElement(
+            screen.getByTestId('sort-field-run2-fp')
+        );
+        expect(screen.getByTestId('sort-field-run2-fp')).toHaveTextContent('run2');
+        await user.click(screen.getByTestId('sort-field-run2-precision'));
 
         expect(mocks.updateSortBy).toHaveBeenCalledWith([
             {
                 source: 'evaluation_metric',
-                evaluation_run_name: 'run1',
+                evaluation_run_name: 'run2',
                 metric_name: 'precision',
-                direction: SortDirection.ASC
+                direction: SortDirection.DESC
             }
         ]);
     });

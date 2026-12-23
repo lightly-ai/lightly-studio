@@ -1,7 +1,9 @@
 """This module contains the API routes for user settings."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.models.settings import SettingView
 from lightly_studio.resolvers import settings_resolver
@@ -24,7 +26,10 @@ def get_settings(
     return settings_resolver.get_settings(session=session)
 
 
-@settings_router.post("/settings")
+@settings_router.post(
+    "/settings",
+    dependencies=[Depends(authorization.require(action=Action.SETTINGS_WRITE))],
+)
 def set_settings(
     settings: SettingView,
     session: SessionDep,

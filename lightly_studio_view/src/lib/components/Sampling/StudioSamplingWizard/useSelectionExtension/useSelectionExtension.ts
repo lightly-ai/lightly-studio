@@ -1,0 +1,54 @@
+import { derived, toStore, type Readable } from 'svelte/store';
+import type { SamplingScope } from '#lib/api/lightly_studio_local/index.ts';
+import {
+    useSamplingAvailability,
+    type Availability
+} from '../../useSamplingCombinationDialog/useSamplingAvailability';
+import type { PresetSettings, SamplingTagList } from '../useSamplingRequest.svelte';
+
+export function useSelectionExtension(
+    collection: () => string,
+    scope: () => SamplingScope | null,
+    available: () => number | undefined,
+    settings: PresetSettings,
+    tagList: SamplingTagList
+) {
+    const tagId = () => (scope() ? settings.retained || undefined : undefined);
+    const counts = useSamplingAvailability(
+        collection,
+        () => scope() ?? {},
+        tagId,
+        () => available() ?? 0
+    );
+    const selection = toStore(() => ({
+        value: settings.retained,
+        tagId: tagId(),
+        available: available()
+    }));
+    type Capacity = Extract<Availability, { status: 'eligible' }> & { tagId: string | undefined };
+    // A refresh suspends submission until the server confirms the new capacity.
+    const capacity = derived(counts, (availability, set: (value: Capacity | undefined) => void) => {
+        if (availability.status !== 'loading') {
+            set(
+                availability.status === 'eligible' ? { ...availability, tagId: tagId() } : undefined
+            );
+        }
+    });
+    return derived([selection, counts, capacity], ([state, availability, lastCapacity]) => {
+        const current = lastCapacity?.tagId === state.tagId ? lastCapacity : undefined;
+        return {
+            ...state,
+            tagList,
+            availability,
+            retry: counts.retry,
+            retainedCount: current?.retained,
+            remaining:
+                state.value === undefined || state.available === undefined
+                    ? state.available
+                    : current?.count
+        };
+    });
+}
+
+export type SelectionExtensionState =
+    ReturnType<typeof useSelectionExtension> extends Readable<infer State> ? State : never;

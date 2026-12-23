@@ -4,14 +4,14 @@ LightlyStudio supports three annotation types:
 
 - classification,
 - object detection, and
-- segmentation.
+- segmentation, with masks or polygons.
 
 You can inspect and edit annotations in the GUI, or add and read them in Python. For dataset-level
 ingestion from formats such as COCO, YOLO, and Label Studio, see [Image Dataset](image_dataset.md)
 and [Video Dataset](video_dataset.md).
 
 !!! info "Terminology"
-    - **Annotation**: A classification, object-detection box, or segmentation mask attached to a sample.
+    - **Annotation**: A classification, object-detection box, polygon, or segmentation mask attached to a sample.
     - **Prediction**: An annotation with an optional confidence score.
     - **Annotation class**: The category of an annotation, e.g. `"dog"` or `"cat"`.
     - **Annotation source**: A named group of annotations, e.g. `ground_truth` or `model_a`.
@@ -19,19 +19,97 @@ and [Video Dataset](video_dataset.md).
 
 ## Annotations in the GUI
 
-Annotations are shown in sample detail view and in the annotation-focused views. Use
-`Edit Annotations` to create, update, or delete them.
+Annotations are shown in sample detail view and in the annotation-focused views. To create, update,
+or delete them, open a sample and click the pencil icon (`Edit annotations`) at the top right. The
+toolbar on the left of the image then shows the editing tools:
 
-<div style="width: 100%; aspect-ratio: 16 / 9; overflow: hidden;">
-  <iframe
-    style="width: 100%; height: 100%; border: 0;"
-    src="https://www.youtube.com/embed/IZTkloqpZ4k"
-    title="LightlyStudio annotations workflow"
-    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-    referrerpolicy="strict-origin-when-cross-origin"
-    allowfullscreen
-  ></iframe>
+<div style="display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-start;" markdown>
+
+![Annotation toolbar](../_static/annotations/toolbar.png){ width="40" }
+
+| Tool | Shortcut | Use |
+|---|---|---|
+| Selection | `S` | Selects and edits annotations |
+| Drag | `D` | Pans the image. Hold Space to pan temporarily. |
+| Bounding Box Tool | `B` | Draws object detection boxes |
+| Polygon tool | `P` | Draws polygons |
+| Mask brush | `M` | Paints segmentation masks |
+| Superpixel brush | `A` | Builds a mask from image regions |
+
 </div>
+
+To change the shortcuts, open `Menu` > `Settings`. If a labeling model is registered, the toolbar
+also shows `Auto-label`, see [Labeling Models](labeling_models.md).
+
+Changes save as you make them. A new annotation gets the annotation class you picked last. The
+class list opens only when no class is picked yet. To create an annotation class, type its name in
+the class list and choose the `Create` row. To change the class of an annotation or delete it, use
+the class dropdown or the trash icon on its card in the side panel.
+
+### Draw Bounding Boxes
+
+Select the Bounding Box Tool (`B`) and drag over the object.
+
+<video autoplay loop muted playsinline controls style="width: 100%;">
+  <source src="https://storage.googleapis.com/lightly-public/studio/docs/annotation_box_v1.6.0.mp4" type="video/mp4">
+</video>
+
+### Draw and Edit Polygons
+
+Select the Polygon tool (`P`):
+
+- Click or drag to place vertices.
+- Press Backspace to remove the last vertex, or Escape to cancel.
+- Press Enter or click the first vertex to close the polygon.
+- Hold Shift and draw on a selected polygon to add a part to it.
+
+To edit a polygon, select it:
+
+- Drag a vertex to move it. Drag the fill to move the whole polygon, or click a part to select
+  it and then drag that part.
+- Click an edge to add a vertex.
+- Select a vertex or a part and press Delete or Backspace to delete it. Without a selected vertex or
+  part, the key deletes the whole polygon.
+
+<video autoplay loop muted playsinline controls style="width: 100%;">
+  <source src="https://storage.googleapis.com/lightly-public/studio/docs/polygon_editing_v1.5.0.mp4" type="video/mp4">
+</video>
+
+### Paint Segmentation Masks
+
+Select the Mask brush (`M`) and paint over the object. Each stroke saves when you release the mouse.
+Set the brush size in the panel at the bottom left. To remove paint, click the eraser in that panel,
+or press `X` when the size field is not focused.
+Click `Done` to finish the mask, so that the next stroke starts a new one.
+
+<video autoplay loop muted playsinline controls style="width: 100%;">
+  <source src="https://storage.googleapis.com/lightly-public/studio/docs/annotation_mask_v1.6.0.mp4" type="video/mp4">
+</video>
+
+To paint faster, select the Superpixel brush (`A`). It splits the image into small regions. Click a
+region to add it to the mask, and click it again to remove it. Set the region size to `Coarse`,
+`Medium`, or `Fine` in the panel at the bottom left.
+
+<video autoplay loop muted playsinline controls style="width: 100%;">
+  <source src="https://storage.googleapis.com/lightly-public/studio/docs/annotation_superpixel_v1.6.0.mp4" type="video/mp4">
+</video>
+
+### Add Classifications
+
+In the side panel, click `+` under `Classification`, open the new class field, and pick an
+annotation class for the whole sample.
+
+<video autoplay loop muted playsinline controls style="width: 100%;">
+  <source src="https://storage.googleapis.com/lightly-public/studio/docs/annotation_classification_v1.6.0.mp4" type="video/mp4">
+</video>
+
+## Manage Annotation Classes
+
+To add, rename, recolor, or delete the annotation classes of a dataset, open `Menu` > `Settings` >
+`Annotation classes`. Deleting a class also deletes all its annotations. Annotation class
+settings are shared for all users of the dataset.
+
+![Annotation classes tab](https://storage.googleapis.com/lightly-public/studio/docs/settings_annotation_classes_v1.2.1.png)
 
 ## Annotations in Python
 
@@ -124,7 +202,7 @@ To add object detection annotations at the dataset level, use
 or
 [add_annotations_from_labelformat](../api/dataset.md#lightly_studio.ImageDataset.add_annotations_from_labelformat).
 
-### Segmentation
+### Segmentation Mask
 
 Use [CreateSegmentationMask](../api/annotation.md#createsegmentationmask) for segmentation masks.
 In most cases, [`from_binary_mask(...)`](../api/annotation.md#lightly_studio.core.annotation.CreateSegmentationMask.from_binary_mask) is the easiest option:
@@ -185,6 +263,34 @@ To add segmentation annotations at the dataset level, use
 or
 [add_annotations_from_pascal_voc_segmentations](../api/dataset.md#lightly_studio.ImageDataset.add_annotations_from_pascal_voc_segmentations).
 
+### Polygon
+
+Use [CreatePolygon](../api/annotation.md#createpolygon) for instance outlines. A polygon has one or
+more parts. Each part is a list of `(x, y)` vertices in pixels:
+
+```python
+from lightly_studio.core.annotation import CreatePolygon
+
+sample.add_annotation(
+    CreatePolygon(
+        class_name="car",
+        polygons=[
+            [(10, 20), (40, 20), (40, 60), (10, 60)],
+            [(50, 20), (70, 20), (60, 40)],
+        ],
+        confidence=0.8,  # optional
+    )
+)
+```
+
+LightlyStudio computes the bounding box from the vertices.
+
+To add polygon annotations at the dataset level, pass
+`annotation_task=ls.AnnotationFileTask.INSTANCE_SEGMENTATION` to
+[add_annotations_from_coco](../api/dataset.md#lightly_studio.ImageDataset.add_annotations_from_coco)
+or
+[add_annotations_from_yolo](../api/dataset.md#lightly_studio.ImageDataset.add_annotations_from_yolo).
+
 
 ### Predictions
 
@@ -241,6 +347,7 @@ Available annotation classes:
 - [ClassificationAnnotation](../api/annotation.md#classificationannotation)
 - [ObjectDetectionAnnotation](../api/annotation.md#objectdetectionannotation)
 - [SegmentationMaskAnnotation](../api/annotation.md#segmentationmaskannotation)
+- [PolygonAnnotation](../api/annotation.md#polygonannotation)
 
 See [Annotation API Reference](../api/annotation.md) for the full API and
 [Search and Filter](search_and_filter.md) for annotation-based queries.

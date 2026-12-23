@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
 from lightly_studio.core.mcap import matching
@@ -7,11 +9,35 @@ from lightly_studio.core.mcap import matching
 CANDIDATES_NS = [100, 200, 400]
 
 
+class TestBuiltInMatch:
+    def test_call__closest(self) -> None:
+        match = matching.BuiltInMatch(kind="closest", max_diff_ns=20)
+        assert match(210, CANDIDATES_NS) == 1
+        assert match(190, CANDIDATES_NS) == 1
+        assert match(250, CANDIDATES_NS) is None
+
+    def test_call__latest_at_or_before(self) -> None:
+        match = matching.BuiltInMatch(kind="latest_at_or_before", max_diff_ns=20)
+        assert match(210, CANDIDATES_NS) == 1
+        assert match(190, CANDIDATES_NS) is None
+
+    def test_call__unknown_kind(self) -> None:
+        # The type checker rejects an unknown kind, but a dataclass does not validate it.
+        unknown_kind: Any = "unknown"
+        match = matching.BuiltInMatch(kind=unknown_kind)
+        with pytest.raises(ValueError, match=r"^Unknown sync rule kind 'unknown'\.$"):
+            match(210, CANDIDATES_NS)
+
+
 def test_closest() -> None:
     match = matching.closest()
     assert match(100, CANDIDATES_NS) == 0
     assert match(179, CANDIDATES_NS) == 1
     assert match(500, CANDIDATES_NS) == 2
+
+
+def test_closest__returns_built_in_match() -> None:
+    assert matching.closest(max_diff_ns=5) == matching.BuiltInMatch(kind="closest", max_diff_ns=5)
 
 
 def test_closest__before_first_candidate() -> None:
@@ -39,6 +65,41 @@ def test_closest__outside_max_diff() -> None:
     assert match(250, CANDIDATES_NS) is None
     assert match(1_000, CANDIDATES_NS) is None
     assert match(0, CANDIDATES_NS) is None
+
+
+def test_latest_at_or_before() -> None:
+    match = matching.latest_at_or_before()
+    assert match(100, CANDIDATES_NS) == 0
+    assert match(199, CANDIDATES_NS) == 0
+    assert match(200, CANDIDATES_NS) == 1
+    assert match(500, CANDIDATES_NS) == 2
+
+
+def test_latest_at_or_before__returns_built_in_match() -> None:
+    assert matching.latest_at_or_before(max_diff_ns=5) == matching.BuiltInMatch(
+        kind="latest_at_or_before", max_diff_ns=5
+    )
+
+
+def test_latest_at_or_before__before_first_candidate() -> None:
+    match = matching.latest_at_or_before()
+    assert match(99, CANDIDATES_NS) is None
+
+
+def test_latest_at_or_before__no_candidates() -> None:
+    match = matching.latest_at_or_before()
+    assert match(100, []) is None
+
+
+def test_latest_at_or_before__within_max_diff() -> None:
+    match = matching.latest_at_or_before(max_diff_ns=20)
+    assert match(220, CANDIDATES_NS) == 1
+
+
+def test_latest_at_or_before__outside_max_diff() -> None:
+    match = matching.latest_at_or_before(max_diff_ns=20)
+    assert match(221, CANDIDATES_NS) is None
+    assert match(1_000, CANDIDATES_NS) is None
 
 
 def test_match_all() -> None:

@@ -2,8 +2,8 @@ import {
     SampleType,
     type ImageAnnotationView,
     type VideoFrameAnnotationView
-} from '$lib/api/lightly_studio_local';
-import { getGridImageURL, getGridFrameURL, getGridThumbnailRequestSize } from '$lib/utils';
+} from '#lib/api/lightly_studio_local/index.ts';
+import { getGridImageURL, getGridFrameURL, getGridThumbnailRequestSize } from '#lib/utils/index.ts';
 
 type GridThumbnailQuality = Parameters<typeof getGridImageURL>[0]['quality'];
 
@@ -84,5 +84,5 @@ export function getSampleDimensions(annotation: AnnotationSampleData): SampleDim
         return { width: image.width, height: image.height };
     }
     const frame = annotation.parent_sample_data as VideoFrameAnnotationView;
-    return { width: frame.video.width, height: frame.video.height };
+    return { width: frame.width, height: frame.height };
 }

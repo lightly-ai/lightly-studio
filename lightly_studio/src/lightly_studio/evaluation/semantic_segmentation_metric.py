@@ -2,22 +2,24 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Sequence
 from uuid import UUID
 
 import numpy as np
-from labelformat.model.binary_mask_segmentation import BinaryMaskSegmentation
-from labelformat.model.bounding_box import BoundingBox
 from numpy.typing import NDArray
 from sqlmodel import Session
 
+from lightly_studio.evaluation import segmentation_mask_decoding
 from lightly_studio.evaluation.evaluation_data import EvaluationData
 from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable
 from lightly_studio.models.evaluation_sample_metric import EvaluationSampleMetricCreate
 from lightly_studio.models.image import ImageTable
 from lightly_studio.resolvers import evaluation_sample_metric_resolver, image_resolver
+from lightly_studio.utils import batching
 
-METRIC_BATCH_SIZE = 32  # Buffer size for evaluation_sample_metric_resolver.create_many
+logger = logging.getLogger(__name__)
+
 _MIOU_METRIC_NAME = "miou"
 
 
@@ -30,9 +32,10 @@ def create_and_persist_semantic_segmentation_metrics_per_sample(
     For each selected sample, decodes GT and prediction segmentation masks at
     pixel level, computes per-annotation-class IoU, and writes ``miou``: mean IoU over all
     classes present in GT or predictions on that image, with equal weight per class.
+    A sample with no class mask in GT and predictions gets no metric.
 
     Raises:
-        ValueError: If a sample has no image dimensions or no class masks to score.
+        ValueError: If a sample has no image dimensions.
     """
     images = image_resolver.get_many_by_id(
         session=session,
@@ -40,49 +43,48 @@ def create_and_persist_semantic_segmentation_metrics_per_sample(
     )
     image_by_sample_id = {image.sample_id: image for image in images}
 
-    metrics_to_persist: list[EvaluationSampleMetricCreate] = []
-    for sample_id in data.selected_sample_ids:
-        image = image_by_sample_id.get(sample_id)
-        if image is None:
-            raise ValueError(
-                f"Semantic segmentation evaluation expected image dimensions for "
-                f"sample {sample_id}, but no image was found."
+    skipped_count = 0
+    # Score a whole batch before persisting it, because each commit expires the loaded annotations
+    for sample_id_batch in batching.batched(items=data.selected_sample_ids):
+        metrics_to_persist: list[EvaluationSampleMetricCreate] = []
+        for sample_id in sample_id_batch:
+            image = image_by_sample_id.get(sample_id)
+            if image is None:
+                raise ValueError(
+                    f"Semantic segmentation evaluation expected image dimensions for "
+                    f"sample {sample_id}, but no image was found."
+                )
+
+            gt_masks = _class_masks_from_annotations(
+                annotations=data.gt_per_sample.get(sample_id, []),
+                image=image,
+            )
+            pred_masks = _class_masks_from_annotations(
+                annotations=data.pred_per_sample.get(sample_id, []),
+                image=image,
+            )
+            class_ious = compute_class_ious(gt_masks=gt_masks, pred_masks=pred_masks)
+            if not class_ious:
+                skipped_count += 1
+                continue
+
+            metrics_to_persist.append(
+                _sample_metric_record(
+                    evaluation_run_id=data.evaluation_run_id,
+                    sample_id=sample_id,
+                    class_ious=class_ious,
+                )
             )
 
-        gt_masks = _class_masks_from_annotations(
-            annotations=data.gt_per_sample.get(sample_id, []),
-            image=image,
-        )
-        pred_masks = _class_masks_from_annotations(
-            annotations=data.pred_per_sample.get(sample_id, []),
-            image=image,
-        )
-        class_ious = compute_class_ious(gt_masks=gt_masks, pred_masks=pred_masks)
-        if not class_ious:
-            raise ValueError(
-                f"Semantic segmentation evaluation expected at least one class mask "
-                f"for sample {sample_id}, but none were found."
-            )
-
-        metrics_to_persist.append(
-            _sample_metric_record(
-                evaluation_run_id=data.evaluation_run_id,
-                sample_id=sample_id,
-                class_ious=class_ious,
-            )
-        )
-
-        if len(metrics_to_persist) >= METRIC_BATCH_SIZE:
-            evaluation_sample_metric_resolver.create_many(
-                session=session,
-                records=metrics_to_persist,
-            )
-            metrics_to_persist.clear()
-
-    if metrics_to_persist:
         evaluation_sample_metric_resolver.create_many(
             session=session,
             records=metrics_to_persist,
+        )
+
+    if skipped_count > 0:
+        logger.warning(
+            "Semantic segmentation evaluation skipped %d samples with nothing to score.",
+            skipped_count,
         )
 
 
@@ -142,32 +144,17 @@ def _class_masks_from_annotations(
     """Decode segmentation annotations into per-class binary masks."""
     masks: dict[UUID, NDArray[np.bool_]] = {}
     for annotation in annotations:
-        details = annotation.segmentation_details
-        if details is None or details.segmentation_mask is None:
+        binary_mask = segmentation_mask_decoding.decode_binary_mask(
+            annotation=annotation, width=image.width, height=image.height
+        )
+        if binary_mask is None:
             continue
-
-        binary_mask = BinaryMaskSegmentation.from_rle(
-            rle_row_wise=details.segmentation_mask,
-            width=image.width,
-            height=image.height,
-            bounding_box=BoundingBox(
-                xmin=details.x,
-                ymin=details.y,
-                xmax=details.x + details.width,
-                ymax=details.y + details.height,
-            ),
-        ).get_binary_mask()
-        if binary_mask.shape != (image.height, image.width):
-            raise ValueError(
-                f"Segmentation mask for annotation {annotation.sample_id} has shape "
-                f"{binary_mask.shape}, expected {(image.height, image.width)}."
-            )
 
         class_mask = masks.setdefault(
             annotation.annotation_label_id,
             np.zeros((image.height, image.width), dtype=np.bool_),
         )
-        class_mask |= binary_mask.astype(np.bool_)
+        class_mask |= binary_mask
     return masks
 
 

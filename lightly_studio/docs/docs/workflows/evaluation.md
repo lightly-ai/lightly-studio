@@ -140,8 +140,8 @@ summary.
     Matched pairs count as true positives (`tp`). Unmatched predictions count as false positives
     (`fp`). Unmatched ground truth masks count as false negatives (`fn`).
 
-    Both the ground-truth and the prediction annotation source must contain segmentation-mask
-    annotations, the same type semantic segmentation uses.
+    The ground-truth and the prediction annotation source can each contain segmentation masks,
+    polygons, or a mix of both. Polygons are converted to masks before scoring, as COCOeval does.
 
     The `classwise` setting controls whether matching is restricted to masks with the same class
     label. With `classwise=True`, a predicted `dog` mask can only match a ground truth `dog` mask.
@@ -163,6 +163,9 @@ summary.
 
     Semantic segmentation evaluation populates the confusion matrix from the per-pixel ground truth
     and predicted class labels.
+
+    The ground-truth and the prediction annotation source can each contain segmentation masks,
+    polygons, or a mix of both. Polygons are converted to masks before scoring, as COCOeval does.
 
     Per-sample metric stored: `miou` (mean Intersection over Union). It is computed per image by
     calculating the IoU for each class present in either the ground truth or the prediction, then
@@ -221,6 +224,28 @@ print(metrics.precision, metrics.recall, metrics.f1, metrics.accuracy)
 for entry in metrics.per_class:
     print(entry.label, entry.precision, entry.recall, entry.f1, entry.support)
 ```
+
+For object-detection runs, `metrics()` can also return the COCO average precision per class and
+its mean over the classes, averaged over the IoU thresholds 0.50 to 0.95 and at each threshold.
+Set `compute_average_precision=True` in the config when you create the run. It is off by
+default, because it matches the predictions and ground truths once per IoU threshold.
+
+```python
+result = evaluator.object_detection(
+    name="yolo-with-ap",
+    gt_annotation_source="ground_truth",
+    pred_annotation_source="predictions",
+    config=ObjectDetectionEvaluationConfig(compute_average_precision=True),
+)
+metrics = evaluator.metrics(run_id=result.evaluation_run_id)
+print(metrics.mean_average_precision, metrics.mean_average_precision_by_iou_threshold[0.5])
+for entry in metrics.per_class:
+    print(entry.label, entry.average_precision, entry.average_precision_by_iou_threshold)
+```
+
+Average precision uses the order of the prediction confidences, so import the predictions with
+a low confidence cutoff. A high cutoff removes predictions and lowers the average precision.
+Predictions without a confidence count as 0.
 
 `confusion_matrix()` and `metrics()` support object-detection and classification runs. They do not
 support segmentation runs.

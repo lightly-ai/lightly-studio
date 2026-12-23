@@ -1,15 +1,15 @@
-import type { CategoryCount } from '$lib/components/BarChart';
-import type { BarChartValueMode } from '$lib/components/BarChart/buildEchartsOption';
-import type { ClassSetSelection } from '$lib/components/ClassSetConfig';
+import type { CategoryCount } from '#lib/components/BarChart/index.ts';
+import type { BarChartValueMode } from '#lib/components/BarChart/buildEchartsOption.ts';
+import type { ClassSetSelection } from '#lib/components/ClassSetConfig/index.ts';
 import type {
     AnnotationCountMode,
     SampleTagAnnotationCountsView
-} from '$lib/api/lightly_studio_local/types.gen';
-import type { HistogramData, HistogramRange } from '$lib/components/Histogram';
-import type { HistogramSeries } from '$lib/components/Histogram';
-import type { CategoryCountSeries } from '$lib/components/BarChart';
-import type { CategoricalMetadataBucket } from '$lib/hooks/useCategoricalMetadataDistribution/types';
-import type { CategoricalMetadataValue } from '$lib/services/types';
+} from '#lib/api/lightly_studio_local/types.gen.ts';
+import type { HistogramData, HistogramRange } from '#lib/components/Histogram/index.ts';
+import type { HistogramSeries } from '#lib/components/Histogram/index.ts';
+import type { CategoryCountSeries } from '#lib/components/BarChart/index.ts';
+import type { CategoricalMetadataBucket } from '#lib/hooks/useCategoricalMetadataDistribution/types.ts';
+import type { CategoricalMetadataValue } from '#lib/services/types.ts';
 
 export type DistributionSortOption = 'count' | 'name';
 
@@ -63,6 +63,8 @@ export interface DistributionSourceGroup {
     loading?: boolean;
     id: string;
     label: string;
+    /** Heading under which the group is listed in the group picker. */
+    section?: string;
     /** Category counts rendered as a bar chart. Mutually exclusive with `histogram`. */
     data?: CategoryCount[];
     /** Counts grouped by the sample tags selected for comparison. */

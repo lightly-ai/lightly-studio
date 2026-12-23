@@ -5,11 +5,13 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from lightly_studio.api.routes.api.status import HTTP_STATUS_NOT_FOUND
+from lightly_studio.api.dependencies import action_context, authorization
+from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.database.db_manager import SessionDep
+from lightly_studio.errors import NotFoundError
 from lightly_studio.plugins import operator_context
 from lightly_studio.plugins.base_operator import OperatorResult, OperatorStatus
 from lightly_studio.plugins.operator_context import AnyFilter, ExecutionContext
@@ -65,14 +67,18 @@ def get_operator_parameters(operator_id: str) -> list[ParameterView]:
     """Get the parameters for a registered operator."""
     operator = operator_registry.get_by_id(operator_id=operator_id)
     if operator is None:
-        raise HTTPException(
-            status_code=HTTP_STATUS_NOT_FOUND,
-            detail=f"Operator '{operator_id}' not found",
-        )
+        raise NotFoundError(f"Operator '{operator_id}' not found")
     return [_parameter_view(parameter=parameter) for parameter in operator.parameters]
 
 
-@operator_router.post("/{operator_id}/execute", response_model=OperatorResult)
+@operator_router.post(
+    "/{operator_id}/execute",
+    response_model=OperatorResult,
+    dependencies=[
+        Depends(authorization.require(action=Action.OPERATOR_RUN)),
+        Depends(action_context.set_operator_action_context),
+    ],
+)
 def execute_operator(
     operator_id: str,
     request: ExecuteOperatorRequest,
@@ -91,10 +97,7 @@ def execute_operator(
     # Get the operator
     operator = operator_registry.get_by_id(operator_id=operator_id)
     if operator is None:
-        raise HTTPException(
-            status_code=HTTP_STATUS_NOT_FOUND,
-            detail=f"Operator '{operator_id}' not found",
-        )
+        raise NotFoundError(f"Operator '{operator_id}' not found")
 
     if operator.status != OperatorStatus.READY:
         if operator.status in (OperatorStatus.PENDING, OperatorStatus.STARTING):
@@ -110,10 +113,7 @@ def execute_operator(
     # The context may specify a focused sub-collection; fall back to the route collection.
     collection = collection_resolver.get_by_id(session=session, collection_id=context.collection_id)
     if collection is None:
-        raise HTTPException(
-            status_code=HTTP_STATUS_NOT_FOUND,
-            detail=f"Collection '{context.collection_id}' not found",
-        )
+        raise NotFoundError(f"Collection '{context.collection_id}' not found")
 
     # Get the scopes for the collection and validate against the scopes supported by the operator.
     collection_scopes = operator_context.get_allowed_scopes_for_collection(
@@ -130,7 +130,6 @@ def execute_operator(
             ),
         )
 
-    # Execute the operator
     return operator.execute(
         session=session,
         context=ExecutionContext(

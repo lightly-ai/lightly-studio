@@ -4,8 +4,9 @@
   separate from text-input UI and can be tested/reused independently.
 -->
 <script lang="ts">
-    import { Image as ImageIcon, X } from '@lucide/svelte';
-    import { cn } from '$lib/utils';
+    import ImageIcon from '@lucide/svelte/icons/image';
+    import X from '@lucide/svelte/icons/x';
+    import { cn } from '#lib/utils/index.ts';
 
     interface Props {
         name: string;

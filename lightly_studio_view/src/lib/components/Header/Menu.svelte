@@ -1,44 +1,52 @@
 <script lang="ts">
-    import { useDatasetSplitDialog } from '$lib/components/DatasetSplit/useDatasetSplitDialog';
-    import { page } from '$app/state';
-    import { Select, type SelectItem } from '$lib/components/Select';
-    import { useClassifiersMenu } from '$lib/hooks/useClassifiers/useClassifiersMenu';
-    import { useSamplingDialog } from '$lib/hooks/useSamplingDialog/useSamplingDialog';
-    import { useExportDialog } from '$lib/hooks/useExportDialog/useExportDialog';
-    import { useSettingsDialog } from '$lib/hooks/useSettingsDialog/useSettingsDialog';
-    import { useOperatorsDialog } from '$lib/hooks/useOperatorsDialog/useOperatorsDialog';
+    import { useDatasetSplitDialog } from '#lib/components/DatasetSplit/useDatasetSplitDialog/index.ts';
+    import { useSidePanelTabs } from '#lib/components/SidePanelTabs/index.ts';
+    import { Select, type SelectItem } from '#lib/components/Select/index.ts';
+    import { useClassifiersMenu } from '#lib/hooks/useClassifiers/useClassifiersMenu.ts';
+    import { useSamplingDialog } from '#lib/hooks/useSamplingDialog/useSamplingDialog.ts';
+    import { useExportDialog } from '#lib/hooks/useExportDialog/useExportDialog.ts';
+    import { useSettingsDialog } from '#lib/hooks/useSettingsDialog/useSettingsDialog.ts';
+    import { useOperatorsDialog } from '#lib/hooks/useOperatorsDialog/useOperatorsDialog.ts';
     import { get } from 'svelte/store';
-    import { useGlobalStorage } from '$lib/hooks';
-    import {
-        Split as SplitIcon,
-        Puzzle as PuzzleIcon,
-        Download as DownloadIcon,
-        Settings as SettingsIcon,
-        BrainCircuit as BrainCircuitIcon,
-        WandSparkles as WandSparklesIcon,
-        Menu as MenuIcon
-    } from '@lucide/svelte';
+    import { useGlobalStorage } from '#lib/hooks/index.ts';
+    import SplitIcon from '@lucide/svelte/icons/split';
+    import PuzzleIcon from '@lucide/svelte/icons/puzzle';
+    import DownloadIcon from '@lucide/svelte/icons/download';
+    import SettingsIcon from '@lucide/svelte/icons/settings';
+    import BrainCircuitIcon from '@lucide/svelte/icons/brain-circuit';
+    import WandSparklesIcon from '@lucide/svelte/icons/wand-sparkles';
+    import MenuIcon from '@lucide/svelte/icons/menu';
+    import CompassIcon from '@lucide/svelte/icons/compass';
 
-    import type { CollectionView } from '$lib/api/lightly_studio_local';
-    import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
-    import type { LightlyEnterpriseSession } from '$lib/hooks/useAuth/getLightlyEnterpriseSession/getLightlyEnterpriseSession';
+    import type { CollectionView } from '#lib/api/lightly_studio_local/index.ts';
+    import { hasMinimumRole } from '#lib/hooks/useAuth/hasMinimumRole.ts';
+    import type { LightlyEnterpriseSession } from '#lib/hooks/useAuth/getLightlyEnterpriseSession/getLightlyEnterpriseSession.ts';
+
+    interface Props {
+        isImages?: boolean;
+        isVideos?: boolean;
+        isPointClouds?: boolean;
+        hasEmbeddings?: boolean;
+        collection: CollectionView;
+        user?: LightlyEnterpriseSession['user'];
+        showTour?: boolean;
+        onShowTour?: () => void;
+    }
 
     let {
         isImages = false,
         isVideos = false,
+        isPointClouds = false,
         hasEmbeddings = false,
         collection,
-        user
-    } = $props<{
-        isImages?: boolean;
-        isVideos?: boolean;
-        hasEmbeddings?: boolean;
-        collection: CollectionView;
-        user?: LightlyEnterpriseSession['user'];
-    }>();
+        user,
+        showTour = false,
+        onShowTour
+    }: Props = $props();
 
     const { openDatasetSplitDialog } = useDatasetSplitDialog();
     const { openClassifiersMenu } = useClassifiersMenu();
+    const { open } = useSidePanelTabs({ getCollectionId: () => collection.collection_id });
     const { openSamplingDialog } = useSamplingDialog();
     const { filteredSampleCount } = useGlobalStorage();
     const { openExportDialog } = useExportDialog();
@@ -52,11 +60,12 @@
     };
 
     const hasClassifier = $derived(isImages && hasEmbeddings);
-    const hasSampling = $derived(isImages || isVideos);
+    const hasSampling = $derived(isImages || isVideos || isPointClouds);
     const hasExport = $derived(
         collection.sample_type == 'image' ||
             collection.sample_type == 'video' ||
-            collection.sample_type == 'video_frame'
+            collection.sample_type == 'video_frame' ||
+            collection.sample_type == 'sequence'
     );
 
     const isEditor = $derived(hasMinimumRole(user?.role, 'editor'));
@@ -77,11 +86,13 @@
             label: 'Sampling',
             icon: WandSparklesIcon,
             testId: 'menu-sampling',
-            onSelect: () =>
+            onSelect: () => {
+                if (isImages || isVideos) return open('sampling', 'menu');
                 openSamplingDialog({
-                    collection_id: page.params.collection_id!,
+                    collection_id: collection.collection_id,
                     filtered_sample_count: get(filteredSampleCount)
-                })
+                });
+            }
         });
 
         addAction(
@@ -118,6 +129,14 @@
             icon: SettingsIcon,
             testId: 'menu-settings',
             onSelect: openSettingsDialog
+        });
+
+        addAction(items, showTour && !!onShowTour, {
+            value: 'menu-show-tour',
+            label: 'Show tour',
+            icon: CompassIcon,
+            testId: 'menu-show-tour',
+            onSelect: () => onShowTour?.()
         });
 
         return items;

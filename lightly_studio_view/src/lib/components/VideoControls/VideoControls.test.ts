@@ -7,12 +7,16 @@ function baseProps(overrides = {}) {
         currentTimeS: 0,
         durationS: 20,
         isPlaying: false,
+        volume: 1,
         isMuted: false,
         isFullscreen: false,
+        playbackRate: 1,
         onPlayPause: vi.fn(),
         onSeek: vi.fn(),
+        onVolumeChange: vi.fn(),
         onToggleMute: vi.fn(),
         onToggleFullscreen: vi.fn(),
+        onPlaybackRateChange: vi.fn(),
         ...overrides
     };
 }
@@ -41,6 +45,13 @@ describe('VideoControls', () => {
         expect(getByText('1:05 / 2:10')).toBeTruthy();
     });
 
+    it('shows the playback speed', () => {
+        const { getByLabelText } = render(VideoControls, {
+            props: baseProps({ playbackRate: 2 })
+        });
+        expect(getByLabelText('Playback speed').textContent).toContain('2×');
+    });
+
     function mockScrubberGeometry(scrubber: HTMLElement) {
         scrubber.setPointerCapture = vi.fn();
         scrubber.hasPointerCapture = vi.fn(() => true);
@@ -64,7 +75,7 @@ describe('VideoControls', () => {
             props: baseProps({ durationS: 20, onSeek })
         });
 
-        const scrubber = getByRole('slider');
+        const scrubber = getByRole('slider', { name: 'Seek' });
         mockScrubberGeometry(scrubber);
 
         // jsdom's PointerEvent drops clientX; MouseEvent carries it.
@@ -79,7 +90,7 @@ describe('VideoControls', () => {
             props: baseProps({ durationS: 20, onSeek })
         });
 
-        const scrubber = getByRole('slider');
+        const scrubber = getByRole('slider', { name: 'Seek' });
         mockScrubberGeometry(scrubber);
 
         scrubber.dispatchEvent(new MouseEvent('pointerdown', { clientX: 25, bubbles: true }));
@@ -96,7 +107,7 @@ describe('VideoControls', () => {
             props: baseProps({ currentTimeS: 10, durationS: 20, onSeek })
         });
 
-        const scrubber = getByRole('slider');
+        const scrubber = getByRole('slider', { name: 'Seek' });
         await fireEvent.keyDown(scrubber, { key: 'ArrowRight' });
         expect(onSeek).toHaveBeenCalledWith(15);
 
@@ -110,10 +121,23 @@ describe('VideoControls', () => {
             props: baseProps({ currentTimeS: 0, durationS: 4, onSeek })
         });
 
-        const scrubber = getByRole('slider');
+        const scrubber = getByRole('slider', { name: 'Seek' });
         // Step is capped to durationS / 4 = 1s, not the default 5s.
         await fireEvent.keyDown(scrubber, { key: 'ArrowRight' });
         expect(onSeek).toHaveBeenCalledWith(1);
+    });
+
+    it('shows the loaded ranges on the track', () => {
+        const { getAllByTestId } = render(VideoControls, {
+            props: baseProps({
+                bufferedRanges: [
+                    { startS: 0, endS: 5 },
+                    { startS: 10, endS: 12 }
+                ]
+            })
+        });
+
+        expect(getAllByTestId('buffered-range')).toHaveLength(2);
     });
 
     it('calls mute and fullscreen callbacks', async () => {

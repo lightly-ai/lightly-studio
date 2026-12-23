@@ -1,9 +1,9 @@
 <script lang="ts">
-    import { Maximize2 as Maximize2Icon } from '@lucide/svelte';
-    import { Button } from '$lib/components';
-    import { Select, type SelectItem } from '$lib/components/Select';
-    import { formatFloat, formatInteger } from '$lib/utils';
-    import type { HistogramData } from '$lib/components/Histogram';
+    import Maximize2Icon from '@lucide/svelte/icons/maximize-2';
+    import { Button } from '#lib/components/index.ts';
+    import { Select, type SelectItem } from '#lib/components/Select/index.ts';
+    import { formatFloat, formatInteger } from '#lib/utils/index.ts';
+    import type { HistogramData } from '#lib/components/Histogram/index.ts';
     import { ValueModeSelect, type ValueMode } from '../PanelHeader/ValueModeSelect';
 
     interface Props {

@@ -7,7 +7,10 @@ from lightly_studio.resolvers.tag_resolver.add_samples_to_tag_from_query import 
     add_samples_to_tag_from_query,
 )
 from lightly_studio.resolvers.tag_resolver.add_tag_to_sample import add_tag_to_sample
+from lightly_studio.resolvers.tag_resolver.count_preselection import count_preselection
 from lightly_studio.resolvers.tag_resolver.create import create
+from lightly_studio.resolvers.tag_resolver.create_from_query import create_from_query
+from lightly_studio.resolvers.tag_resolver.create_result_tag import create_result_tag
 from lightly_studio.resolvers.tag_resolver.delete import delete
 from lightly_studio.resolvers.tag_resolver.get_all_by_collection_id import (
     get_all_by_collection_id,
@@ -15,6 +18,7 @@ from lightly_studio.resolvers.tag_resolver.get_all_by_collection_id import (
 from lightly_studio.resolvers.tag_resolver.get_by_id import get_by_id
 from lightly_studio.resolvers.tag_resolver.get_by_name import get_by_name
 from lightly_studio.resolvers.tag_resolver.get_names_by_ids import get_names_by_ids
+from lightly_studio.resolvers.tag_resolver.get_names_by_sample_ids import get_names_by_sample_ids
 from lightly_studio.resolvers.tag_resolver.get_or_create_sample_tag_by_name import (
     get_or_create_sample_tag_by_name,
 )
@@ -37,12 +41,16 @@ __all__ = [
     "add_sample_ids_to_tag_id",
     "add_samples_to_tag_from_query",
     "add_tag_to_sample",
+    "count_preselection",
     "create",
+    "create_from_query",
+    "create_result_tag",
     "delete",
     "get_all_by_collection_id",
     "get_by_id",
     "get_by_name",
     "get_names_by_ids",
+    "get_names_by_sample_ids",
     "get_or_create_sample_tag_by_name",
     "get_sample_ids_by_tag_id",
     "get_tags_by_sample",

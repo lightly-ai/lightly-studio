@@ -1,20 +1,29 @@
 <script lang="ts">
     import { page } from '$app/state';
-    import FormField from '$lib/components/FormField/FormField.svelte';
-    import { Select, SelectMenuItem } from '$lib/components/Select';
-    import * as Tabs from '$lib/components/ui/tabs/index.js';
-    import * as Dialog from '$lib/components/ui/dialog';
-    import { ExportFormat } from '$lib/api/lightly_studio_local';
-    import { useAnnotationCollections, useExportDialog, useGlobalStorage } from '$lib/hooks';
+    import FormField from '#lib/components/FormField/FormField.svelte';
+    import { Select, SelectMenuItem } from '#lib/components/Select/index.ts';
+    import * as Tabs from '#lib/components/ui/tabs/index.js';
+    import * as Dialog from '#lib/components/ui/dialog/index.ts';
+    import { ExportFormat } from '#lib/api/lightly_studio_local/index.ts';
+    import { isPointCloudLabelingRoute } from '#lib/routes.ts';
+    import {
+        useAnnotationCollections,
+        useExportDialog,
+        useGlobalStorage,
+        useMcapSequenceFilters
+    } from '#lib/hooks/index.ts';
     import { useExportTracking } from './useExportTracking/useExportTracking';
     import SamplesTab from './SamplesTab/SamplesTab.svelte';
     import AnnotationsTab from './AnnotationsTab/AnnotationsTab.svelte';
     import CaptionsTab from './CaptionsTab/CaptionsTab.svelte';
     import YoutubeVisTab from './YoutubeVisTab/YoutubeVisTab.svelte';
+    import SceneUpdateTab from './SceneUpdateTab/SceneUpdateTab.svelte';
     import { getDefaultExportType, getExportOptions, type ExportType } from './exportOptions';
+    import { getSceneUpdateExportScope } from './sceneUpdateExportScope';
 
     const { isExportDialogOpen, openExportDialog, closeExportDialog } = useExportDialog();
     const { filteredSampleCount } = useGlobalStorage();
+    const { mcapSequenceFilter } = useMcapSequenceFilters();
     const sampleCountLabel = $derived(
         `${$filteredSampleCount} ${$filteredSampleCount === 1 ? 'sample' : 'samples'}`
     );
@@ -23,7 +32,17 @@
         page.data.collection?.sample_type === 'video' ||
             page.data.collection?.sample_type === 'video_frame'
     );
+    const isSequenceCollection = $derived(page.data.collection?.sample_type === 'sequence');
     const supportsVideoClassifications = $derived(page.data.collection?.sample_type === 'video');
+
+    // On the point-cloud details page, "Export" should only export the currently open
+    // sequence, not every sequence matching the grid's filters.
+    const openSequenceId = $derived(
+        isPointCloudLabelingRoute(page.route.id) ? page.params.sequence_id : undefined
+    );
+    const sceneUpdateScope = $derived(
+        getSceneUpdateExportScope(openSequenceId, $mcapSequenceFilter)
+    );
 
     const collectionId = page.params.collection_id!;
     const tracking = useExportTracking({ collectionId });
@@ -54,28 +73,23 @@
     );
     let selectedAnnotationCollectionId = $state<string | undefined>(undefined);
 
-    let isExporting = $state(false);
+    let pendingExportCount = $state(0);
 
-    // Snapshot of exportType and sampleCount captured at click time, before the async
-    // request runs. exportType cannot change while isExporting is true (the select is
-    // disabled), but we still snapshot to bind the values to this attempt's callback.
-    let exportSnapshot: { type: ExportType; sampleCount: number } | null = null;
-
+    // Closing and reopening the dialog allows a second export while the first is pending,
+    // so each attempt keeps its own values.
     const handleDownloadClick = () => {
-        exportSnapshot = { type: exportType, sampleCount: $filteredSampleCount };
-        isExporting = true;
-        tracking.handleAnnotationDownloadClick(exportType);
-    };
-
-    const handleExportTriggered = (success: boolean) => {
-        isExporting = false;
-        if (!exportSnapshot) return;
-        tracking.trackExportTriggered({
-            exportType: exportSnapshot.type,
+        const attempt = {
+            exportType,
             tagNameToExport: null,
-            sampleCount: exportSnapshot.sampleCount,
-            success
-        });
+            sampleCount: $filteredSampleCount
+        };
+        pendingExportCount += 1;
+        tracking.handleAnnotationDownloadClick(exportType);
+
+        return (success: boolean) => {
+            pendingExportCount -= 1;
+            tracking.trackExportTriggered({ ...attempt, success });
+        };
     };
 </script>
 
@@ -95,18 +109,22 @@
                 <Dialog.Title class="text-foreground">Collection Export</Dialog.Title>
             </Dialog.Header>
             <Dialog.Description class="text-foreground">
-                Export <strong class="font-semibold text-primary">{sampleCountLabel}</strong> currently
-                matching your filters.
+                {#if openSequenceId}
+                    Export the currently open sequence.
+                {:else}
+                    Export <strong class="font-semibold text-primary">{sampleCountLabel}</strong> currently
+                    matching your filters.
+                {/if}
             </Dialog.Description>
 
-            <div class="grid flex-1 gap-4 overflow-y-auto px-1">
+            <div class="scrollbar-thin grid flex-1 gap-4 overflow-y-auto px-1">
                 <Tabs.Root bind:value={exportType} class="w-full">
                     <FormField label="Export Type">
                         <Select
                             value={exportType}
                             triggerLabel={exportTypeTriggerContent}
                             class="w-full"
-                            disabled={isExporting}
+                            disabled={pendingExportCount > 0}
                             testId="export-type-select"
                             onOpenChange={(open) =>
                                 open && tracking.trackFormatSelectOpened(exportType)}
@@ -117,19 +135,16 @@
                         >
                             {#snippet children()}
                                 {#each exportOptions as option}
-                                    <SelectMenuItem value={option.value} label={option.label}
-                                        >{option.label}</SelectMenuItem
-                                    >
+                                    <SelectMenuItem value={option.value} label={option.label}>
+                                        {option.label}
+                                    </SelectMenuItem>
                                 {/each}
                             {/snippet}
                         </Select>
                     </FormField>
 
                     <Tabs.Content value="samples" class="pt-0">
-                        <SamplesTab
-                            onDownloadClick={handleDownloadClick}
-                            onExportTriggered={handleExportTriggered}
-                        />
+                        <SamplesTab onDownloadClick={handleDownloadClick} />
                     </Tabs.Content>
 
                     <Tabs.Content value="classifications" class="pt-0">
@@ -141,7 +156,6 @@
                             testId="submit-button-classifications"
                             sampleType={supportsVideoClassifications ? 'video' : 'image'}
                             onDownloadClick={handleDownloadClick}
-                            onExportTriggered={handleExportTriggered}
                         />
                     </Tabs.Content>
 
@@ -154,7 +168,6 @@
                             testId="submit-button-annotations-coco"
                             sampleType="image"
                             onDownloadClick={handleDownloadClick}
-                            onExportTriggered={handleExportTriggered}
                         />
                     </Tabs.Content>
 
@@ -167,20 +180,30 @@
                             testId="submit-button-annotations-yolo"
                             sampleType="image"
                             onDownloadClick={handleDownloadClick}
-                            onExportTriggered={handleExportTriggered}
                         />
                     </Tabs.Content>
 
                     <Tabs.Content value="segmentation" class="pt-0">
                         <AnnotationsTab
                             exportFormat={ExportFormat.SEGMENTATION_MASK_COCO}
-                            description="The segmentation masks will be exported in COCO format."
+                            description="Polygons and segmentation masks will be exported in COCO format."
                             {annotationSources}
                             bind:selectedAnnotationCollectionId
                             testId="submit-button-instance-segmentations"
                             sampleType="image"
                             onDownloadClick={handleDownloadClick}
-                            onExportTriggered={handleExportTriggered}
+                        />
+                    </Tabs.Content>
+
+                    <Tabs.Content value="instance_segmentation_yolo" class="pt-0">
+                        <AnnotationsTab
+                            exportFormat={ExportFormat.INSTANCE_SEGMENTATION_YOLO}
+                            description="Polygons will be exported in YOLO format. Segmentation masks are skipped."
+                            {annotationSources}
+                            bind:selectedAnnotationCollectionId
+                            testId="submit-button-instance-segmentations-yolo"
+                            sampleType="image"
+                            onDownloadClick={handleDownloadClick}
                         />
                     </Tabs.Content>
 
@@ -193,22 +216,25 @@
                             testId="submit-button-semantic-segmentations"
                             sampleType="image"
                             onDownloadClick={handleDownloadClick}
-                            onExportTriggered={handleExportTriggered}
                         />
                     </Tabs.Content>
 
                     <Tabs.Content value="captions" class="pt-0">
-                        <CaptionsTab
-                            onDownloadClick={handleDownloadClick}
-                            onExportTriggered={handleExportTriggered}
-                        />
+                        <CaptionsTab onDownloadClick={handleDownloadClick} />
                     </Tabs.Content>
 
                     {#if isVideoCollection}
                         <Tabs.Content value="youtube_vis_segmentation" class="pt-0">
-                            <YoutubeVisTab
+                            <YoutubeVisTab onDownloadClick={handleDownloadClick} />
+                        </Tabs.Content>
+                    {/if}
+
+                    {#if isSequenceCollection}
+                        <Tabs.Content value="scene_update_mcap" class="pt-0">
+                            <SceneUpdateTab
+                                {collectionId}
+                                scope={sceneUpdateScope}
                                 onDownloadClick={handleDownloadClick}
-                                onExportTriggered={handleExportTriggered}
                             />
                         </Tabs.Content>
                     {/if}

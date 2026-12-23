@@ -29,7 +29,7 @@ export class VideosPage {
     }
 
     getLabelsMenuItem(labelName: string) {
-        return this.page.getByTestId('label-menu-label-name').getByText(labelName, { exact: true });
+        return this.page.getByTestId('labels-menu-name').getByText(labelName, { exact: true });
     }
 
     async clickLabel(label: string) {
@@ -65,15 +65,8 @@ export class VideosPage {
         const createTagResponsePromise = this.page.waitForResponse(
             (response) =>
                 response.request().method() === 'POST' &&
-                /\/tags(?:\?|$)/.test(response.request().url()) &&
+                /\/tags(?:\/with_samples_by_filter)?(?:\?|$)/.test(response.request().url()) &&
                 response.status() === 201
-        );
-        const assignTagResponsePromise = this.page.waitForResponse(
-            (response) =>
-                response.request().method() === 'POST' &&
-                response.url().includes('/add/samples') &&
-                response.status() >= 200 &&
-                response.status() < 300
         );
 
         const tagInput = this.page.getByPlaceholder('Assign tag to selection');
@@ -82,13 +75,12 @@ export class VideosPage {
         await this.page.getByRole('button', { name: `Create "${tagName}"` }).click();
 
         await createTagResponsePromise;
-        await assignTagResponsePromise;
         await waitForRequestsToSettle(this.page, '/tags');
         await expect(this.getTagsMenuItem(tagName)).toBeVisible();
     }
 
     getTagsMenuItem(tagName: string) {
-        return this.page.getByTestId('tags-menu-label').getByText(tagName, { exact: true });
+        return this.page.getByTestId('tags-menu-name').getByText(tagName, { exact: true });
     }
 
     async pressTag(tagName: string): Promise<void> {
@@ -98,7 +90,7 @@ export class VideosPage {
             (response) => response.url().includes('/video') && response.status() === 200
         );
 
-        const tagLabels = this.page.getByTestId('tags-menu-label');
+        const tagLabels = this.page.getByTestId('tags-menu-name');
         const labelCount = await tagLabels.count();
         for (let i = 0; i < labelCount; i++) {
             const labelText = await tagLabels.nth(i).textContent();

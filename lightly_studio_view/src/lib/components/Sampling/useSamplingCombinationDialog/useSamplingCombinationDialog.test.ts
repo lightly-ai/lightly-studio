@@ -1,25 +1,35 @@
-import { get, writable } from 'svelte/store';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { StrategyInstance } from '$lib/hooks/useStrategyBuilder';
+import { get, toStore, writable } from 'svelte/store';
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import type { StrategyInstance } from '#lib/hooks/useStrategyBuilder/index.ts';
 import { useSamplingCombinationDialog } from './useSamplingCombinationDialog';
 
-vi.mock('$lib/hooks/useTags/useTags', () => ({ useTags: vi.fn() }));
-vi.mock('$lib/hooks/useGlobalStorage', () => ({ useGlobalStorage: vi.fn() }));
-vi.mock('$lib/hooks/useStrategyBuilder', () => ({
+vi.mock('#lib/hooks/useTags/useTags.ts', () => ({ useTags: vi.fn() }));
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({ useGlobalStorage: vi.fn() }));
+vi.mock('#lib/hooks/useStrategyBuilder/index.ts', () => ({
     isStrategyInstanceValid: vi.fn()
 }));
-vi.mock('$lib/hooks/useSamplingDialog/useSamplingDialog', () => ({ useSamplingDialog: vi.fn() }));
-vi.mock('$lib/hooks/useSubmitCombinationSelection/useSubmitCombinationSelection', () => ({
+vi.mock('#lib/hooks/useSamplingDialog/useSamplingDialog.ts', () => ({
+    useSamplingDialog: vi.fn()
+}));
+vi.mock('#lib/hooks/useSubmitCombinationSelection/useSubmitCombinationSelection.ts', () => ({
     useSubmitCombinationSelection: vi.fn()
+}));
+vi.mock('./useSamplingAvailability', () => ({
+    useSamplingAvailability: (
+        _collection: unknown,
+        _filter: unknown,
+        _tag: unknown,
+        getCount: () => number
+    ) => toStore(() => ({ status: 'idle', count: getCount() }))
 }));
 vi.mock('./useSelectionFilter', () => ({ useSelectionFilter: vi.fn() }));
 
-const { useTags } = await import('$lib/hooks/useTags/useTags');
-const { useGlobalStorage } = await import('$lib/hooks/useGlobalStorage');
-const { isStrategyInstanceValid } = await import('$lib/hooks/useStrategyBuilder');
-const { useSamplingDialog } = await import('$lib/hooks/useSamplingDialog/useSamplingDialog');
+const { useTags } = await import('#lib/hooks/useTags/useTags.ts');
+const { useGlobalStorage } = await import('#lib/hooks/useGlobalStorage.ts');
+const { isStrategyInstanceValid } = await import('#lib/hooks/useStrategyBuilder/index.ts');
+const { useSamplingDialog } = await import('#lib/hooks/useSamplingDialog/useSamplingDialog.ts');
 const { useSubmitCombinationSelection } =
-    await import('$lib/hooks/useSubmitCombinationSelection/useSubmitCombinationSelection');
+    await import('#lib/hooks/useSubmitCombinationSelection/useSubmitCombinationSelection.ts');
 const { useSelectionFilter } = await import('./useSelectionFilter');
 
 describe('useSamplingCombinationDialog', () => {
@@ -27,8 +37,8 @@ describe('useSamplingCombinationDialog', () => {
     let instances: ReturnType<typeof writable<StrategyInstance[]>>;
     let isSubmitting: ReturnType<typeof writable<boolean>>;
     let submitFn: ReturnType<typeof vi.fn>;
-    let resetStrategiesFn: ReturnType<typeof vi.fn>;
-    let buildSelectionFilterFn: ReturnType<typeof vi.fn>;
+    let resetStrategiesFn: Mock<() => void>;
+    let buildSelectionFilterFn: Mock<ReturnType<typeof useSelectionFilter>['buildSelectionFilter']>;
     let defaultParams: Parameters<typeof useSamplingCombinationDialog>[0];
 
     beforeEach(() => {
@@ -54,7 +64,10 @@ describe('useSamplingCombinationDialog', () => {
             setTagSelected: vi.fn()
         } as never);
 
-        vi.mocked(useGlobalStorage).mockReturnValue({ filteredSampleCount } as never);
+        vi.mocked(useGlobalStorage).mockReturnValue({
+            filteredSampleCount,
+            textEmbedding: writable(undefined)
+        } as never);
 
         vi.mocked(useSamplingDialog).mockReturnValue({
             isSamplingDialogOpen: writable(false),
@@ -397,7 +410,6 @@ describe('useSamplingCombinationDialog', () => {
             expect(submitFn).toHaveBeenCalledWith(
                 expect.objectContaining({
                     collectionId: 'col-1',
-                    isVideoCollection: false,
                     nSamplesToSelect: 10,
                     selectionResultTagName: 'my-tag',
                     preselectedTagId: 'preselected-tag',

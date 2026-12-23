@@ -1,42 +1,54 @@
 <script lang="ts">
-    import type { Component } from 'svelte';
-    import type { IconProps } from '@lucide/svelte';
-    import { Box, Hand, Move, MousePointer2, Rotate3d, RotateCw, Scan } from '@lucide/svelte';
-    import { Button } from '$lib/components';
+    import Box from '@lucide/svelte/icons/box';
+    import MousePointer2 from '@lucide/svelte/icons/mouse-pointer-2';
+    import SprayCan from '@lucide/svelte/icons/spray-can';
+    import { Toolbar, type ToolbarItem } from '#lib/components/ui/toolbar/index.ts';
+    import { useSettings } from '#lib/hooks/index.ts';
     import type { WorkspaceTool } from '../domain';
+    import { isSceneNavigationKey } from '../SceneViewport/sceneNavigationInput';
 
-    /** Placeholder tool rail; tool activation lands with the interaction state machine. */
-    const { activeTool = 'select' }: { activeTool?: WorkspaceTool } = $props();
+    interface Props {
+        activeTool?: WorkspaceTool;
+        onToolChange?: (tool: WorkspaceTool) => void;
+    }
 
-    const tools: { tool: WorkspaceTool; label: string; icon: Component<IconProps> }[] = [
-        { tool: 'select', label: 'Select', icon: MousePointer2 },
-        { tool: 'create-cuboid', label: 'Create cuboid', icon: Box },
-        { tool: 'translate', label: 'Move', icon: Move },
-        { tool: 'rotate', label: 'Rotate', icon: RotateCw },
-        { tool: 'resize', label: 'Resize', icon: Scan },
-        { tool: 'pan', label: 'Pan', icon: Hand },
-        { tool: 'orbit', label: 'Orbit', icon: Rotate3d }
-    ];
+    const { activeTool = 'select', onToolChange = () => {} }: Props = $props();
+
+    const { settingsStore } = useSettings();
+
+    const items: ToolbarItem[] = $derived([
+        {
+            id: 'select',
+            label: 'Select cuboid',
+            icon: MousePointer2,
+            shortcut: $settingsStore.key_point_cloud_select,
+            action: 'select'
+        },
+        {
+            id: 'create-cuboid',
+            label: 'Create cuboid',
+            icon: Box,
+            shortcut: $settingsStore.key_point_cloud_create_cuboid,
+            action: 'create'
+        },
+        {
+            id: 'spray-cuboid',
+            label: 'Spray cuboid',
+            icon: SprayCan,
+            shortcut: $settingsStore.key_point_cloud_spray_cuboid,
+            action: 'spray'
+        }
+    ]);
+
+    // W/A/S/D move the camera, so a tool shortcut recorded on one of them never fires.
+    const isToolShortcut = (event: KeyboardEvent) => !isSceneNavigationKey(event.key);
 </script>
 
-<div class="pointer-events-none absolute left-0 top-0 z-20 ml-5 mt-4">
-    <nav
-        class="pointer-events-auto flex select-none flex-col items-stretch gap-1 rounded-lg bg-muted p-1 shadow-md"
-        data-testid="workspace-tool-rail"
-        aria-label="Labeling tools"
-    >
-        {#each tools as { tool, label, icon } (tool)}
-            <Button
-                variant={tool === activeTool ? 'secondary' : 'ghost'}
-                {icon}
-                ariaLabel={label}
-                buttonProps={{
-                    disabled: true,
-                    size: 'sm',
-                    class: 'h-8 w-8 p-0',
-                    title: `${label} (coming soon)`
-                }}
-            />
-        {/each}
-    </nav>
+<div data-testid="workspace-tool-rail">
+    <Toolbar
+        {items}
+        {activeTool}
+        onToolChange={(tool) => onToolChange(tool as WorkspaceTool)}
+        shouldHandleShortcut={isToolShortcut}
+    />
 </div>

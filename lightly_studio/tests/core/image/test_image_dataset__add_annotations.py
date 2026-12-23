@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -10,15 +11,21 @@ import pytest
 import yaml
 from numpy.typing import NDArray
 from PIL import Image
+from sqlmodel import Session
 
 from lightly_studio import ImageDataset
-from lightly_studio.models.annotation.annotation_base import AnnotationType
+from lightly_studio.core.annotation.polygon import PolygonAnnotation
+from lightly_studio.core.annotation_file_task import AnnotationFileTask
+from lightly_studio.database import db_manager
 from lightly_studio.models.collection import SampleType
 from lightly_studio.resolvers import (
     annotation_collection_coverage_resolver,
     annotation_resolver,
     collection_resolver,
 )
+from tests.helpers_resolvers import count_sample_embeddings, create_image
+
+IMAGE_SIZE = 10
 
 
 def _coco_dict_with(file_names: list[str]) -> dict[str, Any]:
@@ -43,10 +50,10 @@ def _coco_dict_with(file_names: list[str]) -> dict[str, Any]:
     }
 
 
-def _create_sample_images(image_paths: list[Path]) -> None:
+def _create_sample_images(image_paths: Sequence[Path]) -> None:
     for image_path in image_paths:
         image_path.parent.mkdir(parents=True, exist_ok=True)
-        Image.new("RGB", (10, 10)).save(image_path)
+        Image.new("RGB", (IMAGE_SIZE, IMAGE_SIZE)).save(image_path)
 
 
 def _create_mask(mask_path: Path, mask: NDArray[np.uint8]) -> None:
@@ -80,7 +87,7 @@ class TestDataset:
         )
 
         result = annotation_resolver.get_all_by_collection_name(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_name="ground_truth",
             parent_collection_id=dataset.collection_id,
         )
@@ -92,14 +99,14 @@ class TestDataset:
         assert all(a.annotation_source == "ground_truth" for a in sample_annotations)
 
         cov_id = collection_resolver.get_or_create_child_collection(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             sample_type=SampleType.ANNOTATION,
             name="ground_truth",
         )
         covered = set(
             annotation_collection_coverage_resolver.list_by_collection_id(
-                session=dataset.session, annotation_collection_id=cov_id
+                session=db_manager.persistent_session(), annotation_collection_id=cov_id
             )
         )
         assert covered == {s.sample_id for s in dataset}
@@ -123,7 +130,7 @@ class TestDataset:
         )
 
         result = annotation_resolver.get_all_by_collection_name(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_name="gt",
             parent_collection_id=dataset.collection_id,
         )
@@ -146,12 +153,12 @@ class TestDataset:
         )
 
         gt_result = annotation_resolver.get_all_by_collection_name(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_name="gt",
             parent_collection_id=dataset.collection_id,
         )
         model_result = annotation_resolver.get_all_by_collection_name(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_name="model_A",
             parent_collection_id=dataset.collection_id,
         )
@@ -183,7 +190,7 @@ class TestDataset:
         )
 
         result = annotation_resolver.get_all_by_collection_name(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_name="gt",
             parent_collection_id=dataset.collection_id,
         )
@@ -209,33 +216,38 @@ class TestDataset:
 
         assert (
             collection_resolver.get_by_name(
-                session=dataset.session, name="gt", parent_collection_id=dataset.collection_id
+                session=db_manager.persistent_session(),
+                name="gt",
+                parent_collection_id=dataset.collection_id,
             )
             is None
         )
 
-    def test_add_annotations_from_coco__segmentation_mask_annotation_type(
+    def test_add_annotations_from_coco__instance_segmentation(
         self,
         patch_collection: None,  # noqa: ARG002
         tmp_path: Path,
     ) -> None:
         dataset, images_path = _setup_dataset_with_images(tmp_path, ["image1.jpg"])
+        coco_dict = _coco_dict_with(["image1.jpg"])
+        coco_dict["annotations"][0]["segmentation"] = [[1, 1, 5, 1, 5, 5], [6, 6, 9, 6, 9, 9]]
         annotations_path = tmp_path / "annotations.json"
-        annotations_path.write_text(json.dumps(_coco_dict_with(["image1.jpg"])))
+        annotations_path.write_text(json.dumps(coco_dict))
 
         dataset.add_annotations_from_coco(
             annotations_json=annotations_path,
             images_root=images_path,
             annotation_source="seg",
-            annotation_type=AnnotationType.SEGMENTATION_MASK,
+            annotation_task=AnnotationFileTask.INSTANCE_SEGMENTATION,
         )
 
-        result = annotation_resolver.get_all_by_collection_name(
-            session=dataset.session,
-            collection_name="seg",
-            parent_collection_id=dataset.collection_id,
-        )
-        assert len(result.annotations) == 1
+        (sample,) = list(dataset)
+        (annotation,) = sample.annotations
+        assert isinstance(annotation, PolygonAnnotation)
+        assert annotation.polygons == [
+            [(1.0, 1.0), (5.0, 1.0), (5.0, 5.0)],
+            [(6.0, 6.0), (9.0, 6.0), (9.0, 9.0)],
+        ]
 
     def test_add_annotations_from_yolo__loads_split_annotations(
         self,
@@ -262,11 +274,39 @@ class TestDataset:
         )
 
         result = annotation_resolver.get_all_by_collection_name(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_name="model_A",
             parent_collection_id=dataset.collection_id,
         )
         assert len(result.annotations) == 2
+
+    def test_add_annotations_from_yolo__instance_segmentation(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        tmp_path: Path,
+    ) -> None:
+        yaml_path = tmp_path / "data.yaml"
+        yaml_path.write_text(yaml.dump({"train": "../train/images", "nc": 1, "names": ["class_0"]}))
+        images_path = tmp_path / "train" / "images"
+        labels_path = tmp_path / "train" / "labels"
+        labels_path.mkdir(parents=True, exist_ok=True)
+        images_path.mkdir(parents=True, exist_ok=True)
+        Image.new("RGB", (100, 50)).save(images_path / "image1.jpg")
+        (labels_path / "image1.txt").write_text("0 0.1 0.1 0.5 0.1 0.5 0.5\n")
+
+        dataset = ImageDataset.create(name="test_dataset")
+        dataset.add_images_from_path(path=images_path, embed=False)
+        dataset.add_annotations_from_yolo(
+            data_yaml=yaml_path,
+            annotation_source="model_A",
+            input_split="train",
+            annotation_task=AnnotationFileTask.INSTANCE_SEGMENTATION,
+        )
+
+        (sample,) = list(dataset)
+        (annotation,) = sample.annotations
+        assert isinstance(annotation, PolygonAnnotation)
+        assert annotation.polygons == [[(10.0, 5.0), (50.0, 5.0), (50.0, 25.0)]]
 
     def test_add_annotations_from_yolo__skips_broken_image(
         self,
@@ -304,7 +344,7 @@ class TestDataset:
 
         # The readable image is still annotated despite the broken one.
         result = annotation_resolver.get_all_by_collection_name(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_name="model_A",
             parent_collection_id=dataset.collection_id,
         )
@@ -332,21 +372,21 @@ class TestDataset:
         )
 
         result = annotation_resolver.get_all_by_collection_name(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_name="ground_truth",
             parent_collection_id=dataset.collection_id,
         )
         assert len(result.annotations) == 3
 
         cov_id = collection_resolver.get_or_create_child_collection(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             sample_type=SampleType.ANNOTATION,
             name="ground_truth",
         )
         covered = set(
             annotation_collection_coverage_resolver.list_by_collection_id(
-                session=dataset.session, annotation_collection_id=cov_id
+                session=db_manager.persistent_session(), annotation_collection_id=cov_id
             )
         )
         assert covered == {s.sample_id for s in dataset}
@@ -385,7 +425,7 @@ class TestDataset:
         )
 
         result = annotation_resolver.get_all_by_collection_name(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_name="gt",
             parent_collection_id=dataset.collection_id,
         )
@@ -424,8 +464,123 @@ class TestDataset:
 
         # The readable image is still annotated despite the broken one.
         result = annotation_resolver.get_all_by_collection_name(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_name="gt",
             parent_collection_id=dataset.collection_id,
         )
         assert len(result.annotations) == 1
+
+
+@pytest.mark.usefixtures("both_transports")
+def test_add_annotations_from_coco__without_embeddings(
+    persistent_session: Session, tmp_path: Path
+) -> None:
+    images_path = tmp_path / "images"
+    dataset = _create_dataset_with_image_rows(
+        session=persistent_session, image_paths=[images_path / "image1.jpg"]
+    )
+    annotations_path = tmp_path / "annotations.json"
+    annotations_path.write_text(json.dumps(_coco_dict_with(["image1.jpg", "missing.jpg"])))
+
+    dataset.add_annotations_from_coco(
+        annotations_json=annotations_path,
+        images_root=images_path,
+        annotation_source="gt",
+        embed_annotations=False,
+    )
+
+    result = annotation_resolver.get_all_by_collection_name(
+        session=persistent_session, collection_name="gt", parent_collection_id=dataset.collection_id
+    )
+    assert len(result.annotations) == 1
+
+
+@pytest.mark.usefixtures("both_transports")
+def test_add_annotations_from_yolo__without_embeddings(
+    persistent_session: Session, tmp_path: Path
+) -> None:
+    yaml_path = tmp_path / "data.yaml"
+    yaml_path.write_text(yaml.dump({"train": "../train/images", "nc": 1, "names": ["class_0"]}))
+    images_path = tmp_path / "train" / "images"
+    labels_path = tmp_path / "train" / "labels"
+    labels_path.mkdir(parents=True)
+    (labels_path / "image1.txt").write_text("0 0.5 0.5 0.4 0.4\n")
+    dataset = _create_dataset_with_image_rows(
+        session=persistent_session, image_paths=[images_path / "image1.jpg"]
+    )
+
+    dataset.add_annotations_from_yolo(
+        data_yaml=yaml_path, annotation_source="gt", input_split="train", embed_annotations=False
+    )
+
+    result = annotation_resolver.get_all_by_collection_name(
+        session=persistent_session, collection_name="gt", parent_collection_id=dataset.collection_id
+    )
+    assert len(result.annotations) == 1
+
+
+@pytest.mark.usefixtures("both_transports")
+def test_add_annotations_from_pascal_voc_segmentations__without_embeddings(
+    persistent_session: Session, tmp_path: Path
+) -> None:
+    images_path = tmp_path / "images"
+    dataset = _create_dataset_with_image_rows(
+        session=persistent_session, image_paths=[images_path / "image1.jpg"]
+    )
+    masks_path = tmp_path / "masks"
+    _create_mask(
+        mask_path=masks_path / "image1.png",
+        mask=np.zeros((IMAGE_SIZE, IMAGE_SIZE), dtype=np.uint8),
+    )
+
+    dataset.add_annotations_from_pascal_voc_segmentations(
+        masks_path=masks_path,
+        images_root=images_path,
+        class_id_to_name={0: "bg"},
+        annotation_source="gt",
+    )
+
+    result = annotation_resolver.get_all_by_collection_name(
+        session=persistent_session, collection_name="gt", parent_collection_id=dataset.collection_id
+    )
+    assert len(result.annotations) == 1
+
+
+@pytest.mark.usefixtures("both_transports")
+def test_add_annotations_from_yolo__with_embeddings(
+    persistent_session: Session, tmp_path: Path
+) -> None:
+    yaml_path = tmp_path / "data.yaml"
+    yaml_path.write_text(yaml.dump({"train": "../train/images", "nc": 1, "names": ["class_0"]}))
+    images_path = tmp_path / "train" / "images"
+    labels_path = tmp_path / "train" / "labels"
+    labels_path.mkdir(parents=True)
+    (labels_path / "image1.txt").write_text("0 0.5 0.5 0.4 0.4\n")
+    dataset = _create_dataset_with_image_rows(
+        session=persistent_session, image_paths=[images_path / "image1.jpg"]
+    )
+
+    dataset.add_annotations_from_yolo(
+        data_yaml=yaml_path, annotation_source="gt", input_split="train"
+    )
+
+    result = annotation_resolver.get_all_by_collection_name(
+        session=persistent_session, collection_name="gt", parent_collection_id=dataset.collection_id
+    )
+    (annotation,) = result.annotations
+    assert count_sample_embeddings(session=persistent_session, sample_id=annotation.sample_id) == 1
+
+
+def _create_dataset_with_image_rows(session: Session, image_paths: Sequence[Path]) -> ImageDataset:
+    # Adding images from a path does not work over HTTP, so the test writes the image rows.
+    _create_sample_images(image_paths=image_paths)
+    dataset = ImageDataset.create(name="test_dataset")
+    for image_path in image_paths:
+        create_image(
+            session=session,
+            collection_id=dataset.collection_id,
+            file_path_abs=str(image_path),
+            width=IMAGE_SIZE,
+            height=IMAGE_SIZE,
+        )
+    return dataset

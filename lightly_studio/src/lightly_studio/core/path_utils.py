@@ -24,7 +24,7 @@ def normalize_path_root(path: PathLike) -> str:
     path_str = str(path)
     protocol, _ = fsspec.core.split_protocol(path_str)
     if protocol is None:
-        return Path(path_str).absolute().as_posix()
+        return Path(path_str).expanduser().absolute().as_posix()
     if protocol == "file":
-        return Path(fsspec.core.strip_protocol(path_str)).absolute().as_posix()
+        return Path(fsspec.core.strip_protocol(path_str)).expanduser().absolute().as_posix()
     return path_str

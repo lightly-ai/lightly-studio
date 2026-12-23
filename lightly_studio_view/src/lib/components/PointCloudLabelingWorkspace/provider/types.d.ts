@@ -1,6 +1,6 @@
-import type { ChannelSummaryView, TickView } from '$lib/api/lightly_studio_local/types.gen';
-import type { useTickDetails } from '$lib/hooks/useTickDetails/useTickDetails';
-import type { useCloudPointFrame } from '$lib/hooks/useCloudPointFrame/useCloudPointFrame.svelte';
+import type { ChannelSummaryView, TickView } from '#lib/api/lightly_studio_local/types.gen.ts';
+import type { useTickDetails } from '#lib/hooks/useTickDetails/useTickDetails.ts';
+import type { useCloudPointFrame } from '#lib/hooks/useCloudPointFrame/useCloudPointFrame.svelte.ts';
 
 /** Lifecycle of the workspace as a whole; drives which shell state is rendered. */
 export type WorkspaceStatus = 'loading' | 'unsupported' | 'empty' | 'error' | 'ready';
@@ -24,6 +24,16 @@ export interface PointCloudWorkspaceContext {
     readonly referenceFrameId: string;
     /** Whether the active tick is shown in the sensor frames, because it has no transform. */
     readonly isShowingSensorFrames: boolean;
+    /** Sequence sample with its tags, the same ones as in the sequences grid. */
+    readonly sequenceSample:
+        | {
+              readonly sampleId: string;
+              readonly collectionId: string;
+              readonly tags: { tag_id?: string; name: string }[];
+          }
+        | undefined;
+    /** Re-fetches the sequence sample, e.g. after a tag is added or removed. */
+    refetchSequenceSample: () => void;
     /** Shows the point clouds in another of `referenceFrames`. Ignores an unknown frame. */
     selectReferenceFrame: (frameId: string) => void;
     /** Details for the active tick, used to resolve channel payloads. */

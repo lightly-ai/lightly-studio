@@ -1,13 +1,13 @@
 import { render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import { useAnnotationClassVisibility } from '$lib/hooks';
-import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
-import { useHideAnnotations } from '$lib/hooks/useHideAnnotations';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import { useAnnotationClassVisibility } from '#lib/hooks/index.ts';
+import { useCustomLabelColors } from '#lib/hooks/useCustomLabelColors.ts';
+import { useHideAnnotations } from '#lib/hooks/useHideAnnotations.ts';
 import AnnotationItem from './AnnotationItem.svelte';
 
-vi.mock('$lib/components', async () => {
-    const module = await import('./AnnotationCanvas.mock.svelte');
+vi.mock('#lib/components/index.ts', async () => {
+    const module = await import('./AnnotationCanvasMock.test.svelte');
     return { AnnotationCanvas: module.default };
 });
 
@@ -90,5 +90,42 @@ describe('AnnotationItem', () => {
 
         expect(screen.getByTestId('mock-annotation-canvas').parentElement).toHaveClass('invisible');
         expect(container.querySelector('.annotation-box')).toHaveClass('invisible');
+    });
+
+    it('draws the polygon on the canvas and hides its box', () => {
+        const annotation = {
+            sample_id: 'annotation-2',
+            annotation_type: 'polygon',
+            annotation_label: { annotation_label_name: 'car' },
+            polygon_details: {
+                x: 100,
+                y: 200,
+                width: 360,
+                height: 160,
+                polygons: [
+                    [
+                        [100, 200],
+                        [460, 200],
+                        [460, 360]
+                    ]
+                ]
+            }
+        } as AnnotationView;
+
+        render(AnnotationItem, { props: { ...defaultProps, annotation, showLabel: true } });
+
+        const canvas = screen.getByTestId('mock-annotation-canvas');
+        expect(canvas).toHaveAttribute('data-annotation-type', 'polygon');
+        expect(canvas).toHaveAttribute(
+            'data-polygons',
+            JSON.stringify(annotation.polygon_details!.polygons)
+        );
+        expect(screen.getByText('car')).toBeInTheDocument();
+        // The 200x100 tile shows the 400x200 padded crop at half size.
+        expect(screen.getByTestId('annotation-box')).toHaveStyle({
+            borderColor: 'transparent',
+            width: '180px',
+            height: '80px'
+        });
     });
 });

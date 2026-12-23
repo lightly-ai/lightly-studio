@@ -1,42 +1,63 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/svelte';
-import { writable } from 'svelte/store';
+import { render, screen, within } from '@testing-library/svelte';
+import { fromStore, writable, type Writable } from 'svelte/store';
 import * as appState from '$app/state';
 import { tick } from 'svelte';
 import '@testing-library/jest-dom';
 
-import { APP_ROUTES } from '$lib/routes';
-import type { PanelType } from '$lib/hooks/useGlobalStorage';
+import { APP_ROUTES } from '#lib/routes.ts';
+import type { PanelType } from '#lib/hooks/useGlobalStorage.ts';
 import {
+    setAnnotationSourceDataset,
     useImageAnnotationCounts,
     useImageAnnotationCountsBySampleTags,
+    useMcapSequenceAnnotationCounts,
+    useMcapSequenceFilters,
     useMetadataDistributionsBySampleTags
-} from '$lib/hooks';
-import { useAnnotationsFilter } from '$lib/hooks/useAnnotationsFilter/useAnnotationsFilter';
-import { SampleType } from '$lib/api/lightly_studio_local';
+} from '#lib/hooks/index.ts';
+import { useAnnotationCollectionsFilter } from '#lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter.ts';
+import { useAnnotationsFilter } from '#lib/hooks/useAnnotationsFilter/useAnnotationsFilter.ts';
+import { EMPTY_PLOT_SELECTION } from '#lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection.ts';
+import { useImageFilters } from '#lib/hooks/useImageFilters/useImageFilters.ts';
+import { useVideoFrameAnnotationCounts } from '#lib/hooks/useVideoFrameAnnotationsCount/useVideoFrameAnnotationsCount.js';
+import { useVideoFilters } from '#lib/hooks/useVideoFilters/useVideoFilters.ts';
+import { useSelectAll } from '#lib/hooks/useSelectAll/useSelectAll.ts';
+import { SampleType } from '#lib/api/lightly_studio_local/index.ts';
+import type { SlotRegistry } from '#lib/extensions/index.ts';
+import FakeNamedFilter from '#lib/extensions/NamedFiltersSlot/FakeNamedFilter.test.svelte';
+import { registry } from '#lib/extensions/registry.ts';
 import type { LayoutLoadResult } from './+layout';
 import LayoutWorkspaceTestWrapper from './LayoutWorkspaceTestWrapper.test.svelte';
 
-vi.mock('$app/environment', () => ({ browser: false }));
+// Tests that need the window listeners of the layout set `isBrowser` to true.
+const environment = vi.hoisted(() => ({ isBrowser: false }));
+vi.mock('$app/env', () => ({
+    get browser() {
+        return environment.isBrowser;
+    }
+}));
 vi.mock('$app/navigation', () => ({ afterNavigate: vi.fn() }));
 
-vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({
-    readAnnotationEmbedding: vi.fn()
+vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', () => ({
+    readAnnotationEmbedding: vi.fn(),
+    getFeatures: vi.fn().mockResolvedValue({ data: [] })
 }));
-vi.mock('$lib/workers/maskRendererPool', () => ({
+vi.mock('#lib/workers/maskRendererPool.ts', () => ({
     shutdownMaskRendererPool: vi.fn()
 }));
-vi.mock('$lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations', () => ({
+vi.mock('#lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations.ts', () => ({
     clearAnnotationPlotSelection: vi.fn()
 }));
-vi.mock('$lib/utils/buildImageFilter', () => ({
-    buildImageFilter: vi.fn(() => ({}))
+vi.mock('./imageAnnotationCountsFilter', () => ({
+    buildImageAnnotationCountsFilter: vi.fn(() => ({}))
 }));
-vi.mock('$lib/utils/buildAnnotationCountsFilters', () => ({
-    buildVideoAnnotationCountsFilter: vi.fn(() => ({})),
+vi.mock('./videoAnnotationCountsFilter', () => ({
+    buildVideoAnnotationCountsFilter: vi.fn(() => ({}))
+}));
+vi.mock('#lib/utils/buildAnnotationCountsFilters.ts', () => ({
     buildVideoFrameAnnotationCountsFilter: vi.fn(() => ({}))
 }));
-vi.mock('$lib/components/GridItem', () => ({
+vi.mock('#lib/components/GridItem/index.ts', () => ({
     GRID_IMAGE_SEARCH_DROP_EVENT: 'grid-image-search-drop'
 }));
 
@@ -44,15 +65,21 @@ vi.mock('paneforge', async () => {
     const { default: Stub } = await import('./LayoutStub.test.svelte');
     return { PaneGroup: Stub, Pane: Stub, PaneResizer: Stub };
 });
-vi.mock('$lib/components', async () => {
+vi.mock('#lib/components/index.ts', async () => {
     const { default: Stub } = await import('./LayoutStub.test.svelte');
+    // The footer text is asserted in the tests, so it renders for real.
+    const { default: Footer } = await import('#lib/components/Footer/Footer.svelte');
+    // The filter panel buttons render inside the title bar, so it renders for real.
+    const { default: PanelTitleBar } =
+        await import('#lib/components/PanelTitleBar/PanelTitleBar.svelte');
     return {
         Button: Stub,
         CombinedMetadataDimensionsFilters: Stub,
         DatasetGridHeader: Stub,
-        Footer: Stub,
+        Footer,
         LabelsMenu: Stub,
-        MetadataFilterChips: Stub,
+        Onboarding: Stub,
+        PanelTitleBar,
         SelectionPill: Stub,
         ShowFiltersButton: Stub,
         TagsMenu: Stub,
@@ -61,62 +88,68 @@ vi.mock('$lib/components', async () => {
         Separator: Stub
     };
 });
-vi.mock('$lib/components/ui/tooltip', async () => {
+vi.mock('#lib/components/ui/tooltip/index.ts', async () => {
     const { default: Stub } = await import('./LayoutStub.test.svelte');
     return { Tooltip: Stub };
 });
-vi.mock('$lib/components/ui/separator/separator.svelte', async () => ({
+vi.mock('#lib/components/ui/separator/separator.svelte', async () => ({
     default: (await import('./LayoutStub.test.svelte')).default
 }));
-vi.mock('$lib/components/QueryEditorPanel/QueryEditorPanel.svelte', async () => ({
+vi.mock('#lib/components/QueryEditorPanel/QueryEditorPanel.svelte', async () => ({
     default: (await import('./LayoutStub.test.svelte')).default
 }));
-vi.mock('$lib/components/Header/MenuDialogHost.svelte', async () => ({
+vi.mock('#lib/components/Header/MenuDialogHost.svelte', async () => ({
     default: (await import('./LayoutStub.test.svelte')).default
 }));
-vi.mock('$lib/components/QueryControl/QueryControl.svelte', async () => ({
+vi.mock('#lib/components/QueryControl/QueryControl.svelte', async () => ({
     default: (await import('./LayoutStub.test.svelte')).default
 }));
-vi.mock('$lib/components/AnnotationCollectionsMenu/AnnotationCollectionsMenu.svelte', async () => ({
+vi.mock('#lib/components/AnnotationCollectionsMenu/AnnotationCollectionsMenu.svelte', async () => ({
     default: (await import('./LayoutStub.test.svelte')).default
 }));
 vi.mock(
-    '$lib/components/EmbeddingSelectionFilterItem/EmbeddingSelectionFilterItem.svelte',
+    '#lib/components/EmbeddingSelectionFilterItem/EmbeddingSelectionFilterItem.svelte',
     async () => ({ default: (await import('./LayoutStub.test.svelte')).default })
 );
-vi.mock('$lib/components/ConfusionCellFilterItem', async () => ({
+vi.mock('#lib/components/ClearAllFiltersButton/index.ts', async () => ({
     default: (await import('./LayoutStub.test.svelte')).default
 }));
-vi.mock('$lib/components/DatasetDistributionPanel/DatasetDistributionPanel.svelte', async () => ({
+vi.mock('#lib/extensions/registry.ts', () => ({ registry: {} as SlotRegistry }));
+vi.mock('#lib/components/ConfusionCellFilterItem/index.ts', async () => ({
+    default: (await import('./LayoutStub.test.svelte')).default
+}));
+vi.mock('#lib/components/DatasetDistributionPanel/DatasetDistributionPanel.svelte', async () => ({
     default: (await import('./DistributionPanelStub.test.svelte')).default
 }));
 
-vi.mock('$lib/hooks/useGlobalStorage');
-vi.mock('$lib/hooks/useHideAnnotations', () => ({
+vi.mock('#lib/hooks/useGlobalStorage.ts');
+vi.mock('#lib/hooks/useHideAnnotations.ts', () => ({
     useHideAnnotations: vi.fn(() => ({ handleKeyEvent: vi.fn() }))
 }));
-vi.mock('$lib/hooks/useHasEmbeddings/useHasEmbeddings', () => ({
+vi.mock('#lib/hooks/useHasEmbeddings/useHasEmbeddings.ts', () => ({
     useHasEmbeddings: vi.fn(() => ({ data: undefined }))
 }));
-vi.mock('$lib/hooks/useAnnotationLabels/useAnnotationLabels', () => ({
+vi.mock('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts', () => ({
     useAnnotationLabels: vi.fn(() => ({ data: undefined }))
 }));
-vi.mock('$lib/hooks/useAnnotationsFilter/useAnnotationsFilter', () => ({
+vi.mock('#lib/hooks/useAnnotationsFilter/useAnnotationsFilter.ts', () => ({
     useAnnotationsFilter: vi.fn(() => ({
         annotationFilter: writable(null),
         annotationFilterRows: [],
         toggleAnnotationFilterSelection: vi.fn(),
         setAnnotationCounts: vi.fn(),
+        setUnannotatedSampleCount: vi.fn(),
+        includeUnannotatedSamples: writable(false),
         pruneInvalidSelections: vi.fn()
     }))
 }));
-vi.mock('$lib/hooks/useDimensions/useDimensions', () => ({
+vi.mock('#lib/hooks/useDimensions/useDimensions.ts', () => ({
     useDimensions: vi.fn(() => ({ dimensionsValues: writable({}) }))
 }));
-vi.mock('$lib/hooks/useVideoAnnotationsCount/useVideoAnnotationsCount.js', () => ({
+vi.mock('#lib/hooks/useVideoAnnotationsCount/useVideoAnnotationsCount.js', () => ({
     useVideoAnnotationCounts: vi.fn(() => ({ data: undefined }))
 }));
-vi.mock('$lib/hooks/useMetadataFilters/useMetadataFilters.js', () => ({
+vi.mock('#lib/hooks/useMetadataFilters/useMetadataFilters.js', () => ({
     useMetadataFilters: vi.fn(() => ({
         metadataValues: writable({}),
         metadataBounds: writable({}),
@@ -129,43 +162,64 @@ vi.mock('$lib/hooks/useMetadataFilters/useMetadataFilters.js', () => ({
     })),
     createMetadataFilters: vi.fn(() => undefined)
 }));
-vi.mock('$lib/hooks/useVideoFrameAnnotationsCount/useVideoFrameAnnotationsCount.js', () => ({
+vi.mock('#lib/hooks/useVideoFrameAnnotationsCount/useVideoFrameAnnotationsCount.js', () => ({
     useVideoFrameAnnotationCounts: vi.fn(() => ({ data: undefined }))
 }));
-vi.mock('$lib/hooks/useVideoFramesBounds/useVideoFramesBounds.js', () => ({
+vi.mock('#lib/hooks/useVideoFramesBounds/useVideoFramesBounds.js', () => ({
     useVideoFramesBounds: vi.fn(() => ({ videoFramesBoundsValues: writable({}) }))
 }));
-vi.mock('$lib/hooks/useVideosBounds/useVideosBounds.js', () => ({
+vi.mock('#lib/hooks/useVideosBounds/useVideosBounds.js', () => ({
     useVideoBounds: vi.fn(() => ({ videoBoundsValues: writable({}) }))
 }));
-vi.mock('$lib/hooks/useImageFilters/useImageFilters', () => ({
-    useImageFilters: vi.fn(() => ({ imageFilter: writable(null) }))
+vi.mock('#lib/hooks/useImageFilters/useImageFilters.ts', () => ({
+    useImageFilters: vi.fn(() => ({
+        imageFilter: writable(null),
+        filterParams: writable(null),
+        imageQueryExpression: writable(null),
+        imageSortBy: writable(null),
+        updateQueryExpr: vi.fn()
+    }))
 }));
-vi.mock('$lib/hooks/useVideoFilters/useVideoFilters', () => ({
-    useVideoFilters: vi.fn(() => ({ videoFilter: writable(null), filterParams: writable(null) })),
+vi.mock('#lib/hooks/useVideoFilters/useVideoFilters.ts', () => ({
+    useVideoFilters: vi.fn(() => ({
+        videoFilter: writable(null),
+        filterParams: writable(null),
+        videoQueryExpression: writable(null),
+        videoSortBy: writable(null),
+        updateQueryExpr: vi.fn()
+    })),
     buildVideoFilter: vi.fn(() => null)
 }));
-vi.mock('$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter', () => ({
+vi.mock('#lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter.ts', () => ({
     useAnnotationCollectionsFilter: vi.fn(() => ({
         selectedCollectionIds: writable([]),
         allSourcesHidden: writable(false)
     }))
 }));
 // The panels also import these hooks through the barrel, so reuse their mocks from above.
-vi.mock('$lib/hooks', async () => ({
-    ...(await import('$lib/hooks/useMetadataFilters/useMetadataFilters.js')),
-    ...(await import('$lib/hooks/useVideoFilters/useVideoFilters')),
-    ...(await import('$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter')),
-    ...(await import('$lib/hooks/useVideoAnnotationsCount/useVideoAnnotationsCount.js')),
+vi.mock('#lib/hooks/index.ts', async () => ({
+    ...(await import('#lib/hooks/useSubmitCombinationSelection/buildSamplingRequest.ts')),
+    ...(await import('#lib/hooks/useStrategyBuilder/index.ts')),
+    ...(await import('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts')),
+    ...(await import('#lib/hooks/useGlobalStorage.ts')),
+    ...(await import('#lib/hooks/useMetadataFilters/useMetadataFilters.js')),
+    ...(await import('#lib/hooks/useVideoFilters/useVideoFilters.ts')),
+    ...(await import('#lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter.ts')),
+    ...(await import('#lib/hooks/useVideoAnnotationsCount/useVideoAnnotationsCount.js')),
+    ...(await import('#lib/hooks/useMcapSequenceFilters/useMcapSequenceFilters.ts')),
+    useNamedFilters: vi.fn(() => ({ namedFilters: writable({}), setNamedFilter: vi.fn() })),
     useSelectionSummary: vi.fn(() => ({
         selectedCount: writable(0),
         clearSelection: vi.fn()
     })),
+    useAnnotationCollections: vi.fn(() => ({ data: [] })),
     useImageAnnotationCounts: vi.fn(() => ({ data: undefined })),
+    useMcapSequenceAnnotationCounts: vi.fn(() => ({ data: undefined })),
     useImageAnnotationCountsQueryKey: ['imageAnnotationCounts'],
     useNumericMetadataDistribution: vi.fn(() => ({
         data: { score: { binEdges: [0, 1], counts: [1] } }
     })),
+    useImageFieldDistribution: vi.fn(() => ({ data: undefined, isFetching: false })),
     useCategoricalMetadataDistribution: vi.fn(() => ({
         data: undefined,
         isFetching: false,
@@ -173,8 +227,14 @@ vi.mock('$lib/hooks', async () => ({
         refetch: vi.fn()
     })),
     usePostHog: vi.fn(() => ({ trackEvent: vi.fn() })),
+    useFeatureFlags: vi.fn(() => ({ featureFlags: writable([]), ready: Promise.resolve() })),
+    useInvalidateAnnotationGridQueries: () => vi.fn(),
     useTrackSampleInspected: vi.fn(),
     useSeedAnnotationSourceFilter: vi.fn(),
+    setAnnotationClasses: vi.fn(),
+    setAnnotationSourceDataset: vi.fn(),
+    useUnannotatedSampleCount: vi.fn(() => ({ data: undefined })),
+    useUnannotatedSamplesFilter: vi.fn(() => ({ scopeToCollection: vi.fn() })),
     useImageAnnotationCountsBySampleTags: vi.fn(() => ({
         data: undefined,
         isFetching: false,
@@ -183,13 +243,35 @@ vi.mock('$lib/hooks', async () => ({
     useMetadataDistributionsBySampleTags: vi.fn(() => ({ data: undefined })),
     useTags: vi.fn(() => ({
         tags: writable([{ tag_id: 'tag-a', name: 'Reviewed' }]),
+        isLoading: writable(false),
+        error: writable(null),
+        loadTags: vi.fn(),
         tagsSelected: writable(new Set())
-    }))
+    })),
+    useOnboarding: vi.fn(() => ({
+        state: writable('unseen'),
+        invite: vi.fn(() => false),
+        start: vi.fn(),
+        openingSample: vi.fn(),
+        dismiss: vi.fn(),
+        complete: vi.fn(),
+        replay: vi.fn(),
+        requestReplay: vi.fn(),
+        replayRequested: writable(0),
+        registerOpenFirstSampleHandler: vi.fn(() => vi.fn()),
+        dispatchOpenFirstSample: vi.fn(),
+        registerOpeningSampleHandler: vi.fn(() => vi.fn()),
+        dispatchOpeningSample: vi.fn()
+    })),
+    TOUR_VERSION: 1
 }));
-vi.mock('$lib/hooks/useSelectAll/useSelectAll', () => ({
+vi.mock('#lib/components/Onboarding/Onboarding.svelte', async () => ({
+    default: (await import('./LayoutStub.test.svelte')).default
+}));
+vi.mock('#lib/hooks/useSelectAll/useSelectAll.ts', () => ({
     useSelectAll: vi.fn(() => ({ handleSelectAll: vi.fn() }))
 }));
-vi.mock('$lib/hooks/useSearchEmbedding/useSearchEmbedding', () => ({
+vi.mock('#lib/hooks/useSearchEmbedding/useSearchEmbedding.ts', () => ({
     useSearchEmbedding: vi.fn(() => ({
         image: writable(null),
         isPending: writable(false),
@@ -200,15 +282,16 @@ vi.mock('$lib/hooks/useSearchEmbedding/useSearchEmbedding', () => ({
         onError: vi.fn()
     }))
 }));
-vi.mock('$lib/hooks/useEvaluationRuns/useEvaluationRuns', () => ({
+vi.mock('#lib/hooks/useEvaluationRuns/useEvaluationRuns.ts', () => ({
     useEvaluationRuns: vi.fn(() => ({ data: undefined, isLoading: false, error: null }))
 }));
 
-import * as useGlobalStorageModule from '$lib/hooks/useGlobalStorage';
-import * as useHasEmbeddingsModule from '$lib/hooks/useHasEmbeddings/useHasEmbeddings';
+import * as useGlobalStorageModule from '#lib/hooks/useGlobalStorage.ts';
+import * as useHasEmbeddingsModule from '#lib/hooks/useHasEmbeddings/useHasEmbeddings.ts';
 
 let mockActivePanel: ReturnType<typeof writable<PanelType>>;
 let mockFilterPanelCollapsed: ReturnType<typeof writable<boolean>>;
+let mockFilteredCaptionCount: ReturnType<typeof writable<number>>;
 
 function setPageRoute(routeId: string | null): void {
     vi.spyOn(appState, 'page', 'get').mockReturnValue({
@@ -223,9 +306,12 @@ function setPageRoute(routeId: string | null): void {
 
 beforeEach(() => {
     vi.clearAllMocks();
+    environment.isBrowser = false;
+    delete registry['grid.filter-panel'];
 
     mockActivePanel = writable<PanelType>('none');
     mockFilterPanelCollapsed = writable(false);
+    mockFilteredCaptionCount = writable(0);
 
     vi.mocked(useGlobalStorageModule.useGlobalStorage).mockReturnValue({
         activePanel: mockActivePanel,
@@ -233,6 +319,7 @@ beforeEach(() => {
         filterPanelCollapsed: mockFilterPanelCollapsed,
         toggleFilterPanelCollapsed: vi.fn(),
         filteredSampleCount: writable(0),
+        filteredCaptionCount: mockFilteredCaptionCount,
         filteredAnnotationCount: writable(0),
         textEmbedding: writable(undefined),
         collections: writable({}),
@@ -303,6 +390,31 @@ describe('video distribution panel', () => {
     });
 });
 
+describe('distribution plot selection', () => {
+    // Opening a sample unmounts the panel like closing it does, so a reopen covers both.
+    it.each([APP_ROUTES.images, APP_ROUTES.videos])(
+        'keeps the picked plot, not a loading fallback, when the panel opens again on %s',
+        async (route) => {
+            setPageRoute(route);
+            mockActivePanel.set('distribution');
+            render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+
+            (await screen.findByTestId('distribution-pick-metadata-city')).click();
+            await tick();
+            // While its groups load, the panel reports a fallback group.
+            screen.getByTestId('distribution-select-metadata-undefined').click();
+            await tick();
+            mockActivePanel.set('none');
+            await tick();
+            mockActivePanel.set('distribution');
+
+            expect(await screen.findByTestId('distribution-selected')).toHaveTextContent(
+                'metadata/city'
+            );
+        }
+    );
+});
+
 describe('annotation label pruning', () => {
     it('waits for the counts refetch before pruning selected labels', async () => {
         vi.mocked(useImageAnnotationCounts).mockReturnValue({
@@ -318,6 +430,119 @@ describe('annotation label pruning', () => {
             vi.mocked(useAnnotationsFilter).mock.results[0].value;
         expect(setAnnotationCounts).toHaveBeenCalled();
         expect(pruneInvalidSelections).not.toHaveBeenCalled();
+    });
+});
+
+describe('video frame annotation counts', () => {
+    it.each([
+        { route: APP_ROUTES.frames, enabled: true },
+        { route: APP_ROUTES.images, enabled: false }
+    ])('requests the frame counts on $route: $enabled', async ({ route, enabled }) => {
+        const frameCounts = [{ label_name: 'car', total_count: 2, current_count: 1 }];
+        vi.mocked(useVideoFrameAnnotationCounts).mockReturnValueOnce({
+            data: frameCounts,
+            isFetching: false
+        } as unknown as ReturnType<typeof useVideoFrameAnnotationCounts>);
+        setPageRoute(route);
+
+        render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
+
+        const [[getParams]] = vi.mocked(useVideoFrameAnnotationCounts).mock.calls;
+        expect(getParams()).toEqual({ collectionId: 'test-collection-id', filter: {}, enabled });
+        const { setAnnotationCounts } = vi.mocked(useAnnotationsFilter).mock.results[0].value;
+        expect(setAnnotationCounts.mock.calls.flat().includes(frameCounts)).toBe(enabled);
+    });
+
+    it('requests no frame counts while every annotation source is hidden', async () => {
+        vi.mocked(useAnnotationCollectionsFilter).mockReturnValueOnce({
+            selectedCollectionIds: writable([]),
+            allSourcesHidden: writable(true)
+        } as unknown as ReturnType<typeof useAnnotationCollectionsFilter>);
+        setPageRoute(APP_ROUTES.frames);
+
+        render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
+
+        const [[getParams]] = vi.mocked(useVideoFrameAnnotationCounts).mock.calls;
+        expect(getParams().enabled).toBe(false);
+    });
+});
+
+describe('mcap-sequences annotation counts', () => {
+    it('feeds the sequence counts to the label filter', async () => {
+        const sequenceCounts = [{ label_name: 'car', total_count: 2, current_count: 1 }];
+        vi.mocked(useMcapSequenceAnnotationCounts).mockReturnValue({
+            data: sequenceCounts,
+            isFetching: false
+        } as unknown as ReturnType<typeof useMcapSequenceAnnotationCounts>);
+        setPageRoute(APP_ROUTES.mcapSequences);
+
+        render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
+
+        const { setAnnotationCounts } = vi.mocked(useAnnotationsFilter).mock.results[0].value;
+        expect(setAnnotationCounts).toHaveBeenCalledWith(sequenceCounts);
+    });
+
+    it('waits for the sequence filter of the shown collection', async () => {
+        // The grid page sets the filter collection after the layout reads the new route.
+        useMcapSequenceFilters().setCollectionId('previous-collection-id');
+        setPageRoute(APP_ROUTES.mcapSequences);
+
+        render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
+
+        const [[getParams]] = vi.mocked(useMcapSequenceAnnotationCounts).mock.calls;
+        expect(getParams().enabled).toBe(false);
+        useMcapSequenceFilters().setCollectionId('test-collection-id');
+        expect(getParams().enabled).toBe(true);
+    });
+});
+
+describe('mcap-sequences select all', () => {
+    const resolveParam = (param: string | (() => string)) =>
+        typeof param === 'function' ? param() : param;
+
+    it('uses the mcap_sequences grid', async () => {
+        setPageRoute(APP_ROUTES.mcapSequences);
+
+        render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
+
+        expect(defaultProps.data.globalStorage.setLastGridType).toHaveBeenCalledWith(
+            'mcap_sequences'
+        );
+    });
+
+    it('selects all sequences on Ctrl+A', async () => {
+        environment.isBrowser = true;
+        setPageRoute(APP_ROUTES.mcapSequences);
+
+        const { unmount } = render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true }));
+
+        const params = vi.mocked(useSelectAll).mock.lastCall!.map(resolveParam);
+        expect(params).toEqual(['test-collection-id', 'mcap_sequences']);
+        const { handleSelectAll } = vi.mocked(useSelectAll).mock.results.at(-1)!.value;
+        expect(handleSelectAll).toHaveBeenCalledOnce();
+        unmount();
+    });
+
+    it('does not select all on Ctrl+A on a route without select all', async () => {
+        environment.isBrowser = true;
+        setPageRoute(APP_ROUTES.groups);
+
+        const { unmount } = render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true }));
+
+        const selectAllCalls = vi
+            .mocked(useSelectAll)
+            .mock.results.flatMap((result) => result.value.handleSelectAll.mock.calls);
+        expect(selectAllCalls).toEqual([]);
+        unmount();
     });
 });
 
@@ -342,7 +567,46 @@ const defaultProps = {
 
 // Collection-grid workspace rendering
 
+describe('annotation source colors', () => {
+    it('loads the source colors of the dataset of the collection', async () => {
+        setPageRoute(APP_ROUTES.images);
+        render(LayoutWorkspaceTestWrapper, {
+            props: {
+                data: {
+                    ...defaultProps.data,
+                    // Not the route's dataset_id param: the effect must use the collection.
+                    collection: {
+                        ...defaultProps.data.collection,
+                        dataset_id: 'collection-dataset-id'
+                    }
+                }
+            }
+        });
+        await tick();
+
+        expect(setAnnotationSourceDataset).toHaveBeenCalledWith('collection-dataset-id');
+    });
+});
+
 describe('+layout.svelte collection-grid workspace', () => {
+    it('shows the caption count in the footer on the captions route', async () => {
+        // The captions collection has one sample per caption, so its sample count is the caption total.
+        setPageRoute(APP_ROUTES.captions);
+        mockFilteredCaptionCount.set(3);
+        const captionsProps = {
+            data: {
+                ...defaultProps.data,
+                collection: { ...defaultProps.data.collection, total_sample_count: 3 }
+            }
+        };
+
+        render(LayoutWorkspaceTestWrapper, { props: captionsProps });
+        expect(await screen.findByText('Showing 3 captions')).toBeInTheDocument();
+
+        mockFilteredCaptionCount.set(1);
+        expect(await screen.findByText('Showing 1 of 3 captions')).toBeInTheDocument();
+    });
+
     it('renders filter panel on images route', async () => {
         setPageRoute(APP_ROUTES.images);
         render(LayoutWorkspaceTestWrapper, { props: defaultProps });
@@ -383,12 +647,12 @@ describe('+layout.svelte collection-grid workspace', () => {
         expect(screen.getByTestId('filter-panel-body')).toBeInTheDocument();
     });
 
-    it('does not render the filter panel on point-clouds route', async () => {
-        setPageRoute(APP_ROUTES.pointClouds);
+    it('renders the filter panel on mcap-sequences route', async () => {
+        setPageRoute(APP_ROUTES.mcapSequences);
         render(LayoutWorkspaceTestWrapper, { props: defaultProps });
         await tick();
 
-        expect(screen.queryByTestId('filter-panel-body')).not.toBeInTheDocument();
+        expect(screen.getByTestId('filter-panel-body')).toBeInTheDocument();
     });
 
     it('renders child route content on images route', async () => {
@@ -397,6 +661,27 @@ describe('+layout.svelte collection-grid workspace', () => {
         await tick();
 
         expect(screen.getByTestId('layout-test-child')).toBeInTheDocument();
+    });
+});
+
+// Slot in the filter panel
+
+describe('filter panel slot', () => {
+    it.each([
+        { route: APP_ROUTES.images, isShown: true },
+        { route: APP_ROUTES.mcapSequences, isShown: true },
+        { route: APP_ROUTES.videos, isShown: false },
+        { route: APP_ROUTES.captions, isShown: false }
+    ])('is only on the image and MCAP grids: $route', async ({ route, isShown }) => {
+        registry['grid.filter-panel'] = [FakeNamedFilter];
+        setPageRoute(route);
+        render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
+
+        const slotItems = within(screen.getByTestId('filter-panel-body')).queryAllByTestId(
+            'fake-named-filter'
+        );
+        expect(slotItems).toHaveLength(isShown ? 1 : 0);
     });
 });
 
@@ -526,6 +811,19 @@ describe('right panel – main content stability', () => {
         expect(screen.queryByTestId('pane-group-layout')).not.toBeInTheDocument();
     });
 
+    it.each([APP_ROUTES.images, APP_ROUTES.videos])(
+        'opens the sampling wizard alongside %s',
+        async (route) => {
+            setPageRoute(route);
+            mockActivePanel.set('sampling');
+            render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+            expect(
+                await screen.findByRole('region', { name: 'Sampling wizard' })
+            ).toBeInTheDocument();
+            expect(screen.getByTestId('layout-test-child')).toBeInTheDocument();
+        }
+    );
+
     it('child content is still present after opening an evaluationRuns panel', async () => {
         setPageRoute(APP_ROUTES.images);
         mockActivePanel.set('none');
@@ -564,14 +862,14 @@ describe('right panel – main content stability', () => {
         expect(screen.queryByTestId('pane-group-layout')).not.toBeInTheDocument();
     });
 
-    it('queryEditor panel is not shown on videos route even when requested', async () => {
+    it('opens the query editor panel on the videos route', async () => {
         setPageRoute(APP_ROUTES.videos);
         mockActivePanel.set('queryEditor');
 
         render(LayoutWorkspaceTestWrapper, { props: defaultProps });
         await tick();
 
-        expect(screen.queryByTestId('pane-group-layout')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('pane-group-layout')).toBeInTheDocument();
     });
 });
 
@@ -626,5 +924,90 @@ describe('SidePanelTabs availability', () => {
         await tick();
 
         expect(screen.getByTestId('side-panel-tabs')).toBeInTheDocument();
+    });
+});
+
+describe('leaving a collection', () => {
+    // fromStore makes the mocked page reactive, so a new collection ID reruns the layout effects.
+    function openCollection(collectionId: Writable<string>): void {
+        const shownCollectionId = fromStore(collectionId);
+        vi.spyOn(appState, 'page', 'get').mockReturnValue({
+            route: { id: APP_ROUTES.images },
+            get params() {
+                return { dataset_id: 'test-dataset-id', collection_id: shownCollectionId.current };
+            }
+        } as unknown as typeof appState.page);
+    }
+
+    interface FilteredCollectionIds {
+        image: string;
+        video: string;
+    }
+
+    function mockPlotFilters(filteredCollectionIds: FilteredCollectionIds) {
+        const updateImagePlotSelection = vi.fn();
+        const updateVideoPlotSelection = vi.fn();
+        vi.mocked(useImageFilters).mockReturnValueOnce({
+            ...useImageFilters(),
+            filterParams: writable({ collection_id: filteredCollectionIds.image }),
+            updatePlotSelection: updateImagePlotSelection
+        } as unknown as ReturnType<typeof useImageFilters>);
+        vi.mocked(useVideoFilters).mockReturnValueOnce({
+            ...useVideoFilters(),
+            filterParams: writable({ collection_id: filteredCollectionIds.video }),
+            updatePlotSelection: updateVideoPlotSelection
+        });
+        return { updateImagePlotSelection, updateVideoPlotSelection };
+    }
+
+    it('clears the image and video plot selections of the collection it leaves', async () => {
+        const collectionId = writable('c1');
+        openCollection(collectionId);
+        const { updateImagePlotSelection, updateVideoPlotSelection } = mockPlotFilters({
+            image: 'c1',
+            video: 'c1'
+        });
+        render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
+
+        collectionId.set('c2');
+        await tick();
+
+        expect(updateImagePlotSelection).toHaveBeenCalledWith(EMPTY_PLOT_SELECTION);
+        expect(updateVideoPlotSelection).toHaveBeenCalledWith(EMPTY_PLOT_SELECTION);
+    });
+
+    it('clears only the filter that holds the collection it leaves', async () => {
+        const collectionId = writable('c1');
+        openCollection(collectionId);
+        const { updateImagePlotSelection, updateVideoPlotSelection } = mockPlotFilters({
+            image: 'c1',
+            video: 'v1'
+        });
+        render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
+
+        collectionId.set('c2');
+        await tick();
+
+        expect(updateImagePlotSelection).toHaveBeenCalledWith(EMPTY_PLOT_SELECTION);
+        expect(updateVideoPlotSelection).not.toHaveBeenCalled();
+    });
+
+    it('keeps the plot selections of the collection it enters', async () => {
+        const collectionId = writable('c1');
+        openCollection(collectionId);
+        const { updateImagePlotSelection, updateVideoPlotSelection } = mockPlotFilters({
+            image: 'c2',
+            video: 'c2'
+        });
+        render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
+
+        collectionId.set('c2');
+        await tick();
+
+        expect(updateImagePlotSelection).not.toHaveBeenCalled();
+        expect(updateVideoPlotSelection).not.toHaveBeenCalled();
     });
 });

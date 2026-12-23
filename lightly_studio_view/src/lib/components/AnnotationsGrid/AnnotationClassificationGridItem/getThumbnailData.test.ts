@@ -5,11 +5,11 @@ import {
     type AnnotationWithPayloadView,
     type ImageAnnotationView,
     type VideoFrameAnnotationView
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 
 import { getThumbnailUrl, getSampleDimensions } from './getThumbnailData';
 
-vi.mock('$env/static/public', () => ({
+vi.mock('$app/env/public', () => ({
     PUBLIC_LIGHTLY_STUDIO_API_URL: 'https://example.com/',
     PUBLIC_SAMPLES_URL: 'https://example.com/images',
     PUBLIC_VIDEOS_FRAMES_MEDIA_URL: 'https://example.com/frames'
@@ -32,6 +32,9 @@ const videoFrameAnnotation: AnnotationWithPayloadView = {
     annotation: {} as AnnotationWithPayloadView['annotation'],
     parent_sample_data: {
         sample_id: 'frame-1',
+        // A frame rotated by 90 degrees: the display size swaps the video size
+        width: 720,
+        height: 1280,
         video: {
             width: 1280,
             height: 720,
@@ -99,7 +102,7 @@ describe('getSampleDimensions', () => {
         expect(getSampleDimensions(imageAnnotation)).toEqual({ width: 1920, height: 1080 });
     });
 
-    test('returns video dimensions for video frame annotation', () => {
-        expect(getSampleDimensions(videoFrameAnnotation)).toEqual({ width: 1280, height: 720 });
+    test('returns the display size of the frame for video frame annotation', () => {
+        expect(getSampleDimensions(videoFrameAnnotation)).toEqual({ width: 720, height: 1280 });
     });
 });

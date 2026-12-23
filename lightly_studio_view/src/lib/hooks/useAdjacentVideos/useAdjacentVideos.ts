@@ -1,24 +1,19 @@
-import { SampleType } from '$lib/api/lightly_studio_local';
+import { SampleType } from '#lib/api/lightly_studio_local/index.ts';
 import { get } from 'svelte/store';
 import { useAdjacentSamples } from '../useAdjacentSamples/useAdjacentSamples';
 import { useGlobalStorage } from '../useGlobalStorage';
 import { useVideoFilters } from '../useVideoFilters/useVideoFilters';
 
-export const useAdjacentVideos = ({
-    sampleId,
-    collectionId
-}: {
-    sampleId: string;
-    collectionId: string;
-}) => {
+export const useAdjacentVideos = (getParams: () => { sampleId: string; collectionId: string }) => {
     const { videoFilter, videoSortBy } = useVideoFilters();
     const { textEmbedding } = useGlobalStorage();
 
-    const filter = get(videoFilter);
-    const embedding = get(textEmbedding);
-    const sortBy = embedding ? undefined : (get(videoSortBy) ?? undefined);
-    return useAdjacentSamples({
-        params: {
+    return useAdjacentSamples(() => {
+        const { sampleId, collectionId } = getParams();
+        const filter = get(videoFilter);
+        const embedding = get(textEmbedding);
+        const sortBy = embedding ? undefined : (get(videoSortBy) ?? undefined);
+        return {
             sampleId,
             body: {
                 sample_type: SampleType.VIDEO,
@@ -29,6 +24,6 @@ export const useAdjacentVideos = ({
                 text_embedding: embedding?.embedding,
                 sort_by: sortBy
             }
-        }
+        };
     });
 };

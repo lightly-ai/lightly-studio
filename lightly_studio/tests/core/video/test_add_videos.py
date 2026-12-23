@@ -3,14 +3,11 @@ from __future__ import annotations
 import os
 from argparse import ArgumentParser
 from pathlib import Path
-from unittest.mock import MagicMock
+from typing import Any
 from uuid import UUID, uuid4
 
 import fsspec
 import pytest
-from av import container
-from av.codec.context import ThreadType
-from av.container import InputContainer
 from av.error import InvalidDataError
 from labelformat.model.binary_mask_segmentation import BinaryMaskSegmentation
 from labelformat.model.bounding_box import BoundingBox, BoundingBoxFormat
@@ -27,11 +24,14 @@ from labelformat.model.object_detection_track import (
 )
 from labelformat.model.video import Video
 from pytest_mock import MockerFixture
-from sqlmodel import Session
+from sqlmodel import Session, select
 
-from lightly_studio.core.video import add_videos, video_dataset
+from lightly_studio.core import labelformat_helpers
+from lightly_studio.core.video import add_videos
 from lightly_studio.core.video.add_videos import FrameExtractionContext
-from lightly_studio.models.collection import SampleType
+from lightly_studio.core.video.video_reader import VideoReader
+from lightly_studio.models.annotation.object_track import ObjectTrackTable
+from lightly_studio.models.collection import CollectionTable, SampleType
 from lightly_studio.models.video import VideoCreate, VideoFrameCreate
 from lightly_studio.resolvers import (
     annotation_resolver,
@@ -41,12 +41,35 @@ from lightly_studio.resolvers import (
     video_frame_resolver,
     video_resolver,
 )
+from lightly_studio.transport import active_transport
+from lightly_studio.transport.annotation_transport import AnnotationTransport
 from tests.helpers_resolvers import create_collection, create_embedding_model
 from tests.resolvers.video.helpers import VideoStub, create_video_file, create_videos
 
+# Boxes per object and frame of the videos of `_create_two_annotated_videos`.
+VIDEO_1_BOXES: list[list[list[float] | None]] = [
+    [[1.0, 2.0, 3.0, 4.0], None],
+    [None, [5.0, 6.0, 7.0, 8.0]],
+]
+VIDEO_2_BOXES: list[list[list[float] | None]] = [
+    [[1.0, 2.0, 3.0, 4.0], [1.0, 2.0, 3.0, 4.0]],
+    [[5.0, 6.0, 7.0, 8.0], None],
+]
 
-def test_load_into_collection_from_paths(db_session: Session, tmp_path: Path) -> None:
-    collection = create_collection(db_session, sample_type=SampleType.VIDEO)
+
+def test_collect_video_file_paths__allowed_extensions(tmp_path: Path) -> None:
+    for name in ["a.mp4", "b.MOV", "c.avi"]:
+        (tmp_path / name).touch()
+
+    paths = add_videos.collect_video_file_paths(
+        path=str(tmp_path), allowed_extensions=[".MOV", ".avi"], limit=None
+    )
+
+    assert sorted(Path(path).name for path in paths) == ["b.MOV", "c.avi"]
+
+
+def test_load_into_collection_from_paths(persistent_session: Session, tmp_path: Path) -> None:
+    collection = create_collection(persistent_session, sample_type=SampleType.VIDEO)
     # Create two temporary video files.
     first_video_path = create_video_file(
         output_path=tmp_path / "test_video_1.mp4",
@@ -63,7 +86,7 @@ def test_load_into_collection_from_paths(db_session: Session, tmp_path: Path) ->
         fps=2,
     )
     video_path_to_id, frame_sample_ids = add_videos.load_into_collection_from_paths(
-        session=db_session,
+        session=persistent_session,
         collection_id=collection.collection_id,
         video_paths=[str(first_video_path), str(second_video_path)],
     )
@@ -72,7 +95,7 @@ def test_load_into_collection_from_paths(db_session: Session, tmp_path: Path) ->
 
     # Check that video samples are created.
     videos = video_resolver.get_all_by_collection_id(
-        session=db_session, collection_id=collection.collection_id
+        session=persistent_session, collection_id=collection.collection_id
     ).samples
     assert len(videos) == 2
 
@@ -90,7 +113,7 @@ def test_load_into_collection_from_paths(db_session: Session, tmp_path: Path) ->
     # Check the correct collection hierarchy was created. There should be one extra collection
     # created with the video frames.
     collection_hierarchy = dataset_resolver.get_hierarchy(
-        session=db_session,
+        session=persistent_session,
         dataset_id=collection.dataset_id,
     )
     assert len(collection_hierarchy) == 2
@@ -98,22 +121,22 @@ def test_load_into_collection_from_paths(db_session: Session, tmp_path: Path) ->
     assert collection_hierarchy[1].sample_type == SampleType.VIDEO_FRAME
 
     video_frames = video_frame_resolver.get_all_by_collection_id(
-        session=db_session,
+        session=persistent_session,
         collection_id=collection_hierarchy[1].collection_id,
     ).samples
     assert len(video_frames) == 60
 
 
 def test_load_into_collection_from_paths__normalizes_relative_path(
-    db_session: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    persistent_session: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A relative video path is normalized to an absolute file_path_abs, matching images."""
-    collection = create_collection(db_session, sample_type=SampleType.VIDEO)
+    collection = create_collection(persistent_session, sample_type=SampleType.VIDEO)
     video_path = create_video_file(output_path=tmp_path / "video.mp4", num_frames=2, fps=1)
     monkeypatch.chdir(tmp_path)
 
     video_path_to_id, _ = add_videos.load_into_collection_from_paths(
-        session=db_session,
+        session=persistent_session,
         collection_id=collection.collection_id,
         video_paths=["video.mp4"],
     )
@@ -121,7 +144,7 @@ def test_load_into_collection_from_paths__normalizes_relative_path(
     normalized_path = str(video_path.absolute())
     assert video_path_to_id.keys() == {normalized_path}
     videos = video_resolver.get_all_by_collection_id(
-        session=db_session, collection_id=collection.collection_id
+        session=persistent_session, collection_id=collection.collection_id
     ).samples
     assert len(videos) == 1
     assert videos[0].file_path_abs == normalized_path
@@ -129,11 +152,11 @@ def test_load_into_collection_from_paths__normalizes_relative_path(
 
 
 def test_load_into_collection_from_paths__records_missing_broken_already_present_outcomes(
-    db_session: Session, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    persistent_session: Session, tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     # Arrange: a folder mixing good / already-present / missing / broken videos. Each outcome
     # gets a distinct count so a mix-up between two outcomes cannot pass the assertions.
-    collection = create_collection(db_session, sample_type=SampleType.VIDEO)
+    collection = create_collection(persistent_session, sample_type=SampleType.VIDEO)
 
     # 1 good video -> added=1.
     good_paths = [
@@ -145,7 +168,7 @@ def test_load_into_collection_from_paths__records_missing_broken_already_present
     for path in already_present_paths:
         create_video_file(output_path=path, num_frames=2, fps=1)
     create_videos(
-        db_session,
+        persistent_session,
         collection.collection_id,
         [VideoStub(path=str(path)) for path in already_present_paths],
     )
@@ -161,7 +184,7 @@ def test_load_into_collection_from_paths__records_missing_broken_already_present
     # Act
     with caplog.at_level("INFO"):
         video_path_to_id, _ = add_videos.load_into_collection_from_paths(
-            session=db_session,
+            session=persistent_session,
             collection_id=collection.collection_id,
             video_paths=[
                 str(path)
@@ -174,7 +197,7 @@ def test_load_into_collection_from_paths__records_missing_broken_already_present
     # broken paths have no entry.
     assert set(video_path_to_id.keys()) == {str(path) for path in good_paths}
     videos = video_resolver.get_all_by_collection_id(
-        session=db_session, collection_id=collection.collection_id
+        session=persistent_session, collection_id=collection.collection_id
     ).samples
     assert {video.file_name for video in videos} == {
         "good0.mp4",
@@ -192,25 +215,25 @@ def test_load_into_collection_from_paths__records_missing_broken_already_present
 
 
 def test_load_into_collection_from_paths__mid_decode_failure_is_cleaned_up(
-    db_session: Session,
+    persistent_session: Session,
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
     mocker: MockerFixture,
 ) -> None:
-    collection = create_collection(session=db_session, sample_type=SampleType.VIDEO)
+    collection = create_collection(session=persistent_session, sample_type=SampleType.VIDEO)
     good_path = create_video_file(output_path=tmp_path / "good.mp4", num_frames=2, fps=1)
     broken_path = create_video_file(output_path=tmp_path / "broken.mp4", num_frames=2, fps=1)
     _fail_after_frame_creation(mocker=mocker, failing_file_name=broken_path.name)
 
     with caplog.at_level("INFO"):
         video_path_to_id, _ = add_videos.load_into_collection_from_paths(
-            session=db_session,
+            session=persistent_session,
             collection_id=collection.collection_id,
             video_paths=[str(broken_path), str(good_path)],
         )
 
     videos = video_resolver.get_all_by_collection_id(
-        session=db_session, collection_id=collection.collection_id
+        session=persistent_session, collection_id=collection.collection_id
     ).samples
     assert [video.file_name for video in videos] == [good_path.name]
     assert video_path_to_id == {str(good_path): videos[0].sample_id}
@@ -227,9 +250,7 @@ def _fail_after_frame_creation(
 
     def create_frames_then_maybe_fail(
         context: FrameExtractionContext,
-        video_container: InputContainer,
-        video_channel: int,
-        num_decode_threads: int | None = None,
+        reader: VideoReader,
         target_fps: float | None = None,
     ) -> list[UUID]:
         video = video_resolver.get_by_id(session=context.session, sample_id=context.video_sample_id)
@@ -251,9 +272,7 @@ def _fail_after_frame_creation(
 
         return original_create(
             context=context,
-            video_container=video_container,
-            video_channel=video_channel,
-            num_decode_threads=num_decode_threads,
+            reader=reader,
             target_fps=target_fps,
         )
 
@@ -266,9 +285,9 @@ def _fail_after_frame_creation(
 
 @pytest.mark.parametrize("reported_size", [None, 128 * 2**20, 128 * 2**20 + 1])
 def test_load_into_collection_from_paths__reads_remote_videos(
-    db_session: Session, tmp_path: Path, mocker: MockerFixture, reported_size: int | None
+    persistent_session: Session, tmp_path: Path, mocker: MockerFixture, reported_size: int | None
 ) -> None:
-    collection = create_collection(session=db_session, sample_type=SampleType.VIDEO)
+    collection = create_collection(session=persistent_session, sample_type=SampleType.VIDEO)
     local_path = create_video_file(output_path=tmp_path / "video.mp4", num_frames=5, fps=5)
     remote_path = _write_to_memory_filesystem(local_path=local_path, name="video.mp4")
 
@@ -277,14 +296,16 @@ def test_load_into_collection_from_paths__reads_remote_videos(
     download = mocker.spy(type(fs), "cat_file")
 
     video_path_to_id, frame_sample_ids = add_videos.load_into_collection_from_paths(
-        session=db_session,
+        session=persistent_session,
         collection_id=collection.collection_id,
         video_paths=[remote_path, remote_path],
         show_progress=False,
     )
 
     assert set(video_path_to_id) == {remote_path}
-    video = video_resolver.get_by_id(session=db_session, sample_id=video_path_to_id[remote_path])
+    video = video_resolver.get_by_id(
+        session=persistent_session, sample_id=video_path_to_id[remote_path]
+    )
     assert video is not None
     assert video.file_path_abs == remote_path
     assert video.fps == 5
@@ -308,9 +329,12 @@ def test__fetch_video__leaves_local_files_unread(tmp_path: Path, mocker: MockerF
 
 
 def test_load_into_collection_from_paths__continues_after_download_failure(
-    db_session: Session, tmp_path: Path, mocker: MockerFixture, caplog: pytest.LogCaptureFixture
+    persistent_session: Session,
+    tmp_path: Path,
+    mocker: MockerFixture,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    collection = create_collection(session=db_session, sample_type=SampleType.VIDEO)
+    collection = create_collection(session=persistent_session, sample_type=SampleType.VIDEO)
     local_path = create_video_file(output_path=tmp_path / "video.mp4", num_frames=2, fps=1)
     remote_path = _write_to_memory_filesystem(local_path=local_path, name="broken.mp4")
     fs, _ = fsspec.core.url_to_fs(url=remote_path)
@@ -318,7 +342,7 @@ def test_load_into_collection_from_paths__continues_after_download_failure(
 
     with caplog.at_level("INFO"):
         videos, frames = add_videos.load_into_collection_from_paths(
-            session=db_session,
+            session=persistent_session,
             collection_id=collection.collection_id,
             video_paths=[remote_path, str(local_path)],
             show_progress=False,
@@ -337,9 +361,9 @@ def _write_to_memory_filesystem(local_path: Path, name: str) -> str:
     return memory_path
 
 
-def test__create_video_frame_samples(db_session: Session, tmp_path: Path) -> None:
+def test__create_video_frame_samples(persistent_session: Session, tmp_path: Path) -> None:
     """Test _create_video_frame_samples function directly."""
-    collection = create_collection(db_session, sample_type=SampleType.VIDEO)
+    collection = create_collection(persistent_session, sample_type=SampleType.VIDEO)
 
     # Create a temporary video file
     video_path = create_video_file(
@@ -352,7 +376,7 @@ def test__create_video_frame_samples(db_session: Session, tmp_path: Path) -> Non
 
     # Create video sample in database
     video_sample_ids = video_resolver.create_many(
-        session=db_session,
+        session=persistent_session,
         collection_id=collection.collection_id,
         samples=[
             VideoCreate(
@@ -370,23 +394,22 @@ def test__create_video_frame_samples(db_session: Session, tmp_path: Path) -> Non
 
     # Create video frames collection
     video_frames_collection_id = collection_resolver.get_or_create_child_collection(
-        session=db_session,
+        session=persistent_session,
         collection_id=collection.collection_id,
         sample_type=SampleType.VIDEO_FRAME,
     )
 
     fs, fs_path = fsspec.core.url_to_fs(url=str(video_path))
     video_file = fs.open(path=fs_path, mode="rb")
-    video_container = container.open(file=video_file)
+    reader = VideoReader(file=video_file)
 
     frame_sample_ids = add_videos._create_video_frame_samples(
         context=FrameExtractionContext(
-            session=db_session,
+            session=persistent_session,
             collection_id=video_frames_collection_id,
             video_sample_id=video_sample_id,
         ),
-        video_container=video_container,
-        video_channel=0,
+        reader=reader,
     )
 
     # Verify all frames were created
@@ -394,7 +417,7 @@ def test__create_video_frame_samples(db_session: Session, tmp_path: Path) -> Non
 
     # Verify frames are in the database
     video_frames = video_frame_resolver.get_all_by_collection_id(
-        session=db_session,
+        session=persistent_session,
         collection_id=video_frames_collection_id,
     ).samples
     assert len(video_frames) == 2
@@ -406,16 +429,16 @@ def test__create_video_frame_samples(db_session: Session, tmp_path: Path) -> Non
     assert video_frames[1].frame_number == 1
     assert video_frames[1].parent_sample_id == video_sample_id
     assert video_frames[1].frame_timestamp_s == 1
-    video_container.close()
+    reader.close()
     video_file.close()
 
 
 @pytest.mark.usefixtures("patch_collection")
 def test__create_video_frame_samples__embed_frames(
-    db_session: Session,
+    persistent_session: Session,
     tmp_path: Path,
 ) -> None:
-    collection = create_collection(db_session, sample_type=SampleType.VIDEO)
+    collection = create_collection(persistent_session, sample_type=SampleType.VIDEO)
     video_path = create_video_file(
         output_path=tmp_path / "test_video_frames_embed.mp4",
         width=320,
@@ -424,7 +447,7 @@ def test__create_video_frame_samples__embed_frames(
         fps=1,
     )
     video_sample_ids = video_resolver.create_many(
-        session=db_session,
+        session=persistent_session,
         collection_id=collection.collection_id,
         samples=[
             VideoCreate(
@@ -439,13 +462,13 @@ def test__create_video_frame_samples__embed_frames(
     )
     video_sample_id = video_sample_ids[0]
     video_frames_collection_id = collection_resolver.get_or_create_child_collection(
-        session=db_session,
+        session=persistent_session,
         collection_id=collection.collection_id,
         sample_type=SampleType.VIDEO_FRAME,
     )
 
     model_id = create_embedding_model(
-        session=db_session,
+        session=persistent_session,
         collection_id=video_frames_collection_id,
         embedding_model_name="random_model",
         embedding_dimension=3,
@@ -454,28 +477,27 @@ def test__create_video_frame_samples__embed_frames(
 
     fs, fs_path = fsspec.core.url_to_fs(url=str(video_path))
     video_file = fs.open(path=fs_path, mode="rb")
-    video_container = container.open(file=video_file)
+    reader = VideoReader(file=video_file)
 
     frame_sample_ids = add_videos._create_video_frame_samples(
         context=FrameExtractionContext(
-            session=db_session,
+            session=persistent_session,
             collection_id=video_frames_collection_id,
             video_sample_id=video_sample_id,
             embed_frames=True,
         ),
-        video_container=video_container,
-        video_channel=0,
+        reader=reader,
     )
 
     assert len(frame_sample_ids) == 2
     frame_embeddings = sample_embedding_resolver.get_by_sample_ids(
-        session=db_session,
+        session=persistent_session,
         sample_ids=frame_sample_ids,
         embedding_model_id=model_id,
     )
     assert len(frame_embeddings) == 2
 
-    video_container.close()
+    reader.close()
     video_file.close()
 
 
@@ -517,65 +539,25 @@ def test__should_keep_frame(
 
 @pytest.mark.parametrize("target_fps", [0, -5])
 def test_load_into_collection_from_paths__invalid_fps_raises(
-    db_session: Session, target_fps: float
+    persistent_session: Session, target_fps: float
 ) -> None:
     with pytest.raises(ValueError, match="target_fps must be greater than 0"):
         add_videos.load_into_collection_from_paths(
-            session=db_session,
+            session=persistent_session,
             collection_id=uuid4(),
             video_paths=[],
             target_fps=target_fps,
         )
 
 
-def test__configure_stream_threading__with_explicit_thread_count() -> None:
-    """Test configuring threading with explicit thread count."""
-    video_stream = MagicMock()
-
-    add_videos._configure_stream_threading(video_stream=video_stream, num_decode_threads=4)
-
-    assert video_stream.codec_context.thread_type == ThreadType.AUTO
-    assert video_stream.codec_context.thread_count == 4
-
-
-def test__configure_stream_threading__auto_calculate_threads(mocker: MockerFixture) -> None:
-    """Test automatic thread count calculation based on CPU count."""
-    video_stream = MagicMock()
-
-    mocker.patch.object(os, "cpu_count", return_value=8)
-    add_videos._configure_stream_threading(video_stream=video_stream, num_decode_threads=None)
-
-    # Should use cpu_count - 1 = 7
-    assert video_stream.codec_context.thread_type == ThreadType.AUTO
-    assert video_stream.codec_context.thread_count == 7
-
-
-def test__configure_stream_threading__capped_at_16_threads(mocker: MockerFixture) -> None:
-    """Test that thread count is capped at 16."""
-    video_stream = MagicMock()
-
-    mocker.patch.object(os, "cpu_count", return_value=32)
-    add_videos._configure_stream_threading(video_stream=video_stream, num_decode_threads=None)
-
-    # Should be capped at 16
-    assert video_stream.codec_context.thread_type == ThreadType.AUTO
-    assert video_stream.codec_context.thread_count == 16
-
-
-def test__configure_stream_threading__min_1_thread(mocker: MockerFixture) -> None:
-    """Test that at least 1 thread is used even with single CPU."""
-    video_stream = MagicMock()
-
-    mocker.patch.object(os, "cpu_count", return_value=1)
-    add_videos._configure_stream_threading(video_stream=video_stream, num_decode_threads=None)
-
-    # Should use at least 1
-    assert video_stream.codec_context.thread_type == ThreadType.AUTO
-    assert video_stream.codec_context.thread_count == 1
+@pytest.mark.parametrize(("cores", "expected"), [(8, 7), (32, 16), (1, 1)])
+def test_default_decode_threads(mocker: MockerFixture, cores: int, expected: int) -> None:
+    mocker.patch.object(os, "cpu_count", return_value=cores)
+    assert add_videos._default_decode_threads() == expected
 
 
 def test_load_video_annotations_from_labelformat(
-    db_session: Session,
+    persistent_session: Session,
     tmp_path: Path,
 ) -> None:
     # Arrange
@@ -602,12 +584,13 @@ def test_load_video_annotations_from_labelformat(
         video_annotations=[video_annotation],
     )
 
-    video_paths = video_dataset._collect_video_file_paths(path=tmp_path)
+    video_paths = add_videos.collect_video_file_paths(
+        path=str(tmp_path), allowed_extensions=None, limit=None
+    )
 
     # Act
-    collection = create_collection(db_session, sample_type=SampleType.VIDEO)
-    _, frame_sample_ids = add_videos.load_video_annotations_from_labelformat(
-        session=db_session,
+    collection = create_collection(persistent_session, sample_type=SampleType.VIDEO)
+    created_video_sample_ids = add_videos.load_video_annotations_from_labelformat(
         collection_id=collection.collection_id,
         dataset_id=collection.dataset_id,
         video_paths=video_paths,
@@ -616,11 +599,15 @@ def test_load_video_annotations_from_labelformat(
     )
 
     # Assert
-    annotations = annotation_resolver.get_all(db_session).annotations
-    assert len(annotations) == 2
-    assert {annotations[0].parent_sample_id, annotations[1].parent_sample_id} == set(
-        frame_sample_ids
+    video = video_resolver.get_by_id(
+        session=persistent_session, sample_id=created_video_sample_ids[0]
     )
+    assert video is not None
+    annotations = annotation_resolver.get_all(persistent_session).annotations
+    assert len(annotations) == 2
+    assert {annotations[0].parent_sample_id, annotations[1].parent_sample_id} == {
+        frame.sample_id for frame in video.frames
+    }
 
     # Check annotation content
     assert annotations[0].annotation_type == "object_detection"
@@ -629,8 +616,9 @@ def test_load_video_annotations_from_labelformat(
     assert annotations[1].annotation_label.annotation_label_name == "dog"
 
 
+@pytest.mark.usefixtures("both_transports")
 def test_load_video_annotations_from_labelformat__multiple_videos(
-    db_session: Session,
+    persistent_session: Session,
     tmp_path: Path,
 ) -> None:
     # Arrange
@@ -673,12 +661,13 @@ def test_load_video_annotations_from_labelformat__multiple_videos(
         video_annotations=[video_annotation_1, video_annotation_2],
     )
 
-    video_paths = video_dataset._collect_video_file_paths(path=tmp_path)
+    video_paths = add_videos.collect_video_file_paths(
+        path=str(tmp_path), allowed_extensions=None, limit=None
+    )
 
     # Act
-    collection = create_collection(db_session, sample_type=SampleType.VIDEO)
+    collection = create_collection(persistent_session, sample_type=SampleType.VIDEO)
     add_videos.load_video_annotations_from_labelformat(
-        session=db_session,
         collection_id=collection.collection_id,
         dataset_id=collection.dataset_id,
         video_paths=video_paths,
@@ -687,7 +676,7 @@ def test_load_video_annotations_from_labelformat__multiple_videos(
     )
 
     # Assert
-    annotations = annotation_resolver.get_all(db_session).annotations
+    annotations = annotation_resolver.get_all(persistent_session).annotations
     assert len(annotations) == 5  # 2 from video_1, 3 from video_2
 
     # Check annotation content
@@ -697,7 +686,7 @@ def test_load_video_annotations_from_labelformat__multiple_videos(
 
 
 def test_load_video_annotations_from_labelformat__same_name_in_different_folders(
-    db_session: Session,
+    persistent_session: Session,
     tmp_path: Path,
 ) -> None:
     # Arrange
@@ -738,14 +727,15 @@ def test_load_video_annotations_from_labelformat__same_name_in_different_folders
         categories=categories,
         video_annotations=[video_annotation_1, video_annotation_2],
     )
-    video_paths = video_dataset._collect_video_file_paths(path=tmp_path)
+    video_paths = add_videos.collect_video_file_paths(
+        path=str(tmp_path), allowed_extensions=None, limit=None
+    )
 
     # Act
-    collection = create_collection(db_session, sample_type=SampleType.VIDEO)
-    created_video_sample_ids, _ = add_videos.load_video_annotations_from_labelformat(
+    collection = create_collection(persistent_session, sample_type=SampleType.VIDEO)
+    created_video_sample_ids = add_videos.load_video_annotations_from_labelformat(
         collection_id=collection.collection_id,
         dataset_id=collection.dataset_id,
-        session=db_session,
         video_paths=video_paths,
         input_labels=input_labels,
         input_labels_paths_root=tmp_path,
@@ -754,7 +744,7 @@ def test_load_video_annotations_from_labelformat__same_name_in_different_folders
     # Assert
     assert len(created_video_sample_ids) == 2
     videos = video_resolver.get_all_by_collection_id(
-        session=db_session,
+        session=persistent_session,
         collection_id=collection.collection_id,
     ).samples
     assert len(videos) == 2
@@ -791,7 +781,7 @@ def test_resolve_video_paths_from_labelformat__same_name_in_different_folders(
 
     resolved_paths = add_videos._resolve_video_paths_from_labelformat(
         input_labels=input_labels,
-        root_path=tmp_path,
+        root_path=tmp_path.as_posix(),
         video_paths=video_paths,
     )
 
@@ -821,7 +811,7 @@ def test_resolve_video_paths_from_labelformat__raises_on_duplicate_path_without_
     with pytest.raises(ValueError, match="Duplicate video path"):
         add_videos._resolve_video_paths_from_labelformat(
             input_labels=input_labels,
-            root_path=tmp_path,
+            root_path=tmp_path.as_posix(),
             video_paths=[
                 str(tmp_path / "dir_1" / "video.mp4"),
                 str(tmp_path / "dir_1" / "video.mov"),
@@ -847,7 +837,7 @@ def test_resolve_video_paths_from_labelformat__prefers_explicit_extension(
 
     resolved_paths = add_videos._resolve_video_paths_from_labelformat(
         input_labels=input_labels,
-        root_path=tmp_path,
+        root_path=tmp_path.as_posix(),
         video_paths=[
             str(tmp_path / "dir_1" / "video.mov"),
         ],
@@ -856,8 +846,9 @@ def test_resolve_video_paths_from_labelformat__prefers_explicit_extension(
     assert resolved_paths == [str(tmp_path / "dir_1" / "video.mp4")]
 
 
+@pytest.mark.usefixtures("both_transports")
 def test_load_video_annotations_from_labelformat__raises_on_frame_mismatch(
-    db_session: Session,
+    persistent_session: Session,
     tmp_path: Path,
 ) -> None:
     # Arrange - create video with 2 frames but annotation says 1 frame
@@ -874,19 +865,21 @@ def test_load_video_annotations_from_labelformat__raises_on_frame_mismatch(
         number_of_frames=1,
         categories=categories,
         boxes_by_object=[[[1.0, 2.0, 3.0, 4.0]]],
+        object_track_id=1,
     )
     input_labels = _ObjectDetectionTrackInput(
         categories=categories,
         video_annotations=[video_annotation],
     )
 
-    video_paths = video_dataset._collect_video_file_paths(path=tmp_path)
+    video_paths = add_videos.collect_video_file_paths(
+        path=str(tmp_path), allowed_extensions=None, limit=None
+    )
 
     # Act / Assert
-    collection = create_collection(db_session, sample_type=SampleType.VIDEO)
+    collection = create_collection(persistent_session, sample_type=SampleType.VIDEO)
     with pytest.raises(ValueError, match="Number of frames in annotation"):
         add_videos.load_video_annotations_from_labelformat(
-            session=db_session,
             collection_id=collection.collection_id,
             dataset_id=collection.dataset_id,
             video_paths=video_paths,
@@ -894,9 +887,13 @@ def test_load_video_annotations_from_labelformat__raises_on_frame_mismatch(
             input_labels_paths_root=tmp_path,
         )
 
+    # The check comes before the object track and annotation writes.
+    assert persistent_session.exec(select(ObjectTrackTable)).all() == []
+    assert annotation_resolver.get_all(persistent_session).annotations == []
+
 
 def test_load_video_annotations_from_labelformat__raises_on_missing_video(
-    db_session: Session,
+    persistent_session: Session,
     tmp_path: Path,
 ) -> None:
     # Arrange - create video_3.mp4 but annotation references missing_video
@@ -919,13 +916,14 @@ def test_load_video_annotations_from_labelformat__raises_on_missing_video(
         video_annotations=[video_annotation],
     )
 
-    video_paths = video_dataset._collect_video_file_paths(path=tmp_path)
+    video_paths = add_videos.collect_video_file_paths(
+        path=str(tmp_path), allowed_extensions=None, limit=None
+    )
 
     # Act / Assert
-    collection = create_collection(db_session, sample_type=SampleType.VIDEO)
+    collection = create_collection(persistent_session, sample_type=SampleType.VIDEO)
     with pytest.raises(FileNotFoundError, match="No video file found"):
         add_videos.load_video_annotations_from_labelformat(
-            session=db_session,
             collection_id=collection.collection_id,
             dataset_id=collection.dataset_id,
             video_paths=video_paths,
@@ -934,8 +932,9 @@ def test_load_video_annotations_from_labelformat__raises_on_missing_video(
         )
 
 
+@pytest.mark.usefixtures("both_transports")
 def test_load_video_annotations_from_labelformat__skips_annotations_for_broken_video(
-    db_session: Session,
+    persistent_session: Session,
     tmp_path: Path,
 ) -> None:
     # Arrange: a good video plus a broken one, each referenced by annotations. The broken
@@ -969,9 +968,8 @@ def test_load_video_annotations_from_labelformat__skips_annotations_for_broken_v
     )
 
     # Act: no exception is raised even though the broken video was not created.
-    collection = create_collection(db_session, sample_type=SampleType.VIDEO)
-    created_video_sample_ids, _ = add_videos.load_video_annotations_from_labelformat(
-        session=db_session,
+    collection = create_collection(persistent_session, sample_type=SampleType.VIDEO)
+    created_video_sample_ids = add_videos.load_video_annotations_from_labelformat(
         collection_id=collection.collection_id,
         dataset_id=collection.dataset_id,
         video_paths=[str(tmp_path / "good.mp4"), str(tmp_path / "broken.mp4")],
@@ -981,9 +979,253 @@ def test_load_video_annotations_from_labelformat__skips_annotations_for_broken_v
 
     # Assert: only the good video is created, and only its annotation is added.
     assert len(created_video_sample_ids) == 1
-    annotations = annotation_resolver.get_all(db_session).annotations
+    annotations = annotation_resolver.get_all(persistent_session).annotations
     assert len(annotations) == 1
     assert annotations[0].annotation_label.annotation_label_name == "cat"
+
+
+@pytest.mark.usefixtures("both_transports")
+def test_load_video_annotations_from_labelformat__second_run_adds_missing_annotations(
+    persistent_session: Session, tmp_path: Path, mocker: MockerFixture
+) -> None:
+    # Arrange: the first run adds both videos and stops before their annotations.
+    input_labels = _create_two_annotated_videos(tmp_path=tmp_path)
+    collection = create_collection(session=persistent_session, sample_type=SampleType.VIDEO)
+    interruption = mocker.patch.object(
+        labelformat_helpers, "create_label_map", side_effect=RuntimeError("interrupted")
+    )
+    with pytest.raises(RuntimeError, match="interrupted"):
+        _load_two_annotated_videos(
+            collection=collection, input_labels=input_labels, tmp_path=tmp_path
+        )
+    mocker.stop(interruption)
+
+    # Act
+    created_sample_ids = _load_two_annotated_videos(
+        collection=collection, input_labels=input_labels, tmp_path=tmp_path
+    )
+
+    # Assert: 2 boxes in VIDEO_1_BOXES and 3 boxes in VIDEO_2_BOXES.
+    assert created_sample_ids == []
+    assert len(annotation_resolver.get_all(session=persistent_session).annotations) == 5
+
+
+@pytest.mark.usefixtures("both_transports")
+def test_load_video_annotations_from_labelformat__runs_again_without_duplicates(
+    persistent_session: Session, tmp_path: Path, mocker: MockerFixture
+) -> None:
+    # Arrange: the first run stops after the 2 annotations of VIDEO_1_BOXES.
+    input_labels = _create_two_annotated_videos(tmp_path=tmp_path)
+    collection = create_collection(session=persistent_session, sample_type=SampleType.VIDEO)
+    interruption = mocker.patch.object(
+        add_videos, "_create_object_tracks", side_effect=[{}, RuntimeError("interrupted")]
+    )
+    with pytest.raises(RuntimeError, match="interrupted"):
+        _load_two_annotated_videos(
+            collection=collection, input_labels=input_labels, tmp_path=tmp_path
+        )
+    mocker.stop(interruption)
+    assert len(annotation_resolver.get_all(session=persistent_session).annotations) == 2
+
+    # Act
+    _load_two_annotated_videos(collection=collection, input_labels=input_labels, tmp_path=tmp_path)
+    _load_two_annotated_videos(collection=collection, input_labels=input_labels, tmp_path=tmp_path)
+
+    # Assert: 2 boxes in VIDEO_1_BOXES and 3 boxes in VIDEO_2_BOXES.
+    assert len(annotation_resolver.get_all(session=persistent_session).annotations) == 5
+
+
+@pytest.mark.usefixtures("both_transports")
+def test_load_video_annotations_from_labelformat__second_run_leaves_no_empty_object_tracks(
+    persistent_session: Session, tmp_path: Path, mocker: MockerFixture
+) -> None:
+    # Arrange: the first run stops after it adds the object track of the video.
+    create_video_file(
+        output_path=tmp_path / "video.mp4", width=640, height=480, num_frames=2, fps=2
+    )
+    categories = [Category(id=0, name="cat")]
+    input_labels = _ObjectDetectionTrackInput(
+        categories=categories,
+        video_annotations=[
+            _get_object_detection_track(
+                filename="video.mp4",
+                number_of_frames=2,
+                categories=categories,
+                boxes_by_object=[[[1.0, 2.0, 3.0, 4.0], None]],
+                object_track_id=7,
+            )
+        ],
+    )
+    collection = create_collection(session=persistent_session, sample_type=SampleType.VIDEO)
+    interruption = mocker.patch.object(
+        add_videos, "_process_video_annotations_object_detection", side_effect=KeyboardInterrupt
+    )
+    with pytest.raises(KeyboardInterrupt):
+        add_videos.load_video_annotations_from_labelformat(
+            collection_id=collection.collection_id,
+            dataset_id=collection.dataset_id,
+            video_paths=[str(tmp_path / "video.mp4")],
+            input_labels=input_labels,
+            input_labels_paths_root=tmp_path,
+        )
+    mocker.stop(interruption)
+
+    # Act
+    add_videos.load_video_annotations_from_labelformat(
+        collection_id=collection.collection_id,
+        dataset_id=collection.dataset_id,
+        video_paths=[str(tmp_path / "video.mp4")],
+        input_labels=input_labels,
+        input_labels_paths_root=tmp_path,
+    )
+
+    # Assert
+    tracks = persistent_session.exec(select(ObjectTrackTable)).all()
+    annotations = annotation_resolver.get_all(session=persistent_session).annotations
+    assert len(tracks) == 1
+    assert [annotation.object_track_id for annotation in annotations] == [tracks[0].object_track_id]
+
+
+@pytest.mark.usefixtures("both_transports")
+def test_load_video_annotations_from_labelformat__second_run_completes_partly_added_video(
+    persistent_session: Session, tmp_path: Path, mocker: MockerFixture
+) -> None:
+    # Arrange: 2 tracked objects with a box on each of the 2 frames, 1 without boxes.
+    create_video_file(
+        output_path=tmp_path / "video.mp4", width=640, height=480, num_frames=2, fps=2
+    )
+    categories = [Category(id=0, name="cat"), Category(id=1, name="dog")]
+    box = BoundingBox.from_format(bbox=[1.0, 2.0, 3.0, 4.0], format=BoundingBoxFormat.XYWH)
+    input_labels = _ObjectDetectionTrackInput(
+        categories=categories,
+        video_annotations=[
+            VideoObjectDetectionTrack(
+                video=Video(id=0, filename="video.mp4", width=640, height=480, number_of_frames=2),
+                objects=[
+                    SingleObjectDetectionTrack(
+                        category=category, boxes=[box, box], object_track_id=track_number
+                    )
+                    for track_number, category in enumerate(categories, start=1)
+                ]
+                + [
+                    SingleObjectDetectionTrack(
+                        category=categories[0], boxes=[None, None], object_track_id=3
+                    )
+                ],
+            )
+        ],
+    )
+    collection = create_collection(session=persistent_session, sample_type=SampleType.VIDEO)
+
+    # The first run adds 3 of the 4 annotations, then a later request fails.
+    annotations_transport = active_transport.get_transport().annotations
+    original_create = type(annotations_transport).create
+
+    def create_part_then_fail(self: AnnotationTransport, **kwargs: Any) -> None:
+        original_create(self, **{**kwargs, "annotations": kwargs["annotations"][:3]})
+        raise RuntimeError("request failed")
+
+    failure = mocker.patch.object(
+        type(annotations_transport), "create", autospec=True, side_effect=create_part_then_fail
+    )
+    with pytest.raises(RuntimeError, match="request failed"):
+        add_videos.load_video_annotations_from_labelformat(
+            collection_id=collection.collection_id,
+            dataset_id=collection.dataset_id,
+            video_paths=[str(tmp_path / "video.mp4")],
+            input_labels=input_labels,
+            input_labels_paths_root=tmp_path,
+        )
+    mocker.stop(failure)
+    assert len(annotation_resolver.get_all(session=persistent_session).annotations) == 3
+
+    # Act: run 2 times, the second run must not add annotations again.
+    for _ in range(2):
+        add_videos.load_video_annotations_from_labelformat(
+            collection_id=collection.collection_id,
+            dataset_id=collection.dataset_id,
+            video_paths=[str(tmp_path / "video.mp4")],
+            input_labels=input_labels,
+            input_labels_paths_root=tmp_path,
+        )
+
+    # Assert: each object has one track with a box on each frame.
+    tracks = persistent_session.exec(select(ObjectTrackTable)).all()
+    annotations = annotation_resolver.get_all(session=persistent_session).annotations
+    assert sorted(track.object_track_number for track in tracks) == [1, 2]
+    assert len(annotations) == 4
+    assert len({annotation.parent_sample_id for annotation in annotations}) == 2
+    assert {
+        (annotation.parent_sample_id, annotation.object_track_id) for annotation in annotations
+    } == {
+        (frame_id, track.object_track_id)
+        for frame_id in {annotation.parent_sample_id for annotation in annotations}
+        for track in tracks
+    }
+
+
+@pytest.mark.usefixtures("both_transports")
+def test_load_video_annotations_from_labelformat__failed_cleanup_keeps_original_error(
+    persistent_session: Session, tmp_path: Path, mocker: MockerFixture
+) -> None:
+    create_video_file(
+        output_path=tmp_path / "video.mp4", width=640, height=480, num_frames=2, fps=2
+    )
+    categories = [Category(id=0, name="cat")]
+    input_labels = _ObjectDetectionTrackInput(
+        categories=categories,
+        video_annotations=[
+            _get_object_detection_track(
+                filename="video.mp4",
+                number_of_frames=2,
+                categories=categories,
+                boxes_by_object=[[[1.0, 2.0, 3.0, 4.0], None]],
+                object_track_id=7,
+            )
+        ],
+    )
+    collection = create_collection(session=persistent_session, sample_type=SampleType.VIDEO)
+    mocker.patch.object(
+        add_videos, "_process_video_annotations_object_detection", side_effect=KeyboardInterrupt
+    )
+    annotations_transport = active_transport.get_transport().annotations
+    mocker.patch.object(
+        type(annotations_transport), "delete_empty_object_tracks", side_effect=RuntimeError
+    )
+
+    with pytest.raises(KeyboardInterrupt):
+        add_videos.load_video_annotations_from_labelformat(
+            collection_id=collection.collection_id,
+            dataset_id=collection.dataset_id,
+            video_paths=[str(tmp_path / "video.mp4")],
+            input_labels=input_labels,
+            input_labels_paths_root=tmp_path,
+        )
+
+
+@pytest.mark.usefixtures("both_transports")
+def test_load_video_annotations_from_labelformat__skips_existing_video_on_frame_mismatch(
+    persistent_session: Session, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Arrange: an earlier import adds 1 of the 2 frames of each video.
+    input_labels = _create_two_annotated_videos(tmp_path=tmp_path)
+    collection = create_collection(session=persistent_session, sample_type=SampleType.VIDEO)
+    add_videos.load_into_collection_from_paths(
+        session=persistent_session,
+        collection_id=collection.collection_id,
+        video_paths=[str(tmp_path / "video_1.mp4"), str(tmp_path / "video_2.mp4")],
+        target_fps=1,
+    )
+
+    # Act
+    with caplog.at_level("WARNING"):
+        _load_two_annotated_videos(
+            collection=collection, input_labels=input_labels, tmp_path=tmp_path
+        )
+
+    # Assert
+    assert annotation_resolver.get_all(session=persistent_session).annotations == []
+    assert "Skipping annotations: Number of frames in annotation (2)" in caplog.text
 
 
 def test_process_video_annotations_object_detection() -> None:
@@ -1104,11 +1346,47 @@ class _ObjectDetectionTrackInput(ObjectDetectionTrackInput):
         return list({annotation.video for annotation in self._video_annotations})
 
 
+def _create_two_annotated_videos(tmp_path: Path) -> _ObjectDetectionTrackInput:
+    for name in ("video_1.mp4", "video_2.mp4"):
+        create_video_file(output_path=tmp_path / name, width=640, height=480, num_frames=2, fps=2)
+    categories = [Category(id=0, name="cat"), Category(id=1, name="dog")]
+    return _ObjectDetectionTrackInput(
+        categories=categories,
+        video_annotations=[
+            _get_object_detection_track(
+                filename="video_1.mp4",
+                number_of_frames=2,
+                categories=categories,
+                boxes_by_object=VIDEO_1_BOXES,
+            ),
+            _get_object_detection_track(
+                filename="video_2.mp4",
+                number_of_frames=2,
+                categories=categories,
+                boxes_by_object=VIDEO_2_BOXES,
+            ),
+        ],
+    )
+
+
+def _load_two_annotated_videos(
+    collection: CollectionTable, input_labels: _ObjectDetectionTrackInput, tmp_path: Path
+) -> list[UUID]:
+    return add_videos.load_video_annotations_from_labelformat(
+        collection_id=collection.collection_id,
+        dataset_id=collection.dataset_id,
+        video_paths=[str(tmp_path / "video_1.mp4"), str(tmp_path / "video_2.mp4")],
+        input_labels=input_labels,
+        input_labels_paths_root=tmp_path,
+    )
+
+
 def _get_object_detection_track(
     filename: str,
     number_of_frames: int,
     categories: list[Category],
     boxes_by_object: list[list[list[float] | None]],
+    object_track_id: int | None = None,
 ) -> VideoObjectDetectionTrack:
     objects = [
         SingleObjectDetectionTrack(
@@ -1119,6 +1397,7 @@ def _get_object_detection_track(
                 else None
                 for box in boxes
             ],
+            object_track_id=object_track_id,
         )
         for category, boxes in zip(categories, boxes_by_object)
     ]

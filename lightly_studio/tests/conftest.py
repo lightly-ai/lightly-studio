@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import contextlib
-from collections.abc import Generator, Sequence
+import time
+from collections.abc import Callable, Generator, Sequence
 from typing import Any
 from uuid import UUID
 
@@ -19,8 +20,11 @@ from lightly_studio.analytics import tracking
 from lightly_studio.api import features
 from lightly_studio.api.app import app
 from lightly_studio.api.routes.api import analytics
+from lightly_studio.core import sample_writes
+from lightly_studio.core.dataset_query.query_expr_conversion import UnsupportedQueryError
 from lightly_studio.database import db_manager
 from lightly_studio.database.db_manager import DatabaseBackend, DatabaseEngine
+from lightly_studio.dataset import env
 from lightly_studio.embed import embedder_registry
 from lightly_studio.embed.embedder_registry import EmbedderRegistry
 from lightly_studio.embed.random_embedder import RandomEmbedder
@@ -43,10 +47,16 @@ from lightly_studio.resolvers import (
     collection_resolver,
     tag_resolver,
 )
+from lightly_studio.resolvers.annotations.annotations_filter import AnnotationsFilter
+from lightly_studio.transport import active_transport
+from lightly_studio.transport.remote.http_transport import HttpTransport
 from tests.helpers_resolvers import (
     ImageStub,
     create_images,
+    create_tag,
 )
+from tests.write_recorder import helpers
+from tests.write_recorder.helpers import FailingRecorder, ListRecorder
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -82,6 +92,12 @@ def _disable_analytics(mocker: MockerFixture) -> None:
     mocker.patch.object(tracking, "LIGHTLY_STUDIO_ANALYTICS_ENABLED", False)
     mocker.patch.object(analytics, "LIGHTLY_STUDIO_ANALYTICS_ENABLED", False)
     mocker.patch.object(tracking, "_tracker", None)
+
+
+@pytest.fixture(autouse=True)
+def _reset_single_write_count() -> None:
+    """Start each test with no counted sample writes, because the count is module state."""
+    sample_writes.reset_single_write_count()
 
 
 @pytest.fixture(scope="session")
@@ -164,11 +180,22 @@ def _db_engine(
 
 @pytest.fixture
 def db_session(
+    request: pytest.FixtureRequest,
     _db_engine: DatabaseEngine,
 ) -> Generator[Session, None, None]:
     """Create a test database manager session."""
+    # The app reads through the persistent session, and DuckDB blocks a second open session.
+    if "both_transports" in request.fixturenames:
+        yield request.getfixturevalue("persistent_session")
+        return
     with _db_engine.session() as session:
         yield session
+
+
+@pytest.fixture
+def persistent_session(patch_collection: None) -> Session:  # noqa: ARG001
+    """The persistent session, which the local transports write through."""
+    return db_manager.persistent_session()
 
 
 @pytest.fixture
@@ -353,7 +380,6 @@ def annotation_tags(
             TagCreate(
                 collection_id=collections[i % 2].collection_id,
                 name=f"Test Tag {i}",
-                kind="annotation",
             ),
         )
         tags.append(tag)
@@ -363,17 +389,16 @@ def annotation_tags(
 @pytest.fixture
 def sample_tags(
     db_session: Session,
-    collections: list[CollectionTable],
+    collection: CollectionTable,
 ) -> list[TagTable]:
-    """Create a list of sample tags for testing."""
+    """Create a list of sample tags in the collection of the samples fixture."""
     tags = []
     for i in range(4):
         tag = tag_resolver.create(
             db_session,
             TagCreate(
-                collection_id=collections[i % 2].collection_id,
+                collection_id=collection.collection_id,
                 name=f"Test Sample Tag {i}",
-                kind="sample",
             ),
         )
         tags.append(tag)
@@ -447,10 +472,6 @@ def annotations_test_data(
                 annotation.width = 150
                 annotation.height = 250
                 annotation.segmentation_mask = [1, 2, 3, 4]
-            elif annotation_type == AnnotationType.CLASSIFICATION:
-                # Classification annotations carry an optional temporal span.
-                annotation.start_time_s = 1.5
-                annotation.end_time_s = 4.0
             if i % 2 == 0:
                 annotations_to_create_first_collection.append(annotation)
             else:
@@ -488,17 +509,23 @@ def annotations_test_data(
 @pytest.fixture
 def annotation_tags_assigned(
     db_session: Session,
-    collections: list[CollectionTable],
-    annotations_test_data: list[AnnotationBaseTable],  # noqa: ARG001
+    annotations_test_data: AnnotationsTestData,
 ) -> list[TagTable]:
-    """Create a list of annotation labels for testing."""
+    """Create two tags in the first annotation collection and assign them to its annotations."""
+    annotation_collection_id = annotations_test_data.collections[0].children[0].collection_id
     annotations_all = annotation_resolver.get_all(
-        db_session,
+        session=db_session,
+        filters=AnnotationsFilter(collection_ids=[annotation_collection_id]),
     ).annotations
 
-    tags = tag_resolver.get_all_by_collection_id(
-        db_session, collection_id=collections[0].collection_id
-    )
+    tags = [
+        create_tag(
+            session=db_session,
+            collection_id=annotation_collection_id,
+            tag_name=f"Test Annotation Tag {i}",
+        )
+        for i in range(2)
+    ]
 
     # assign the first tag to the 2 annotations
     for i in range(2):
@@ -541,6 +568,61 @@ def assert_contains_properties(
 
 
 @pytest.fixture
+def connect_transport(
+    request: pytest.FixtureRequest, mocker: MockerFixture
+) -> Generator[Callable[[], None], None, None]:
+    """Get a function that connects the Python API through `LocalTransport` or `HttpTransport`.
+
+    A test parametrizes the fixture indirectly with "local" or "remote". The test seeds the
+    database first and then calls the function, because remote mode blocks the local database.
+    Remote mode runs the Studio app in process with `TestClient`.
+    """
+
+    def connect() -> None:
+        if request.param == "local":
+            mocker.patch.object(env, "LIGHTLY_STUDIO_TRANSPORT_QUERIES", True)
+            return
+        session = db_manager.persistent_session()
+        # The app opens its sessions here, because remote mode blocks `db_manager.session`.
+        mocker.patch.object(db_manager, "session", return_value=contextlib.nullcontext(session))
+        # `Job.wait` polls the job state each second.
+        mocker.patch.object(time, "sleep")
+        active_transport.set_transport(transport=HttpTransport(client=TestClient(app)))
+
+    yield connect
+    active_transport.set_transport(transport=None)
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture(params=["local", "remote"])
+def both_transports(
+    request: pytest.FixtureRequest, persistent_session: Session, mocker: MockerFixture
+) -> Generator[None, None, None]:
+    """Run the test in the default local configuration and with `HttpTransport`.
+
+    Use it with `pytest.mark.usefixtures`. Remote mode runs the Studio app in process with
+    `TestClient`. A test with the `remote_unsupported` mark is a strict xfail in remote mode.
+    A test with the `local_only` mark is skipped in remote mode.
+    """
+    if request.param == "remote":
+        if request.node.get_closest_marker("local_only"):
+            pytest.skip("The test checks the local transport.")
+        _xfail_remote_unsupported(request=request)
+        # Only the app gets the session dependency, so a client `persistent_session()` still fails.
+        app.dependency_overrides[db_manager._session_dependency] = lambda: persistent_session
+        # A route that opens its own sessions gets the same session.
+        mocker.patch.object(
+            db_manager, "session", return_value=contextlib.nullcontext(persistent_session)
+        )
+        # `Job.wait` polls the job state each second.
+        mocker.patch.object(time, "sleep")
+        active_transport.set_transport(transport=HttpTransport(client=TestClient(app)))
+    yield
+    active_transport.set_transport(transport=None)
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
 def patch_collection(
     mocker: MockerFixture,
     _db_engine: DatabaseEngine,
@@ -570,6 +652,17 @@ def patch_collection(
     mocker.patch.object(features, "lightly_studio_active_features", [])
 
 
+def _xfail_remote_unsupported(request: pytest.FixtureRequest) -> None:
+    marker = request.node.get_closest_marker("remote_unsupported")
+    if marker is None:
+        return
+    reason = marker.kwargs.get("reason") or marker.args[0]
+    xfail = pytest.mark.xfail(
+        reason=reason, raises=(NotImplementedError, UnsupportedQueryError), strict=True
+    )
+    request.applymarker(xfail)
+
+
 def _truncate_tables(session: Session, backend: DatabaseBackend) -> None:
     """Reset all tables in the database to clear state between tests."""
     if backend == DatabaseBackend.POSTGRESQL:
@@ -579,9 +672,12 @@ def _truncate_tables(session: Session, backend: DatabaseBackend) -> None:
 
 
 def _truncate_tables_postgres(session: Session) -> None:
-    """Reset all tables on Postgres with TRUNCATE ... CASCADE."""
-    for table in reversed(SQLModel.metadata.sorted_tables):
-        session.execute(sqlalchemy.text(f'TRUNCATE TABLE "{table.name}" CASCADE'))
+    """Reset all tables on Postgres with one TRUNCATE ... CASCADE.
+
+    One statement for all tables is much faster than one statement per table.
+    """
+    table_names = ", ".join(f'"{table.name}"' for table in SQLModel.metadata.sorted_tables)
+    session.execute(sqlalchemy.text(f"TRUNCATE TABLE {table_names} CASCADE"))
     session.commit()
 
 
@@ -624,3 +720,19 @@ def _delete_self_referential_table(session: Session, table: sqlalchemy.Table) ->
         # Check that the number of rows is decreasing.
         previous, remaining = remaining, session.execute(sqlalchemy.text(count_rows)).scalar_one()
         assert remaining < previous, f'"{table.name}" did not shrink; possible FK cycle'
+
+
+@pytest.fixture
+def list_recorder() -> Generator[ListRecorder, None, None]:
+    """Sets a `ListRecorder` as the recorder for the test."""
+    list_recorder = ListRecorder()
+    with helpers.use_recorder(write_recorder=list_recorder):
+        yield list_recorder
+
+
+@pytest.fixture
+def failing_recorder() -> Generator[FailingRecorder, None, None]:
+    """Sets a `FailingRecorder` as the recorder for the test."""
+    failing_recorder = FailingRecorder()
+    with helpers.use_recorder(write_recorder=failing_recorder):
+        yield failing_recorder

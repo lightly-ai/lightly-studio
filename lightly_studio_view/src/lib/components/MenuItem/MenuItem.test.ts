@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { Image, Video } from '@lucide/svelte';
+import Image from '@lucide/svelte/icons/image';
+import Video from '@lucide/svelte/icons/video';
 import '@testing-library/jest-dom';
 import MenuItem from './MenuItem.svelte';
 import type { NavigationMenuItem } from '../NavigationMenu/types';
@@ -61,6 +62,18 @@ describe('MenuItem', () => {
             expect(link).toHaveAttribute('href', '/images');
             expect(link).toHaveAttribute('data-testid', 'navigation-menu-images');
             expect(link).toHaveTextContent('Images');
+        });
+
+        it('shows the label and keeps the test id of the title', () => {
+            render(MenuItem, { props: { item: imagesItem, label: 'My dataset' } });
+
+            expect(screen.getByTestId('navigation-menu-images')).toHaveTextContent('My dataset');
+        });
+
+        it('shows the title when the label is empty', () => {
+            render(MenuItem, { props: { item: imagesItem, label: '' } });
+
+            expect(screen.getByTestId('navigation-menu-images')).toHaveTextContent('Images');
         });
     });
 

@@ -2,9 +2,8 @@ import type { InfiniteData } from '@tanstack/svelte-query';
 import { infiniteQueryOptions } from '@tanstack/svelte-query';
 import {
     readAnnotationsWithPayload,
-    type AnnotationWithPayloadAndCountView,
-    type ReadAnnotationsWithPayloadError
-} from '$lib/api/lightly_studio_local';
+    type AnnotationWithPayloadAndCountView
+} from '#lib/api/lightly_studio_local/index.ts';
 import type { AnnotationsInfiniteParams, AnnotationsInfiniteQueryKey } from './types';
 
 const DEFAULT_PAGE_LIMIT = 100;
@@ -30,7 +29,7 @@ export const createAnnotationsInfiniteOptions = (params: AnnotationsInfinitePara
 
     return infiniteQueryOptions<
         AnnotationWithPayloadAndCountView,
-        ReadAnnotationsWithPayloadError,
+        Error,
         InfiniteData<AnnotationWithPayloadAndCountView>,
         AnnotationsInfiniteQueryKey,
         number

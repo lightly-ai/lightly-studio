@@ -2,17 +2,15 @@
 
 from __future__ import annotations
 
-from sqlmodel import col
+from collections.abc import Sequence
 
-from lightly_studio.core.annotation import Annotation
-from lightly_studio.core.db_field import DBField
-from lightly_studio.models.annotation.annotation_base import AnnotationType
-from lightly_studio.models.annotation.segmentation import (
-    SegmentationAnnotationTable,
-)
+from lightly_studio.core.annotation.bounding_box_annotation import BoundingBoxAnnotation
+from lightly_studio.models.annotation.annotation_base import AnnotationType, AnnotationView
+from lightly_studio.models.annotation.segmentation import SegmentationAnnotationView
+from lightly_studio.transport import active_transport
 
 
-class SegmentationMaskAnnotation(Annotation):
+class SegmentationMaskAnnotation(BoundingBoxAnnotation):
     """Class for segmentation mask annotations.
 
     The properties of the annotation are accessible as attributes of this class.
@@ -25,25 +23,31 @@ class SegmentationMaskAnnotation(Annotation):
 
     """
 
-    x = DBField(col(SegmentationAnnotationTable.x))
-    """X coordinate (px) of the segmentation mask bounding box."""
-    y = DBField(col(SegmentationAnnotationTable.y))
-    """Y coordinate (px) of the segmentation mask bounding box."""
-    width = DBField(col(SegmentationAnnotationTable.width))
-    """Width (px) of the segmentation mask bounding box."""
-    height = DBField(col(SegmentationAnnotationTable.height))
-    """Height (px) of the segmentation mask bounding box."""
-    segmentation_mask = DBField(col(SegmentationAnnotationTable.segmentation_mask))
-    """Segmentation mask given as a run-length encoding."""
+    _box: SegmentationAnnotationView
 
-    def __init__(self, inner: SegmentationAnnotationTable) -> None:
+    def __init__(self, view: AnnotationView) -> None:
         """Initialize the Annotation.
 
         Args:
-            inner: The SegmentationAnnotationTable SQLAlchemy model instance.
+            view: The annotation data with the segmentation details.
         """
-        if inner.annotation_base.annotation_type != AnnotationType.SEGMENTATION_MASK:
+        if (
+            view.annotation_type != AnnotationType.SEGMENTATION_MASK
+            or view.segmentation_details is None
+        ):
             raise ValueError("Expected annotation type: segmentation mask")
 
-        super().__init__(inner.annotation_base)
-        self.inner = inner
+        super().__init__(view=view)
+        self._box = view.segmentation_details
+
+    @property
+    def segmentation_mask(self) -> list[int] | None:
+        """Segmentation mask given as a run-length encoding."""
+        return self._box.segmentation_mask
+
+    @segmentation_mask.setter
+    def segmentation_mask(self, value: Sequence[int]) -> None:
+        active_transport.get_transport().annotations.update_segmentation_mask(
+            annotation_id=self.annotation_id, segmentation_mask=value
+        )
+        self._box = self._box.model_copy(update={"segmentation_mask": list(value)})

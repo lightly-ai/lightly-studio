@@ -1,6 +1,10 @@
-import type { GridViewSampleRenderingType, SettingView } from '$lib/api/lightly_studio_local';
+import type {
+    GridViewSampleRenderingType,
+    SettingView
+} from '#lib/api/lightly_studio_local/index.ts';
 import { derived, get, writable } from 'svelte/store';
-import { getSettings, setSettings } from '$lib/api/lightly_studio_local';
+import { getSettings, setSettings } from '#lib/api/lightly_studio_local/index.ts';
+import { getErrorMessage } from '#lib/api/ApiError.ts';
 
 type UpdateSettingsResult = { success: boolean; error?: string };
 
@@ -9,6 +13,7 @@ const DEFAULT_SETTINGS: SettingView = {
     setting_id: '00000000-0000-0000-0000-000000000000',
     grid_view_sample_rendering: 'contain',
     grid_view_thumbnail_quality: 'raw',
+    image_interpolation: true,
     key_hide_annotations: 'v',
     key_go_back: 'Escape',
     key_toggle_edit_mode: 'e',
@@ -16,14 +21,22 @@ const DEFAULT_SETTINGS: SettingView = {
     show_sample_filenames: false,
     show_bounding_boxes_for_segmentation: true,
     enforce_coloring_by_class: false,
+    show_annotation_card: true,
     created_at: new Date(),
     updated_at: new Date(),
     key_toolbar_selection: 's',
     key_toolbar_drag: 'd',
     key_toolbar_bounding_box: 'b',
     key_toolbar_segmentation_mask: 'm',
+    key_toolbar_slic: 'a',
+    key_toolbar_polygon: 'p',
     key_toolbar_brush: 'r',
-    key_toolbar_eraser: 'x'
+    key_toolbar_eraser: 'x',
+    key_previous_camera: '[',
+    key_next_camera: ']',
+    key_point_cloud_select: 'q',
+    key_point_cloud_create_cuboid: 'c',
+    key_point_cloud_spray_cuboid: 'b'
 };
 
 // Create stores for settings state
@@ -43,11 +56,6 @@ const showAnnotationTextLabelsStore = derived(
     ($settings) => $settings.show_annotation_text_labels
 );
 
-const showSampleFilenamesStore = derived(
-    settingsStore,
-    ($settings) => $settings.show_sample_filenames
-);
-
 const showBoundingBoxesForSegmentationStore = derived(
     settingsStore,
     ($settings) => $settings.show_bounding_boxes_for_segmentation
@@ -56,6 +64,11 @@ const showBoundingBoxesForSegmentationStore = derived(
 const enforceColoringByClassStore = derived(
     settingsStore,
     ($settings) => $settings.enforce_coloring_by_class
+);
+
+const showAnnotationCardStore = derived(
+    settingsStore,
+    ($settings) => $settings.show_annotation_card
 );
 
 const gridViewThumbnailQualityStore = derived(
@@ -106,7 +119,7 @@ const saveSettings = async (
         });
 
         if (response.error) {
-            const errorMsg = JSON.stringify(response.error);
+            const errorMsg = getErrorMessage(response.error, 'Failed to save settings');
             console.error('Settings API error:', errorMsg);
             errorStore.set(errorMsg);
             return { success: false, error: errorMsg };
@@ -159,9 +172,9 @@ export function useSettings() {
         // Derived stores
         gridViewSampleRenderingStore,
         showAnnotationTextLabelsStore,
-        showSampleFilenamesStore,
         showBoundingBoxesForSegmentationStore,
         enforceColoringByClassStore,
+        showAnnotationCardStore,
         gridViewThumbnailQualityStore,
 
         // Functions

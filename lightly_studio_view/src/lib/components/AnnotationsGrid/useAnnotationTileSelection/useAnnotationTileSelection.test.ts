@@ -1,13 +1,16 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { describe, expect, it, vi, beforeEach, type Mock } from 'vitest';
 import { writable } from 'svelte/store';
-import type { AnnotationWithPayloadView, AnnotationView } from '$lib/api/lightly_studio_local';
+import type {
+    AnnotationWithPayloadView,
+    AnnotationView
+} from '#lib/api/lightly_studio_local/index.ts';
 import { useAnnotationTileSelection } from './useAnnotationTileSelection';
 
 const mocks = vi.hoisted(() => ({
     selectRangeByAnchor: vi.fn()
 }));
 
-vi.mock('$lib/utils/selectRangeByAnchor', () => ({
+vi.mock('#lib/utils/selectRangeByAnchor.ts', () => ({
     selectRangeByAnchor: mocks.selectRangeByAnchor
 }));
 
@@ -19,7 +22,7 @@ function buildAnnotation(sampleId: string): AnnotationWithPayloadView {
 
 describe('useAnnotationTileSelection', () => {
     let pickedAnnotationIds: ReturnType<typeof writable<Record<string, Set<string>>>>;
-    let toggleSelection: ReturnType<typeof vi.fn>;
+    let toggleSelection: Mock<(collectionId: string, annotationId: string) => void>;
     let annotations: AnnotationWithPayloadView[];
 
     beforeEach(() => {

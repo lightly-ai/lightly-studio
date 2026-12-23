@@ -1,17 +1,17 @@
 <script lang="ts">
     import { page } from '$app/state';
-    import { exportCollectionPrepare } from '$lib/api/lightly_studio_local';
-    import { useImageFilters } from '$lib/hooks';
+    import { exportCollectionPrepare } from '#lib/api/lightly_studio_local/index.ts';
+    import { useImageFilters } from '#lib/hooks/index.ts';
     import { useExportDownload, triggerDownload } from '../useExportDownload';
     import ExportDownloadButton from '../ExportDownloadButton/ExportDownloadButton.svelte';
-    import { PUBLIC_LIGHTLY_STUDIO_API_URL } from '$env/static/public';
+    import { PUBLIC_LIGHTLY_STUDIO_API_URL } from '$app/env/public';
 
     interface Props {
-        onDownloadClick?: () => void;
-        onExportTriggered?: (success: boolean) => void;
+        /** Optional callback invoked when the download button is clicked. Returns the callback that reports the result. */
+        onDownloadClick?: () => (success: boolean) => void;
     }
 
-    let { onDownloadClick, onExportTriggered }: Props = $props();
+    let { onDownloadClick }: Props = $props();
 
     const collectionId = page.params.collection_id!;
     const { imageFilter } = useImageFilters();
@@ -27,7 +27,7 @@
                 collection_filter: $imageFilter
             }
         });
-        if (response.error) throw new Error(JSON.stringify(response.error));
+        if (response.error) throw response.error;
         const exportKey = response.data?.export_key;
         if (!exportKey) throw new Error('Unexpected empty response data');
         triggerDownload(
@@ -41,9 +41,9 @@
         isLoading={$exportIsLoading}
         errorMessage={$errorMessage}
         onclick={async () => {
-            onDownloadClick?.();
+            const reportResult = onDownloadClick?.();
             const success = await handleExport();
-            onExportTriggered?.(success);
+            reportResult?.(success);
         }}
         testId="submit-button-samples"
     />

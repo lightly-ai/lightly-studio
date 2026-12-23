@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import numpy as np
 import pytest
+from numpy.typing import NDArray
 from sqlmodel import Session
 
 from lightly_studio.evaluation import semantic_segmentation_metric
@@ -51,11 +52,11 @@ def test_compute_iou__both_empty() -> None:
 def test_compute_class_ious__equal_weight_mean() -> None:
     label_a = uuid4()
     label_b = uuid4()
-    gt_masks = {
+    gt_masks: dict[UUID, NDArray[np.bool_]] = {
         label_a: np.array([[1, 0], [0, 0]], dtype=np.bool_),
         label_b: np.array([[0, 0], [0, 0]], dtype=np.bool_),
     }
-    pred_masks = {
+    pred_masks: dict[UUID, NDArray[np.bool_]] = {
         label_a: np.array([[1, 0], [0, 0]], dtype=np.bool_),
         label_b: np.array([[0, 1], [0, 0]], dtype=np.bool_),
     }
@@ -134,6 +135,37 @@ def test_class_masks_from_annotations__accumulates_same_label(db_session: Sessio
 
     assert masks[label.annotation_label_id].shape == (2, 2)
     assert masks[label.annotation_label_id].all()
+
+
+def test_class_masks_from_annotations__accumulates_polygon_and_mask(db_session: Session) -> None:
+    collection = create_collection(session=db_session)
+    label = create_annotation_label(session=db_session, root_collection_id=collection.collection_id)
+    image = create_image(
+        session=db_session, collection_id=collection.collection_id, width=4, height=2
+    )
+    polygon = create_annotation(
+        session=db_session,
+        collection_id=collection.collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_type=AnnotationType.POLYGON,
+        polygons=[[(0.0, 0.0), (2.0, 0.0), (2.0, 2.0), (0.0, 2.0)]],
+    )
+    top_row = create_annotation(
+        session=db_session,
+        collection_id=collection.collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_type=AnnotationType.SEGMENTATION_MASK,
+        annotation_data={"x": 0, "y": 0, "width": 4, "height": 1, "segmentation_mask": [0, 4, 4]},
+    )
+
+    masks = semantic_segmentation_metric._class_masks_from_annotations(
+        annotations=[polygon, top_row],
+        image=image,
+    )
+
+    assert masks[label.annotation_label_id].sum() == 6
 
 
 def test_class_masks_from_annotations__skips_missing_segmentation_details(

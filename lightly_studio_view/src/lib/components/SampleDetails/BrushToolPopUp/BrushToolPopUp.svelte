@@ -1,10 +1,23 @@
 <script lang="ts">
-    import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-    import { useSampleDetailsToolbarContext } from '$lib/contexts/SampleDetailsToolbar.svelte';
-    import { useSettings } from '$lib/hooks/useSettings';
-    import { isInputElement } from '$lib/utils/isInputElement';
-    import { Brush, Eraser } from '@lucide/svelte';
+    import { clampBrushSize } from '#lib/contexts/brushSize.ts';
+    import { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
+    import { useSampleDetailsToolbarContext } from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
+    import { useGlobalStorage } from '#lib/hooks/index.ts';
+    import { useSettings } from '#lib/hooks/useSettings.ts';
+    import { isInputElement } from '#lib/utils/isInputElement.ts';
+    import Brush from '@lucide/svelte/icons/brush';
+    import Eraser from '@lucide/svelte/icons/eraser';
     import { onDestroy, onMount } from 'svelte';
+    import FinishAnnotationButton from '../FinishAnnotationButton/FinishAnnotationButton.svelte';
+    import BrushSizeInput from './BrushSizeInput/BrushSizeInput.svelte';
+    import { getWheelStep } from './brushSize';
+
+    interface Props {
+        collectionId: string;
+        isPending?: boolean;
+    }
+
+    let { collectionId, isPending = false }: Props = $props();
 
     const {
         context: sampleDetailsToolbarContext,
@@ -12,29 +25,20 @@
         setBrushSize
     } = useSampleDetailsToolbarContext();
     const { settingsStore } = useSettings();
+    const { updateLastAnnotationBrushDiameter } = useGlobalStorage();
+
+    const applyBrushSize = (size: number) => {
+        setBrushSize(size);
+        updateLastAnnotationBrushDiameter(collectionId, size);
+    };
 
     const activateBrushMode = (mode: 'brush' | 'eraser') => {
         setBrushMode(mode);
     };
 
-    const {
-        context: annotationLabelContext,
-        setAnnotationId,
-        setLastCreatedAnnotationId,
-        setIsChangingBrushSize
-    } = useAnnotationLabelContext();
-
-    // Strokes save on pointerup; "Finish" only deselects the active annotation.
-    const canFinish = $derived(Boolean(annotationLabelContext.annotationId));
+    const { setIsChangingBrushSize } = useAnnotationLabelContext();
 
     const normalizeShortcut = (key: string): string => (key.length === 1 ? key.toLowerCase() : key);
-
-    const MIN_BRUSH_SIZE = 1;
-    const MAX_BRUSH_SIZE = 100;
-    const WHEEL_STEP = 1;
-
-    const clampBrushSize = (size: number): number =>
-        Math.min(MAX_BRUSH_SIZE, Math.max(MIN_BRUSH_SIZE, size));
 
     const onKeyDown = (event: KeyboardEvent) => {
         const target = event.target as HTMLElement;
@@ -65,14 +69,13 @@
         clearTimeout(onWheelTimeout);
         setIsChangingBrushSize(true);
 
+        const size = sampleDetailsToolbarContext.brush.size;
         const direction = event.deltaY < 0 ? 1 : -1;
-        const nextSize = clampBrushSize(
-            sampleDetailsToolbarContext.brush.size + direction * WHEEL_STEP
-        );
+        const nextSize = clampBrushSize(size + direction * getWheelStep(size));
 
-        if (nextSize !== sampleDetailsToolbarContext.brush.size) {
+        if (nextSize !== size) {
             event.preventDefault();
-            setBrushSize(nextSize);
+            applyBrushSize(nextSize);
         }
 
         // Prevent enabling zoom immediately
@@ -108,7 +111,7 @@
     "
     >
         <div class="px-2 py-2 text-left">
-            <h3 class="text-sm font-semibold text-foreground">Brush Tool</h3>
+            <h3 class="text-sm font-semibold text-foreground">Mask brush</h3>
         </div>
 
         <div class="px-2">
@@ -146,34 +149,15 @@
                 </div>
             </div>
 
-            <div class="flex items-center gap-4 pb-2 pt-2">
-                <span class="w-16 text-sm text-muted-foreground"> Size: </span>
-
-                <input
-                    type="range"
-                    min="1"
-                    max="100"
-                    bind:value={sampleDetailsToolbarContext.brush.size}
-                    class="w-full accent-primary"
+            <div class="pb-2 pt-2">
+                <BrushSizeInput
+                    size={sampleDetailsToolbarContext.brush.size}
+                    onChange={applyBrushSize}
                 />
             </div>
         </div>
-        {#if !annotationLabelContext.isOnAnnotationDetailsView}
-            <div class="px-2 pb-2">
-                <button
-                    class="w-full translate-y-1 rounded bg-primary p-1 text-center text-accent-foreground
-         transition-all duration-300 ease-out
-         animate-in fade-in hover:bg-primary/90
-         disabled:pointer-events-none disabled:opacity-50"
-                    type="button"
-                    aria-label="Finish"
-                    disabled={!canFinish}
-                    onclick={() => {
-                        setAnnotationId(null);
-                        setLastCreatedAnnotationId(null);
-                    }}><span class="text-sm text-primary-foreground">Finish</span></button
-                >
-            </div>
-        {/if}
+        <div class="px-2 pb-2">
+            <FinishAnnotationButton {isPending} />
+        </div>
     </div>
 </div>

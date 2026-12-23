@@ -1,8 +1,8 @@
 import { derived, get, type Readable } from 'svelte/store';
-import { SortDirection } from '$lib/api/lightly_studio_local';
-import type { VideoSortFieldExpr } from '$lib/api/lightly_studio_local';
-import { usePostHog, useVideoFilters, useVideoSortFields } from '$lib/hooks';
-import type { SortField } from '$lib/hooks/useVideoSortFields/useVideoSortFields';
+import { SortDirection } from '#lib/api/lightly_studio_local/index.ts';
+import type { VideoSortFieldExpr } from '#lib/api/lightly_studio_local/index.ts';
+import { usePostHog, useVideoFilters, useVideoSortFields } from '#lib/hooks/index.ts';
+import type { SortField } from '#lib/hooks/useVideoSortFields/useVideoSortFields.ts';
 
 interface UseVideoOrderByParams {
     collectionId: () => string;

@@ -1,6 +1,6 @@
-import { loadSuperpixelsForImage } from '$lib/utils/slic';
-import { maskToDataUrl } from '$lib/components/SampleAnnotation/utils';
-import parseColor from '$lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/parseColor';
+import { loadSuperpixelsForImage } from '#lib/utils/slic.ts';
+import { maskToDataUrl } from '#lib/components/SampleAnnotation/utils.ts';
+import parseColor from '#lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/parseColor.ts';
 
 interface SlicResultProps {
     imageUrl: string;
@@ -29,8 +29,10 @@ export function useSlicResult(getProps: () => SlicResultProps) {
                 result = loaded;
                 status = 'ready';
             },
-            () => {
-                if (active) status = 'error';
+            (error) => {
+                if (!active) return;
+                console.error('AI-assisted labeling computation failed', { level, error });
+                status = 'error';
             }
         );
         // Ignore late results after navigation, size changes, or unmounting.

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom';
 import {
@@ -7,20 +7,21 @@ import {
     type AnnotationView,
     type AnnotationWithPayloadView,
     type ImageAnnotationView
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
+import type { TileFieldId } from '#lib/utils/index.ts';
 import AnnotationTile from './AnnotationTile.svelte';
 
-vi.mock('$lib/components/GridItem', async () => {
-    const { default: MockGridItem } = await import('../../GridItem/GridItem.mock.svelte');
+vi.mock('#lib/components/GridItem/index.ts', async () => {
+    const { default: MockGridItem } = await import('../../GridItem/GridItemMock.test.svelte');
     return { GridItem: MockGridItem };
 });
 
-vi.mock('$lib/components', async (importOriginal) => {
-    const actual = await importOriginal<typeof import('$lib/components')>();
+vi.mock('#lib/components/index.ts', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('#lib/components/index.ts')>();
     const { default: MockAnnotationsGridItem } =
-        await import('../AnnotationsGridItem/AnnotationsGridItem.mock.svelte');
+        await import('../AnnotationsGridItem/AnnotationsGridItemMock.test.svelte');
     const { default: MockSelectableBox } =
-        await import('../../SelectableBox/SelectableBox.mock.svelte');
+        await import('../../SelectableBox/SelectableBoxMock.test.svelte');
     return {
         ...actual,
         AnnotationsGridItem: MockAnnotationsGridItem,
@@ -30,7 +31,7 @@ vi.mock('$lib/components', async (importOriginal) => {
 
 vi.mock('../AnnotationClassificationGridItem/AnnotationClassificationGridItem.svelte', async () => {
     const { default: MockClassification } =
-        await import('../AnnotationClassificationGridItem/AnnotationClassificationGridItem.mock.svelte');
+        await import('../AnnotationClassificationGridItem/AnnotationClassificationGridItemMock.test.svelte');
     return { default: MockClassification };
 });
 
@@ -84,7 +85,8 @@ const defaultProps = {
     onCropWindowChange: vi.fn(),
     onDragStart: vi.fn(),
     onSelect: vi.fn(),
-    onDoubleClick: vi.fn()
+    onDoubleClick: vi.fn(),
+    tileFields: [] as TileFieldId[]
 };
 
 describe('AnnotationTile', () => {
@@ -161,5 +163,35 @@ describe('AnnotationTile', () => {
         await fireEvent.click(screen.getByTestId('annotation-grid-item'));
 
         expect(onSelect).toHaveBeenCalledWith(expect.anything(), 'cls-1', 2);
+    });
+
+    it('shows the class name as the only label of a classification tile when ticked', () => {
+        render(AnnotationTile, {
+            props: {
+                ...defaultProps,
+                tileFields: ['classes'],
+                annotation: buildClassificationAnnotation('cls-1')
+            }
+        });
+
+        const chips = within(screen.getByTestId('tile-field-chips')).getAllByTestId(
+            'tile-field-chip'
+        );
+        expect(chips).toHaveLength(1);
+        expect(chips[0]).toHaveTextContent('cat');
+    });
+
+    it('draws the class name of an object detection as a chip instead of on the box', async () => {
+        const { rerender } = render(AnnotationTile, {
+            props: { ...defaultProps, annotation: buildOdAnnotation('od-1') }
+        });
+        const box = screen.getByTestId('mock-annotations-grid-item');
+        expect(box).toHaveAttribute('data-show-label', 'true');
+        expect(screen.queryByTestId('tile-field-chips')).not.toBeInTheDocument();
+
+        await rerender({ tileFields: ['classes'] });
+
+        expect(box).toHaveAttribute('data-show-label', 'false');
+        expect(within(screen.getByTestId('tile-field-chips')).getByText('dog')).toBeInTheDocument();
     });
 });

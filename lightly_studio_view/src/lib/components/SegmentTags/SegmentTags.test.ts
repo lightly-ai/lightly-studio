@@ -2,16 +2,18 @@ import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { writable } from 'svelte/store';
 import SegmentTags from './SegmentTags.svelte';
-import * as hooks from '$lib/hooks';
-import type { TagView } from '$lib/services/types';
-import useAuth from '$lib/hooks/useAuth/useAuth';
+import * as hooks from '#lib/hooks/index.ts';
+import type { TagView } from '#lib/services/types.ts';
+import { useEditLock } from '#lib/hooks/useEditLock/useEditLock.ts';
+import useAuth from '#lib/hooks/useAuth/useAuth.ts';
+import { TEST_EDIT_LOCK_HOLDER } from '#lib/hooks/useEditLock/editLockHolder.testHelpers.ts';
 
-vi.mock('$lib/hooks/useAuth/useAuth', () => ({
+vi.mock('#lib/hooks/useAuth/useAuth.ts', () => ({
     default: vi.fn()
 }));
 
 vi.mock('./AddTagPopover.svelte', async () => {
-    const module = await import('./AddTagPopover.mock.svelte');
+    const module = await import('./AddTagPopoverMock.test.svelte');
     return { default: module.default };
 });
 
@@ -39,7 +41,6 @@ vi.spyOn(hooks, 'useTags').mockImplementation(() => ({
         {
             tag_id: 'existing-tag',
             name: 'Existing Tag',
-            kind: 'sample',
 
             created_at: new Date(),
             updated_at: new Date()
@@ -47,7 +48,6 @@ vi.spyOn(hooks, 'useTags').mockImplementation(() => ({
         {
             tag_id: 'other-tag',
             name: 'Other Tag',
-            kind: 'sample',
 
             created_at: new Date(),
             updated_at: new Date()
@@ -58,6 +58,8 @@ vi.spyOn(hooks, 'useTags').mockImplementation(() => ({
     clearTagsSelected: vi.fn(),
     clearTagSelected: vi.fn(),
     setTagSelected: vi.fn(),
+    setTagsSelected: vi.fn(),
+    filterToTag: vi.fn(),
     tagSelectionToggle: vi.fn(),
     isLoading: writable(false),
     error: writable(null)
@@ -75,6 +77,7 @@ describe('SegmentTags', () => {
         addExistingMock.mockReset();
         createAndAddMock.mockReset();
         loadTagsMock.mockReset();
+        useEditLock().setEditLock('open', TEST_EDIT_LOCK_HOLDER);
         vi.mocked(useAuth).mockReturnValue({
             user: undefined,
             token: undefined,
@@ -92,6 +95,16 @@ describe('SegmentTags', () => {
         });
 
         expect(container.querySelector('[data-testid="segment-tag-name"]')).not.toBeInTheDocument();
+    });
+
+    it('shows the given title, or "Tags" by default', () => {
+        const props = { tags: [], collectionId: 'collection-1', sampleId: 'sample-1' };
+        const { unmount } = render(SegmentTags, { props });
+        expect(screen.getByText('Tags')).toBeInTheDocument();
+        unmount();
+
+        render(SegmentTags, { props: { ...props, title: 'Sequence tags' } });
+        expect(screen.getByText('Sequence tags')).toBeInTheDocument();
     });
 
     it('renders all tags with their names', () => {
@@ -281,7 +294,6 @@ describe('SegmentTags', () => {
         expect(addExistingMock).toHaveBeenCalledWith({
             tag_id: 'existing-tag',
             name: 'Existing Tag',
-            kind: 'sample',
 
             created_at: expect.any(Date),
             updated_at: expect.any(Date)
@@ -305,4 +317,22 @@ describe('SegmentTags', () => {
         expect(createAndAddMock).toHaveBeenCalledTimes(1);
         expect(addExistingMock).not.toHaveBeenCalled();
     });
+
+    it.each(['pending', 'locked'] as const)(
+        'keeps tags visible but hides tag mutations while the edit lock is %s',
+        (lock) => {
+            useEditLock().setEditLock(lock, TEST_EDIT_LOCK_HOLDER);
+            render(SegmentTags, {
+                props: {
+                    tags: [{ tag_id: '1', name: 'Tag 1' }],
+                    collectionId: 'collection-1',
+                    sampleId: 'sample-1'
+                }
+            });
+
+            expect(screen.getByTestId('segment-tag-name')).toHaveTextContent('Tag 1');
+            expect(screen.queryByTestId('remove-tag-Tag 1')).not.toBeInTheDocument();
+            expect(screen.queryByTestId('mock-add-existing')).not.toBeInTheDocument();
+        }
+    );
 });

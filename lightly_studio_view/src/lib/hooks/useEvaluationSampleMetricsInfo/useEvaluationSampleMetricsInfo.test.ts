@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useEvaluationSampleMetricsInfo } from './useEvaluationSampleMetricsInfo';
-import { getEvaluationSampleMetricsInfo } from '$lib/api/lightly_studio_local/sdk.gen';
-import { getEvaluationSampleMetricsInfoOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import { getEvaluationSampleMetricsInfo } from '#lib/api/lightly_studio_local/sdk.gen.ts';
+import { getEvaluationSampleMetricsInfoOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import type { CreateQueryOptions, CreateQueryResult } from '@tanstack/svelte-query';
-import type { EvaluationRunMetricsInfoView } from '$lib/api/lightly_studio_local/types.gen';
+import type { EvaluationRunMetricsInfoView } from '#lib/api/lightly_studio_local/types.gen.ts';
 import * as tanstackQuery from '@tanstack/svelte-query';
 
-vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({
+vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', () => ({
     getEvaluationSampleMetricsInfo: vi.fn()
 }));
 

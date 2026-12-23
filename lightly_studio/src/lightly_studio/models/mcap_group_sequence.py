@@ -76,13 +76,57 @@ class McapSequenceFrame(BaseModel):
     keyframe_log_time_ns: str
 
 
+class McapSequenceKeyframe(BaseModel):
+    """Locator of one independently decodable camera keyframe of an MCAP sequence.
+
+    Attributes:
+        channel_id: The camera channel ID.
+        log_time_ns: The log time of the keyframe message, in nanoseconds.
+    """
+
+    channel_id: int
+    log_time_ns: int
+
+
 class McapSequenceView(BaseModel):
     """View model for a single MCAP sequence in a list response."""
 
     sample_id: UUID
     recording_id: UUID
+    file_name: str
     sample_count: int
     sequence_frame: McapSequenceFrame | None = None
+    similarity_score: float | None = None
+
+
+class McapSequenceRecordingView(BaseModel):
+    """One MCAP sequence and the recording that it was indexed from.
+
+    Attributes:
+        sample_id: The ID of the sequence sample.
+        recording_id: The ID of the recording.
+        uri: The full path or URI of the recording file.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    sample_id: UUID
+    recording_id: UUID
+    uri: str
+
+
+class McapSequenceCreateRequest(BaseModel):
+    """Request body to add an MCAP sequence for a recording."""
+
+    recording_id: UUID
+    """The ID of the recording the groups of the sequence are indexed from."""
+
+
+class McapSequenceCreateResponse(BaseModel):
+    """Response with the ID of the added MCAP sequence."""
+
+    sample_id: UUID
+    """The ID of the sequence sample."""
 
 
 class McapSequenceViewsWithCount(BaseModel):

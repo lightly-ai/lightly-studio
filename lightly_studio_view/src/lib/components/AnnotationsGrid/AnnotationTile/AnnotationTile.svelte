@@ -1,9 +1,15 @@
 <script lang="ts">
-    import { AnnotationsGridItem, SelectableBox } from '$lib/components';
-    import { GridItem } from '$lib/components/GridItem';
-    import { AnnotationType, type AnnotationWithPayloadView } from '$lib/api/lightly_studio_local';
+    import { AnnotationsGridItem, SelectableBox } from '#lib/components/index.ts';
+    import { GridItem } from '#lib/components/GridItem/index.ts';
+    import { hasValueBadge } from '#lib/components/SampleValueBadge/SampleValueBadge.helpers.ts';
+    import {
+        AnnotationType,
+        type AnnotationWithPayloadView
+    } from '#lib/api/lightly_studio_local/index.ts';
+    import { TILE_FIELD_CLASSES, type TileFieldId } from '#lib/utils/index.ts';
     import AnnotationClassificationGridItem from '../AnnotationClassificationGridItem/AnnotationClassificationGridItem.svelte';
     import type { CropWindow } from '../AnnotationItem/renderCropObjectUrl';
+    import AnnotationTileChips from './AnnotationTileChips/AnnotationTileChips.svelte';
     import {
         buildAnnotationDragData,
         buildClassificationDragData
@@ -40,6 +46,8 @@
         onSelect: (event: MouseEvent | KeyboardEvent, annotationId: string, index: number) => void;
         /** Fires on double-click, navigating to the sample detail view. */
         onDoubleClick: (annotationId: string) => void;
+        /** Ids of the fields shown as chips. */
+        tileFields: TileFieldId[];
     }
 
     let {
@@ -57,13 +65,16 @@
         onCropWindowChange,
         onDragStart,
         onSelect,
-        onDoubleClick
+        onDoubleClick,
+        tileFields
     }: Props = $props();
 
     const annotationId = $derived(annotation.annotation.sample_id);
     const isClassification = $derived(
         annotation.annotation.annotation_type === AnnotationType.CLASSIFICATION
     );
+    // The class name chip replaces the class label on the box.
+    const showsClassChip = $derived(tileFields.includes(TILE_FIELD_CLASSES));
     const dragData = $derived(
         isClassification
             ? buildClassificationDragData({
@@ -117,11 +128,21 @@
                     {width}
                     {height}
                     {cachedCollectionVersion}
-                    {showLabel}
+                    showLabel={showLabel && !showsClassChip}
                     {selected}
                     {onCropWindowChange}
                 />
             {/if}
+            <AnnotationTileChips
+                className={annotation.annotation.annotation_label.annotation_label_name}
+                {tileFields}
+                {width}
+                hasRightOverlay={hasValueBadge(
+                    annotation.annotation.order_value,
+                    // Classification tiles draw no similarity badge.
+                    isClassification ? null : annotation.similarity_score
+                )}
+            />
         </div>
     </GridItem>
 {/key}

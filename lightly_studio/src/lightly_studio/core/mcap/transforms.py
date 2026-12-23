@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 from collections import deque
 from collections.abc import Sequence
 from typing import Any
@@ -22,6 +23,8 @@ _HEADER_FIELDS = ("header",)
 _FRAME_ID_FIELDS = ("frame_id",)
 _TRANSLATION_FIELDS = ("translation",)
 _ROTATION_FIELDS = ("rotation",)
+# A sequence with a few hundred ticks uses a few thousand distinct edges.
+_EDGE_MATRICES_CACHE_SIZE = 8192
 
 
 class TransformTree:
@@ -87,9 +90,9 @@ class TransformTree:
         if previous_parent is not None and previous_parent != parent:
             self._remove_edge(previous_parent, child)
 
-        matrix = to_matrix(transform)
+        matrix, inverse = _edge_matrices(transform)
         self._matrix_by_edge[(parent, child)] = matrix
-        self._matrix_by_edge[(child, parent)] = np.linalg.inv(matrix)
+        self._matrix_by_edge[(child, parent)] = inverse
         self._neighbor_frame_ids.setdefault(parent, set()).add(child)
         self._neighbor_frame_ids.setdefault(child, set()).add(parent)
         self._parent_frame_id_by_child[child] = parent
@@ -140,28 +143,6 @@ class TransformTree:
                 visited.add(neighbor)
                 paths.append([*path, neighbor])
         return None
-
-
-def frame_edges(decoded_message: Any) -> list[tuple[str, str]]:
-    """Returns the parent and child frame of each edge in a transform message.
-
-    Does not read the translation, the rotation, or the stamp. `from_decoded_message`
-    reads those when a pose is needed.
-
-    Args:
-        decoded_message: A decoded transform message, holding either a single transform
-            or a list of them.
-
-    Returns:
-        The parent frame id and the child frame id of each edge.
-
-    Raises:
-        McapAccessError: If an entry does not name a parent and a child frame.
-    """
-    entries = message_fields.get_field(decoded_message, _TRANSFORMS_FIELDS)
-    if entries is None:
-        return [_frame_edge(decoded_message)]
-    return [_frame_edge(entry) for entry in entries]
 
 
 def from_decoded_message(decoded_message: Any, log_time_ns: int) -> list[StaticTransform]:
@@ -287,12 +268,6 @@ def _transform(decoded_transform: Any, log_time_ns: int) -> StaticTransform:
     )
 
 
-def _frame_edge(decoded_transform: Any) -> tuple[str, str]:
-    """Returns the parent and child frame of one decoded transform."""
-    child_frame_id = message_fields.require_field(decoded_transform, _CHILD_FRAME_ID_FIELDS)
-    return (_parent_frame_id(decoded_transform), str(child_frame_id))
-
-
 def _parent_frame_id(decoded_transform: Any) -> str:
     """Returns the parent frame of a decoded transform.
 
@@ -331,3 +306,19 @@ def _quaternion(decoded_quaternion: Any) -> tuple[float, float, float, float]:
         float(message_fields.require_field(decoded_quaternion, ("z",))),
         float(message_fields.require_field(decoded_quaternion, ("w",))),
     )
+
+
+@functools.lru_cache(maxsize=_EDGE_MATRICES_CACHE_SIZE)
+def _edge_matrices(
+    transform: StaticTransform,
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """Returns the matrix of an edge and its inverse.
+
+    The static edges are the same for each tick of a recording, and close ticks share
+    dynamic edges. The matrices are read-only, because the trees share them.
+    """
+    matrix = to_matrix(transform)
+    inverse = np.linalg.inv(matrix).astype(np.float64, copy=False)
+    matrix.setflags(write=False)
+    inverse.setflags(write=False)
+    return matrix, inverse

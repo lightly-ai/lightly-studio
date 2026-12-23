@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from lightly_studio.core.video.video_dataset import VideoDataset
+from lightly_studio.database import db_manager
 from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationType
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.resolvers import annotation_resolver, object_track_resolver
@@ -19,22 +20,24 @@ class TestVideoDatasetExport:
     ) -> None:
         dataset = VideoDataset.create(name="test_video_dataset")
         video_with_frames = create_video_with_frames(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             video=VideoStub(path="video_001.mp4", width=3, height=2, duration_s=2.0, fps=1.0),
         )
 
         label = create_annotation_label(
-            session=dataset.session, root_collection_id=dataset.collection_id, label_name="cat"
+            session=db_manager.persistent_session(),
+            root_collection_id=dataset.collection_id,
+            label_name="cat",
         )
         object_track_id = object_track_resolver.create_many(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             tracks=[ObjectTrackCreate(object_track_number=99, dataset_id=dataset.dataset_id)],
         )[0]
 
         frame_0, frame_1 = video_with_frames.frame_sample_ids
         annotation_resolver.create_many(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             parent_collection_id=video_with_frames.video_frames_collection_id,
             annotations=[
                 AnnotationCreate(
@@ -94,7 +97,7 @@ class TestVideoDatasetExport:
                     None,
                 ],
                 "areas": [1.0, None],
-                "iscrowd": 1,
+                "iscrowd": 0,
                 "height": 2,
                 "width": 3,
                 "length": 2,

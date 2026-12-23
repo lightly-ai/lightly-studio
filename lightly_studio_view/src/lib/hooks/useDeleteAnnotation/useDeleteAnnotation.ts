@@ -1,58 +1,43 @@
-import {
-    deleteAnnotationMutation,
-    readAnnotationCollectionsQueryKey
-} from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import { createMutation, useQueryClient } from '@tanstack/svelte-query';
-import { useImageAnnotationCountsQueryKey } from '$lib/hooks/useImageAnnotationCounts/useImageAnnotationCounts';
-import { usePostHog } from '$lib/hooks';
-import { useInvalidateAnnotationGridQueries } from '$lib/hooks/useInvalidateAnnotationGridQueries';
-import { useInvalidateEvaluationRunsQueries } from '$lib/hooks/useEvaluationRuns/useEvaluationRuns';
+import { deleteAnnotationMutation } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import { createMutation } from '@tanstack/svelte-query';
+import { usePostHog } from '#lib/hooks/index.ts';
+import { useInvalidateAnnotationQueries } from '#lib/hooks/useInvalidateAnnotationQueries/index.ts';
+import { useReversibleActions, type EditRequestOptions } from '#lib/hooks/useReversibleActions.ts';
+
+interface DeleteAnnotationOptions extends EditRequestOptions {
+    /** What started the delete. Left out for deletes that no single action starts. */
+    trigger?: 'keyboard' | 'button';
+    /** Skips the refresh, so a caller that deletes many annotations refreshes once at the end. */
+    skipRefetch?: boolean;
+}
 
 export const useDeleteAnnotation = ({ getCollectionId }: { getCollectionId: () => string }) => {
     const mutation = createMutation(() => deleteAnnotationMutation());
-
-    const client = useQueryClient();
     const { trackEvent } = usePostHog();
-    const invalidateAnnotationGridQueries = useInvalidateAnnotationGridQueries();
-    const invalidateEvaluationRunsQueries = useInvalidateEvaluationRunsQueries();
+    const refetch = useInvalidateAnnotationQueries();
+    const { invalidateRedo } = useReversibleActions();
 
-    const refetch = (collectionId: string) => {
-        invalidateAnnotationGridQueries(collectionId);
-        client.invalidateQueries({
-            queryKey: useImageAnnotationCountsQueryKey
+    const deleteAnnotation = async (
+        annotationId: string,
+        annotationType: string,
+        collectionId = getCollectionId(),
+        options: DeleteAnnotationOptions = {}
+    ): Promise<void> => {
+        // No per-call callbacks: TanStack drops them when the observer unmounts.
+        await mutation.mutateAsync({
+            path: {
+                collection_id: collectionId,
+                annotation_id: annotationId
+            }
         });
-        client.invalidateQueries({
-            queryKey: readAnnotationCollectionsQueryKey({ path: { collection_id: collectionId } })
+        if (!options.fromHistory) invalidateRedo();
+        if (!options.skipRefetch) refetch(collectionId);
+        trackEvent('annotation_deleted', {
+            collection_id: collectionId,
+            annotation_type: annotationType,
+            ...(options.trigger && { trigger: options.trigger })
         });
-        // Annotation mutations can mark evaluation runs as stale, so refresh the runs list.
-        invalidateEvaluationRunsQueries();
     };
-
-    const deleteAnnotation = (annotationId: string, annotationType: string) =>
-        new Promise<void>((resolve, reject) => {
-            const collectionId = getCollectionId();
-            mutation.mutate(
-                {
-                    path: {
-                        collection_id: collectionId,
-                        annotation_id: annotationId
-                    }
-                },
-                {
-                    onSuccess: () => {
-                        refetch(collectionId);
-                        trackEvent('annotation_deleted', {
-                            collection_id: collectionId,
-                            annotation_type: annotationType
-                        });
-                        resolve();
-                    },
-                    onError: (error) => {
-                        reject(error);
-                    }
-                }
-            );
-        });
 
     return {
         deleteAnnotation

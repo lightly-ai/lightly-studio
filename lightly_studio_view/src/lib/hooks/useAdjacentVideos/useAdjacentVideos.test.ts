@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { writable } from 'svelte/store';
-import { SampleType } from '$lib/api/lightly_studio_local';
-import type { VideoFilter, VideoSortFieldExpr } from '$lib/api/lightly_studio_local';
+import { SampleType } from '#lib/api/lightly_studio_local/index.ts';
+import type { VideoFilter, VideoSortFieldExpr } from '#lib/api/lightly_studio_local/index.ts';
 import type { TextEmbedding } from '../useGlobalStorage';
 
 const useAdjacentSamplesMock = vi.fn();
@@ -10,7 +10,8 @@ const videoSortByStore = writable<VideoSortFieldExpr[] | null>(null);
 const textEmbeddingStore = writable<TextEmbedding | undefined>(undefined);
 
 vi.mock('../useAdjacentSamples/useAdjacentSamples', () => ({
-    useAdjacentSamples: (...args: unknown[]) => useAdjacentSamplesMock(...args)
+    useAdjacentSamples: (getParams: () => unknown) =>
+        useAdjacentSamplesMock({ params: getParams() })
 }));
 
 vi.mock('../useVideoFilters/useVideoFilters', () => ({
@@ -38,11 +39,14 @@ describe('useAdjacentVideos', () => {
         });
         videoSortByStore.set(null);
         textEmbeddingStore.set({ embedding: [0.11, 0.22], queryText: 'query' });
-        useAdjacentSamplesMock.mockReturnValue({ query: 'query-result', refetch: vi.fn() });
+        useAdjacentSamplesMock.mockReturnValue({ query: 'query-result' });
     });
 
     it('calls useAdjacentSamplesMock with video filters and text embedding and returns its result', () => {
-        const result = useAdjacentVideos({ sampleId: 'video-123', collectionId: 'collection-1' });
+        const result = useAdjacentVideos(() => ({
+            sampleId: 'video-123',
+            collectionId: 'collection-1'
+        }));
 
         expect(useAdjacentSamplesMock).toHaveBeenCalledWith({
             params: {
@@ -59,14 +63,14 @@ describe('useAdjacentVideos', () => {
                 }
             }
         });
-        expect(result).toEqual({ query: 'query-result', refetch: expect.any(Function) });
+        expect(result).toEqual({ query: 'query-result' });
     });
 
     it('calls useAdjacentSamplesMock with empty filters and undefined embedding when none are provided', () => {
         videoFilterStore.set(null);
         textEmbeddingStore.set(undefined);
 
-        useAdjacentVideos({ sampleId: 'video-456', collectionId: 'collection-1' });
+        useAdjacentVideos(() => ({ sampleId: 'video-456', collectionId: 'collection-1' }));
 
         expect(useAdjacentSamplesMock).toHaveBeenCalledWith({
             params: {
@@ -91,7 +95,7 @@ describe('useAdjacentVideos', () => {
         ];
         videoSortByStore.set(sort);
 
-        useAdjacentVideos({ sampleId: 'video-123', collectionId: 'collection-1' });
+        useAdjacentVideos(() => ({ sampleId: 'video-123', collectionId: 'collection-1' }));
 
         expect(useAdjacentSamplesMock).toHaveBeenCalledWith(
             expect.objectContaining({
@@ -106,7 +110,7 @@ describe('useAdjacentVideos', () => {
         textEmbeddingStore.set(undefined);
         videoSortByStore.set(null);
 
-        useAdjacentVideos({ sampleId: 'video-123', collectionId: 'collection-1' });
+        useAdjacentVideos(() => ({ sampleId: 'video-123', collectionId: 'collection-1' }));
 
         expect(useAdjacentSamplesMock).toHaveBeenCalledWith(
             expect.objectContaining({
@@ -124,7 +128,7 @@ describe('useAdjacentVideos', () => {
         ];
         videoSortByStore.set(sort);
 
-        useAdjacentVideos({ sampleId: 'video-123', collectionId: 'collection-1' });
+        useAdjacentVideos(() => ({ sampleId: 'video-123', collectionId: 'collection-1' }));
 
         expect(useAdjacentSamplesMock).toHaveBeenCalledWith(
             expect.objectContaining({

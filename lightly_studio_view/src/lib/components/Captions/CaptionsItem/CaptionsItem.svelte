@@ -1,23 +1,27 @@
 <script lang="ts">
     import { toast } from 'svelte-sonner';
-    import type { CaptionView, SampleView, VideoView } from '$lib/api/lightly_studio_local';
-    import type { ImageSample } from '$lib/services/types';
-    import { SampleType } from '$lib/api/lightly_studio_local';
-    import { SampleImage } from '$lib/components';
-    import CaptionField from '$lib/components/CaptionField/CaptionField.svelte';
-    import CreateCaptionField from '$lib/components/CaptionField/CreateCaptionField.svelte';
-    import { useSettings } from '$lib/hooks/useSettings';
-    import { useDeleteCaption } from '$lib/hooks/useDeleteCaption/useDeleteCaption';
-    import { useCreateCaption } from '$lib/hooks/useCreateCaption/useCreateCaption';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-    import { addCaptionDeleteToUndoStack } from '$lib/services/addCaptionDeleteToUndoStack';
+    import type {
+        CaptionView,
+        SampleView,
+        VideoView
+    } from '#lib/api/lightly_studio_local/index.ts';
+    import type { ImageSample } from '#lib/services/types.ts';
+    import { SampleType } from '#lib/api/lightly_studio_local/index.ts';
+    import { SampleImage } from '#lib/components/index.ts';
+    import CaptionField from '#lib/components/CaptionField/CaptionField.svelte';
+    import CreateCaptionField from '#lib/components/CaptionField/CreateCaptionField.svelte';
+    import { useSettings } from '#lib/hooks/useSettings.ts';
+    import { useDeleteCaption } from '#lib/hooks/useDeleteCaption/useDeleteCaption.ts';
+    import { useCreateCaption } from '#lib/hooks/useCreateCaption/useCreateCaption.ts';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+    import { addCaptionDeleteToUndoStack } from '#lib/services/addCaptionDeleteToUndoStack.ts';
     import { createQuery } from '@tanstack/svelte-query';
     import {
         getVideoByIdOptions,
         readCollectionOptions
-    } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-    import { getGridFrameURL, getGridThumbnailRequestSize } from '$lib/utils';
-    import VideoItem from '$lib/components/VideoItem/VideoItem.svelte';
+    } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+    import { getGridFrameURL, getGridThumbnailRequestSize } from '#lib/utils/index.ts';
+    import VideoItem from '#lib/components/VideoItem/VideoItem.svelte';
 
     const {
         item,
@@ -78,6 +82,7 @@
                 parentSampleId: item.sample_id,
                 addReversibleAction,
                 createCaption,
+                deleteCaption,
                 refetch: onUpdate
             });
             await deleteCaption(captionId);

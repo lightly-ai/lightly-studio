@@ -1,15 +1,18 @@
 import { render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom';
-import type { AnnotationView, VideoFrameAnnotationView } from '$lib/api/lightly_studio_local';
+import type {
+    AnnotationView,
+    VideoFrameAnnotationView
+} from '#lib/api/lightly_studio_local/index.ts';
 import AnnotationVideoFrameGridItem from './AnnotationVideoFrameGridItem.svelte';
 
-vi.mock('$lib/components', async () => {
-    const module = await import('../AnnotationItem/AnnotationCanvas.mock.svelte');
+vi.mock('#lib/components/index.ts', async () => {
+    const module = await import('../AnnotationItem/AnnotationCanvasMock.test.svelte');
     return { AnnotationCanvas: module.default };
 });
 
-vi.mock('$lib/hooks/useSettings', async () => {
+vi.mock('#lib/hooks/useSettings.ts', async () => {
     const { writable } = await import('svelte/store');
     return {
         useSettings: () => ({
@@ -19,8 +22,8 @@ vi.mock('$lib/hooks/useSettings', async () => {
     };
 });
 
-vi.mock('$lib/utils', async (importOriginal) => {
-    const actual = await importOriginal<typeof import('$lib/utils')>();
+vi.mock('#lib/utils/index.ts', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('#lib/utils/index.ts')>();
     return {
         ...actual,
         getGridFrameURL: ({ sampleId }: { sampleId: string }) => `http://frames/media/${sampleId}`
@@ -40,6 +43,8 @@ function buildAnnotation(orderValue?: number | null): AnnotationView {
 const defaultProps = {
     videoFrame: {
         sample_id: 'frame-1',
+        width: 1920,
+        height: 1080,
         video: { width: 1920, height: 1080 }
     } as unknown as VideoFrameAnnotationView,
     containerWidth: 200,

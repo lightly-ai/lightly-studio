@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom';
 import { type Writable } from 'svelte/store';
@@ -9,7 +9,9 @@ import {
     type AnnotationView,
     type AnnotationWithPayloadView,
     type ImageAnnotationView
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
+import { useTileFields } from '#lib/hooks/index.ts';
+import { HISTORY_REQUEST } from '#lib/hooks/useReversibleActions.ts';
 import AnnotationsGrid from './AnnotationsGrid.svelte';
 
 const SORT_BY: AnnotationEvaluationMetricSortExpr = {
@@ -22,7 +24,8 @@ const SORT_BY: AnnotationEvaluationMetricSortExpr = {
 const mocks = vi.hoisted(() => ({
     annotationsData: [] as AnnotationWithPayloadView[],
     sortedAnnotationsData: [] as AnnotationWithPayloadView[],
-    updateAnnotations: vi.fn(),
+    relabelAnnotations: vi.fn(),
+    selectAllAnnotationSnapshot: null as unknown as Writable<unknown>,
     updateAnnotationsRaw: vi.fn(),
     refresh: vi.fn(),
     isPendingStore: null as unknown as Writable<boolean>,
@@ -55,7 +58,7 @@ vi.mock('$app/state', async () => {
     };
 });
 
-vi.mock('$lib/hooks/useAnnotationsFilter/useAnnotationsFilter', async () => {
+vi.mock('#lib/hooks/useAnnotationsFilter/useAnnotationsFilter.ts', async () => {
     const { writable } = await import('svelte/store');
     return {
         useSelectedAnnotationsFilter: vi.fn(() => ({
@@ -64,7 +67,7 @@ vi.mock('$lib/hooks/useAnnotationsFilter/useAnnotationsFilter', async () => {
     };
 });
 
-vi.mock('$lib/hooks/useTags/useTags', async () => {
+vi.mock('#lib/hooks/useTags/useTags.ts', async () => {
     const { writable } = await import('svelte/store');
     return {
         useTags: vi.fn(() => ({
@@ -73,7 +76,7 @@ vi.mock('$lib/hooks/useTags/useTags', async () => {
     };
 });
 
-vi.mock('$lib/hooks/useSettings', async () => {
+vi.mock('#lib/hooks/useSettings.ts', async () => {
     const { writable } = await import('svelte/store');
     return {
         useSettings: vi.fn(() => ({
@@ -83,11 +86,12 @@ vi.mock('$lib/hooks/useSettings', async () => {
     };
 });
 
-vi.mock('$lib/hooks/useGlobalStorage', async () => {
+vi.mock('#lib/hooks/useGlobalStorage.ts', async () => {
     const { writable } = await import('svelte/store');
     mocks.isPendingStore = writable(false);
     mocks.pickedAnnotationIds = writable({});
     mocks.textEmbeddingStore = writable(undefined);
+    mocks.selectAllAnnotationSnapshot = writable(null);
     return {
         useGlobalStorage: vi.fn(() => ({
             getCollectionVersion: mocks.getCollectionVersion,
@@ -97,25 +101,27 @@ vi.mock('$lib/hooks/useGlobalStorage', async () => {
             textEmbedding: mocks.textEmbeddingStore,
             selectedSampleAnnotationCropIds: mocks.pickedAnnotationIds,
             toggleSampleAnnotationCropSelection: mocks.toggleSampleAnnotationCropSelection,
-            clearSelectedSampleAnnotationCrops: mocks.clearSelectedSampleAnnotationCrops
+            clearSelectedSampleAnnotationCrops: mocks.clearSelectedSampleAnnotationCrops,
+            getSelectAllAnnotationSnapshot: () => mocks.selectAllAnnotationSnapshot
         }))
     };
 });
 
-vi.mock('$lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations', async () => {
+vi.mock('#lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations.ts', async () => {
     const { writable } = await import('svelte/store');
     return {
         useAnnotationPlotSelection: vi.fn(() => ({
-            annotationPlotRegion: writable(null)
+            annotationPlotRegion: writable(null),
+            annotationPlotPickedSampleIds: writable([])
         }))
     };
 });
 
-vi.mock('$lib/hooks/useHasEmbeddings/useHasEmbeddings', () => ({
+vi.mock('#lib/hooks/useHasEmbeddings/useHasEmbeddings.ts', () => ({
     useHasEmbeddings: vi.fn(() => ({ data: mocks.hasEmbeddings ? true : null }))
 }));
 
-vi.mock('$lib/hooks/useAnnotationSortBy/useAnnotationSortBy', async () => {
+vi.mock('#lib/hooks/useAnnotationSortBy/useAnnotationSortBy.ts', async () => {
     const { derived, writable } = await import('svelte/store');
     return {
         useAnnotationSortBy: vi.fn(() => ({
@@ -130,7 +136,7 @@ function pageFor(params: { sort_by?: unknown }) {
     return { data, total_count: data.length };
 }
 
-vi.mock('$lib/hooks/useAnnotationsInfinite/useAnnotationsInfinite', () => ({
+vi.mock('#lib/hooks/useAnnotationsInfinite/useAnnotationsInfinite.ts', () => ({
     useAnnotationsInfinite: vi.fn((getParams: () => { sort_by?: unknown }) => ({
         annotations: {
             data: {
@@ -144,19 +150,24 @@ vi.mock('$lib/hooks/useAnnotationsInfinite/useAnnotationsInfinite', () => ({
             isFetchingNextPage: false,
             fetchNextPage: vi.fn()
         },
-        updateAnnotations: mocks.updateAnnotations,
-        refresh: mocks.refresh,
+        refresh: mocks.refresh
+    }))
+}));
+
+vi.mock('#lib/hooks/useBulkRelabelAnnotations/useBulkRelabelAnnotations.ts', () => ({
+    useBulkRelabelAnnotations: vi.fn(() => ({
+        relabelAnnotations: mocks.relabelAnnotations,
         isPending: mocks.isPendingStore
     }))
 }));
 
-vi.mock('$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation', () => ({
+vi.mock('#lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation.ts', () => ({
     useUpdateAnnotationsMutation: vi.fn(() => ({
         updateAnnotations: mocks.updateAnnotationsRaw
     }))
 }));
 
-vi.mock('$lib/hooks/useScrollRestoration/useScrollRestoration', () => ({
+vi.mock('#lib/hooks/useScrollRestoration/useScrollRestoration.ts', () => ({
     useScrollRestoration: vi.fn(() => ({
         initialize: vi.fn(),
         savePosition: vi.fn(),
@@ -164,36 +175,36 @@ vi.mock('$lib/hooks/useScrollRestoration/useScrollRestoration', () => ({
     }))
 }));
 
-vi.mock('$lib/hooks/useAuth/useAuth', () => ({
+vi.mock('#lib/hooks/useAuth/useAuth.ts', () => ({
     default: vi.fn(() => ({ user: { role: 'admin' } }))
 }));
 
-vi.mock('$lib/hooks/useAuth/hasMinimumRole', () => ({
+vi.mock('#lib/hooks/useAuth/hasMinimumRole.ts', () => ({
     hasMinimumRole: vi.fn(() => true)
 }));
 
-vi.mock('$lib/components/GridContainer', async () => {
+vi.mock('#lib/components/GridContainer/index.ts', async () => {
     const { default: MockGridContainer } =
-        await import('../GridContainer/GridContainer.mock.svelte');
+        await import('../GridContainer/GridContainerMock.test.svelte');
     return { GridContainer: MockGridContainer };
 });
 
-vi.mock('$lib/components/Grid', async () => {
-    const { default: MockGrid } = await import('../Grid/Grid.mock.svelte');
+vi.mock('#lib/components/Grid/index.ts', async () => {
+    const { default: MockGrid } = await import('../Grid/GridMock.test.svelte');
     return { Grid: MockGrid };
 });
 
-vi.mock('$lib/components/GridItem', async () => {
-    const { default: MockGridItem } = await import('../GridItem/GridItem.mock.svelte');
+vi.mock('#lib/components/GridItem/index.ts', async () => {
+    const { default: MockGridItem } = await import('../GridItem/GridItemMock.test.svelte');
     return { GridItem: MockGridItem };
 });
 
-vi.mock('$lib/components', async (importOriginal) => {
-    const actual = await importOriginal<typeof import('$lib/components')>();
+vi.mock('#lib/components/index.ts', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('#lib/components/index.ts')>();
     const { default: MockAnnotationsGridItem } =
-        await import('./AnnotationsGridItem/AnnotationsGridItem.mock.svelte');
+        await import('./AnnotationsGridItem/AnnotationsGridItemMock.test.svelte');
     const { default: MockSelectableBox } =
-        await import('../SelectableBox/SelectableBox.mock.svelte');
+        await import('../SelectableBox/SelectableBoxMock.test.svelte');
     return {
         ...actual,
         AnnotationsGridItem: MockAnnotationsGridItem,
@@ -203,13 +214,13 @@ vi.mock('$lib/components', async (importOriginal) => {
 
 vi.mock('./AnnotationClassificationGridItem/AnnotationClassificationGridItem.svelte', async () => {
     const { default: MockClassification } =
-        await import('./AnnotationClassificationGridItem/AnnotationClassificationGridItem.mock.svelte');
+        await import('./AnnotationClassificationGridItem/AnnotationClassificationGridItemMock.test.svelte');
     return { default: MockClassification };
 });
 
 vi.mock('./SelectedAnnotations/SelectedAnnotations.svelte', async () => {
     const { default: MockSelectedAnnotations } =
-        await import('./SelectedAnnotations/SelectedAnnotations.mock.svelte');
+        await import('./SelectedAnnotations/SelectedAnnotationsMock.test.svelte');
     return { default: MockSelectedAnnotations };
 });
 
@@ -251,6 +262,11 @@ describe('AnnotationsGrid', () => {
         mocks.hasEmbeddings = false;
         mocks.textEmbeddingStore.set(undefined);
         mocks.sortBy = null;
+        mocks.selectAllAnnotationSnapshot.set(null);
+        useTileFields().tileFields.set({});
+        mocks.relabelAnnotations.mockResolvedValue({
+            data: { previous_labels: [{ annotation_id: 'cls-1', label_name: 'cat' }] }
+        });
     });
 
     function renderWithSortSelection() {
@@ -284,6 +300,27 @@ describe('AnnotationsGrid', () => {
         expect(screen.getByTestId('mock-grid-scroll-reset-key')).not.toHaveTextContent('sort:');
     });
 
+    it('shows the class name chip on the tiles by default', () => {
+        mocks.annotationsData = [buildClassificationAnnotation('cls-1', 'cat')];
+
+        renderGrid();
+
+        expect(
+            within(screen.getByTestId('tile-field-chips')).getByTestId('tile-field-chip')
+        ).toHaveTextContent('cat');
+    });
+
+    it('keeps the class name chip when the images grid of the collection shows other fields', () => {
+        mocks.annotationsData = [buildClassificationAnnotation('cls-1', 'cat')];
+        useTileFields().tileFields.set({ 'col-1': ['filename'] });
+
+        renderGrid();
+
+        expect(
+            within(screen.getByTestId('tile-field-chips')).getByTestId('tile-field-chip')
+        ).toHaveTextContent('cat');
+    });
+
     it('renders two separate tiles for two classification annotations', () => {
         mocks.annotationsData = [
             buildClassificationAnnotation('cls-1', 'cat'),
@@ -309,36 +346,85 @@ describe('AnnotationsGrid', () => {
         expect(mocks.toggleSampleAnnotationCropSelection).toHaveBeenCalledWith('col-1', 'cls-1');
     });
 
-    it('calls updateAnnotations with the selected classification annotation on bulk relabel', async () => {
+    it('relabels every selected annotation, including ones not loaded', async () => {
         mocks.annotationsData = [buildClassificationAnnotation('cls-1')];
-        mocks.pickedAnnotationIds.set({ 'col-1': new Set(['cls-1']) });
+        mocks.pickedAnnotationIds.set({ 'col-1': new Set(['cls-1', 'not-loaded']) });
         mocks.isEditingModeStore.set(true);
 
         renderGrid();
 
-        const button = screen.getByTestId('mock-select-label');
-        await fireEvent.click(button);
+        await fireEvent.click(screen.getByTestId('mock-select-label'));
 
-        expect(mocks.updateAnnotations).toHaveBeenCalledWith([
-            expect.objectContaining({ annotation_id: 'cls-1', label_name: 'new-label' })
-        ]);
+        expect(mocks.relabelAnnotations).toHaveBeenCalledWith({
+            collectionId: 'col-1',
+            selectedIds: new Set(['cls-1', 'not-loaded']),
+            selectAllSnapshot: null,
+            labelName: 'new-label'
+        });
+        expect(mocks.clearSelectedSampleAnnotationCrops).toHaveBeenCalledWith('col-1');
     });
 
-    it('populates the undo stack after bulk relabel on a classification selection', async () => {
+    it('passes the annotation select-all snapshot to the relabel', async () => {
+        const snapshot = { filter: { filter_type: 'annotations' }, size: 2 };
+        mocks.selectAllAnnotationSnapshot.set(snapshot);
         mocks.annotationsData = [buildClassificationAnnotation('cls-1')];
-        mocks.pickedAnnotationIds.set({ 'col-1': new Set(['cls-1']) });
+        mocks.pickedAnnotationIds.set({ 'col-1': new Set(['cls-1', 'not-loaded']) });
         mocks.isEditingModeStore.set(true);
 
         renderGrid();
 
-        const button = screen.getByTestId('mock-select-label');
-        await fireEvent.click(button);
+        await fireEvent.click(screen.getByTestId('mock-select-label'));
+
+        expect(mocks.relabelAnnotations).toHaveBeenCalledWith(
+            expect.objectContaining({ selectAllSnapshot: snapshot })
+        );
+    });
+
+    it('undoes the relabel with the previous labels from the server', async () => {
+        mocks.relabelAnnotations.mockResolvedValue({
+            data: {
+                previous_labels: [
+                    { annotation_id: 'cls-1', label_name: 'cat' },
+                    { annotation_id: 'not-loaded', label_name: 'dog' }
+                ]
+            }
+        });
+        mocks.annotationsData = [buildClassificationAnnotation('cls-1')];
+        mocks.pickedAnnotationIds.set({ 'col-1': new Set(['cls-1', 'not-loaded']) });
+        mocks.isEditingModeStore.set(true);
+
+        renderGrid();
+
+        await fireEvent.click(screen.getByTestId('mock-select-label'));
 
         expect(mocks.addReversibleAction).toHaveBeenCalledWith(
             expect.objectContaining({
-                description: 'Undo label change for 1 annotation',
+                description: 'Change annotation class of 2 annotations',
                 groupId: 'annotation-label-change'
             })
         );
+        await mocks.addReversibleAction.mock.calls[0][0].execute();
+        expect(mocks.updateAnnotationsRaw).toHaveBeenCalledWith(
+            [
+                { annotation_id: 'cls-1', label_name: 'cat', collection_id: 'col-1' },
+                { annotation_id: 'not-loaded', label_name: 'dog', collection_id: 'col-1' }
+            ],
+            undefined,
+            HISTORY_REQUEST
+        );
+    });
+
+    it('keeps the selection and adds no undo when the relabel fails', async () => {
+        mocks.relabelAnnotations.mockResolvedValue({ error: { detail: 'Boom' } });
+        mocks.annotationsData = [buildClassificationAnnotation('cls-1')];
+        mocks.pickedAnnotationIds.set({ 'col-1': new Set(['cls-1']) });
+        mocks.isEditingModeStore.set(true);
+
+        renderGrid();
+
+        await fireEvent.click(screen.getByTestId('mock-select-label'));
+
+        expect(mocks.addReversibleAction).not.toHaveBeenCalled();
+        expect(mocks.clearSelectedSampleAnnotationCrops).not.toHaveBeenCalled();
     });
 });

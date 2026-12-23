@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from uuid import UUID
 
@@ -14,6 +14,7 @@ from labelformat.formats import (
     COCOObjectDetectionInput,
     LightlyObjectDetectionInput,
     PascalVOCSemanticSegmentationInput,
+    YOLOv8InstanceSegmentationInput,
     YOLOv8ObjectDetectionInput,
 )
 from labelformat.model.instance_segmentation import (
@@ -22,26 +23,27 @@ from labelformat.model.instance_segmentation import (
 from labelformat.model.object_detection import (
     ObjectDetectionInput,
 )
-from sqlmodel import Session
 
+from lightly_studio.analytics import ingest_tracking
+from lightly_studio.analytics.ingest_tracking import IngestFormat
+from lightly_studio.core import annotation_file_task, path_utils
+from lightly_studio.core.annotation_file_task import AnnotationFileTask
 from lightly_studio.core.dataset import BaseSampleDataset
 from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
 from lightly_studio.core.image import add_annotations, add_images
 from lightly_studio.core.image.add_images import BrokenImageCollector
 from lightly_studio.core.image.image_sample import ImageSample
-from lightly_studio.dataset import fsspec_lister, remote_storage
-from lightly_studio.embed import embed_samples
-from lightly_studio.evaluation.image_dataset_evaluate import ImageDatasetEvaluate
+from lightly_studio.core.image.transport_image_dataset_evaluate import TransportImageDatasetEvaluate
+from lightly_studio.core.transport_dataset_export import TransportImageDatasetExport
+from lightly_studio.database import db_manager
+from lightly_studio.dataset import fsspec_lister
 from lightly_studio.export.image_dataset_export import ImageDatasetExport
 from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.collection import SampleType
-from lightly_studio.resolvers import (
-    collection_embedding_model_resolver,
-    collection_resolver,
-    image_resolver,
-    tag_resolver,
-)
+from lightly_studio.models.validation_report import ValidationReport
+from lightly_studio.transport import active_transport
 from lightly_studio.type_definitions import PathLike
+from lightly_studio.validation import run_validation
 
 logger = logging.getLogger(__name__)
 
@@ -104,29 +106,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         """
         if query is None:
             query = self.query()
-        return ImageDatasetExport(
-            session=self.session,
-            dataset_id=self.dataset_id,
-            samples=query,
-        )
-
-    def get_sample(self, sample_id: UUID) -> ImageSample:
-        """Get a single sample from the dataset by its ID.
-
-        Args:
-            sample_id: The UUID of the sample to retrieve.
-
-        Returns:
-            A single ImageSample object.
-
-        Raises:
-            IndexError: If no sample is found with the given sample_id.
-        """
-        sample = image_resolver.get_by_id(self.session, sample_id=sample_id)
-
-        if sample is None:
-            raise IndexError(f"No sample found for sample_id: {sample_id}")
-        return ImageSample(inner=sample)
+        return TransportImageDatasetExport(dataset_id=self.dataset_id, query=query)
 
     def add_images_from_path(
         self,
@@ -157,47 +137,19 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
                 greater than 0.
             AllInputFilesFailedError: If every image in the path is missing or broken.
         """
-        fsspec_lister.validate_limit(limit)
-        if tag_depth < 0:
-            raise ValueError(f"tag_depth must be non-negative, got {tag_depth}.")
-        # Collect image file paths.
-        if allowed_extensions:
-            allowed_extensions_set = {ext.lower() for ext in allowed_extensions}
-        else:
-            allowed_extensions_set = None
-        # Configure clients before discovery creates and caches a filesystem.
-        remote_storage.configure_connections(paths=[str(path)])
-        image_paths = list(
-            fsspec_lister.iter_files_from_path(
-                path=str(path), allowed_extensions=allowed_extensions_set, limit=limit
-            )
+        source = ingest_tracking.get_source(path=path)
+        active_transport.get_transport().ingestion.add_images_from_path(
+            collection_id=self.collection_id,
+            # The server can have another working directory than the client.
+            path=path_utils.normalize_path_root(path=path),
+            allowed_extensions=None if allowed_extensions is None else list(allowed_extensions),
+            embed=embed,
+            tag_depth=tag_depth,
+            limit=limit,
         )
-
-        logger.info(f"Found {len(image_paths)} images in {path}.")
-
-        # Process images
-        path_to_sample_id = add_images.load_into_dataset_from_paths(
-            session=self.session,
-            root_collection_id=self.collection_id,
-            image_paths=image_paths,
+        ingest_tracking.track_samples_ingested(
+            source=source, sample_type=SampleType.IMAGE, ingest_format=IngestFormat.FOLDER
         )
-        created_sample_ids = list(path_to_sample_id.values())
-
-        if created_sample_ids:
-            add_images.tag_samples_by_directory(
-                session=self.session,
-                collection_id=self.collection_id,
-                input_path=path,
-                sample_ids=created_sample_ids,
-                tag_depth=tag_depth,
-            )
-
-        if embed:
-            _generate_embeddings_image(
-                session=self.session,
-                collection_id=self.collection_id,
-                sample_ids=created_sample_ids,
-            )
 
     def add_annotations_from_labelformat(
         self,
@@ -219,7 +171,6 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             embed_annotations: If True, generate embeddings for the annotation crops.
         """
         missing = add_annotations.add_annotations_from_labelformat(
-            session=self.session,
             root_collection_id=self.collection_id,
             input_labels=input_labels,
             images_root=images_root,
@@ -227,19 +178,19 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         )
         _log_missing_images(annotation_source=annotation_source, missing_paths=missing)
         _generate_embeddings_annotations(
-            session=self.session,
             root_collection_id=self.collection_id,
             annotation_collection_name=annotation_source,
             embed=embed_annotations,
         )
 
-    def add_annotations_from_coco(
+    def add_annotations_from_coco(  # noqa: PLR0913
         self,
         annotations_json: PathLike,
         images_root: PathLike,
         annotation_source: str,
-        annotation_type: AnnotationType = AnnotationType.OBJECT_DETECTION,
+        annotation_type: AnnotationType | None = None,
         embed_annotations: bool = True,
+        annotation_task: AnnotationFileTask | None = None,
     ) -> None:
         """Attach COCO annotations to images already in the dataset.
 
@@ -247,18 +198,19 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             annotations_json: Path to the COCO annotations JSON file.
             images_root: Root path used for matching image filenames.
             annotation_source: Name of the annotation source.
-            annotation_type: ``OBJECT_DETECTION`` or ``SEGMENTATION_MASK``.
+            annotation_type: Deprecated. Use `annotation_task` instead.
             embed_annotations: If True, generate embeddings for the annotation crops.
+            annotation_task: What to read from the file. `OBJECT_DETECTION` (default) reads
+                the boxes. `INSTANCE_SEGMENTATION` reads the polygon and mask segmentations.
+
+        Raises:
+            ValueError: If both `annotation_task` and `annotation_type` are set.
         """
-        label_input: COCOObjectDetectionInput | COCOInstanceSegmentationInput
-        if annotation_type == AnnotationType.OBJECT_DETECTION:
-            label_input = COCOObjectDetectionInput(input_file=annotations_json)
-        elif annotation_type == AnnotationType.SEGMENTATION_MASK:
-            label_input = COCOInstanceSegmentationInput(input_file=annotations_json)
-        else:
-            raise ValueError(f"Invalid annotation type: {annotation_type}")
+        task = annotation_file_task.resolve_annotation_task(
+            annotation_task=annotation_task, annotation_type=annotation_type
+        )
         self.add_annotations_from_labelformat(
-            input_labels=label_input,
+            input_labels=_create_coco_input(annotations_json=annotations_json, task=task),
             images_root=images_root,
             annotation_source=annotation_source,
             embed_annotations=embed_annotations,
@@ -270,6 +222,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         annotation_source: str,
         input_split: str | None = None,
         embed_annotations: bool = True,
+        annotation_task: AnnotationFileTask | None = None,
     ) -> None:
         """Attach YOLO annotations to images already in the dataset.
 
@@ -278,15 +231,19 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             annotation_source: Name of the annotation source.
             input_split: Specific split (e.g. ``"train"``). ``None`` loads all splits.
             embed_annotations: If True, generate embeddings for the annotation crops.
+            annotation_task: What to read from the label files. `OBJECT_DETECTION` (default)
+                reads boxes. `INSTANCE_SEGMENTATION` reads polygons, one per line.
         """
+        task = annotation_file_task.resolve_annotation_task(
+            annotation_task=annotation_task, annotation_type=None
+        )
         data_yaml = Path(data_yaml).absolute()
         missing: list[str] = []
         for split in add_annotations.resolve_yolo_splits(
             data_yaml=data_yaml, input_split=input_split
         ):
-            label_input = YOLOv8ObjectDetectionInput(input_file=data_yaml, input_split=split)
+            label_input = _create_yolo_input(data_yaml=data_yaml, split=split, task=task)
             missing += add_annotations.add_annotations_from_labelformat(
-                session=self.session,
                 root_collection_id=self.collection_id,
                 input_labels=label_input,
                 images_root=label_input._images_dir(),  # noqa: SLF001
@@ -294,7 +251,6 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             )
         _log_missing_images(annotation_source=annotation_source, missing_paths=missing)
         _generate_embeddings_annotations(
-            session=self.session,
             root_collection_id=self.collection_id,
             annotation_collection_name=annotation_source,
             embed=embed_annotations,
@@ -335,6 +291,32 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             embed_annotations=False,
         )
 
+    def delete_annotation_source(self, annotation_source: str) -> int:
+        """Delete an annotation source, all its annotations and their captions.
+
+        Delete the evaluation runs that use the annotation source first.
+
+        Args:
+            annotation_source: Name of the annotation source.
+
+        Returns:
+            The number of deleted annotations.
+
+        Raises:
+            ValueError: If the dataset has no annotation source with this name.
+            AnnotationSourceInUseError: If evaluation runs or export jobs use the annotation
+                source, or if it has child collections other than captions.
+        """
+        transport = active_transport.get_transport()
+        source = transport.collections.get_by_name(
+            name=annotation_source, parent_collection_id=self.collection_id
+        )
+        if source is None or source.sample_type != SampleType.ANNOTATION:
+            raise ValueError(f"The dataset has no annotation source '{annotation_source}'.")
+        return transport.annotations.delete_annotation_source(
+            dataset_collection_id=self.collection_id, annotation_source_id=source.collection_id
+        )
+
     def add_samples_from_labelformat(  # noqa: PLR0913
         self,
         input_labels: ObjectDetectionInput | InstanceSegmentationInput,
@@ -363,11 +345,12 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         Raises:
             ValueError: If limit is not None and not greater than 0.
         """
+        source = ingest_tracking.get_source(path=images_path)
         fsspec_lister.validate_limit(limit)
-        images_path = Path(images_path).absolute()
+        images_path = _normalize_input_path(path=images_path)
 
-        created_sample_ids = add_images.load_into_dataset_from_labelformat(
-            session=self.session,
+        loaded = add_images.load_into_dataset_from_labelformat(
+            ingestion=active_transport.get_transport().ingestion,
             root_collection_id=self.collection_id,
             input_labels=input_labels,
             images_path=images_path,
@@ -375,18 +358,20 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             limit=limit,
         )
 
-        _postprocess_created_images(
-            session=self.session,
+        _postprocess_images(
             collection_id=self.collection_id,
-            sample_ids=created_sample_ids,
+            sample_ids=loaded.sample_ids,
+            created_sample_ids=loaded.created_sample_ids,
             tag=split,
             embed=embed,
         )
         _generate_embeddings_annotations(
-            session=self.session,
             root_collection_id=self.collection_id,
             annotation_collection_name=annotation_source,
             embed=embed_annotations,
+        )
+        ingest_tracking.track_samples_ingested(
+            source=source, sample_type=SampleType.IMAGE, ingest_format=IngestFormat.LABELFORMAT
         )
 
     def add_samples_from_yolo(  # noqa: PLR0913
@@ -398,6 +383,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         embed_annotations: bool = True,
         limit: int | None = None,
         tag_depth: int = 0,
+        annotation_task: AnnotationFileTask | None = None,
     ) -> None:
         """Load a dataset in YOLO format and store in DB.
 
@@ -417,11 +403,17 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
                 split's images directory. `tag_depth=0` (default) skips this; `tag_depth=N`
                 creates a tag for each of the first `N` directory levels. These tags are
                 added on top of the split tag.
+            annotation_task: What to read from the label files. `OBJECT_DETECTION` (default)
+                reads boxes. `INSTANCE_SEGMENTATION` reads polygons, one per line.
 
         Raises:
             ValueError: If tag_depth is negative, or if limit is not None and not greater
                 than 0.
         """
+        task = annotation_file_task.resolve_annotation_task(
+            annotation_task=annotation_task, annotation_type=None
+        )
+        source = ingest_tracking.get_source(path=data_yaml)
         fsspec_lister.validate_limit(limit)
         if tag_depth < 0:
             raise ValueError(f"tag_depth must be non-negative, got {tag_depth}.")
@@ -443,14 +435,11 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             if remaining is not None and remaining <= 0:
                 break
             # Load the dataset using labelformat.
-            label_input = YOLOv8ObjectDetectionInput(
-                input_file=data_yaml,
-                input_split=split,
-            )
+            label_input = _create_yolo_input(data_yaml=data_yaml, split=split, task=task)
             images_path = label_input._images_dir()  # noqa: SLF001
 
-            created_sample_ids = add_images.load_into_dataset_from_labelformat(
-                session=self.session,
+            loaded = add_images.load_into_dataset_from_labelformat(
+                ingestion=active_transport.get_transport().ingestion,
                 root_collection_id=self.collection_id,
                 input_labels=label_input,
                 images_path=images_path,
@@ -459,60 +448,61 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             )
 
             # Tag samples with split name
-            _postprocess_created_images(
-                session=self.session,
+            _postprocess_images(
                 collection_id=self.collection_id,
-                sample_ids=created_sample_ids,
+                sample_ids=loaded.sample_ids,
+                created_sample_ids=[],
                 tag=split,
                 embed=False,
             )
             # Tag samples by their directory levels below the split's images directory.
-            add_images.tag_samples_by_directory(
-                session=self.session,
+            active_transport.get_transport().ingestion.add_directory_tags(
                 collection_id=self.collection_id,
-                input_path=images_path,
-                sample_ids=created_sample_ids,
+                path=str(images_path),
+                sample_ids=loaded.sample_ids,
                 tag_depth=tag_depth,
             )
 
-            all_created_sample_ids.extend(created_sample_ids)
+            all_created_sample_ids.extend(loaded.created_sample_ids)
             if remaining is not None:
-                remaining -= len(created_sample_ids)
+                remaining -= len(loaded.sample_ids)
 
         # Generate embeddings for all samples at once
-        _postprocess_created_images(
-            session=self.session,
+        _postprocess_images(
             collection_id=self.collection_id,
-            sample_ids=all_created_sample_ids,
+            sample_ids=[],
+            created_sample_ids=all_created_sample_ids,
             tag=None,
             embed=embed,
         )
         _generate_embeddings_annotations(
-            session=self.session,
             root_collection_id=self.collection_id,
             annotation_collection_name=annotation_source,
             embed=embed_annotations,
+        )
+        ingest_tracking.track_samples_ingested(
+            source=source, sample_type=SampleType.IMAGE, ingest_format=IngestFormat.YOLO
         )
 
     def add_samples_from_coco(  # noqa: PLR0913
         self,
         annotations_json: PathLike,
         images_path: PathLike,
-        annotation_type: AnnotationType = AnnotationType.OBJECT_DETECTION,
+        annotation_type: AnnotationType | None = None,
         split: str | None = None,
         embed: bool = True,
         annotation_source: str | None = None,
         embed_annotations: bool = True,
         limit: int | None = None,
         tag_depth: int = 0,
+        annotation_task: AnnotationFileTask | None = None,
     ) -> None:
-        """Load a dataset in COCO Object Detection format and store in DB.
+        """Load a dataset in COCO format and store in DB.
 
         Args:
             annotations_json: Path to the COCO annotations JSON file.
             images_path: Path to the folder containing the images.
-            annotation_type: The type of annotation to be loaded (e.g., 'ObjectDetection',
-                'InstanceSegmentation').
+            annotation_type: Deprecated. Use `annotation_task` instead.
             split: Optional split name to tag samples (e.g., 'train', 'val').
                 If provided, all samples will be tagged with this name.
             embed: If True, generate embeddings for the newly added samples. Existing images
@@ -526,34 +516,29 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
                 `images_path`. `tag_depth=0` (default) skips this; `tag_depth=N` creates a
                 tag for each of the first `N` directory levels (see `add_images_from_path`).
                 These tags are added on top of the `split` tag.
+            annotation_task: What to read from the file. `OBJECT_DETECTION` (default) reads
+                the boxes. `INSTANCE_SEGMENTATION` reads the polygon and mask segmentations.
 
         Raises:
             ValueError: If tag_depth is negative, or if limit is not None and not greater
-                than 0.
+                than 0, or if both `annotation_task` and `annotation_type` are set.
         """
+        task = annotation_file_task.resolve_annotation_task(
+            annotation_task=annotation_task, annotation_type=annotation_type
+        )
+        source = ingest_tracking.get_source(path=images_path)
         fsspec_lister.validate_limit(limit)
         if tag_depth < 0:
             raise ValueError(f"tag_depth must be non-negative, got {tag_depth}.")
         images_path = _normalize_input_path(path=images_path)
         fs, fs_path = fsspec.core.url_to_fs(url=annotations_json)
-        if not fs.isfile(fs_path) or not str(annotations_json).endswith(".json"):
+        if not str(annotations_json).endswith(".json") or not _is_file(fs=fs, path=fs_path):
             raise FileNotFoundError(f"COCO annotations json file not found: '{annotations_json}'")
 
-        label_input: COCOObjectDetectionInput | COCOInstanceSegmentationInput
+        label_input = _create_coco_input(annotations_json=annotations_json, task=task)
 
-        if annotation_type == AnnotationType.OBJECT_DETECTION:
-            label_input = COCOObjectDetectionInput(
-                input_file=annotations_json,
-            )
-        elif annotation_type == AnnotationType.SEGMENTATION_MASK:
-            label_input = COCOInstanceSegmentationInput(
-                input_file=annotations_json,
-            )
-        else:
-            raise ValueError(f"Invalid annotation type: {annotation_type}")
-
-        created_sample_ids = add_images.load_into_dataset_from_labelformat(
-            session=self.session,
+        loaded = add_images.load_into_dataset_from_labelformat(
+            ingestion=active_transport.get_transport().ingestion,
             root_collection_id=self.collection_id,
             input_labels=label_input,
             images_path=images_path,
@@ -561,26 +546,34 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             limit=limit,
         )
 
-        _postprocess_created_images(
-            session=self.session,
+        _postprocess_images(
             collection_id=self.collection_id,
-            sample_ids=created_sample_ids,
+            sample_ids=loaded.sample_ids,
+            created_sample_ids=[],
             tag=split,
-            embed=embed,
+            embed=False,
         )
         # Tag samples by their directory levels below the images directory.
-        add_images.tag_samples_by_directory(
-            session=self.session,
+        active_transport.get_transport().ingestion.add_directory_tags(
             collection_id=self.collection_id,
-            input_path=images_path,
-            sample_ids=created_sample_ids,
+            path=str(images_path),
+            sample_ids=loaded.sample_ids,
             tag_depth=tag_depth,
         )
+        _postprocess_images(
+            collection_id=self.collection_id,
+            sample_ids=[],
+            created_sample_ids=loaded.created_sample_ids,
+            tag=None,
+            embed=embed,
+        )
         _generate_embeddings_annotations(
-            session=self.session,
             root_collection_id=self.collection_id,
             annotation_collection_name=annotation_source,
             embed=embed_annotations,
+        )
+        ingest_tracking.track_samples_ingested(
+            source=source, sample_type=SampleType.IMAGE, ingest_format=IngestFormat.COCO
         )
 
     def add_samples_from_pascal_voc_segmentations(  # noqa: PLR0913
@@ -615,6 +608,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         Raises:
             ValueError: If limit is not None and not greater than 0.
         """
+        source = ingest_tracking.get_source(path=images_path)
         fsspec_lister.validate_limit(limit)
         images_path = _normalize_input_path(path=images_path)
         masks_path = _normalize_input_path(path=masks_path)
@@ -632,8 +626,8 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             on_error=broken_image_collector,
         )
 
-        created_sample_ids = add_images.load_into_dataset_from_labelformat(
-            session=self.session,
+        loaded = add_images.load_into_dataset_from_labelformat(
+            ingestion=active_transport.get_transport().ingestion,
             root_collection_id=self.collection_id,
             input_labels=label_input,
             images_path=images_path,
@@ -642,12 +636,15 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             broken_image_collector=broken_image_collector,
         )
 
-        _postprocess_created_images(
-            session=self.session,
+        _postprocess_images(
             collection_id=self.collection_id,
-            sample_ids=created_sample_ids,
+            sample_ids=loaded.sample_ids,
+            created_sample_ids=loaded.created_sample_ids,
             tag=split,
             embed=embed,
+        )
+        ingest_tracking.track_samples_ingested(
+            source=source, sample_type=SampleType.IMAGE, ingest_format=IngestFormat.PASCAL_VOC
         )
 
     def add_samples_from_lightly(  # noqa: PLR0913
@@ -678,6 +675,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         Raises:
             ValueError: If limit is not None and not greater than 0.
         """
+        source = ingest_tracking.get_source(path=input_folder)
         fsspec_lister.validate_limit(limit)
         input_folder = Path(input_folder).absolute()
 
@@ -687,8 +685,8 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         )
         images_path = input_folder / images_rel_path
 
-        created_sample_ids = add_images.load_into_dataset_from_labelformat(
-            session=self.session,
+        loaded = add_images.load_into_dataset_from_labelformat(
+            ingestion=active_transport.get_transport().ingestion,
             root_collection_id=self.collection_id,
             input_labels=label_input,
             images_path=images_path,
@@ -696,18 +694,20 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             limit=limit,
         )
 
-        _postprocess_created_images(
-            session=self.session,
+        _postprocess_images(
             collection_id=self.collection_id,
-            sample_ids=created_sample_ids,
+            sample_ids=loaded.sample_ids,
+            created_sample_ids=loaded.created_sample_ids,
             tag=split,
             embed=embed,
         )
         _generate_embeddings_annotations(
-            session=self.session,
             root_collection_id=self.collection_id,
             annotation_collection_name=annotation_source,
             embed=embed_annotations,
+        )
+        ingest_tracking.track_samples_ingested(
+            source=source, sample_type=SampleType.IMAGE, ingest_format=IngestFormat.LIGHTLY
         )
 
     def add_samples_from_coco_caption(
@@ -732,34 +732,38 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         Raises:
             ValueError: If limit is not None and not greater than 0.
         """
+        source = ingest_tracking.get_source(path=images_path)
         fsspec_lister.validate_limit(limit)
-        annotations_json = Path(annotations_json).absolute()
-        images_path = Path(images_path).absolute()
-
-        if not annotations_json.is_file() or annotations_json.suffix != ".json":
+        annotations_json = _normalize_input_path(path=annotations_json)
+        images_path = _normalize_input_path(path=images_path)
+        fs, fs_path = fsspec.core.url_to_fs(url=str(annotations_json))
+        if not str(annotations_json).endswith(".json") or not _is_file(fs=fs, path=fs_path):
             raise FileNotFoundError(f"COCO caption json file not found: '{annotations_json}'")
 
-        created_sample_ids = add_images.load_into_dataset_from_coco_captions(
-            session=self.session,
+        loaded = add_images.load_into_dataset_from_coco_captions(
+            ingestion=active_transport.get_transport().ingestion,
             root_collection_id=self.collection_id,
             annotations_json=annotations_json,
             images_path=images_path,
             limit=limit,
         )
 
-        _postprocess_created_images(
-            session=self.session,
+        _postprocess_images(
             collection_id=self.collection_id,
-            sample_ids=created_sample_ids,
+            sample_ids=loaded.sample_ids,
+            created_sample_ids=loaded.created_sample_ids,
             tag=split,
             embed=embed,
         )
+        ingest_tracking.track_samples_ingested(
+            source=source, sample_type=SampleType.IMAGE, ingest_format=IngestFormat.COCO_CAPTION
+        )
 
-    def evaluate(self, query: DatasetQuery | None = None) -> ImageDatasetEvaluate:
+    def evaluate(self, query: DatasetQuery | None = None) -> TransportImageDatasetEvaluate:
         """Return the evaluation facade for this dataset.
 
-        The returned object exposes task-specific evaluation methods, e.g.
-        ``dataset.evaluate().object_detection(...)``.
+        The returned object exposes the task-specific evaluation methods and the read methods
+        of `ImageDatasetEvaluate`, e.g. ``dataset.evaluate().object_detection(...)``.
 
         Args:
             query:
@@ -768,48 +772,71 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         """
         if query is None:
             query = self.query()
-        return ImageDatasetEvaluate(
-            session=self.session,
+        return TransportImageDatasetEvaluate(collection_id=self.collection_id, query=query)
+
+    # TODO(Szabolcs, 11/2026): Add validate_annotations to video frame datasets.
+    def validate_annotations(
+        self, annotation_source: str, query: DatasetQuery | None = None
+    ) -> ValidationReport:
+        """Check the dataset's object-detection annotations for integrity problems.
+
+        Args:
+            annotation_source: Name of the annotation source to check.
+            query: The dataset query to check. If None, the default query
+                ``self.query()`` is used.
+
+        Returns:
+            A report of the flagged annotations.
+
+        Raises:
+            ValueError: If the annotation source does not exist, if it has annotations other than
+                object-detection boxes, or if ``query`` belongs to another dataset.
+            UnsupportedQueryError: If the transport is remote and cannot send the query.
+        """
+        if query is None:
+            query = self.query()
+        if query.dataset.collection_id != self.collection_id:
+            raise ValueError("The query belongs to another dataset.")
+        request = query.build_evaluation_request()
+        if request is None:
+            return run_validation.validate_object_detection(
+                session=db_manager.persistent_session(),
+                collection_id=self.collection_id,
+                annotation_source=annotation_source,
+                sample_ids=list(query.iter_sample_ids()),
+            )
+        return active_transport.get_transport().compute.validate_annotations(
             collection_id=self.collection_id,
-            # A generator, so the dataset scan runs only when a write method reads sample_ids.
-            sample_ids=(sample.sample_id for sample in query),
+            request=request,
+            limit=query.slice_limit,
+            annotation_source=annotation_source,
         )
 
 
-def _postprocess_created_images(
-    session: Session,
+def _postprocess_images(
     collection_id: UUID,
-    sample_ids: list[UUID],
+    sample_ids: Sequence[UUID],
+    created_sample_ids: Sequence[UUID],
     tag: str | None,
     embed: bool,
 ) -> None:
-    """Post-process newly created images by generating embeddings and tagging.
+    """Tag the ingested images and generate embeddings for the created images.
 
     Args:
-        session: Database session for resolver operations.
         collection_id: The ID of the collection to associate with the embedding model.
-        sample_ids: List of sample IDs to process.
-        embed: If True, generate embeddings for the samples.
+        sample_ids: The sample IDs to tag.
+        created_sample_ids: The sample IDs to embed.
+        embed: If True, generate embeddings for the created samples.
         tag: Optional tag name to assign to the samples.
     """
+    transport = active_transport.get_transport()
     if tag is not None and sample_ids:
-        db_tag = tag_resolver.get_or_create_sample_tag_by_name(
-            session=session,
-            collection_id=collection_id,
-            tag_name=tag,
-        )
-        tag_resolver.add_sample_ids_to_tag_id(
-            session=session,
-            tag_id=db_tag.tag_id,
-            sample_ids=sample_ids,
+        transport.tags.add_to_samples(
+            collection_id=collection_id, tag_name=tag, sample_ids=sample_ids
         )
 
     if embed:
-        _generate_embeddings_image(
-            session=session,
-            collection_id=collection_id,
-            sample_ids=sample_ids,
-        )
+        transport.ingestion.embed_images(collection_id=collection_id, sample_ids=created_sample_ids)
 
 
 def _normalize_input_path(path: PathLike) -> PathLike:
@@ -820,40 +847,7 @@ def _normalize_input_path(path: PathLike) -> PathLike:
     return str(path)
 
 
-def _generate_embeddings_image(
-    session: Session,
-    collection_id: UUID,
-    sample_ids: list[UUID],
-) -> None:
-    """Generate and store embeddings for samples.
-
-    Existing samples that have no embedding of the collection's default model are embedded
-    too, so a rerun completes an embedding that failed before.
-
-    Args:
-        session: Database session for resolver operations.
-        collection_id: The ID of the collection to associate with the embedding model.
-        sample_ids: List of sample IDs to generate embeddings for.
-    """
-    default_model_id = collection_embedding_model_resolver.get_default_by_collection_id(
-        session=session, collection_id=collection_id
-    )
-    if default_model_id is not None:
-        unembedded_sample_ids = image_resolver.get_unembedded_sample_ids(
-            session=session, collection_id=collection_id, embedding_model_id=default_model_id
-        )
-        sample_ids = list(dict.fromkeys([*sample_ids, *unembedded_sample_ids]))
-
-    if not sample_ids:
-        return
-
-    embed_samples.embed_image_samples(
-        session=session, collection_id=collection_id, sample_ids=sample_ids
-    )
-
-
 def _generate_embeddings_annotations(
-    session: Session,
     root_collection_id: UUID,
     annotation_collection_name: str | None,
     embed: bool,
@@ -863,7 +857,6 @@ def _generate_embeddings_annotations(
     Object-detection and segmentation-mask annotations are both embedded.
 
     Args:
-        session: Database session for resolver operations.
         root_collection_id: The ID of the root collection whose annotation child
             collection should receive embeddings.
         annotation_collection_name: Name of the annotation child collection. If None,
@@ -872,18 +865,24 @@ def _generate_embeddings_annotations(
     """
     if not embed:
         return
+    transport = active_transport.get_transport()
     # Get annotation collection if it exists. Otherwise skip embedding generation.
     child_collection_name = annotation_collection_name or SampleType.ANNOTATION.value.lower()
-    annotation_collection_id = collection_resolver.get_by_name(
-        session=session,
-        name=child_collection_name,
-        parent_collection_id=root_collection_id,
+    annotation_collection = transport.collections.get_by_name(
+        name=child_collection_name, parent_collection_id=root_collection_id
     )
-    if annotation_collection_id is None:
+    if annotation_collection is None:
         return
-    embed_samples.embed_annotation_collection(
-        session=session, annotation_collection_id=annotation_collection_id
-    )
+    transport.ingestion.embed_annotations(collection_id=annotation_collection.collection_id)
+
+
+def _is_file(fs: fsspec.AbstractFileSystem, path: str) -> bool:
+    """Return True if the path is a file, False if it is missing or not a file."""
+    try:
+        return bool(fs.info(path)["type"] == "file")
+    # `NotADirectoryError` is raised when a parent of the local path is a file
+    except (FileNotFoundError, NotADirectoryError):
+        return False
 
 
 def _log_missing_images(annotation_source: str, missing_paths: list[str]) -> None:
@@ -898,3 +897,19 @@ def _log_missing_images(annotation_source: str, missing_paths: list[str]) -> Non
         min(5, len(missing_paths)),
         missing_paths[:5],
     )
+
+
+def _create_coco_input(
+    annotations_json: PathLike, task: AnnotationFileTask
+) -> COCOObjectDetectionInput | COCOInstanceSegmentationInput:
+    if task == AnnotationFileTask.INSTANCE_SEGMENTATION:
+        return COCOInstanceSegmentationInput(input_file=annotations_json)
+    return COCOObjectDetectionInput(input_file=annotations_json)
+
+
+def _create_yolo_input(
+    data_yaml: Path, split: str, task: AnnotationFileTask
+) -> YOLOv8ObjectDetectionInput | YOLOv8InstanceSegmentationInput:
+    if task == AnnotationFileTask.INSTANCE_SEGMENTATION:
+        return YOLOv8InstanceSegmentationInput(input_file=data_yaml, input_split=split)
+    return YOLOv8ObjectDetectionInput(input_file=data_yaml, input_split=split)

@@ -1,6 +1,7 @@
 <script lang="ts">
-    import { ZoomIn, ZoomOut } from '@lucide/svelte';
-    import { Button } from '$lib/components';
+    import ZoomIn from '@lucide/svelte/icons/zoom-in';
+    import ZoomOut from '@lucide/svelte/icons/zoom-out';
+    import { Button } from '#lib/components/index.ts';
     import type { Snippet } from 'svelte';
 
     const {

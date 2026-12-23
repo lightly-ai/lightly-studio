@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from lightly_studio.core.video.video_dataset import VideoDataset
+from lightly_studio.database import db_manager
 from lightly_studio.models.annotation.annotation_base import AnnotationType
 from tests.helpers_resolvers import (
     AnnotationDetails,
@@ -23,17 +24,17 @@ def test_to_csv_classifications__exports_whole_video_classifications(
 ) -> None:
     dataset = VideoDataset.create(name="video-classifications")
     video = create_video(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         video=VideoStub(path="/data/video.mp4"),
     )
     cat = create_annotation_label(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         root_collection_id=dataset.collection_id,
         label_name="cat",
     )
     selected = create_annotations(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         annotations=[
             AnnotationDetails(
@@ -53,7 +54,7 @@ def test_to_csv_classifications__exports_whole_video_classifications(
         collection_name="model-v1",
     )
     create_annotations(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         annotations=[
             AnnotationDetails(

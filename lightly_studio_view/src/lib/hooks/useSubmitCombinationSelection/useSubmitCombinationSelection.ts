@@ -1,14 +1,11 @@
-import { createSampling } from '$lib/api/lightly_studio_local/sdk.gen';
-import type { SamplingRequest } from '$lib/api/lightly_studio_local/types.gen';
+import { createSampling } from '#lib/api/lightly_studio_local/sdk.gen.ts';
+import type { SamplingResponse } from '#lib/api/lightly_studio_local/types.gen.ts';
 import { get, readonly, writable, type Readable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
-import type { TagView } from '$lib/services/types';
-import type { StrategyInstance } from '$lib/hooks/useStrategyBuilder';
-import { usePostHog } from '$lib/hooks';
-import { getMetadataComputations } from './getMetadataComputations';
-import { toApiStrategy } from './strategyApiMapping';
-
-type SelectionError = { error: string };
+import type { TagView } from '#lib/services/types.ts';
+import { usePostHog } from '#lib/hooks/index.ts';
+import { buildSamplingRequest, type SamplingRequestParams } from './buildSamplingRequest';
+import { getErrorMessage } from '#lib/api/ApiError.ts';
 
 interface UseSubmitCombinationSelectionParams {
     tags: Readable<TagView[]>;
@@ -18,21 +15,32 @@ interface UseSubmitCombinationSelectionParams {
     filteredSampleCount: Readable<number>;
 }
 
-interface SubmitParams {
+interface SubmitParams extends SamplingRequestParams {
     collectionId: string;
-    isVideoCollection: boolean;
-    instances: StrategyInstance[];
-    nSamplesToSelect: number;
     selectionResultTagName: string;
-    selectionFilter: SamplingRequest['filter'];
-    preselectedTagId?: string;
+}
+
+function showSamplingCreatedToast(samplingResponse: SamplingResponse | undefined): void {
+    if (!samplingResponse || samplingResponse.n_samples_without_embedding === 0) {
+        toast.success('Sampling created successfully');
+        return;
+    }
+    const { n_samples_selected: nSelected, n_samples_without_embedding: nLeftOut } =
+        samplingResponse;
+    const selected = nSelected === 1 ? '1 sample' : `${nSelected} samples`;
+    const leftOut =
+        nLeftOut === 1
+            ? '1 sample has no embedding and was left out.'
+            : `${nLeftOut} samples have no embedding and were left out.`;
+    toast.warning(`Sampling created with ${selected}. ${leftOut}`);
 }
 
 async function handleSelectionSuccess(
     selectionResultTagName: string,
+    samplingResponse: SamplingResponse | undefined,
     params: UseSubmitCombinationSelectionParams
 ): Promise<void> {
-    toast.success('Sampling created successfully');
+    showSamplingCreatedToast(samplingResponse);
     await params.loadTags();
     const newTag = get(params.tags).find((tag) => tag.name === selectionResultTagName);
     if (newTag) params.setTagSelected(newTag.tag_id, true);
@@ -50,15 +58,7 @@ export function useSubmitCombinationSelection(params: UseSubmitCombinationSelect
 
         _isSubmitting.set(true);
 
-        const {
-            collectionId,
-            isVideoCollection,
-            instances,
-            nSamplesToSelect,
-            selectionResultTagName,
-            selectionFilter,
-            preselectedTagId
-        } = submitParams;
+        const { collectionId, instances, nSamplesToSelect, selectionResultTagName } = submitParams;
 
         const filteredCount = get(filteredSampleCount);
 
@@ -83,27 +83,17 @@ export function useSubmitCombinationSelection(params: UseSubmitCombinationSelect
         });
 
         try {
-            if (isVideoCollection && instances.some((instance) => instance.type === 'similarity')) {
-                return reportFailure('Similarity is only available for image collections.');
-            }
-
             _loadingMessage.set('Creating selection...');
             const response = await createSampling({
                 path: { collection_id: collectionId },
                 body: {
-                    n_samples_to_select: nSamplesToSelect,
-                    sampling_result_tag_name: selectionResultTagName,
-                    strategies: instances.map(toApiStrategy),
-                    metadata_computations: getMetadataComputations(instances),
-                    filter: selectionFilter ?? undefined,
-                    preselected_tag_id: preselectedTagId
+                    ...buildSamplingRequest(submitParams),
+                    sampling_result_tag_name: selectionResultTagName
                 }
             });
 
             if (response.error) {
-                const errorMessage =
-                    (response.error as SelectionError).error ?? 'Failed to create selection';
-                return reportFailure(errorMessage);
+                return reportFailure(getErrorMessage(response.error, 'Failed to create selection'));
             }
 
             trackEvent('sampling_triggered', {
@@ -115,7 +105,7 @@ export function useSubmitCombinationSelection(params: UseSubmitCombinationSelect
                 error_message: null
             });
             try {
-                await handleSelectionSuccess(selectionResultTagName, params);
+                await handleSelectionSuccess(selectionResultTagName, response.data, params);
             } catch (uiError) {
                 console.error('Unexpected error in handleSelectionSuccess:', uiError);
             }

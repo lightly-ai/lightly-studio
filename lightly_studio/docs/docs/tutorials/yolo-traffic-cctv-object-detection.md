@@ -18,7 +18,7 @@ You will:
 
 To follow this tutorial, make sure you have:
 
-- Python 3.10 or newer
+- Python 3.11–3.15
 - Enough disk space for LightlyStudio, the YOLO plugin and the dataset (~200MB)
 - You run on a Windows, Linux or MacOS device
 - A GPU is not required
@@ -125,13 +125,13 @@ NOT "no-accident" IN tags
 
 Update the tag name in the query to match the tag you used to mark outliers. Click **Apply** to filter the dataset down to the active view.
 
-Next, open **Menu > Sampling** and run deduplication sampling on the active view. Deduplication sampling looks at the embedding distance between the filtered images and removes near-duplicates, so the resulting set does not contain many highly similar images.
+Next, open **Menu → Sampling** and choose **Remove near-duplicates**. LightlyStudio compares the filtered images in embedding space and keeps images that are sufficiently far apart.
 
 <video loop muted playsinline controls style="width: 100%;">
   <source src="https://storage.googleapis.com/lightly-public/studio/tutorials/prepare-a-yolo-dataset/query-filter-and-deduplication.mp4" type="video/mp4">
 </video>
 
-Configure the sampling step to reduce the active view down to a smaller, diverse subset, for example 20 images out of the filtered set. Select the resulting samples and create a new tag for them, such as `deduplicated`.
+Set **Maximum images to keep** to `20`. Click **Preview** to check the selection. You may see fewer than 20 images if many images are similar. Enter `deduplicated` under **Result tag** and click **Save tag**.
 
 You can use these samples later to create your training and test sets.
 
@@ -161,9 +161,9 @@ Not every prediction is accurate, especially for small objects, low image qualit
 
 LightlyStudio provides smart sampling tools that can help you create a diverse training set.
 
-First, use the left filter panel to select the deduplicated samples you tagged in the previous step. Then open the sampling dialog again and choose diversity sampling.
+First, use the left filter panel to select the deduplicated samples you tagged in the previous step. Then open **Menu → Sampling** and choose **Select a diverse subset**.
 
-Configure the sampling step to select 80% of the deduplicated samples and assign them a new tag, such as `train`.
+Set **Number of images** to 80% of the filtered image count, rounded to a whole number. Enter `train` in **Result tag** and click **Save tag**.
 
 <video loop muted playsinline controls style="width: 100%;">
   <source src="https://storage.googleapis.com/lightly-public/studio/tutorials/prepare-a-yolo-dataset/train-test-split.mp4" type="video/mp4">

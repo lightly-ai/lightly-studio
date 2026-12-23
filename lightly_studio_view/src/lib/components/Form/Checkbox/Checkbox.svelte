@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { Checkbox } from '$lib/components/ui/checkbox/index.js';
-    import { Label } from '$lib/components/ui/label/index.js';
+    import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+    import { Label } from '#lib/components/ui/label/index.js';
     import type { ComponentProps } from 'svelte';
 
     const {
@@ -33,7 +33,7 @@
             id={`${name}-label`}
             for={name}
             class="min-w-0 flex-1 truncate text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-            data-testid="tags-menu-label"
+            data-testid="checkbox-label"
             title={label}
         >
             {label}
