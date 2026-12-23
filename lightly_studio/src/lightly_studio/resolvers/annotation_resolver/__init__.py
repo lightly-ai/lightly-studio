@@ -8,9 +8,6 @@ from lightly_studio.resolvers.annotation_resolver.create_many import create_many
 from lightly_studio.resolvers.annotation_resolver.delete_annotation import (
     delete_annotation,
 )
-from lightly_studio.resolvers.annotation_resolver.delete_annotations import (
-    delete_annotations,
-)
 from lightly_studio.resolvers.annotation_resolver.delete_annotations_by_ids import (
     delete_annotations_by_ids,
 )
@@ -114,7 +111,6 @@ __all__ = [
     "bulk_create_classifications",
     "create_many",
     "delete_annotation",
-    "delete_annotations",
     "delete_annotations_by_ids",
     "get_adjacent_annotations",
     "get_all",
