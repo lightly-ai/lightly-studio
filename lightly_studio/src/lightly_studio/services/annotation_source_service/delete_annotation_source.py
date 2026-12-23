@@ -75,7 +75,11 @@ def delete_annotation_source(
 def _get_sample_ids(
     session: Session, collections: Sequence[CollectionTable], sample_type: SampleType
 ) -> list[UUID]:
-    """Return the IDs of the samples in the collections of the given sample type."""
+    """Return the IDs of the samples in the collections of the given sample type.
+
+    A sample can stay after its caption is deleted. Its ID names no object, which `will_delete`
+    allows.
+    """
     return sample_resolver.get_ids_by_collection_ids(
         session=session,
         collection_ids=[
