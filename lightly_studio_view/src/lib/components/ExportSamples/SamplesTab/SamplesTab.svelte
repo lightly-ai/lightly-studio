@@ -7,7 +7,8 @@
     import { PUBLIC_LIGHTLY_STUDIO_API_URL } from '$app/env/public';
 
     interface Props {
-        onDownloadClick?: () => void;
+        /** Optional callback invoked when the download button is clicked. Returns the callback that reports the result. */
+        onDownloadClick?: () => (success: boolean) => void;
     }
 
     let { onDownloadClick }: Props = $props();
@@ -39,9 +40,10 @@
     <ExportDownloadButton
         isLoading={$exportIsLoading}
         errorMessage={$errorMessage}
-        onclick={() => {
-            onDownloadClick?.();
-            handleExport();
+        onclick={async () => {
+            const reportResult = onDownloadClick?.();
+            const success = await handleExport();
+            reportResult?.(success);
         }}
         testId="submit-button-samples"
     />

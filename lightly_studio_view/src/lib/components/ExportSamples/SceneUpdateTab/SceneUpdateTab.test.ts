@@ -173,12 +173,29 @@ describe('SceneUpdateTab', () => {
         mocks.exportCollectionSceneUpdatePrepare.mockResolvedValue({
             data: { export_key: 'key-1' }
         });
-        render(SceneUpdateTab, { props: defaultProps });
+        const reportResult = vi.fn();
+        render(SceneUpdateTab, {
+            props: { ...defaultProps, onDownloadClick: () => reportResult }
+        });
         await fireEvent.click(screen.getByTestId('scene-update-download-button'));
         await waitFor(() => {
             expect(mocks.triggerDownload).toHaveBeenCalledWith(
                 expect.stringMatching(/\/export\/download\/key-1$/)
             );
+            expect(reportResult).toHaveBeenCalledWith(true);
+        });
+    });
+
+    it('shows an error message and reports the failure when the download fails', async () => {
+        mocks.exportCollectionSceneUpdatePrepare.mockRejectedValue(new Error('Network error'));
+        const reportResult = vi.fn();
+        render(SceneUpdateTab, {
+            props: { ...defaultProps, onDownloadClick: () => reportResult }
+        });
+        await fireEvent.click(screen.getByTestId('scene-update-download-button'));
+        await waitFor(() => {
+            expect(screen.getByText(/Export failed/)).toBeInTheDocument();
+            expect(reportResult).toHaveBeenCalledWith(false);
         });
     });
 

@@ -7,7 +7,8 @@
     import ExportDownloadButton from '../ExportDownloadButton/ExportDownloadButton.svelte';
 
     interface Props {
-        onDownloadClick?: () => void;
+        /** Optional callback invoked when the download button is clicked. Returns the callback that reports the result. */
+        onDownloadClick?: () => (success: boolean) => void;
     }
 
     let { onDownloadClick }: Props = $props();
@@ -34,9 +35,10 @@
     <ExportDownloadButton
         isLoading={$isLoading}
         errorMessage={$errorMessage}
-        onclick={() => {
-            onDownloadClick?.();
-            handleDownload();
+        onclick={async () => {
+            const reportResult = onDownloadClick?.();
+            const success = await handleDownload();
+            reportResult?.(success);
         }}
         testId="submit-button-captions"
     />
