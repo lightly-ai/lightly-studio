@@ -1,6 +1,7 @@
 """The bodies of the v1 routes that start compute jobs.
 
 The input of a compute job is the JSON body of its route, with the key `collection_id` added.
+The sampling job uses `SamplingJobBody`.
 """
 
 from __future__ import annotations
@@ -65,6 +66,17 @@ class SamplingBody(BaseModel):
             raise CollectionMismatchError(
                 "The sampling config must have the collection of the path."
             )
+
+
+class SamplingJobBody(SamplingBody):
+    """The body of the sampling job. The server makes it from the body of the request.
+
+    Attributes:
+        checked_sample_ids: The samples that the user may tag. The job samples only from them
+            and does not use `request` and `limit`. None if the deployment has no check.
+    """
+
+    checked_sample_ids: list[UUID] | None = None
 
 
 class EvaluateBody(BaseModel):

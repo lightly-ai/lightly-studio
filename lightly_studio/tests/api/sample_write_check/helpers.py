@@ -20,3 +20,10 @@ class DenyAllSamples:
     def check(self, session: Session, action: ActionBase, sample_ids: Collection[UUID]) -> None:  # noqa: ARG002
         self.calls.append((action, set(sample_ids)))
         raise ForbiddenError("You may not change these samples.")
+
+
+class AllowAllSamples:
+    """Allows each write."""
+
+    def check(self, session: Session, action: ActionBase, sample_ids: Collection[UUID]) -> None:
+        pass
