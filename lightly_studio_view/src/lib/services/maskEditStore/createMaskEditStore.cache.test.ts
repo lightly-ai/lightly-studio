@@ -7,7 +7,7 @@ import {
     createUnloadedTestStore,
     maskFromBits,
     segmentation
-} from './tests/helpers';
+} from './tests/maskEditStore.testHelpers';
 
 vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn() } }));
 

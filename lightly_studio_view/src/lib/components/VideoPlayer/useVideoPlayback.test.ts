@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
-import UseVideoPlaybackHarness from './UseVideoPlaybackHarness.svelte';
+import UseVideoPlaybackHarness from './UseVideoPlaybackHarness.test.svelte';
 import type { useVideoPlayback } from './useVideoPlayback.svelte';
 import { readVolumePreference, writeVolumePreference } from './volumePreference';
 

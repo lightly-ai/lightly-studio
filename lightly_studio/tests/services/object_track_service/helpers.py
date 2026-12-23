@@ -115,6 +115,7 @@ def add_cuboid(  # noqa: PLR0913
     interpolated: bool = False,
     py: float = 0.0,
     yaw_deg: float = 0.0,
+    size: tuple[float, float, float] = (4.0, 2.0, 1.5),
 ) -> UUID:
     return annotation_resolver.create_many(
         session=session,
@@ -134,9 +135,9 @@ def add_cuboid(  # noqa: PLR0913
                     qy=0.0,
                     qz=math.sin(math.radians(yaw_deg) / 2),
                     qw=math.cos(math.radians(yaw_deg) / 2),
-                    sx=4.0,
-                    sy=2.0,
-                    sz=1.5,
+                    sx=size[0],
+                    sy=size[1],
+                    sz=size[2],
                     interpolated=interpolated,
                 ),
             )

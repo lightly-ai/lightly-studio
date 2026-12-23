@@ -8,13 +8,13 @@ vi.mock('#lib/api/lightly_studio_local/index.ts', async (importOriginal) => ({
     getAllFrames: vi.fn()
 }));
 vi.mock('../Video/Video.svelte', async () => ({
-    default: (await import('./Video.mock.svelte')).default
+    default: (await import('./VideoMock.test.svelte')).default
 }));
 vi.mock('../VideoFrameAnnotationItem/VideoFrameAnnotationItem.svelte', async () => ({
-    default: (await import('./Empty.mock.svelte')).default
+    default: (await import('./EmptyMock.test.svelte')).default
 }));
 vi.mock('#lib/components/SampleClassificationPills/SampleClassificationPills.svelte', async () => ({
-    default: (await import('./Empty.mock.svelte')).default
+    default: (await import('./EmptyMock.test.svelte')).default
 }));
 vi.mock('$app/env/public', () => ({ PUBLIC_VIDEOS_MEDIA_URL: '/videos/media' }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));

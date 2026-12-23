@@ -7,7 +7,7 @@ const { trackEvent, usePostHog } = vi.hoisted(() => ({
     trackEvent: vi.fn(),
     usePostHog: vi.fn()
 }));
-vi.mock('#lib/hooks/index.ts', () => ({ usePostHog }));
+vi.mock('#lib/hooks/usePostHog.ts', () => ({ usePostHog }));
 
 // setupTests.ts registers the interceptor that makes the ApiError.
 registerApiErrorTracking();

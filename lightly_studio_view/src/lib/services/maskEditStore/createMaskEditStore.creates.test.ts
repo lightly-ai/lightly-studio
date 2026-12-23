@@ -3,7 +3,12 @@ import { toast } from 'svelte-sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { annotationIds } from '#lib/services/annotationIdMap.ts';
 import type { StrokeOutcome } from './createMaskEditStore';
-import { createTestStore, maskFromBits, PARENT_SAMPLE_ID, segmentation } from './tests/helpers';
+import {
+    createTestStore,
+    maskFromBits,
+    PARENT_SAMPLE_ID,
+    segmentation
+} from './tests/maskEditStore.testHelpers';
 
 vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn() } }));
 

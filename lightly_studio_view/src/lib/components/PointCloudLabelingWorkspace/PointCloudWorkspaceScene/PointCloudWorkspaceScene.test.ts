@@ -1,11 +1,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { expect, it, vi } from 'vitest';
 import type { PointCloudWorkspaceLayoutState } from '../pointCloudWorkspaceLayoutContext.svelte';
-import WorkspaceSceneProviderHarness from '../WorkspaceSceneProviderHarness.svelte';
+import WorkspaceSceneProviderHarness from '../WorkspaceSceneProviderHarness.test.svelte';
 import { createCuboidTransformState } from '../CuboidLayer/cuboidTransformState';
 
 vi.mock('../SceneViewport/SceneViewport.svelte', async () => ({
-    default: (await import('../SceneViewport/SceneViewportContentHarness.svelte')).default
+    default: (await import('../SceneViewport/SceneViewportContentHarness.test.svelte')).default
 }));
 
 type Props = PointCloudWorkspaceLayoutState;

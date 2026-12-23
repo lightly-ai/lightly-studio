@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { QueryClient } from '@tanstack/svelte-query';
 import { transferableAbortController } from 'node:util';
 import { client } from '#lib/api/lightly_studio_local/client.gen.ts';
-import UseVideosHarness from '#lib/hooks/useVideos/UseVideosHarness.svelte';
+import UseVideosHarness from '#lib/hooks/useVideos/UseVideosHarness.test.svelte';
 import type { useVideoFilters } from '#lib/hooks/useVideoFilters/useVideoFilters.ts';
 import PlotPanel from './PlotPanel.svelte';
 import { useEmbeddings } from '#lib/hooks/useEmbeddings/useEmbeddings.ts';

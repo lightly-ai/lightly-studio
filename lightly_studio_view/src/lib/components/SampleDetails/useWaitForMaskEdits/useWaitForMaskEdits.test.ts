@@ -3,7 +3,7 @@ import {
     createTestStore,
     flushPromises,
     segmentation
-} from '#lib/services/maskEditStore/tests/helpers.ts';
+} from '#lib/services/maskEditStore/tests/maskEditStore.testHelpers.ts';
 import { useWaitForMaskEdits } from './useWaitForMaskEdits';
 
 type NavigateCallback = () => Promise<void> | void;

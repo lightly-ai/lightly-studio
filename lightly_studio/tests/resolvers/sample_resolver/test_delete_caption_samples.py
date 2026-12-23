@@ -17,7 +17,7 @@ def test_delete_caption_samples(db_session: Session) -> None:
         session=db_session, collection_id=collection_id, parent_sample_id=image.sample_id
     )
     caption_collection_id = caption.sample.collection_id
-    # A sample without a caption, which `caption_resolver.delete_caption` keeps.
+    # A sample without a caption, which `caption_resolver.delete_many` keeps.
     sample_resolver.create_many(
         session=db_session, samples=[SampleCreate(collection_id=caption_collection_id)]
     )

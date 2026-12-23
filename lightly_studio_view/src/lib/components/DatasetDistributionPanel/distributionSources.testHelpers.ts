@@ -3,11 +3,11 @@ import type { CategoricalMetadataBucket } from '#lib/hooks/useCategoricalMetadat
 import type { CategoricalMetadataValue } from '#lib/services/types.ts';
 import { MISSING_CATEGORICAL_VALUE, OTHER_CATEGORICAL_VALUE } from '#lib/services/types.ts';
 import type { DistributionSource } from './types';
-import { longTail } from '#lib/components/BarChart/fixtures.ts';
+import { longTail } from '#lib/components/BarChart/BarChart.testHelpers.ts';
 import {
     normal as numericConfidence,
     skewed as numericBrightness
-} from '#lib/components/Histogram/fixtures.ts';
+} from '#lib/components/Histogram/Histogram.testHelpers.ts';
 
 /**
  * Prototype fixtures showing how the distribution panel generalises beyond

@@ -1,7 +1,7 @@
 import { render } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { describe, it, expect, vi } from 'vitest';
-import ProviderHarness from './PointCloudWorkspaceProviderHarness.svelte';
+import ProviderHarness from './PointCloudWorkspaceProviderHarness.test.svelte';
 import type { PointCloudWorkspaceContext } from './types';
 
 // Constructing the context calls useMcapSequenceSummary; stub it so no TanStack client is needed.

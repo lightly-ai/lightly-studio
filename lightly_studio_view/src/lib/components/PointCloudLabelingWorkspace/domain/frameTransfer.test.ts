@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createPointCloudFrame, exportPointCloudFrame } from './index';
-import { createCameraFixture, createFrameInput } from './fixtures';
+import { createCameraFixture, createFrameInput } from './domain.testHelpers';
 
 describe('point-cloud worker boundary', () => {
     it('transfers detached buffers without losing metadata or mutating the cached frame', () => {

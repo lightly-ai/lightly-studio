@@ -1,4 +1,5 @@
 <script lang="ts">
+    import type { Snippet } from 'svelte';
     import { Input } from '#lib/components/ui/input/index.ts';
     import { Typography } from '#lib/components/Typography/index.ts';
     import type { useAnnotationDetailsEditing } from '../useAnnotationDetailsEditing.svelte';
@@ -17,6 +18,8 @@
         suffix?: string;
         editable: boolean;
         editing: Editing;
+        /** Content below the values, for example a button that uses them. */
+        action?: Snippet;
     }
 
     let {
@@ -29,7 +32,8 @@
         min,
         suffix = '',
         editable,
-        editing
+        editing,
+        action
     }: Props = $props();
 </script>
 
@@ -67,5 +71,8 @@
                 </Typography>
             {/each}
         </dd>
+    {/if}
+    {#if action}
+        <dd class="mt-2">{@render action()}</dd>
     {/if}
 </div>

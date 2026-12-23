@@ -327,7 +327,7 @@ def test_delete_annotation_source__deleted_caption(db_session: Session) -> None:
         session=db_session, collection_id=source_id, parent_sample_id=pred.sample_id
     )
     caption_collection_id = caption.sample.collection_id
-    caption_resolver.delete_caption(session=db_session, sample_id=caption.sample_id)
+    caption_resolver.delete_many(session=db_session, sample_ids=[caption.sample_id])
 
     deleted_count = annotation_source_service.delete_annotation_source(
         session=db_session,

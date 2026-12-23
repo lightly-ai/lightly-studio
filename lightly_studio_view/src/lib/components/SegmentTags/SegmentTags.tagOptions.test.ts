@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readTags } from '#lib/api/lightly_studio_local/index.ts';
 import useAuth from '#lib/hooks/useAuth/useAuth.ts';
 import { useEditLock } from '#lib/hooks/useEditLock/useEditLock.ts';
-import { TEST_EDIT_LOCK_HOLDER } from '#lib/hooks/useEditLock/testEditLockHolder.ts';
+import { TEST_EDIT_LOCK_HOLDER } from '#lib/hooks/useEditLock/editLockHolder.testHelpers.ts';
 import SegmentTagsHarness from './SegmentTagsHarness.test.svelte';
 
 vi.mock('#lib/hooks/useAuth/useAuth.ts', () => ({ default: vi.fn() }));

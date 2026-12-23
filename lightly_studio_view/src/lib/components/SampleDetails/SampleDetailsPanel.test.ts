@@ -139,7 +139,7 @@ vi.mock('$app/navigation', () => ({ afterNavigate: vi.fn(), onNavigate: vi.fn() 
 vi.mock('$app/state', () => ({ page: { data: {}, params: pageParams } }));
 
 vi.mock('#lib/components/index.ts', async () => {
-    const stub = (await import('./SampleDetailsPanel.stub.svelte')).default;
+    const stub = (await import('./SampleDetailsPanelStub.test.svelte')).default;
     return {
         Button: stub,
         Card: stub,
