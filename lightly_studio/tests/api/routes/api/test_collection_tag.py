@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Mapping
 from uuid import UUID
 
 import pytest
@@ -148,7 +149,7 @@ def test_tag_routes__tag_of_other_collection(
     test_client: TestClient,
     method: str,
     suffix: str,
-    body: dict[str, object] | None,
+    body: Mapping[str, object] | None,
 ) -> None:
     collection_id = create_collection(session=db_session).collection_id
     other_collection_id = create_collection(

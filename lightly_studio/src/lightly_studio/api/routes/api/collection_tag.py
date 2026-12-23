@@ -14,7 +14,6 @@ from lightly_studio.api.dependencies import authorization
 from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.routes.api.collection import get_and_validate_collection_id
 from lightly_studio.api.routes.api.status import (
-    HTTP_STATUS_CONFLICT,
     HTTP_STATUS_CREATED,
     HTTP_STATUS_NOT_FOUND,
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
@@ -105,7 +104,9 @@ def read_tag(
     tag_id: Annotated[UUID, Path(title="Tag Id")],
 ) -> TagTable:
     """Retrieve a single tag from the database."""
-    return _get_tag(session=session, collection_id=collection.collection_id, tag_id=tag_id)
+    return get_tag_in_collection(
+        session=session, collection_id=collection.collection_id, tag_id=tag_id
+    )
 
 
 @tag_router.patch(
@@ -124,7 +125,7 @@ def rename_tag(
     body: TagRenameBody,
 ) -> TagTable:
     """Rename an existing tag."""
-    _get_tag(session=session, collection_id=collection.collection_id, tag_id=tag_id)
+    get_tag_in_collection(session=session, collection_id=collection.collection_id, tag_id=tag_id)
     try:
         tag = tag_resolver.rename(
             session=session,
@@ -135,12 +136,9 @@ def rename_tag(
             raise NotFoundError(f"Tag {tag_id} not found.")
     except IntegrityError as e:
         session.rollback()
-        raise HTTPException(
-            status_code=HTTP_STATUS_CONFLICT,
-            detail=f"""
-                Cannot rename tag. Tag with name {body.name}
-                already exists in the collection {collection.collection_id}.
-            """,
+        raise TagNameConflictError(
+            f"Tag with name {body.name} already exists in the collection "
+            f"{collection.collection_id}."
         ) from e
     return tag
 
@@ -158,7 +156,7 @@ def delete_tag(
     tag_id: Annotated[UUID, Path(title="Tag Id")],
 ) -> dict[str, str]:
     """Delete a tag from the database."""
-    _get_tag(session=session, collection_id=collection_id, tag_id=tag_id)
+    get_tag_in_collection(session=session, collection_id=collection_id, tag_id=tag_id)
     if not tag_resolver.delete(session=session, tag_id=tag_id):
         raise NotFoundError(f"Tag {tag_id} not found.")
     return {"status": "deleted"}
@@ -356,7 +354,7 @@ def remove_thing_ids_to_tag_id(
     body: SampleIdsBody,
 ) -> bool:
     """Add thing_ids to a tag_id."""
-    _get_tag(session=session, collection_id=collection_id, tag_id=tag_id)
+    get_tag_in_collection(session=session, collection_id=collection_id, tag_id=tag_id)
 
     sample_ids = body.sample_ids if body.sample_ids else []
     tag_resolver.remove_sample_ids_from_tag_id(
@@ -365,7 +363,8 @@ def remove_thing_ids_to_tag_id(
     return True
 
 
-def _get_tag(session: SessionDep, collection_id: UUID, tag_id: UUID) -> TagTable:
+def get_tag_in_collection(session: SessionDep, collection_id: UUID, tag_id: UUID) -> TagTable:
+    """Get a tag. Raise NotFoundError if it is not in the collection."""
     tag = tag_resolver.get_by_id(session=session, tag_id=tag_id)
     if tag is None or tag.collection_id != collection_id:
         raise NotFoundError(f"Tag {tag_id} not found in collection {collection_id}.")
