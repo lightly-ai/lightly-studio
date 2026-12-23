@@ -14,6 +14,9 @@ from lightly_studio.models.annotation.cuboid_3d import Cuboid3DCreate
 from lightly_studio.models.annotation.polygon import Polygons
 from lightly_studio.resolvers.annotation_resolver.update_bounding_box import BoundingBoxCoordinates
 from lightly_studio.services import annotations_service, object_track_service
+from lightly_studio.services.annotations_service import annotation_update_action_type
+from lightly_studio.write_recorder import recorder
+from lightly_studio.write_recorder.entity_type import EntityType
 
 
 class AnnotationUpdate(BaseModel):
@@ -36,7 +39,8 @@ class AnnotationUpdate(BaseModel):
 def update_annotation(session: Session, annotation_update: AnnotationUpdate) -> AnnotationBaseTable:
     """Update an annotation.
 
-    A changed cuboid becomes manual and interpolates its track around it.
+    A changed cuboid becomes manual and interpolates its track around it. The update is one
+    write block, and the function commits it.
 
     Args:
         session: Database session for executing the operation.
@@ -50,63 +54,72 @@ def update_annotation(session: Session, annotation_update: AnnotationUpdate) -> 
         start_time_s=annotation_update.start_time_s,
         end_time_s=annotation_update.end_time_s,
     )
-    result = None
-    if annotation_update.label_name is not None:
-        result = annotations_service.update_annotation_label(
-            session=session,
-            annotation_id=annotation_update.annotation_id,
-            label_name=annotation_update.label_name,
+    with recorder.record_writes(
+        session=session,
+        action_type=annotation_update_action_type.get_action_type(
+            annotation_updates=[annotation_update]
+        ),
+    ) as writes:
+        writes.will_change(
+            entity_type=EntityType.ANNOTATION, entity_ids=[annotation_update.annotation_id]
         )
+        result = None
+        if annotation_update.label_name is not None:
+            result = annotations_service.update_annotation_label(
+                session=session,
+                annotation_id=annotation_update.annotation_id,
+                label_name=annotation_update.label_name,
+            )
 
-    if annotation_update.bounding_box is not None:
-        result = annotations_service.update_annotation_bounding_box(
-            session=session,
-            annotation_id=annotation_update.annotation_id,
-            bounding_box=annotation_update.bounding_box,
-        )
-    if annotation_update.segmentation_mask is not None:
-        result = annotations_service.update_segmentation_mask(
-            session=session,
-            annotation_id=annotation_update.annotation_id,
-            segmentation_mask=annotation_update.segmentation_mask,
-        )
-    if annotation_update.polygons is not None:
-        result = annotations_service.update_annotation_polygons(
-            session=session,
-            annotation_id=annotation_update.annotation_id,
-            polygons=annotation_update.polygons,
-        )
-    if annotation_update.start_time_s is not None and annotation_update.end_time_s is not None:
-        result = annotations_service.update_temporal_span(
-            session=session,
-            annotation_id=annotation_update.annotation_id,
-            start_time_s=annotation_update.start_time_s,
-            end_time_s=annotation_update.end_time_s,
-        )
+        if annotation_update.bounding_box is not None:
+            result = annotations_service.update_annotation_bounding_box(
+                session=session,
+                annotation_id=annotation_update.annotation_id,
+                bounding_box=annotation_update.bounding_box,
+            )
+        if annotation_update.segmentation_mask is not None:
+            result = annotations_service.update_segmentation_mask(
+                session=session,
+                annotation_id=annotation_update.annotation_id,
+                segmentation_mask=annotation_update.segmentation_mask,
+            )
+        if annotation_update.polygons is not None:
+            result = annotations_service.update_annotation_polygons(
+                session=session,
+                annotation_id=annotation_update.annotation_id,
+                polygons=annotation_update.polygons,
+            )
+        if annotation_update.start_time_s is not None and annotation_update.end_time_s is not None:
+            result = annotations_service.update_temporal_span(
+                session=session,
+                annotation_id=annotation_update.annotation_id,
+                start_time_s=annotation_update.start_time_s,
+                end_time_s=annotation_update.end_time_s,
+            )
 
-    if annotation_update.cuboid_3d is not None:
-        result = annotations_service.update_annotation_cuboid_3d(
-            session=session,
-            annotation_id=annotation_update.annotation_id,
-            cuboid_3d=annotation_update.cuboid_3d,
-        )
+        if annotation_update.cuboid_3d is not None:
+            result = annotations_service.update_annotation_cuboid_3d(
+                session=session,
+                annotation_id=annotation_update.annotation_id,
+                cuboid_3d=annotation_update.cuboid_3d,
+            )
 
-    if annotation_update.update_object_track:
-        result = annotations_service.update_annotation_object_track(
-            session=session,
-            annotation_id=annotation_update.annotation_id,
-            collection_id=annotation_update.collection_id,
-            object_track_id=annotation_update.object_track_id,
-            create_new_track=annotation_update.create_new_track,
-        )
+        if annotation_update.update_object_track:
+            result = annotations_service.update_annotation_object_track(
+                session=session,
+                annotation_id=annotation_update.annotation_id,
+                collection_id=annotation_update.collection_id,
+                object_track_id=annotation_update.object_track_id,
+                create_new_track=annotation_update.create_new_track,
+            )
 
-    if result is None:
-        raise ValueError("No updates provided for the annotation.")
-    if annotation_update.cuboid_3d is not None or annotation_update.update_object_track:
-        object_track_service.interpolate_around_cuboid(
-            session=session, annotation_id=annotation_update.annotation_id
-        )
-    return result
+        if result is None:
+            raise ValueError("No updates provided for the annotation.")
+        if annotation_update.cuboid_3d is not None or annotation_update.update_object_track:
+            object_track_service.interpolate_around_cuboid(
+                session=session, annotation_id=annotation_update.annotation_id
+            )
+        return result
 
 
 def _check_time_span_is_complete(start_time_s: float | None, end_time_s: float | None) -> None:

@@ -3,7 +3,7 @@ import { render } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { OrthographicCamera } from 'three';
 import CuboidDraftTarget from './CuboidDraftTarget.svelte';
-import CuboidDraftGroupHarness from './CuboidDraftGroupHarness.svelte';
+import CuboidDraftGroupHarness from './CuboidDraftGroupHarness.test.svelte';
 
 const mocks = vi.hoisted(() => ({
     useThrelte: vi.fn(),

@@ -12,7 +12,7 @@ vi.mock(
     './EvaluationRunConfusionMatrixSection/EvaluationRunConfusionMatrixSection.svelte',
     async () => {
         const module =
-            await import('./EvaluationRunConfusionMatrixSection/EvaluationRunConfusionMatrixSection.mock.svelte');
+            await import('./EvaluationRunConfusionMatrixSection/EvaluationRunConfusionMatrixSectionMock.test.svelte');
         return { default: module.default };
     }
 );

@@ -15,7 +15,7 @@ import {
     setAllSelectedSampleIds,
     trackEvent,
     publishCount
-} from './tests/setupTests';
+} from './tests/StudioSamplingWizard.testHelpers';
 
 it('discards an empty preview and keeps the tag name available for a direct save', async () => {
     render(StudioSamplingWizard, props);

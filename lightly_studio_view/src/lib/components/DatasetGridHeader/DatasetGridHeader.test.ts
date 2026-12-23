@@ -59,7 +59,7 @@ vi.mock('#lib/hooks/useVideoOrderBy/useVideoOrderBy.ts', () => ({
 }));
 
 vi.mock('#lib/components/OrderBy/AnnotationOrderBy.svelte', async () => {
-    const { default: Mock } = await import('../SampleImageGridItem/Empty.mock.svelte');
+    const { default: Mock } = await import('../SampleImageGridItem/EmptyMock.test.svelte');
     return { default: Mock };
 });
 

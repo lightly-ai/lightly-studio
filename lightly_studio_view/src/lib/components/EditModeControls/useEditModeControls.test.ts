@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useEditLock } from '#lib/hooks/useEditLock/useEditLock.ts';
 import type { ReversibleAction } from '#lib/hooks/useReversibleActions.ts';
 import { useEditModeControls } from './useEditModeControls';
-import { TEST_EDIT_LOCK_HOLDER } from '#lib/hooks/useEditLock/testEditLockHolder.ts';
+import { TEST_EDIT_LOCK_HOLDER } from '#lib/hooks/useEditLock/editLockHolder.testHelpers.ts';
 
 vi.mock('svelte-sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
 

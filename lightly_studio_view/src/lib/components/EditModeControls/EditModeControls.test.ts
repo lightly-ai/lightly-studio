@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { useEditLock } from '#lib/hooks/useEditLock/useEditLock.ts';
 import type { ReversibleAction } from '#lib/hooks/useReversibleActions.ts';
 import EditModeControls from './EditModeControls.svelte';
-import { TEST_EDIT_LOCK_HOLDER } from '#lib/hooks/useEditLock/testEditLockHolder.ts';
+import { TEST_EDIT_LOCK_HOLDER } from '#lib/hooks/useEditLock/editLockHolder.testHelpers.ts';
 
 vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn() } }));
 

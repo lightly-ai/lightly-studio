@@ -99,7 +99,7 @@ class TestHttpCaptionTransport:
     def test_delete__not_found(self, test_client: TestClient) -> None:
         transport: CaptionTransport = HttpCaptionTransport(client=test_client)
 
-        with pytest.raises(ValueError, match="does not exist"):
+        with pytest.raises(ValueError, match="Captions not found"):
             transport.delete(caption_ids=[UUID("00000000-0000-0000-0000-000000000001")])
 
 

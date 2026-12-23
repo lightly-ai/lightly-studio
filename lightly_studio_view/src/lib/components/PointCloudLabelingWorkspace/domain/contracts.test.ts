@@ -10,7 +10,7 @@ import {
     createCameraFixture,
     createFrameFixtures,
     createWorkspaceFixture
-} from './fixtures';
+} from './domain.testHelpers';
 
 const SOURCE = {
     recordingId: 'rec-0',

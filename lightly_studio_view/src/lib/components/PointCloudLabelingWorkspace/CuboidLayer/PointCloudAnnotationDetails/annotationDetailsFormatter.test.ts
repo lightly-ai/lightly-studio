@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createAnnotationFixture } from '#lib/components/PointCloudLabelingWorkspace/domain/fixtures.ts';
+import { createAnnotationFixture } from '#lib/components/PointCloudLabelingWorkspace/domain/domain.testHelpers.ts';
 import { createAnnotationDetails } from './pointCloudAnnotationDetails';
 
 describe('createAnnotationDetails', () => {

@@ -11,6 +11,7 @@ from lightly_studio.models.caption import CaptionCreate, CaptionTable
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.temporal_span import TemporalSpanTable
 from lightly_studio.resolvers import caption_resolver, collection_resolver
+from lightly_studio.utils import batching
 from tests.helpers_resolvers import create_collection, create_image
 
 
@@ -202,6 +203,42 @@ def test_get_by_parent_sample_ids(db_session: Session) -> None:
     assert caption_resolver.get_by_parent_sample_ids(session=db_session, parent_sample_ids=[]) == []
 
 
+@pytest.mark.parametrize(
+    ("batch_size", "expected_queries"), [(batching.DEFAULT_BATCH_SIZE, 1), (1, 2)]
+)
+def test_get_ids_by_parent_sample_ids(
+    db_session: Session, mocker: MockerFixture, batch_size: int, expected_queries: int
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image_a = create_image(session=db_session, collection_id=collection_id, file_path_abs="/a.jpg")
+    image_b = create_image(session=db_session, collection_id=collection_id, file_path_abs="/b.jpg")
+    image_c = create_image(session=db_session, collection_id=collection_id, file_path_abs="/c.jpg")
+    caption_ids = caption_resolver.create_many(
+        session=db_session,
+        parent_collection_id=collection_id,
+        captions=[
+            CaptionCreate(parent_sample_id=image_a.sample_id, text="a1"),
+            CaptionCreate(parent_sample_id=image_a.sample_id, text="a2"),
+            CaptionCreate(parent_sample_id=image_b.sample_id, text="b"),
+            CaptionCreate(parent_sample_id=image_c.sample_id, text="c"),
+        ],
+    )
+
+    batched = batching.batched
+    mocker.patch.object(
+        batching, "batched", side_effect=lambda items: batched(items=items, batch_size=batch_size)
+    )
+
+    exec_spy = mocker.spy(db_session, "exec")
+
+    ids_of_a_and_b = caption_resolver.get_ids_by_parent_sample_ids(
+        session=db_session, parent_sample_ids=[image_a.sample_id, image_b.sample_id]
+    )
+
+    assert set(ids_of_a_and_b) == set(caption_ids[:3])
+    assert exec_spy.call_count == expected_queries
+
+
 def test_update__text(db_session: Session) -> None:
     collection = create_collection(session=db_session)
 
@@ -379,70 +416,31 @@ def test_update__not_found(db_session: Session) -> None:
         )
 
 
-def test_delete_caption(db_session: Session) -> None:
-    collection = create_collection(session=db_session)
-
-    image = create_image(
-        session=db_session,
-        collection_id=collection.collection_id,
-        file_path_abs="/samples/a.jpg",
-    )
-
-    caption_ids = caption_resolver.create_many(
-        session=db_session,
-        parent_collection_id=collection.collection_id,
-        captions=[
-            CaptionCreate(
-                parent_sample_id=image.sample_id,
-                text="first caption",
-            ),
-            CaptionCreate(
-                parent_sample_id=image.sample_id,
-                text="second caption",
-            ),
-        ],
-    )
-
-    # Assert that we have two captions
-    assert len(image.sample.captions) == 2
-
-    # Delete the first caption
-    caption_resolver.delete_caption(session=db_session, sample_id=caption_ids[0])
-
-    # Assert that only second caption is left
-    assert len(image.sample.captions) == 1
-    assert image.sample.captions[0].sample_id == caption_ids[1]
-
-    # Try to delete a non-existing caption
-    wrong_id = uuid4()
-    with pytest.raises(ValueError, match=f"Caption with ID {wrong_id} not found."):
-        caption_resolver.delete_caption(session=db_session, sample_id=wrong_id)
-
-
-def test_delete_caption__removes_temporal_span(db_session: Session) -> None:
+def test_get_existing_ids(db_session: Session, mocker: MockerFixture) -> None:
     collection = create_collection(session=db_session)
     image = create_image(session=db_session, collection_id=collection.collection_id)
-
-    caption_ids = caption_resolver.create_many(
+    a_id, b_id = caption_resolver.create_many(
         session=db_session,
         parent_collection_id=collection.collection_id,
         captions=[
-            CaptionCreate(
-                parent_sample_id=image.sample_id,
-                text="with span",
-                start_time_s=1.0,
-                end_time_s=2.5,
-            ),
+            CaptionCreate(parent_sample_id=image.sample_id, text="a"),
+            CaptionCreate(parent_sample_id=image.sample_id, text="b"),
         ],
     )
+    # A batch size of 1 puts each ID in its own query.
+    batched = batching.batched
+    mocker.patch.object(
+        batching, "batched", side_effect=lambda items: batched(items=items, batch_size=1)
+    )
 
-    caption_resolver.delete_caption(session=db_session, sample_id=caption_ids[0])
+    exec_spy = mocker.spy(db_session, "exec")
 
-    # The caption's temporal span must not be left orphaned.
-    remaining_spans = db_session.exec(
-        select(TemporalSpanTable).where(col(TemporalSpanTable.sample_id) == caption_ids[0])
-    ).all()
-    assert remaining_spans == []
+    existing_ids = caption_resolver.get_existing_ids(
+        session=db_session, sample_ids=[a_id, b_id, image.sample_id]
+    )
+
+    assert existing_ids == {a_id, b_id}
+    assert exec_spy.call_count == 3
 
 
 def test_delete_many(db_session: Session, mocker: MockerFixture) -> None:

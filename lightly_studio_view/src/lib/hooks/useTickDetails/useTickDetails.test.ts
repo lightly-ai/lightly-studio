@@ -5,7 +5,7 @@ import type { TickDetailView } from '#lib/api/lightly_studio_local/types.gen.ts'
 import { render } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import type { useTickDetails } from './useTickDetails';
-import UseTickDetailsHarness from './UseTickDetailsHarness.svelte';
+import UseTickDetailsHarness from './UseTickDetailsHarness.test.svelte';
 
 describe('useTickDetails', () => {
     const data = {
