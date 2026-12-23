@@ -47,9 +47,6 @@ _ROUTES_WITHOUT_SAMPLE_WRITES = {
     # Return sample IDs and counts and save nothing.
     "POST /api/collections/{collection_id}/sampling/preview",
     "POST /api/collections/{collection_id}/sampling/preselection/{tag_id}",
-    # Changes the tag itself, for all its samples.
-    "PATCH /api/collections/{collection_id}/tags/{tag_id}",
-    "DELETE /api/collections/{collection_id}/tags/{tag_id}",
 }
 
 

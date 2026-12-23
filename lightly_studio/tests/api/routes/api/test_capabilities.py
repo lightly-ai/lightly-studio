@@ -29,6 +29,7 @@ _ACTIONS = [
     "sample.update",
     "sampling.run",
     "settings.write",
+    "tag.manage",
     "tag.write",
 ]
 

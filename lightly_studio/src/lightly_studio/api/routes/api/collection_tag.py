@@ -160,7 +160,7 @@ def read_tag(
 @tag_router.patch(
     "/collections/{collection_id}/tags/{tag_id}",
     response_model=TagView,
-    dependencies=[Depends(authorization.require(action=Action.TAG_WRITE))],
+    dependencies=[Depends(authorization.require(action=Action.TAG_MANAGE))],
 )
 def rename_tag(
     session: SessionDep,
@@ -198,7 +198,7 @@ def rename_tag(
 
 @tag_router.delete(
     "/collections/{collection_id}/tags/{tag_id}",
-    dependencies=[Depends(authorization.require(action=Action.TAG_WRITE))],
+    dependencies=[Depends(authorization.require(action=Action.TAG_MANAGE))],
 )
 def delete_tag(
     session: SessionDep,
