@@ -1,6 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
-import { useReversibleActions } from '#lib/hooks/useReversibleActions.ts';
-import { get } from 'svelte/store';
+import { HISTORY_REQUEST, useReversibleActions } from '#lib/hooks/index.ts';
 import { useEditLock } from '#lib/hooks/useEditLock/useEditLock.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'svelte-sonner';
@@ -84,6 +83,7 @@ const defaultProps = {
 
 describe('SampleDetailsCaptionSegment', () => {
     beforeEach(() => {
+        vi.clearAllMocks();
         mocks.createCaption.mockReset();
         mocks.createCaption.mockResolvedValue({});
         mocks.deleteCaption.mockReset();
@@ -103,20 +103,78 @@ describe('SampleDetailsCaptionSegment', () => {
         expect(screen.getByTestId('new-caption-input')).toHaveFocus();
     });
 
-    it.each([
-        { name: 'keeps the undo entry of a deleted caption', error: null, undoEntries: 1 },
-        { name: 'removes the undo entry when the delete fails', error: 'refused', undoEntries: 0 }
-    ])('$name', async ({ error, undoEntries }) => {
-        if (error) mocks.deleteCaption.mockRejectedValue(new Error(error));
-        vi.spyOn(console, 'error').mockImplementation(() => undefined);
-        mocks.isEditingMode.set(true);
-        const caption = { sample_id: 'caption-1', text: 'a cat' } as CaptionView;
-        render(SampleDetailsCaptionSegment, { props: { ...defaultProps, captions: [caption] } });
+    describe('undo of a caption delete', () => {
+        const undoEarlierEdit = vi.fn();
+        const { addReversibleAction, clearReversibleActions, undo } = useReversibleActions();
 
-        await fireEvent.click(screen.getByTestId('delete-caption-button'));
+        beforeEach(() => {
+            undoEarlierEdit.mockReset();
+            addReversibleAction({
+                id: 'earlier-edit',
+                description: 'Earlier edit',
+                execute: undoEarlierEdit,
+                timestamp: new Date(),
+                groupId: 'test'
+            });
+            mocks.isEditingMode.set(true);
+            const caption = {
+                parent_sample_id: 'sample-1',
+                sample_id: 'caption-1',
+                text: 'a cat'
+            } as CaptionView;
+            render(SampleDetailsCaptionSegment, {
+                props: { ...defaultProps, captions: [caption] }
+            });
+        });
 
-        await waitFor(() => expect(error ? toast.error : toast.success).toHaveBeenCalled());
-        expect(get(useReversibleActions().reversibleActions)).toHaveLength(undoEntries);
+        it('creates the caption again', async () => {
+            await fireEvent.click(screen.getByTestId('delete-caption-button'));
+            await waitFor(() => expect(toast.success).toHaveBeenCalled());
+            await undo();
+
+            expect(mocks.createCaption).toHaveBeenCalledWith(
+                { parent_sample_id: 'sample-1', text: 'a cat' },
+                HISTORY_REQUEST
+            );
+            expect(undoEarlierEdit).not.toHaveBeenCalled();
+        });
+
+        it('undoes the earlier edit when the delete fails', async () => {
+            vi.spyOn(console, 'error').mockImplementation(() => undefined);
+            mocks.deleteCaption.mockRejectedValue(new Error('refused'));
+
+            await fireEvent.click(screen.getByTestId('delete-caption-button'));
+            await waitFor(() => expect(toast.error).toHaveBeenCalled());
+            await undo();
+
+            expect(undoEarlierEdit).toHaveBeenCalledOnce();
+            expect(mocks.createCaption).not.toHaveBeenCalled();
+        });
+
+        it('undoes the earlier edit while the delete runs', async () => {
+            mocks.deleteCaption.mockReturnValue(new Promise(() => undefined));
+
+            await fireEvent.click(screen.getByTestId('delete-caption-button'));
+            await undo();
+
+            expect(undoEarlierEdit).toHaveBeenCalledOnce();
+            expect(mocks.createCaption).not.toHaveBeenCalled();
+        });
+
+        it('does nothing when the history was cleared while the delete ran', async () => {
+            let finishDelete = () => {};
+            mocks.deleteCaption.mockReturnValue(
+                new Promise<void>((resolve) => (finishDelete = resolve))
+            );
+
+            await fireEvent.click(screen.getByTestId('delete-caption-button'));
+            clearReversibleActions();
+            finishDelete();
+            await waitFor(() => expect(toast.success).toHaveBeenCalled());
+            await undo();
+
+            expect(mocks.createCaption).not.toHaveBeenCalled();
+        });
     });
 
     it('shows edit guidance for users who can edit when there are no captions', () => {
@@ -143,6 +201,7 @@ describe('SampleDetailsCaptionSegment', () => {
     });
 
     afterEach(() => {
+        vi.restoreAllMocks();
         useEditLock().setEditLock('open', TEST_EDIT_LOCK_HOLDER);
     });
 });

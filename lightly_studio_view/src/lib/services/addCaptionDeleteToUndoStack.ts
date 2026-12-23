@@ -10,7 +10,6 @@ import {
 
 export const CAPTION_DELETE_GROUP_ID = 'caption-delete';
 
-/** Returns the ID of the entry, to remove it if the delete fails. */
 export const addCaptionDeleteToUndoStack = ({
     text,
     parentSampleId,
@@ -28,8 +27,7 @@ export const addCaptionDeleteToUndoStack = ({
     ) => Promise<CreateCaptionResponse>;
     deleteCaption: (captionId: string, options: EditRequestOptions) => Promise<void>;
     refetch: () => void | Promise<void>;
-}): string => {
-    const id = `caption-delete-${parentSampleId}-${Date.now()}`;
+}) => {
     // The ID of the caption the last undo created. It has a new ID each time.
     let createdCaptionId: string | null = null;
 
@@ -51,12 +49,11 @@ export const addCaptionDeleteToUndoStack = ({
     };
 
     addReversibleAction({
-        id,
+        id: `caption-delete-${parentSampleId}-${Date.now()}`,
         description: 'Delete caption',
         execute,
         redo,
         timestamp: new Date(),
         groupId: CAPTION_DELETE_GROUP_ID
     });
-    return id;
 };

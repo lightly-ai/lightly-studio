@@ -22,7 +22,7 @@
 
     let { captions, refetch, sampleId }: SampleDetailsCaptionSegmentProps = $props();
 
-    const { isEditingMode, addReversibleAction, removeReversibleActions } = useGlobalStorage();
+    const { isEditingMode, addReversibleAction, getHistoryGeneration } = useGlobalStorage();
     const { user } = useAuth();
     const { isEditLocked } = useEditLock();
     const canEdit = $derived(hasMinimumRole(user?.role, 'labeler') && !$isEditLocked);
@@ -38,21 +38,23 @@
         const caption = captions?.find((c) => c.sample_id === captionId);
         if (!caption) return;
 
-        const undoEntryId = addCaptionDeleteToUndoStack({
-            text: caption.text ?? '',
-            parentSampleId: sampleId,
-            addReversibleAction,
-            createCaption,
-            deleteCaption,
-            refetch
-        });
+        const historyGeneration = getHistoryGeneration();
         try {
             await deleteCaption(captionId);
+            // A clear, e.g. on navigation, means that the history belongs to another view.
+            if (getHistoryGeneration() === historyGeneration) {
+                addCaptionDeleteToUndoStack({
+                    text: caption.text ?? '',
+                    parentSampleId: caption.parent_sample_id,
+                    addReversibleAction,
+                    createCaption,
+                    deleteCaption,
+                    refetch
+                });
+            }
             toast.success('Caption deleted successfully');
             refetch();
         } catch (error) {
-            // The undo of a delete that failed would create a second caption.
-            removeReversibleActions([undoEntryId]);
             toast.error('Failed to delete caption. Please try again.');
             console.error('Error deleting caption:', error);
         }
