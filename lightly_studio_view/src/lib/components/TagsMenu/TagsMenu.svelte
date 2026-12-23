@@ -8,6 +8,7 @@
     import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
     import {
         createTag,
+        createTagWithSamplesByFilter,
         addSampleIdsToTagId,
         addSamplesToTagByFilter,
         deleteTag,
@@ -96,22 +97,38 @@
 
     // Tag by filter when the selection is still an unmodified select-all (do not send
     // a potentially large ID list), else fall back to the ID-list path.
-    function assignSelectionToTag(tag_id: string) {
+    function getSelectAllFilter() {
         const snapshot = get(
             isAnnotationGrid
                 ? getSelectAllAnnotationSnapshot(collection_id)
                 : getSelectAllSnapshot(collection_id)
         );
-        const isUnmodifiedSelectAll = snapshot != null && snapshot.size === selectedIds.size;
-        if (isUnmodifiedSelectAll) {
-            return addSamplesToTagByFilter({
-                path: { collection_id, tag_id },
-                body: { filter: snapshot.filter }
-            });
+        return snapshot?.size === selectedIds.size ? snapshot.filter : null;
+    }
+
+    function assignSelectionToTag(tag_id: string) {
+        const filter = getSelectAllFilter();
+        if (filter) {
+            return addSamplesToTagByFilter({ path: { collection_id, tag_id }, body: { filter } });
         }
         return addSampleIdsToTagId({
             path: { collection_id, tag_id },
             body: { sample_ids: [...selectedIds] }
+        });
+    }
+
+    // One request, so that a refused assignment does not leave an empty tag.
+    function createTagWithSelection(name: string) {
+        const filter = getSelectAllFilter();
+        if (filter) {
+            return createTagWithSamplesByFilter({
+                path: { collection_id },
+                body: { name, filter }
+            });
+        }
+        return createTag({
+            path: { collection_id },
+            body: { name, sample_ids: [...selectedIds] }
         });
     }
 
@@ -144,17 +161,9 @@
                 }
                 trackTagged(false);
             } else {
-                const createResponse = await createTag({
-                    path: { collection_id },
-                    body: { name }
-                });
-                if (createResponse.error || !createResponse.data?.tag_id) {
+                const response = await createTagWithSelection(name);
+                if (response.error) {
                     toast.error('Failed to create tag. Please try again.');
-                    return;
-                }
-                const assignResponse = await assignSelectionToTag(createResponse.data.tag_id);
-                if (assignResponse.error) {
-                    toast.error('Failed to assign tag. Please try again.');
                     return;
                 }
                 trackTagged(true);
