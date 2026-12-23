@@ -43,6 +43,14 @@ const ANNOTATION_B: CuboidAnnotation = {
     rotation: [0, 0, 0, 1]
 };
 
+const TRANSFORM_A = {
+    annotationId: ANNOTATION_A.id,
+    frameId: ANNOTATION_A.frameId,
+    center: [1, 2, 3],
+    rotation: [0, 0, 0, 1],
+    size: [10, 20, 30]
+} as const;
+
 describe('createCuboidTransformState', () => {
     it('emits source annotations after reconcile', () => {
         const state = createCuboidTransformState({ onTransform: () => undefined });
@@ -274,40 +282,27 @@ describe('createCuboidTransformState', () => {
 
     it('previews a transform only while the cuboid is dragged', () => {
         const state = createCuboidTransformState({ onTransform: () => undefined });
-        const transform = {
-            annotationId: 'ann-a',
-            frameId: 'frame-1',
-            center: [1, 2, 3],
-            rotation: [0, 0, 0, 1],
-            size: [10, 20, 30]
-        } as const;
         state.reconcile([ANNOTATION_A]);
 
-        state.preview(transform);
+        state.preview(TRANSFORM_A);
         expect(get(state.annotations)).toEqual([ANNOTATION_A]);
 
         state.begin(ANNOTATION_A);
-        state.preview(transform);
+        state.preview(TRANSFORM_A);
         expect(get(state.annotations)[0]).toMatchObject({
             center: [1, 2, 3],
             size: [10, 20, 30]
         });
 
         state.cancel('ann-a');
-        state.preview(transform);
+        state.preview(TRANSFORM_A);
         expect(get(state.annotations)).toEqual([ANNOTATION_A]);
     });
 
     it('keeps a saved transform on display when a new drag begins before the refetch', async () => {
         const state = createCuboidTransformState({ onTransform: vi.fn().mockResolvedValue(true) });
         state.reconcile([ANNOTATION_A]);
-        await state.commit({
-            annotationId: 'ann-a',
-            frameId: 'frame-1',
-            center: [1, 2, 3],
-            rotation: [0, 0, 0, 1],
-            size: [10, 20, 30]
-        });
+        await state.commit(TRANSFORM_A);
 
         state.begin(get(state.annotations)[0]);
         state.reconcile([{ ...ANNOTATION_A, center: [7, 8, 9] }]);

@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import calculateBinaryMaskFromRLE from './calculateBinaryMaskFromRLE';
 
+const TRANSPARENT_PIXEL_DATA_URL =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+
 // Define a minimal interface for only the methods we actually need to mock
 interface MinimalMockContext {
     fillStyle: string; // Used by parseColor
@@ -128,9 +131,7 @@ describe('calculateBinaryMaskFromRLE', () => {
     it('should return minimal data URL for zero dimension', () => {
         const { dataUrl, height } = calculateBinaryMaskFromRLE([1, 1], 0, 'red');
         expect(height).toEqual(0);
-        expect(dataUrl).toEqual(
-            'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
-        );
+        expect(dataUrl).toEqual(TRANSPARENT_PIXEL_DATA_URL);
         // Check that document.createElement was not called for 'canvas'
         expect(documentCreateElementSpy).not.toHaveBeenCalledWith('canvas');
     });
@@ -138,9 +139,7 @@ describe('calculateBinaryMaskFromRLE', () => {
     it('should return minimal data URL for empty segmentation', () => {
         const { dataUrl, height } = calculateBinaryMaskFromRLE([], 100, 'rgba(255, 0, 0, 0.5)');
         expect(height).toEqual(0);
-        expect(dataUrl).toEqual(
-            'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
-        );
+        expect(dataUrl).toEqual(TRANSPARENT_PIXEL_DATA_URL);
         expect(documentCreateElementSpy).not.toHaveBeenCalledWith('canvas');
     });
 
@@ -217,7 +216,7 @@ describe('calculateBinaryMaskFromRLE', () => {
         const { dataUrl, height } = calculateBinaryMaskFromRLE([1, 1], 2, 'red');
 
         expect(height).toBe(1);
-        expect(dataUrl).toMatch(/^data:image\/png;base64,iVBOR/);
+        expect(dataUrl).toBe(TRANSPARENT_PIXEL_DATA_URL);
     });
 
     // Tests for 'should correctly generate binary mask...' and 'should handle fill crossing...'

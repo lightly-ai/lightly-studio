@@ -26,6 +26,8 @@ function toggleMenuContent() {
     document.body.appendChild(newContent);
 }
 
+let latestRef: TourRef | undefined;
+
 function setupTour(overrides: Partial<Parameters<typeof createTourSteps>[0]> = {}) {
     const highlight = vi.fn<(step: DriveStep) => void>();
     const ref: TourRef = {
@@ -34,6 +36,7 @@ function setupTour(overrides: Partial<Parameters<typeof createTourSteps>[0]> = {
         menuHighlightCleanup: null,
         stepPlan: DEFAULT_STEP_PLAN
     };
+    latestRef = ref;
     const callbacks = {
         onSkip: vi.fn(),
         onFinish: vi.fn(),
@@ -96,6 +99,9 @@ describe('onboarding tour navigation', () => {
     });
 
     afterEach(() => {
+        // Remove the style that the menu step adds to the document head.
+        latestRef?.menuHighlightCleanup?.();
+        latestRef = undefined;
         vi.unstubAllGlobals();
         vi.restoreAllMocks();
         document.body.innerHTML = '';
