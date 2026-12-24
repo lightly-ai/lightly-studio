@@ -10,11 +10,13 @@ import logging
 
 import httpx
 
+from lightly_studio.assisted_labeling import labeling_model_registry
 from lightly_studio.dataset.env import (
     LIGHTLY_STUDIO_API_KEY,
     LIGHTLY_STUDIO_API_URL,
     LIGHTLY_STUDIO_TOKEN,
 )
+from lightly_studio.embed import embedder_registry
 from lightly_studio.transport import active_transport
 from lightly_studio.transport.remote import server_compatibility
 from lightly_studio.transport.remote.http_transport import HttpTransport
@@ -35,6 +37,9 @@ def connect(
     Sends all data access of the Python API to the REST API of the server, with the JWT
     token or the API key in each request. Opens no database connection. Checks first that
     the server and this client are compatible.
+
+    The server does not use the embedders and labeling models that are registered in this
+    process. If there are any, a warning is logged.
 
     Parameters can be passed explicitly or read from environment variables
     ``LIGHTLY_STUDIO_API_URL``, ``LIGHTLY_STUDIO_TOKEN``, or
@@ -94,3 +99,20 @@ def _connect_http(api_url: str, credential: str | None) -> None:
         raise
     active_transport.set_transport(transport=HttpTransport(client=client))
     logger.info(f"Connected to LightlyStudio at {api_url} over HTTP.")
+    _warn_about_local_registrations()
+
+
+def _warn_about_local_registrations() -> None:
+    """Log a warning for each kind of model that is registered only in this process."""
+    if embedder_registry.get_registry().has_registrations():
+        logger.warning(
+            "The server does not use the embedders that you registered with "
+            "`ls.register_default_embedder()`. Imports use the embedding model of the server. "
+            "To add embeddings that you computed, import with `embed=False` and use "
+            "`dataset.add_embeddings()`."
+        )
+    if labeling_model_registry.get_registry().list_models():
+        logger.warning(
+            "The server does not use the labeling models that you registered with "
+            "`ls.register_labeling_model()`. Use `ls.register_remote_labeling_model()` instead."
+        )
