@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import AttributeValues from './AttributeValues.svelte';
 
 describe('AttributeValues', () => {
-    it('shows a title and one line per value, and marks only the inherited value', () => {
+    it('shows a title and one line per value with its full text on hover, and marks only the inherited value', () => {
         render(AttributeValues, {
             values: [
                 {
@@ -23,21 +23,9 @@ describe('AttributeValues', () => {
         const lines = screen.getAllByTestId('attribute-value');
         expect(lines).toHaveLength(2);
         expect(lines[0]).toHaveTextContent(/^parked: yes$/);
+        expect(lines[0]).toHaveAttribute('title', 'parked: yes');
         expect(lines[1]).toHaveTextContent(/^visibility: fair from an earlier frame$/);
-    });
-
-    it('shows the full line on hover', () => {
-        render(AttributeValues, {
-            values: [
-                {
-                    attribute: { attribute_id: 'visibility-id', name: 'visibility' },
-                    option: { attribute_option_id: 'poor-id', name: 'poor' },
-                    source: 'inherited'
-                }
-            ]
-        });
-
-        expect(screen.getByTitle('visibility: poor from an earlier frame')).toBeInTheDocument();
+        expect(lines[1]).toHaveAttribute('title', 'visibility: fair from an earlier frame');
     });
 
     it.each([
