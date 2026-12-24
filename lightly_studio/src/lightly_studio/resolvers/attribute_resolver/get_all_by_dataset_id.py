@@ -40,7 +40,7 @@ def get_all_by_dataset_id(session: Session, dataset_id: UUID) -> list[AttributeW
             col(AttributeTable.attribute_id) == col(AttributeOptionTable.attribute_id),
         )
         .where(col(AttributeTable.dataset_id) == dataset_id)
-        .order_by(col(AttributeOptionTable.position), col(AttributeOptionTable.attribute_option_id))
+        .order_by(col(AttributeOptionTable.position), col(AttributeOptionTable.name))
     ).all()
     options_by_attribute_id: defaultdict[UUID, list[AttributeOptionView]] = defaultdict(list)
     for option in options:

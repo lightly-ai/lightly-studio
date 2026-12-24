@@ -81,6 +81,37 @@ def test_get_all_by_dataset_id__same_creation_time(db_session: Session) -> None:
     assert [attribute.name for attribute in attributes] == ["parked", "visibility"]
 
 
+def test_get_all_by_dataset_id__same_option_position(db_session: Session) -> None:
+    dataset = create_collection(session=db_session)
+    visibility = AttributeTable(dataset_id=dataset.dataset_id, name="visibility")
+    db_session.add(visibility)
+    db_session.commit()
+    db_session.add(
+        AttributeOptionTable(
+            attribute_option_id=UUID("00000000-0000-0000-0000-000000000001"),
+            attribute_id=visibility.attribute_id,
+            name="good",
+            position=0,
+        )
+    )
+    db_session.commit()
+    db_session.add(
+        AttributeOptionTable(
+            attribute_option_id=UUID("00000000-0000-0000-0000-000000000002"),
+            attribute_id=visibility.attribute_id,
+            name="fair",
+            position=0,
+        )
+    )
+    db_session.commit()
+
+    [attribute] = attribute_resolver.get_all_by_dataset_id(
+        session=db_session, dataset_id=dataset.dataset_id
+    )
+
+    assert [option.name for option in attribute.options] == ["fair", "good"]
+
+
 def test_get_all_by_dataset_id__no_attributes(db_session: Session) -> None:
     dataset = create_collection(session=db_session)
 
