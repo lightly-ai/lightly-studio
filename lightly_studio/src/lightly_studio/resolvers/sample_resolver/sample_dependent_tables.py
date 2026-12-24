@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from lightly_studio.models.attribute import AttributeValueTable
 from lightly_studio.models.caption import CaptionTable
 from lightly_studio.models.metadata import SampleMetadataTable
 from lightly_studio.models.sample import SampleTagLinkTable
@@ -16,4 +17,5 @@ SAMPLE_DEPENDENT_TABLES = (
     SampleMetadataTable,
     TemporalSpanTable,
     CaptionTable,
+    AttributeValueTable,
 )
