@@ -465,8 +465,12 @@ def test_to_sort_keys__not_supported(order_by: OrderByExpression) -> None:
 
 def test_to_sort_keys__nullable_field() -> None:
     order_by = OrderByField(VideoSampleField.duration_s)
-    with pytest.raises(UnsupportedQueryError):
-        query_expr_conversion.to_sort_keys(order_by=[order_by], sample_type=SampleType.VIDEO)
+
+    sort_keys = query_expr_conversion.to_sort_keys(
+        order_by=[order_by], sample_type=SampleType.VIDEO
+    )
+
+    assert sort_keys == [SortKey(field=FieldRef(table="video", name="duration_s"))]
 
 
 @pytest.mark.parametrize("sample_type", [SampleType.VIDEO, SampleType.VIDEO_FRAME])

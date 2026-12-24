@@ -273,6 +273,26 @@ class TestDatasetQuery:
         assert all(isinstance(sample, sample_class) for sample in samples)
         assert spy_iter_sql_records.call_args.kwargs["sample_type"] == sample_type
 
+    @pytest.mark.parametrize(
+        ("sample_type", "sample_class"),
+        [
+            (SampleType.IMAGE, ImageSample),
+            (SampleType.VIDEO, VideoSample),
+            (SampleType.VIDEO_FRAME, VideoFrameSample),
+            (SampleType.GROUP, GroupSample),
+        ],
+    )
+    def test_iter__each_sample_type(
+        self, persistent_session: Session, sample_type: SampleType, sample_class: type[Sample]
+    ) -> None:
+        collections = _create_one_sample_of_each_type(session=persistent_session)
+        collection, sample_id = collections[sample_type]
+
+        samples = list(DatasetQuery(dataset=collection, sample_class=sample_class))
+
+        assert [sample.sample_id for sample in samples] == [sample_id]
+        assert all(isinstance(sample, sample_class) for sample in samples)
+
     def test_iter__loads_included_data_per_page(self, persistent_session: Session) -> None:
         # Two and four images fit in one page, so both need the same number of statements.
         statements_for_two = _count_iter_statements(session=persistent_session, image_count=2)

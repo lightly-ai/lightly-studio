@@ -1,9 +1,9 @@
 """Query the samples of a collection.
 
-The pages of image, video frame and group samples use keyset paging for sorts on sample fields.
-Sorts on metadata or on evaluation metrics use offset paging, because their values can be NULL or
-of mixed types. With offset paging, a page can skip or repeat samples if samples change between
-the requests.
+The pages of image, video, video frame and group samples use keyset paging for sorts on sample
+fields. Sorts on nullable fields, on metadata or on evaluation metrics use offset paging, because
+their values can be NULL or of mixed types. With offset paging, a page can skip or repeat samples
+if samples change between the requests.
 """
 
 from __future__ import annotations
@@ -49,6 +49,7 @@ from lightly_studio.models.sample_query import (
     SampleQueryRequest,
     SortKey,
     VideoFrameSampleRecord,
+    VideoSampleRecord,
 )
 from lightly_studio.models.sort_direction import SortDirection
 from lightly_studio.models.video import VideoFrameTable, VideoTable
@@ -65,7 +66,7 @@ _DEFAULT_SORT_KEY = SortKey(field=FieldRef(table="image", name="created_at"))
 _DEFAULT_VIDEO_SORT_KEY = SortKey(field=FieldRef(table="video", name="created_at"))
 _IncludeLoader = Callable[[Session, Sequence[UUID]], Mapping[UUID, object]]
 _Table = TypeVar("_Table", bound=ImageTable | VideoTable | VideoFrameTable | GroupTable)
-_PagedTable = TypeVar("_PagedTable", bound=ImageTable | VideoFrameTable | GroupTable)
+_PagedTable = TypeVar("_PagedTable", bound=ImageTable | VideoTable | VideoFrameTable | GroupTable)
 _TABLES: dict[SampleType, type[ImageTable | VideoTable | VideoFrameTable | GroupTable]] = {
     SampleType.IMAGE: ImageTable,
     SampleType.VIDEO: VideoTable,
@@ -92,7 +93,7 @@ class _SortColumn:
     def column(self) -> Any:
         return col(getattr(self.table, self.name))
 
-    def value(self, row: ImageTable | VideoFrameTable | GroupTable) -> Any:
+    def value(self, row: ImageTable | VideoTable | VideoFrameTable | GroupTable) -> Any:
         """Get the value of the column for a row whose sample and parent video are loaded."""
         if self.table is SampleTable:
             return getattr(row.sample, self.name)
@@ -109,14 +110,16 @@ class _PagedSampleType:
         sample_type: The sample type.
         table: The table of the samples.
         record_class: The record class of the samples.
-        sort_fields: The fields of `table` that keyset paging can sort by.
+        sort_tables: The fields that keyset paging can sort by, with the table of each field.
         default_sort_columns: The sort of a request without sort keys. The sample ID breaks ties.
     """
 
     sample_type: RecordSampleType
-    table: type[ImageTable | VideoFrameTable | GroupTable]
-    record_class: type[ImageSampleRecord | VideoFrameSampleRecord | GroupSampleRecord]
-    sort_fields: frozenset[str]
+    table: type[ImageTable | VideoTable | VideoFrameTable | GroupTable]
+    record_class: type[
+        ImageSampleRecord | VideoSampleRecord | VideoFrameSampleRecord | GroupSampleRecord
+    ]
+    sort_tables: Mapping[str, type[ImageTable | VideoTable | VideoFrameTable | SampleTable]]
     default_sort_columns: tuple[_SortColumn, ...]
 
 
@@ -124,15 +127,31 @@ _IMAGE_PAGED_TYPE = _PagedSampleType(
     sample_type=SampleType.IMAGE,
     table=ImageTable,
     record_class=ImageSampleRecord,
-    sort_fields=frozenset({"file_name", "file_path_abs", "created_at", "width", "height"}),
+    sort_tables=dict.fromkeys(
+        ("file_name", "file_path_abs", "created_at", "width", "height"), ImageTable
+    ),
     default_sort_columns=(_SortColumn(table=ImageTable, name="created_at", ascending=True),),
+)
+# A video has no creation time of its own, so it uses the time of its sample.
+_VIDEO_PAGED_TYPE = _PagedSampleType(
+    sample_type=SampleType.VIDEO,
+    table=VideoTable,
+    record_class=VideoSampleRecord,
+    sort_tables={
+        **dict.fromkeys(("file_name", "file_path_abs", "width", "height", "fps"), VideoTable),
+        "created_at": SampleTable,
+    },
+    default_sort_columns=(_SortColumn(table=SampleTable, name="created_at", ascending=True),),
 )
 # The default order of video frames is the order of `get_sample_ids`.
 _VIDEO_FRAME_PAGED_TYPE = _PagedSampleType(
     sample_type=SampleType.VIDEO_FRAME,
     table=VideoFrameTable,
     record_class=VideoFrameSampleRecord,
-    sort_fields=frozenset(),
+    sort_tables=dict.fromkeys(
+        ("frame_number", "frame_timestamp_s", "frame_timestamp_pts", "rotation_deg"),
+        VideoFrameTable,
+    ),
     default_sort_columns=(
         _SortColumn(table=VideoTable, name="file_path_abs", ascending=True),
         _SortColumn(table=VideoFrameTable, name="frame_number", ascending=True),
@@ -143,24 +162,29 @@ _GROUP_PAGED_TYPE = _PagedSampleType(
     sample_type=SampleType.GROUP,
     table=GroupTable,
     record_class=GroupSampleRecord,
-    sort_fields=frozenset(),
+    sort_tables={},
     default_sort_columns=(_SortColumn(table=SampleTable, name="created_at", ascending=True),),
 )
 _PAGED_TYPES: dict[SampleType, _PagedSampleType] = {
     paged.sample_type: paged
-    for paged in (_IMAGE_PAGED_TYPE, _VIDEO_FRAME_PAGED_TYPE, _GROUP_PAGED_TYPE)
+    for paged in (
+        _IMAGE_PAGED_TYPE,
+        _VIDEO_PAGED_TYPE,
+        _VIDEO_FRAME_PAGED_TYPE,
+        _GROUP_PAGED_TYPE,
+    )
 }
 
 
 def query_samples(session: Session, collection_id: UUID, request: SampleQueryRequest) -> SamplePage:
-    """Get one page of the image, video frame or group samples that match a request.
+    """Get one page of the image, video, video frame or group samples that match a request.
 
-    Without a sort, images and groups are in order of creation and video frames are in order of
-    video path and frame number. A sort on a field of a video frame is not supported.
+    Without a sort, images, videos and groups are in order of creation and video frames are in
+    order of video path and frame number.
 
     Raises:
-        ValueError: If the collection does not exist, its samples are not images, video frames or
-            groups, or the cursor is not valid.
+        ValueError: If the collection does not exist, its samples are not images, videos, video
+            frames or groups, or the cursor is not valid.
         QueryExprError: If the filter or the sort uses an unknown field.
     """
     paged = _get_paged_sample_type(session=session, collection_id=collection_id)
@@ -175,7 +199,7 @@ def query_samples(session: Session, collection_id: UUID, request: SampleQueryReq
         query = query.join(VideoFrameTable.video).options(
             orm.contains_eager(VideoFrameTable.video).selectinload(VideoTable.sample)
         )
-    if any(_needs_offset_paging(key=key) for key in request.sort):
+    if any(sort_translation.needs_offset_paging(key=key) for key in request.sort):
         page, next_cursor = _offset_page(
             session=session,
             query=query,
@@ -283,7 +307,7 @@ def _get_paged_sample_type(session: Session, collection_id: UUID) -> _PagedSampl
     collection = collection_resolver.get_by_id(session=session, collection_id=collection_id)
     if collection is None or collection.sample_type not in _PAGED_TYPES:
         raise ValueError(
-            f"Collection {collection_id} is not an image, video frame or group collection."
+            f"Collection {collection_id} is not an image, video, video frame or group collection."
         )
     return _PAGED_TYPES[collection.sample_type]
 
@@ -407,28 +431,22 @@ def _sort_columns(
 ) -> list[_SortColumn]:
     columns = [] if sort else list(paged.default_sort_columns)
     for key in sort:
-        field = _keyset_sort_field(key=key, paged=paged)
-        ascending = key.direction == SortDirection.asc
-        columns.append(_SortColumn(table=paged.table, name=field.name, ascending=ascending))
+        columns.append(_to_sort_column(key=key, paged=paged))
     # The sample ID breaks ties, so the order is total and no sample is skipped.
     columns.append(_SortColumn(table=paged.table, name="sample_id", ascending=True))
     return columns
 
 
-def _keyset_sort_field(key: SortKey | EvaluationMetricSortKey, paged: _PagedSampleType) -> FieldRef:
-    """Get the field of a sort key that keyset paging can use."""
+def _to_sort_column(key: SortKey | EvaluationMetricSortKey, paged: _PagedSampleType) -> _SortColumn:
+    """Get the column of a sort key that keyset paging can use."""
     if isinstance(key, EvaluationMetricSortKey):
         raise QueryExprError("Keyset paging cannot sort by an evaluation metric.")
-    is_sort_field = (
-        key.field.table == paged.sample_type.value and key.field.name in paged.sort_fields
-    )
-    if not is_sort_field:
+    table = paged.sort_tables.get(key.field.name)
+    if key.field.table != paged.sample_type.value or table is None:
         raise QueryExprError(f"Unsupported sort field: {key.field.table}.{key.field.name}")
-    return key.field
-
-
-def _needs_offset_paging(key: SortKey | EvaluationMetricSortKey) -> bool:
-    return isinstance(key, EvaluationMetricSortKey) or key.field.table == "metadata"
+    return _SortColumn(
+        table=table, name=key.field.name, ascending=key.direction == SortDirection.asc
+    )
 
 
 def _to_order_by(key: SortKey | EvaluationMetricSortKey, table: str) -> OrderByExpression:
@@ -505,6 +523,12 @@ def _parse_int(value: Any) -> int:
     return value
 
 
+def _parse_float(value: Any) -> float:
+    if type(value) not in {float, int}:
+        raise TypeError("The cursor value is not a number.")
+    return float(value)
+
+
 def _parse_str(value: Any) -> str:
     if not isinstance(value, str):
         raise TypeError("The cursor value is not a string.")
@@ -528,6 +552,10 @@ _CURSOR_PARSERS: dict[str, Callable[[Any], Any]] = {
     "created_at": datetime.fromisoformat,
     "width": _parse_int,
     "height": _parse_int,
+    "fps": _parse_float,
     "frame_number": _parse_int,
+    "frame_timestamp_s": _parse_float,
+    "frame_timestamp_pts": _parse_int,
+    "rotation_deg": _parse_int,
     "sample_id": _parse_uuid,
 }

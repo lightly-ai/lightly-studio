@@ -48,7 +48,7 @@ class SampleTransport(Protocol):
         """
 
     def query(self, collection_id: UUID, request: SampleQueryRequest) -> SamplePage:
-        """Get one page of the image, video frame or group samples that match a request.
+        """Get one page of the image, video, video frame or group samples that match a request.
 
         Raises:
             ValueError: If the samples of the collection are not images, video frames or groups,

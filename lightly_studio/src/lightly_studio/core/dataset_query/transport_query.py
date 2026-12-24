@@ -11,7 +11,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from lightly_studio.analytics import tracking
-from lightly_studio.core.dataset_query import query_expr_conversion
+from lightly_studio.core.dataset_query import query_expr_conversion, sort_translation
 from lightly_studio.core.dataset_query.match_expression import MatchExpression
 from lightly_studio.core.dataset_query.order_by import OrderByExpression
 from lightly_studio.core.dataset_query.query_expr_conversion import UnsupportedQueryError
@@ -45,10 +45,7 @@ _EXPORT_SAMPLE_TYPES = _SupportedSampleTypes(
     sample_types=frozenset({SampleType.IMAGE, SampleType.VIDEO, SampleType.VIDEO_FRAME}),
     names="image, video and video frame",
 )
-_ITER_SAMPLE_TYPES = _SupportedSampleTypes(
-    sample_types=frozenset({SampleType.IMAGE, SampleType.GROUP}), names="image and group"
-)
-_DOWNLOAD_SAMPLE_TYPES = _SupportedSampleTypes(
+_QUERY_SAMPLE_TYPES = _SupportedSampleTypes(
     sample_types=frozenset(
         {SampleType.IMAGE, SampleType.VIDEO, SampleType.VIDEO_FRAME, SampleType.GROUP}
     ),
@@ -72,15 +69,13 @@ def build_request(
         return None
     try:
         query_expr, sort = _to_query_expr_and_sort(
-            supported=_ITER_SAMPLE_TYPES,
+            supported=_QUERY_SAMPLE_TYPES,
             sample_type=sample_type,
             match_expression=match_expression,
             order_by=order_by,
             filters_sample_ids=filters_sample_ids,
         )
-        needs_offset_paging = not all(
-            _is_field_sort(key=key, table=sample_type.value) for key in sort
-        )
+        needs_offset_paging = any(sort_translation.needs_offset_paging(key=key) for key in sort)
         # Offset paging can skip samples that a loop changes, so local mode uses SQL.
         if needs_offset_paging and not active_transport.is_remote():
             return None
@@ -139,7 +134,7 @@ def build_download_request(
     """
     try:
         query_expr, sort = _to_query_expr_and_sort(
-            supported=_DOWNLOAD_SAMPLE_TYPES,
+            supported=_QUERY_SAMPLE_TYPES,
             sample_type=sample_type,
             match_expression=match_expression,
             order_by=order_by,
@@ -228,10 +223,6 @@ def _track_export(export_format: str) -> None:
             "remote": active_transport.is_remote(),
         },
     )
-
-
-def _is_field_sort(key: SortKey | EvaluationMetricSortKey, table: str) -> bool:
-    return isinstance(key, SortKey) and key.field.table == table
 
 
 def _to_query_expr_and_sort(
