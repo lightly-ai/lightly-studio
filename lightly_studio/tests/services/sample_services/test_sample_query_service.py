@@ -187,6 +187,31 @@ def test_query_samples__videos__pages(
     )
 
 
+@pytest.mark.parametrize("sort_field", ["width", "duration_s", "fps"])
+@pytest.mark.parametrize("direction", [SortDirection.asc, SortDirection.desc])
+def test_query_samples__videos__sample_id_breaks_ties(
+    db_session: Session, sort_field: str, direction: SortDirection
+) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    video_ids = [
+        create_video(
+            session=db_session, collection_id=collection_id, video=VideoStub(path=path)
+        ).sample_id
+        for path in ["/a.mp4", "/b.mp4", "/c.mp4"]
+    ]
+    sort_key = SortKey(field=FieldRef(table="video", name=sort_field), direction=direction)
+
+    sample_ids = _all_sample_ids(
+        session=db_session,
+        collection_id=collection_id,
+        request=SampleQueryRequest(sort=[sort_key], limit=1),
+    )
+
+    assert sample_ids == sorted(video_ids)
+
+
 def test_query_samples__video_frames(db_session: Session) -> None:
     collection_id = create_collection(
         session=db_session, sample_type=SampleType.VIDEO
@@ -561,6 +586,24 @@ def test_query_samples__cursor_values_not_valid__raises(
     request = SampleQueryRequest(sort=[SortKey(field=WIDTH)])
     query_hash = sample_query_cursor.query_hash(collection_id=collection_id, request=request)
     cursor = sample_query_cursor.encode(query_hash=query_hash, after=after)
+
+    with pytest.raises(ValueError, match="not valid"):
+        sample_query_service.query_samples(
+            session=db_session,
+            collection_id=collection_id,
+            request=request.model_copy(update={"cursor": cursor}),
+        )
+
+
+def test_query_samples__cursor_number_too_large__raises(db_session: Session) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    request = SampleQueryRequest(sort=[SortKey(field=FieldRef(table="video", name="fps"))])
+    query_hash = sample_query_cursor.query_hash(collection_id=collection_id, request=request)
+    cursor = sample_query_cursor.encode(
+        query_hash=query_hash, after=[10**309, "00000000-0000-0000-0000-000000000001"]
+    )
 
     with pytest.raises(ValueError, match="not valid"):
         sample_query_service.query_samples(

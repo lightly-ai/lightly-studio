@@ -467,7 +467,7 @@ def _after(sort_columns: Sequence[_SortColumn], values: Sequence[Any]) -> Column
         raise ValueError("The cursor is not valid.")
     try:
         parsed = [_CURSOR_PARSERS[c.name](value) for c, value in zip(sort_columns, values)]
-    except (TypeError, ValueError) as error:
+    except (OverflowError, TypeError, ValueError) as error:
         raise ValueError("The cursor is not valid.") from error
     clauses = []
     for index, sort_column in enumerate(sort_columns):
