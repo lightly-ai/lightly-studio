@@ -287,6 +287,55 @@ def test_from_decoded_message__non_finite_cuboid(
         scene_update.from_decoded_message(SimpleNamespace(entities=[entity]))
 
 
+def test_from_decoded_message__attributes() -> None:
+    entity = _entity(
+        "truck_3",
+        {
+            "class": "truck",
+            "track_id": "3",
+            "attribute.visibility": "fair",
+            "score": "0.453",
+            "attribute. Parked ": " yes ",
+        },
+        cubes=[_cube()],
+    )
+
+    labels = scene_update.from_decoded_message(SimpleNamespace(entities=[entity]))
+
+    assert labels.cuboids[0].attributes == (("visibility", "fair"), ("Parked", "yes"))
+    assert labels.cuboids[0].class_name == "truck"
+    assert labels.cuboids[0].track_id == 3
+
+
+def test_from_decoded_message__no_attributes() -> None:
+    entity = _entity("truck_3", {"class": "truck", "attributes": "fair"}, cubes=[_cube()])
+
+    labels = scene_update.from_decoded_message(SimpleNamespace(entities=[entity]))
+
+    assert labels.cuboids[0].attributes == ()
+
+
+@pytest.mark.parametrize("key", ["attribute.", "attribute.  "])
+def test_from_decoded_message__attribute_without_name(key: str) -> None:
+    entity = _entity("truck_3", {"class": "truck", key: "fair"}, cubes=[_cube()])
+
+    with pytest.raises(McapAccessError, match="has no attribute name"):
+        scene_update.from_decoded_message(SimpleNamespace(entities=[entity]))
+
+
+@pytest.mark.parametrize("second_key", ["attribute.visibility", "attribute.Visibility"])
+def test_from_decoded_message__attribute_twice(second_key: str) -> None:
+    entity = _entity("truck_3", {}, cubes=[_cube()])
+    entity.metadata = [
+        SimpleNamespace(key="class", value="truck"),
+        SimpleNamespace(key="attribute.visibility", value="fair"),
+        SimpleNamespace(key=second_key, value="fair"),
+    ]
+
+    with pytest.raises(McapAccessError, match=r"has the attribute '[vV]isibility' twice"):
+        scene_update.from_decoded_message(SimpleNamespace(entities=[entity]))
+
+
 def _cuboid_label(
     track_id: int = 7,
     parent_track_id: int | None = 3,

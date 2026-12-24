@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from lightly_studio.core.mcap import capture_time, message_fields, scene_update_schema
@@ -36,6 +36,7 @@ _TRACK_KEY = "track"
 _PARENT_TRACK_ID_KEY = "parent_track_id"
 _INTERPOLATED_KEY = "interpolated"
 _NOTE_KEY = "note"
+_ATTRIBUTE_KEY_PREFIX = "attribute."
 
 
 def from_decoded_message(decoded_message: Any) -> SceneUpdateLabels:
@@ -53,7 +54,8 @@ def from_decoded_message(decoded_message: Any) -> SceneUpdateLabels:
 
     Raises:
         McapAccessError: If an entity is missing required fields, or if a cuboid
-            has a non-positive size or a zero quaternion.
+            has a non-positive size, a zero quaternion, an attribute without a name,
+            or the same attribute twice.
     """
     entities = message_fields.get_field(decoded_message, _ENTITIES_FIELDS) or ()
     cuboids: list[CuboidLabel] = []
@@ -168,7 +170,8 @@ def _time(timestamp_ns: int) -> dict[str, int]:
 
 def _cuboid(entity: Any) -> CuboidLabel:
     """Returns the cuboid described by a SceneEntity."""
-    metadata = _metadata_map(entity)
+    entries = _metadata_entries(entity)
+    metadata = dict(entries)
     cube = _first_cube(entity)
     pose = message_fields.require_field(cube, _POSE_FIELDS)
     position = _xyz(message_fields.require_field(pose, _POSITION_FIELDS))
@@ -188,12 +191,13 @@ def _cuboid(entity: Any) -> CuboidLabel:
         position=position,
         rotation=rotation,
         size=size,
+        attributes=_attributes(entries=entries),
     )
 
 
 def _frame_tags(entity: Any) -> FrameTags:
     """Returns the frame-level tags of the metadata-only `frame` entity."""
-    metadata = _metadata_map(entity)
+    metadata = dict(_metadata_entries(entity))
     note = metadata.pop(_NOTE_KEY, None)
     tags = tuple(sorted(key for key, value in metadata.items() if _parse_bool(value, key)))
     return FrameTags(
@@ -218,19 +222,41 @@ def _first_cube(entity: Any) -> Any:
     return cubes[0]
 
 
-def _metadata_map(entity: Any) -> dict[str, str]:
-    """Returns SceneEntity metadata as a key-to-value map."""
+def _metadata_entries(entity: Any) -> list[tuple[str, str]]:
+    """Returns SceneEntity metadata as (key, value) pairs in file order."""
     entries = message_fields.get_field(entity, _METADATA_FIELDS) or ()
     if isinstance(entries, Mapping):
-        return {str(key): str(value) for key, value in entries.items()}
-    result: dict[str, str] = {}
+        return [(str(key), str(value)) for key, value in entries.items()]
+    result: list[tuple[str, str]] = []
     for entry in entries:
         key = message_fields.get_field(entry, _KEY_FIELDS)
         value = message_fields.get_field(entry, _VALUE_FIELDS)
         if key is None or value is None:
             continue
-        result[str(key)] = str(value)
+        result.append((str(key), str(value)))
     return result
+
+
+def _attributes(entries: Sequence[tuple[str, str]]) -> tuple[tuple[str, str], ...]:
+    """Returns the (attribute name, value) pairs of the `attribute.<name>` entries.
+
+    Raises:
+        McapAccessError: If an entry has no attribute name, or if two entries have the
+            same attribute, ignoring case.
+    """
+    attributes: list[tuple[str, str]] = []
+    seen_names: set[str] = set()
+    for key, value in entries:
+        if not key.startswith(_ATTRIBUTE_KEY_PREFIX):
+            continue
+        name = key.removeprefix(_ATTRIBUTE_KEY_PREFIX).strip()
+        if not name:
+            raise McapAccessError(f"SceneEntity metadata '{key}' has no attribute name.")
+        if name.lower() in seen_names:
+            raise McapAccessError(f"SceneEntity metadata has the attribute '{name}' twice.")
+        seen_names.add(name.lower())
+        attributes.append((name, value.strip()))
+    return tuple(attributes)
 
 
 def _require_metadata(metadata: Mapping[str, str], key: str) -> str:

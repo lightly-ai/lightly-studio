@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -17,6 +18,7 @@ from lightly_studio.core.mcap.folder_labels import (
 )
 from lightly_studio.core.mcap.mcap_dataset import McapDataset
 from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable, AnnotationType
+from lightly_studio.models.attribute import AttributeOptionTable, AttributeTable
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.recording import RecordingFormat
 from lightly_studio.resolvers import (
@@ -234,6 +236,116 @@ def test_add_labels_from_folder__logs_missing_annotation_file(
     assert f"Cannot add annotations from '{missing}': the file does not exist." in caplog.text
 
 
+def test_add_labels_from_folder__attribute_values(
+    persistent_session: Session,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    dataset, group_ids = _index(session=persistent_session, tmp_path=tmp_path)
+    attribute = AttributeTable(dataset_id=dataset.dataset_id, name="visibility")
+    persistent_session.add(attribute)
+    persistent_session.commit()
+    persistent_session.add(
+        AttributeOptionTable(attribute_id=attribute.attribute_id, name="fair", position=0)
+    )
+    persistent_session.commit()
+    _write_labels(
+        tmp_path / "recording.mcap", metadata=[{"key": "attribute.Visibility", "value": " FAIR "}]
+    )
+
+    dataset.add_labels_from_folder(path=tmp_path, topic="/scene_update")
+
+    assert "Cannot add annotations" not in caplog.text
+    assert len(_cuboids(session=persistent_session, parent_sample_ids=group_ids)) == 1
+
+
+@pytest.mark.parametrize(
+    ("metadata", "reason"),
+    [
+        (
+            [{"key": "attribute.colour", "value": "red"}],
+            "The dataset has no attributes named 'colour'.",
+        ),
+        (
+            [{"key": "attribute.visibility", "value": "perfect"}],
+            "'perfect' is not an option of the attribute 'visibility'. Options: fair.",
+        ),
+        ([{"key": "attribute.", "value": "fair"}], "'attribute.' has no attribute name."),
+        (
+            [
+                {"key": "attribute.visibility", "value": "fair"},
+                {"key": "attribute.Visibility", "value": "fair"},
+            ],
+            "has the attribute 'Visibility' twice.",
+        ),
+    ],
+)
+def test_add_labels_from_folder__skips_file_with_wrong_attributes(
+    persistent_session: Session,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    metadata: list[dict[str, str]],
+    reason: str,
+) -> None:
+    dataset, group_ids = _index(session=persistent_session, tmp_path=tmp_path)
+    attribute = AttributeTable(dataset_id=dataset.dataset_id, name="visibility")
+    persistent_session.add(attribute)
+    persistent_session.commit()
+    persistent_session.add(
+        AttributeOptionTable(attribute_id=attribute.attribute_id, name="fair", position=0)
+    )
+    persistent_session.commit()
+    _write_labels(tmp_path / "recording.mcap", px=1.0)
+    dataset.add_labels_from_folder(path=tmp_path, topic="/scene_update")
+    _write_labels(tmp_path / "recording.mcap", px=5.0, metadata=metadata)
+
+    dataset.add_labels_from_folder(path=tmp_path, topic="/scene_update", overwrite=True)
+
+    labels_uri = tmp_path / "recording_labeled.mcap"
+    assert f"Cannot add annotations from '{labels_uri}': " in caplog.text
+    assert reason in caplog.text
+    cuboids = _cuboids(session=persistent_session, parent_sample_ids=group_ids)
+    assert len(cuboids) == 1
+    assert cuboids[0].cuboid_3d_details is not None
+    assert cuboids[0].cuboid_3d_details.px == pytest.approx(1.0)
+
+
+def test_add_labels_from_folder__adds_next_file_after_skipped_file(
+    persistent_session: Session,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    dataset, first_group_ids = _index(session=persistent_session, tmp_path=tmp_path)
+    second_path = helpers.write_mcap(tmp_path / "second.mcap")
+    second_sequence_id = add_mcaps.index_recording(
+        session=persistent_session,
+        collection_id=dataset.collection_id,
+        mcap_path=str(second_path),
+        sync_component=POINT_CLOUD_COMPONENT,
+        components=COMPONENTS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
+    )
+    second_links = sequence_resolver.get_sample_links(
+        session=persistent_session, sequence_sample_id=second_sequence_id
+    )
+    _write_labels(
+        tmp_path / "recording.mcap", metadata=[{"key": "attribute.colour", "value": "red"}]
+    )
+    _write_labels(tmp_path / "second.mcap")
+
+    dataset.add_labels_from_folder(path=tmp_path, topic="/scene_update")
+
+    skipped_uri = tmp_path / "recording_labeled.mcap"
+    assert (
+        f"Cannot add annotations from '{skipped_uri}': "
+        "The dataset has no attributes named 'colour'. "
+        "Add them with `dataset.add_attributes` before you add the annotations."
+    ) in caplog.text
+    assert _cuboids(session=persistent_session, parent_sample_ids=first_group_ids) == []
+    second_group_ids = [link.sample_id for link in second_links]
+    assert len(_cuboids(session=persistent_session, parent_sample_ids=second_group_ids)) == 1
+
+
 def _index(session: Session, tmp_path: Path) -> tuple[McapDataset, list[UUID]]:
     path = helpers.write_mcap(tmp_path / "recording.mcap")
     dataset = McapDataset.create(components=COMPONENTS, name="perception")
@@ -261,23 +373,36 @@ def _cuboids(session: Session, parent_sample_ids: list[UUID]) -> list[Annotation
     )
 
 
-def _write_labels(source_path: Path, px: float = 1.0) -> None:
+def _write_labels(
+    source_path: Path, px: float = 1.0, metadata: Sequence[dict[str, str]] = ()
+) -> None:
     timestamp_ns = helpers.LIDAR_LOG_TIMES_NS[0]
     sec, nsec = divmod(timestamp_ns, 1_000_000_000)
     helpers.write_json_mcap(
         path=Path(annotation_mcap.annotation_mcap_uri(recording_uri=str(source_path))),
         topic="/scene_update",
         schema_name="foxglove_msgs/msg/SceneUpdate",
-        messages=[(timestamp_ns, {"entities": [_entity(sec=sec, nsec=nsec, px=px)]})],
+        messages=[
+            (
+                timestamp_ns,
+                {"entities": [_entity(sec=sec, nsec=nsec, px=px, metadata=metadata)]},
+            )
+        ],
     )
 
 
-def _entity(sec: int, nsec: int, px: float) -> dict[str, object]:
+def _entity(
+    sec: int, nsec: int, px: float, metadata: Sequence[dict[str, str]]
+) -> dict[str, object]:
     return {
         "id": "truck_1",
         "timestamp": {"sec": sec, "nsec": nsec},
         "frame_id": "odom",
-        "metadata": [{"key": "class", "value": "truck"}, {"key": "track_id", "value": "1"}],
+        "metadata": [
+            {"key": "class", "value": "truck"},
+            {"key": "track_id", "value": "1"},
+            *metadata,
+        ],
         "cubes": [
             {
                 "pose": {
