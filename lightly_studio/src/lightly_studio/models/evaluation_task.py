@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
 from lightly_studio.models.evaluation_run import EvaluationTaskType
+from lightly_studio.models.request_model import RequestModel
 
 
-class ObjectDetectionEvaluationConfig(BaseModel):
+class ObjectDetectionEvaluationConfig(RequestModel):
     """Configuration for object-detection evaluation runs.
 
     Attributes:
@@ -22,8 +23,6 @@ class ObjectDetectionEvaluationConfig(BaseModel):
             the annotations once per threshold. Average precision always matches
             predictions within their own class, even if ``classwise`` is False.
     """
-
-    model_config = ConfigDict(extra="forbid")
 
     iou_threshold: float = Field(default=0.5, ge=0.0, le=1.0)
     classwise: bool = True
@@ -49,25 +48,21 @@ class EvaluationResult(BaseModel):
     pred_annotation_count: int
 
 
-class ClassificationEvaluationConfig(BaseModel):
+class ClassificationEvaluationConfig(RequestModel):
     """Configuration for classification evaluation runs.
 
     Currently has no fields. Placeholder for future task-specific options.
     """
 
-    model_config = ConfigDict(extra="forbid")
 
-
-class SemanticSegmentationEvaluationConfig(BaseModel):
+class SemanticSegmentationEvaluationConfig(RequestModel):
     """Configuration for semantic-segmentation evaluation runs.
 
     Currently has no fields. Placeholder for future task-specific options.
     """
 
-    model_config = ConfigDict(extra="forbid")
 
-
-class InstanceSegmentationEvaluationConfig(BaseModel):
+class InstanceSegmentationEvaluationConfig(RequestModel):
     """Configuration for instance-segmentation evaluation runs.
 
     Attributes:
@@ -76,8 +71,6 @@ class InstanceSegmentationEvaluationConfig(BaseModel):
         classwise: If True, match predictions and ground truths only within the
             same annotation class. If False, match across all annotation classes.
     """
-
-    model_config = ConfigDict(extra="forbid")
 
     iou_threshold: float = Field(default=0.5, ge=0.0, le=1.0)
     classwise: bool = True
@@ -91,7 +84,7 @@ EvaluationConfig = (
 )
 
 
-class EvaluationTask(BaseModel):
+class EvaluationTask(RequestModel):
     """An evaluation run to create.
 
     Attributes:
@@ -101,8 +94,6 @@ class EvaluationTask(BaseModel):
         pred_annotation_source: The annotation source with the predictions.
         config: The config of the task. Its type must agree with `task_type`.
     """
-
-    model_config = ConfigDict(extra="forbid")
 
     task_type: EvaluationTaskType
     name: str

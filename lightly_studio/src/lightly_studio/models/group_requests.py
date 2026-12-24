@@ -5,17 +5,16 @@ from __future__ import annotations
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 from lightly_studio.core.image.create_image import CreateImage
 from lightly_studio.core.mcap.create_mcap import CreateMcap
 from lightly_studio.core.video.create_video import CreateVideo
+from lightly_studio.models.request_model import RequestModel
 
 
-class ImageComponentSample(BaseModel):
+class ImageComponentSample(RequestModel):
     """An image sample to create in an image component."""
-
-    model_config = ConfigDict(extra="forbid")
 
     kind: Literal["image"] = "image"
     """The discriminator that tells the component samples apart."""
@@ -23,10 +22,8 @@ class ImageComponentSample(BaseModel):
     """The image sample to create."""
 
 
-class VideoComponentSample(BaseModel):
+class VideoComponentSample(RequestModel):
     """A video sample to create in a video component."""
-
-    model_config = ConfigDict(extra="forbid")
 
     kind: Literal["video"] = "video"
     """The discriminator that tells the component samples apart."""
@@ -34,10 +31,8 @@ class VideoComponentSample(BaseModel):
     """The video sample to create."""
 
 
-class McapComponentSample(BaseModel):
+class McapComponentSample(RequestModel):
     """An MCAP sample to create in an MCAP component."""
-
-    model_config = ConfigDict(extra="forbid")
 
     kind: Literal["mcap"] = "mcap"
     """The discriminator that tells the component samples apart."""
@@ -51,10 +46,8 @@ ComponentSample = Annotated[
 ]
 
 
-class GroupSamplesAddRequest(BaseModel):
+class GroupSamplesAddRequest(RequestModel):
     """Request body to add group samples to a group collection."""
-
-    model_config = ConfigDict(extra="forbid")
 
     groups: list[dict[str, ComponentSample]]
     """For each group, the component names and the sample to create in each component."""

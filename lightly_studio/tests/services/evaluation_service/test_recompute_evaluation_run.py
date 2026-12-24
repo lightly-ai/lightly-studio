@@ -286,7 +286,7 @@ def test_recompute_evaluation_run__classification(db_session: Session) -> None:
 
 
 def test_recompute_evaluation_run__unknown_field_in_stored_config(db_session: Session) -> None:
-    root = helpers.create_dataset_with_annotations(db_session)
+    root = helpers.create_dataset_with_annotations(db_session=db_session)
     result = evaluation_service.run_evaluation(
         session=db_session,
         collection=root,

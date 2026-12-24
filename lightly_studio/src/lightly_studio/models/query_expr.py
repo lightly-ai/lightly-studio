@@ -11,6 +11,8 @@ import pydantic
 from pydantic import BaseModel, Field, StrictBool, StrictFloat, StrictInt, StrictStr
 from pydantic_core import PydanticCustomError
 
+from lightly_studio.models.request_model import RequestModel
+
 
 class EqualityComparisonOperator(str, Enum):
     """Operators supported by equality-only fields."""
@@ -30,19 +32,15 @@ class OrdinalComparisonOperator(str, Enum):
     GTE = ">="
 
 
-class FieldRef(BaseModel):
+class FieldRef(RequestModel):
     """Reference to a field on a table."""
-
-    model_config = pydantic.ConfigDict(extra="forbid")
 
     table: str
     name: str
 
 
-class StringExpr(BaseModel):
+class StringExpr(RequestModel):
     """Leaf node for equality comparisons on string sample fields."""
-
-    model_config = pydantic.ConfigDict(extra="forbid")
 
     type: Literal["string_expr"] = "string_expr"
     field: FieldRef
@@ -50,10 +48,8 @@ class StringExpr(BaseModel):
     value: StrictStr
 
 
-class IntegerExpr(BaseModel):
+class IntegerExpr(RequestModel):
     """Leaf node for ordinal comparisons on integer sample fields."""
-
-    model_config = pydantic.ConfigDict(extra="forbid")
 
     type: Literal["integer_expr"] = "integer_expr"
     field: FieldRef
@@ -61,10 +57,8 @@ class IntegerExpr(BaseModel):
     value: StrictInt
 
 
-class DatetimeExpr(BaseModel):
+class DatetimeExpr(RequestModel):
     """Leaf node for ordinal comparisons on datetime sample fields."""
-
-    model_config = pydantic.ConfigDict(extra="forbid")
 
     type: Literal["datetime_expr"] = "datetime_expr"
     field: FieldRef
@@ -72,10 +66,8 @@ class DatetimeExpr(BaseModel):
     value: datetime
 
 
-class OrdinalFloatExpr(BaseModel):
+class OrdinalFloatExpr(RequestModel):
     """Leaf node for ordinal comparisons on float sample fields."""
-
-    model_config = pydantic.ConfigDict(extra="forbid")
 
     type: Literal["ordinal_float_expr"] = "ordinal_float_expr"
     field: FieldRef
@@ -83,10 +75,8 @@ class OrdinalFloatExpr(BaseModel):
     value: StrictInt | Annotated[StrictFloat, Field(allow_inf_nan=False)]
 
 
-class EqualityFloatExpr(BaseModel):
+class EqualityFloatExpr(RequestModel):
     """Leaf node for equality comparisons on equality-only float sample fields."""
-
-    model_config = pydantic.ConfigDict(extra="forbid")
 
     type: Literal["equality_float_expr"] = "equality_float_expr"
     field: FieldRef
@@ -94,17 +84,15 @@ class EqualityFloatExpr(BaseModel):
     value: StrictInt | Annotated[StrictFloat, Field(allow_inf_nan=False)]
 
 
-class TagsContainsExpr(BaseModel):
+class TagsContainsExpr(RequestModel):
     """Leaf node checking if a sample has a specific tag."""
-
-    model_config = pydantic.ConfigDict(extra="forbid")
 
     type: Literal["tags_contains_expr"] = "tags_contains_expr"
     field: FieldRef
     tag_name: StrictStr
 
 
-class MetadataComparisonExpr(BaseModel):
+class MetadataComparisonExpr(RequestModel):
     """Compare a sample's metadata at a dot-separated path with optional array indices.
 
     Attributes:
@@ -112,8 +100,6 @@ class MetadataComparisonExpr(BaseModel):
         operator: Equality, inequality, or numeric ordering operator.
         value: Strict JSON scalar. Ordering requires a number, excluding booleans.
     """
-
-    model_config = pydantic.ConfigDict(extra="forbid")
 
     type: Literal["metadata_comparison_expr"] = "metadata_comparison_expr"
     path: str
@@ -132,7 +118,7 @@ class MetadataComparisonExpr(BaseModel):
         return self
 
 
-class EvaluationMetricComparisonExpr(BaseModel):
+class EvaluationMetricComparisonExpr(RequestModel):
     """Compare a persisted metric within a sample or annotation evaluation.
 
     Attributes:
@@ -141,36 +127,28 @@ class EvaluationMetricComparisonExpr(BaseModel):
         value: Finite numeric threshold; strings and booleans are rejected.
     """
 
-    model_config = pydantic.ConfigDict(extra="forbid")
-
     type: Literal["evaluation_metric_comparison_expr"] = "evaluation_metric_comparison_expr"
     metric_name: StrictStr
     operator: OrdinalComparisonOperator
     value: StrictInt | Annotated[StrictFloat, Field(allow_inf_nan=False)]
 
 
-class EvaluationMetricAndExpr(BaseModel):
+class EvaluationMetricAndExpr(RequestModel):
     """Require every child metric predicate to match within one sample evaluation."""
-
-    model_config = pydantic.ConfigDict(extra="forbid")
 
     type: Literal["and"] = "and"
     children: list[SampleEvaluationMetricExpr] = Field(min_length=1)
 
 
-class EvaluationMetricOrExpr(BaseModel):
+class EvaluationMetricOrExpr(RequestModel):
     """Require at least one child metric predicate within one sample evaluation."""
-
-    model_config = pydantic.ConfigDict(extra="forbid")
 
     type: Literal["or"] = "or"
     children: list[SampleEvaluationMetricExpr] = Field(min_length=1)
 
 
-class EvaluationMetricNotExpr(BaseModel):
+class EvaluationMetricNotExpr(RequestModel):
     """Negate a metric predicate within one sample evaluation."""
-
-    model_config = pydantic.ConfigDict(extra="forbid")
 
     type: Literal["not"] = "not"
     child: SampleEvaluationMetricExpr
@@ -185,28 +163,24 @@ SampleEvaluationMetricExpr: TypeAlias = Annotated[
 ]
 
 
-class SampleEvaluationMatchExpr(BaseModel):
+class SampleEvaluationMatchExpr(RequestModel):
     """Match evaluated samples in a named run using ANDed metric criteria.
 
     An empty criteria list matches all samples evaluated by the run. Each criterion
     can combine metric comparisons with AND, OR, and NOT.
     """
 
-    model_config = pydantic.ConfigDict(extra="forbid")
-
     type: Literal["sample_evaluation_match_expr"] = "sample_evaluation_match_expr"
     run_name: StrictStr
     criteria: list[SampleEvaluationMetricExpr] = Field(default_factory=list)
 
 
-class ConfusionMatchExpr(BaseModel):
+class ConfusionMatchExpr(RequestModel):
     """Match a confusion cell in a named run.
 
     All metric criteria must match the same ground-truth/prediction annotation pair.
     Equal class names select the corresponding diagonal cell.
     """
-
-    model_config = pydantic.ConfigDict(extra="forbid")
 
     type: Literal["confusion_match_expr"] = "confusion_match_expr"
     run_name: StrictStr
@@ -215,102 +189,80 @@ class ConfusionMatchExpr(BaseModel):
     criteria: list[EvaluationMetricComparisonExpr] = Field(default_factory=list)
 
 
-class FalsePositiveMatchExpr(BaseModel):
+class FalsePositiveMatchExpr(RequestModel):
     """Match an unmatched prediction of the selected class in a named run."""
-
-    model_config = pydantic.ConfigDict(extra="forbid")
 
     type: Literal["false_positive_match_expr"] = "false_positive_match_expr"
     run_name: StrictStr
     prediction: StrictStr
 
 
-class FalseNegativeMatchExpr(BaseModel):
+class FalseNegativeMatchExpr(RequestModel):
     """Match an unmatched ground-truth annotation of the selected class in a named run."""
-
-    model_config = pydantic.ConfigDict(extra="forbid")
 
     type: Literal["false_negative_match_expr"] = "false_negative_match_expr"
     run_name: StrictStr
     ground_truth: StrictStr
 
 
-class ClassificationMatchExpr(BaseModel):
+class ClassificationMatchExpr(RequestModel):
     """Leaf node checking if a sample has a matching classification annotation."""
-
-    model_config = pydantic.ConfigDict(extra="forbid")
 
     type: Literal["classification_match_expr"] = "classification_match_expr"
     subexpr: MatchExpr | None = None
 
 
-class VideoEventMatchExpr(BaseModel):
+class VideoEventMatchExpr(RequestModel):
     """Match a temporal classification annotation on a video."""
-
-    model_config = pydantic.ConfigDict(extra="forbid")
 
     type: Literal["video_event_match_expr"] = "video_event_match_expr"
     subexpr: MatchExpr
 
 
-class VideoFrameMatchExpr(BaseModel):
+class VideoFrameMatchExpr(RequestModel):
     """Match a video with one frame that satisfies all criteria."""
-
-    model_config = pydantic.ConfigDict(extra="forbid")
 
     type: Literal["video_frame_match_expr"] = "video_frame_match_expr"
     subexpr: MatchExpr
 
 
-class ObjectDetectionMatchExpr(BaseModel):
+class ObjectDetectionMatchExpr(RequestModel):
     """Leaf node checking if a sample has a matching object detection annotation."""
-
-    model_config = pydantic.ConfigDict(extra="forbid")
 
     type: Literal["object_detection_match_expr"] = "object_detection_match_expr"
     subexpr: MatchExpr | None = None
 
 
-class SegmentationMaskMatchExpr(BaseModel):
+class SegmentationMaskMatchExpr(RequestModel):
     """Leaf node checking if a sample has a matching segmentation mask annotation."""
-
-    model_config = pydantic.ConfigDict(extra="forbid")
 
     type: Literal["segmentation_mask_match_expr"] = "segmentation_mask_match_expr"
     subexpr: MatchExpr | None = None
 
 
-class PolygonMatchExpr(BaseModel):
+class PolygonMatchExpr(RequestModel):
     """Leaf node checking if a sample has a matching polygon annotation."""
-
-    model_config = pydantic.ConfigDict(extra="forbid")
 
     type: Literal["polygon_match_expr"] = "polygon_match_expr"
     subexpr: MatchExpr
 
 
-class AndExpr(BaseModel):
+class AndExpr(RequestModel):
     """Boolean AND of multiple query nodes."""
-
-    model_config = pydantic.ConfigDict(extra="forbid")
 
     type: Literal["and"] = "and"
     children: list[MatchExpr] = Field(min_length=1)
 
 
-class OrExpr(BaseModel):
+class OrExpr(RequestModel):
     """Boolean OR of multiple query nodes."""
-
-    model_config = pydantic.ConfigDict(extra="forbid")
 
     type: Literal["or"] = "or"
     children: list[MatchExpr] = Field(min_length=1)
 
 
-class NotExpr(BaseModel):
+class NotExpr(RequestModel):
     """Boolean NOT of a single query node."""
-
-    model_config = pydantic.ConfigDict(extra="forbid")
 
     type: Literal["not"] = "not"
     child: MatchExpr
@@ -365,10 +317,8 @@ ANNOTATION_TABLES: Mapping[type[BaseModel], str] = {
 }
 
 
-class QueryExpr(BaseModel):
+class QueryExpr(RequestModel):
     """Top-level model representing a complete query expression."""
-
-    model_config = pydantic.ConfigDict(extra="forbid")
 
     match_expr: MatchExpr
 

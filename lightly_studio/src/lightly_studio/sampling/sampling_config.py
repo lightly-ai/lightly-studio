@@ -8,6 +8,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from lightly_studio.models.request_model import RequestModel
+
 AnnotationsClassName = str
 AnnotationClassToTarget = dict[AnnotationsClassName, float]
 
@@ -16,10 +18,8 @@ MetadataValueName = str | bool
 MetadataValueToTarget = dict[MetadataValueName, float]
 
 
-class _SamplingStrategyBase(BaseModel):
+class _SamplingStrategyBase(RequestModel):
     """Shared fields of the sampling strategies."""
-
-    model_config = ConfigDict(extra="forbid")
 
     strength: float = 1.0
 
