@@ -90,21 +90,35 @@ class AttributeValueTable(SQLModel, table=True):
 
 
 class AttributeOptionView(BaseModel):
-    """An option of an attribute in API responses."""
+    """An option of an attribute in API responses.
+
+    Attributes:
+        attribute_option_id: The ID of the option.
+        name: The name of the option.
+    """
 
     attribute_option_id: UUID
     name: str
 
 
 class AttributeView(BaseModel):
-    """An attribute in API responses."""
+    """An attribute in API responses.
+
+    Attributes:
+        attribute_id: The ID of the attribute.
+        name: The name of the attribute.
+    """
 
     attribute_id: UUID
     name: str
 
 
 class AttributeWithOptions(AttributeView):
-    """An attribute with its options in display order."""
+    """An attribute with its options.
+
+    Attributes:
+        options: The options of the attribute, in display order.
+    """
 
     options: list[AttributeOptionView]
 
@@ -119,7 +133,13 @@ class AttributeValueSource(str, Enum):
 
 
 class AttributeValueView(BaseModel):
-    """The effective value of an attribute on an annotation in API responses."""
+    """The effective value of an attribute on an annotation in API responses.
+
+    Attributes:
+        attribute: The attribute of the value.
+        option: The chosen option of the attribute.
+        source: Where the value comes from.
+    """
 
     attribute: AttributeView
     option: AttributeOptionView
