@@ -3,7 +3,7 @@
 This guide shows how to use your own embedding model with LightlyStudio Enterprise. It is
 intended for admins who add data from Python with [`ls.connect()`](connect.md).
 
-After `ls.connect()`, the server imports your data and embeds it with its built-in models. The
+After `ls.connect()`, the server ingests your data and embeds it with its built-in models. The
 server cannot use an embedder of your Python script, so `ls.register_default_embedder` raises an
 error. Instead, compute the vectors yourself and add them with `dataset.add_embeddings`.
 
@@ -15,10 +15,10 @@ error. Instead, compute the vectors yourself and add them with `dataset.add_embe
 | Embedding plot | The default embedding model of the dataset |
 | Similarity search and text axes | The default embedding model of the dataset |
 
-`add_embeddings` does not change the default embedding model. If you import with `embed=False` and
+`add_embeddings` does not change the default embedding model. If you ingest with `embed=False` and
 only add your own vectors, the dataset has no default embedding model. The embedding plot,
 similarity search and text axes are then not available. To use them with a built-in model, keep
-embedding turned on in the import and add your own vectors after it.
+embedding turned on in the ingestion and add your own vectors after it.
 
 ## Add Your Own Vectors
 
@@ -26,7 +26,7 @@ embedding turned on in the import and add your own vectors after it.
 
     Your model runs in the Python script, or the script loads vectors that you computed before.
 
-    1. Import the data. To skip the built-in model, pass `embed=False`.
+    1. Ingest the data. To skip the built-in model, pass `embed=False`.
     2. Compute one vector for each sample.
     3. Add the vectors with `add_embeddings`.
 
@@ -63,7 +63,7 @@ embedding turned on in the import and add your own vectors after it.
 
     Your model runs on an embedding server. Follow the steps for a local embedder, but let your
     script call the embedding server to compute the vectors. The enterprise server does not call
-    it during the import.
+    it during the ingestion.
 
     To serve a model, see
     [Serving an Embedder from a Remote Server](../workflows/embeddings.md#serving-an-embedder-from-a-remote-server).
@@ -71,7 +71,7 @@ embedding turned on in the import and add your own vectors after it.
 `embedding_model_name` must not be the name of a built-in model or of another model that an
 embedder computes. All vectors with one name must have the same dimension.
 
-`embed=False` does not turn off the embedding of video frames and annotation crops. If the import
+`embed=False` does not turn off the embedding of video frames and annotation crops. If the ingestion
 method has the argument `embed_frames` or `embed_annotations`, set it to `False` too.
 
 ## Search on a Remote Embedder

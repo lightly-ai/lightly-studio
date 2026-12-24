@@ -107,8 +107,8 @@ def _warn_about_local_registrations() -> None:
     if embedder_registry.get_registry().has_registrations():
         logger.warning(
             "The server does not use the embedders that you registered with "
-            "`ls.register_default_embedder()`. Imports use the embedding model of the server. "
-            "To add embeddings that you computed, import with `embed=False` and use "
+            "`ls.register_default_embedder()`. Ingestion uses the embedding model of the server. "
+            "To add embeddings that you computed, ingest with `embed=False` and use "
             "`dataset.add_embeddings()`."
         )
     if labeling_model_registry.get_registry().list_models():
