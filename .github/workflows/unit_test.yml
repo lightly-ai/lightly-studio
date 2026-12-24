@@ -239,8 +239,11 @@ jobs:
         working-directory: lightly_studio
         env:
           UV_PYTHON: ${{ matrix.python }}
-          # Lists the slowest tests and saves the time of every test.
-          PYTEST_ADDOPTS: --durations=30 --junitxml=pytest-report.xml
+          # Lists the slowest tests and saves the time of every test. On Postgres, also fails a
+          # request that writes annotations or captions that it does not name.
+          PYTEST_ADDOPTS: >-
+            --durations=30 --junitxml=pytest-report.xml
+            ${{ matrix.database == 'Postgres' && '--check-recorded-writes' || '' }}
         run: make ${{ matrix.database == 'Postgres' && 'test-postgres-coverage' || 'test' }}
 
       - name: Upload test timings

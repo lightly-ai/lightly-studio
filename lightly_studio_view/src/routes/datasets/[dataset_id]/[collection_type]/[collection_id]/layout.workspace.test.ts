@@ -84,7 +84,7 @@ vi.mock('#lib/components/index.ts', async () => {
         ShowFiltersButton: Stub,
         TagsMenu: Stub,
         SidePanelTabs: Stub,
-        Header: Stub,
+        Header: (await import('./LayoutHeaderStub.test.svelte')).default,
         Separator: Stub
     };
 });
@@ -660,6 +660,33 @@ describe('+layout.svelte collection-grid workspace', () => {
         render(LayoutWorkspaceTestWrapper, { props: defaultProps });
         await tick();
 
+        expect(screen.getByTestId('layout-test-child')).toBeInTheDocument();
+    });
+});
+
+describe('top header', () => {
+    it.each([APP_ROUTES.mcapSequences, APP_ROUTES.videos, APP_ROUTES.videoDetails])(
+        'shows the top header on %s',
+        async (route) => {
+            setPageRoute(route);
+            render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+            await tick();
+
+            expect(screen.getByTestId('layout-header')).toBeInTheDocument();
+        }
+    );
+
+    it.each([
+        APP_ROUTES.pointCloudLabeling,
+        APP_ROUTES.imageDetails,
+        APP_ROUTES.annotationDetails,
+        APP_ROUTES.framesDetails
+    ])('hides the top header on %s', async (route) => {
+        setPageRoute(route);
+        render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
+
+        expect(screen.queryByTestId('layout-header')).not.toBeInTheDocument();
         expect(screen.getByTestId('layout-test-child')).toBeInTheDocument();
     });
 });
