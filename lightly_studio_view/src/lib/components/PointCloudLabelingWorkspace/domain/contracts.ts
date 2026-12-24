@@ -1,5 +1,3 @@
-import type { AttributeValueView } from '#lib/api/lightly_studio_local/index.ts';
-
 /** A canonical position or translation: x forward, y left, z up, in meters. */
 export type Vector3 = readonly [number, number, number];
 /** An active local-to-parent rotation in unit quaternion order x, y, z, w. */
@@ -121,6 +119,19 @@ export interface CameraFrame {
     readonly calibration: CameraCalibration | null;
 }
 
+/**
+ * Value of one attribute on a cuboid annotation. The field names match the API response, so that
+ * the components for image and video annotations can also show it.
+ */
+export interface CuboidAttributeValue {
+    /** The attribute that the value belongs to. */
+    readonly attribute: { readonly attribute_id: string; readonly name: string };
+    /** The selected option of the attribute. */
+    readonly option: { readonly attribute_option_id: string; readonly name: string };
+    /** Set on the annotation itself, or inherited from an earlier frame of its track. */
+    readonly source: 'set' | 'inherited';
+}
+
 /** JSON-compatible shape shared by persistence and rendering adapters. */
 export interface CuboidAnnotation {
     /** Stable annotation identity across rendering and persistence. */
@@ -144,7 +155,7 @@ export interface CuboidAnnotation {
     /** Authored keyframe identity, or null for an untracked/interpolated annotation. */
     readonly keyframeId: string | null;
     /** Attribute values set on the annotation or inherited from an earlier frame of its track. */
-    readonly attributeValues?: readonly AttributeValueView[];
+    readonly attributeValues?: readonly CuboidAttributeValue[];
     /** Cuboid centre in the canonical coordinate frame. */
     readonly center: Vector3;
     /** Positive full extents along the cuboid's local x, y, z axes (length, width, height), in meters. */
