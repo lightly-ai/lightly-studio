@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Protocol
 
 from lightly_studio.transport.annotation_transport import AnnotationTransport
+from lightly_studio.transport.attribute_transport import AttributeTransport
 from lightly_studio.transport.caption_transport import CaptionTransport
 from lightly_studio.transport.collection_transport import CollectionTransport
 from lightly_studio.transport.compute_transport import ComputeTransport
@@ -47,6 +48,10 @@ class StudioTransport(Protocol):
     @property
     def annotations(self) -> AnnotationTransport:
         """The transport for annotations."""
+
+    @property
+    def attributes(self) -> AttributeTransport:
+        """The transport for attributes."""
 
     @property
     def ingestion(self) -> IngestionTransport:

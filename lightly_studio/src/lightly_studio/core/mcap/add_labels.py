@@ -14,7 +14,7 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from lightly_studio.core.mcap import scene_update
+from lightly_studio.core.mcap import cuboid_attributes, scene_update
 from lightly_studio.core.mcap.errors import McapAccessError, TopicNotFoundError
 from lightly_studio.core.mcap.reader import McapFileReader
 from lightly_studio.core.mcap.sequence import McapSequence, McapSequenceEntry
@@ -172,8 +172,9 @@ def write_sequence_labels(  # noqa: PLR0913
             are also deleted. Frame tags are kept.
 
     Raises:
-        ValueError: If `overwrite` is set and no label matches a tick of the sequence.
-            The existing annotations are kept.
+        ValueError: If `overwrite` is set and no label matches a tick of the sequence, or
+            if the dataset does not have an attribute or option of a cuboid. The existing
+            annotations are kept.
     """
     entries = sequence.get_samples()
     ticks = ticks_by_timestamp(entries=entries)
@@ -186,6 +187,7 @@ def write_sequence_labels(  # noqa: PLR0913
             f"No label of annotation MCAP '{annotation_mcap_uri}' matches a tick of the "
             f"sequence. The annotations of annotation source '{annotation_source}' are kept."
         )
+    _check_attribute_values(dataset_id=dataset.dataset_id, messages=messages)
     untracked_ids = _assign_untracked_track_ids(matched=matched)
     parent_by_source = _parent_by_source_track(matched=matched)
     if overwrite:
@@ -214,6 +216,34 @@ def write_sequence_labels(  # noqa: PLR0913
         collection_id=dataset.group_dataset.collection_id,
         tags_by_group=matched.tags_by_group,
     )
+
+
+def _check_attribute_values(
+    dataset_id: UUID, messages: Sequence[tuple[int, SceneUpdateLabels]]
+) -> None:
+    """Check that the dataset has the attribute values of all cuboids, matched or not.
+
+    Raises:
+        ValueError: If the dataset does not have an attribute or option, or if the
+            transport cannot get the attributes.
+    """
+    # A file repeats the same few values on most cuboids. The dict keeps the file order.
+    values = list(
+        dict.fromkeys(
+            value
+            for _, labels in messages
+            for cuboid in labels.cuboids
+            for value in cuboid.attributes
+        )
+    )
+    if not values:
+        return
+    try:
+        attributes = active_transport.get_transport().attributes.get_all(dataset_id=dataset_id)
+    except NotImplementedError as error:
+        # A `ValueError` skips only this file. Files without attribute values are still added.
+        raise ValueError(str(error)) from error
+    cuboid_attributes.check_values(values=values, attributes=attributes)
 
 
 def _delete_sequence_annotations(
