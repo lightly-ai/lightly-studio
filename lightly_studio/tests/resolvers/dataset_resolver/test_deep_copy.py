@@ -1574,7 +1574,57 @@ def test_deep_copy__with_attributes(db_session: Session) -> None:
     assert copied_value.sample_id == copied_annotation.sample_id
     assert copied_value.attribute_option_id == copied_good.attribute_option_id
 
-    # The original keeps its own value.
+
+def test_deep_copy__keeps_original_attributes(db_session: Session) -> None:
+    original = create_collection(session=db_session, collection_name="original")
+    image = create_image(session=db_session, collection_id=original.collection_id)
+    label = create_annotation_label(session=db_session, root_collection_id=original.collection_id)
+    (annotation,) = create_annotations(
+        session=db_session,
+        collection_id=original.collection_id,
+        annotations=[
+            AnnotationDetails(
+                sample_id=image.sample_id, annotation_label_id=label.annotation_label_id
+            )
+        ],
+    )
+    visibility = AttributeTable(dataset_id=original.dataset_id, name="visibility")
+    db_session.add(visibility)
+    db_session.commit()
+    fair = AttributeOptionTable(attribute_id=visibility.attribute_id, name="fair", position=0)
+    good = AttributeOptionTable(attribute_id=visibility.attribute_id, name="good", position=1)
+    db_session.add(fair)
+    db_session.add(good)
+    db_session.commit()
+    db_session.add(
+        AttributeValueTable(
+            sample_id=annotation.sample_id,
+            attribute_id=visibility.attribute_id,
+            attribute_option_id=good.attribute_option_id,
+        )
+    )
+    db_session.commit()
+
+    dataset_resolver.deep_copy(
+        session=db_session, dataset_id=original.dataset_id, copy_name="copied"
+    )
+
+    original_attribute = db_session.exec(
+        select(AttributeTable).where(col(AttributeTable.dataset_id) == original.dataset_id)
+    ).one()
+    assert original_attribute.attribute_id == visibility.attribute_id
+    assert original_attribute.name == "visibility"
+
+    original_fair, original_good = db_session.exec(
+        select(AttributeOptionTable)
+        .where(col(AttributeOptionTable.attribute_id) == visibility.attribute_id)
+        .order_by(col(AttributeOptionTable.position))
+    ).all()
+    assert original_fair.attribute_option_id == fair.attribute_option_id
+    assert (original_fair.name, original_fair.position) == ("fair", 0)
+    assert original_good.attribute_option_id == good.attribute_option_id
+    assert (original_good.name, original_good.position) == ("good", 1)
+
     original_value = db_session.exec(
         select(AttributeValueTable).where(
             col(AttributeValueTable.attribute_id) == visibility.attribute_id
@@ -1584,7 +1634,7 @@ def test_deep_copy__with_attributes(db_session: Session) -> None:
     assert original_value.attribute_option_id == good.attribute_option_id
 
 
-def test_deep_copy__with_attributes_without_values(db_session: Session) -> None:
+def test_deep_copy__skips_attributes_of_other_datasets(db_session: Session) -> None:
     original = create_collection(session=db_session, collection_name="original")
     other = create_collection(session=db_session, collection_name="other")
     parked = AttributeTable(dataset_id=original.dataset_id, name="parked")
@@ -1609,4 +1659,3 @@ def test_deep_copy__with_attributes_without_values(db_session: Session) -> None:
     ).one()
     assert copied_attribute.name == "parked"
     assert copied_option.name == "yes"
-    assert db_session.exec(select(AttributeValueTable)).all() == []

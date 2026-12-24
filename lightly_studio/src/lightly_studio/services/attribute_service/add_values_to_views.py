@@ -54,7 +54,17 @@ def add_values_to_views(
         session=session, collection_id=annotations[0].annotation_collection_id
     )
     values_by_annotation_id = (
-        _get_effective_values(session=session, annotations=annotations) if attributes else {}
+        _get_effective_values(
+            session=session,
+            annotation_ids=[annotation.sample_id for annotation in annotations],
+            tracked_annotation_ids=[
+                annotation.sample_id
+                for annotation in annotations
+                if annotation.object_track_id is not None
+            ],
+        )
+        if attributes
+        else {}
     )
     options_by_id = {
         option.attribute_option_id: option
@@ -86,19 +96,17 @@ def _get_attributes(session: Session, collection_id: UUID) -> list[AttributeWith
 
 
 def _get_effective_values(
-    session: Session, annotations: Sequence[AnnotationView]
+    session: Session, annotation_ids: Sequence[UUID], tracked_annotation_ids: Sequence[UUID]
 ) -> dict[UUID, dict[UUID, _EffectiveValue]]:
-    """Get the effective values by annotation ID and attribute ID."""
+    """Get the effective values by annotation ID and attribute ID.
+
+    Only the annotations in `tracked_annotation_ids` can inherit a value.
+    """
     inherited_values = attribute_value_resolver.get_inherited_by_annotation_ids(
-        session=session,
-        annotation_ids=[
-            annotation.sample_id
-            for annotation in annotations
-            if annotation.object_track_id is not None
-        ],
+        session=session, annotation_ids=tracked_annotation_ids
     )
     own_values = attribute_value_resolver.get_by_sample_ids(
-        session=session, sample_ids=[annotation.sample_id for annotation in annotations]
+        session=session, sample_ids=annotation_ids
     )
     values: defaultdict[UUID, dict[UUID, _EffectiveValue]] = defaultdict(dict)
     for inherited_value in inherited_values:
