@@ -191,7 +191,7 @@ class TestHttpComputeTransport:
 
         assert len(job_inputs) == 1
         assert job_inputs[0]["collection_id"] == str(collection_id)
-        assert SamplingBody.model_validate(job_inputs[0]) == SamplingBody(
+        assert SamplingBody.model_validate(job_inputs[0], extra="ignore") == SamplingBody(
             config=config, request=SampleQueryRequest(offset=2), limit=5
         )
 
@@ -243,7 +243,7 @@ class TestHttpComputeTransport:
         assert evaluation_result == result
         assert len(job_inputs) == 1
         assert job_inputs[0]["collection_id"] == str(collection_id)
-        assert EvaluateBody.model_validate(job_inputs[0]) == EvaluateBody(
+        assert EvaluateBody.model_validate(job_inputs[0], extra="ignore") == EvaluateBody(
             request=request, limit=2, task=_OBJECT_DETECTION_TASK
         )
 

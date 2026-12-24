@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from pydantic import BaseModel, Field, ValidationInfo, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 from lightly_studio.models.evaluation_run import EvaluationTaskType
 
@@ -22,6 +22,8 @@ class ObjectDetectionEvaluationConfig(BaseModel):
             the annotations once per threshold. Average precision always matches
             predictions within their own class, even if ``classwise`` is False.
     """
+
+    model_config = ConfigDict(extra="forbid")
 
     iou_threshold: float = Field(default=0.5, ge=0.0, le=1.0)
     classwise: bool = True
@@ -53,12 +55,16 @@ class ClassificationEvaluationConfig(BaseModel):
     Currently has no fields. Placeholder for future task-specific options.
     """
 
+    model_config = ConfigDict(extra="forbid")
+
 
 class SemanticSegmentationEvaluationConfig(BaseModel):
     """Configuration for semantic-segmentation evaluation runs.
 
     Currently has no fields. Placeholder for future task-specific options.
     """
+
+    model_config = ConfigDict(extra="forbid")
 
 
 class InstanceSegmentationEvaluationConfig(BaseModel):
@@ -70,6 +76,8 @@ class InstanceSegmentationEvaluationConfig(BaseModel):
         classwise: If True, match predictions and ground truths only within the
             same annotation class. If False, match across all annotation classes.
     """
+
+    model_config = ConfigDict(extra="forbid")
 
     iou_threshold: float = Field(default=0.5, ge=0.0, le=1.0)
     classwise: bool = True
@@ -93,6 +101,8 @@ class EvaluationTask(BaseModel):
         pred_annotation_source: The annotation source with the predictions.
         config: The config of the task. Its type must agree with `task_type`.
     """
+
+    model_config = ConfigDict(extra="forbid")
 
     task_type: EvaluationTaskType
     name: str

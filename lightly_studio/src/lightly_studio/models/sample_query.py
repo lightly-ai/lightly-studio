@@ -74,6 +74,8 @@ class SampleQueryRequest(BaseModel):
         include: The related data to return with each sample.
     """
 
+    model_config = pydantic.ConfigDict(extra="forbid")
+
     query_expr: QueryExpr | None = None
     sort: list[SortKey | EvaluationMetricSortKey] = []
     cursor: str | None = None
@@ -99,6 +101,8 @@ class EmbeddingQueryBody(BaseModel):
         embedding_model_name: The embedding model. None uses the default model.
     """
 
+    model_config = pydantic.ConfigDict(extra="forbid")
+
     request: SampleQueryRequest
     limit: int | None = pydantic.Field(default=None, ge=0)
     embedding_model_name: str | None = None
@@ -112,6 +116,8 @@ class MetadataQueryBody(BaseModel):
             and the `include` of the request are not used.
         limit: The maximum number of matching samples. None uses all.
     """
+
+    model_config = pydantic.ConfigDict(extra="forbid")
 
     request: SampleQueryRequest
     limit: int | None = pydantic.Field(default=None, ge=0)
@@ -139,12 +145,23 @@ class MetadataRecord(BaseModel):
         }
 
 
+class MetadataRecordInput(MetadataRecord):
+    """The metadata of a sample in a request.
+
+    `MetadataRecord` is also in responses, where a client ignores unknown fields.
+    """
+
+    model_config = pydantic.ConfigDict(extra="forbid")
+
+
 class MetadataBatchGetRequest(BaseModel):
     """The samples to get the metadata of.
 
     Attributes:
         sample_ids: The IDs of the samples.
     """
+
+    model_config = pydantic.ConfigDict(extra="forbid")
 
     sample_ids: list[UUID] = pydantic.Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
 
@@ -167,8 +184,10 @@ class SampleMetadataUpdate(BaseModel):
         metadata: The metadata to merge into the metadata of the sample.
     """
 
+    model_config = pydantic.ConfigDict(extra="forbid")
+
     sample_id: UUID
-    metadata: MetadataRecord
+    metadata: MetadataRecordInput
 
 
 class MetadataUpdateRequest(BaseModel):
@@ -177,6 +196,8 @@ class MetadataUpdateRequest(BaseModel):
     Attributes:
         samples: The new metadata of each sample.
     """
+
+    model_config = pydantic.ConfigDict(extra="forbid")
 
     samples: list[SampleMetadataUpdate] = pydantic.Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
 
@@ -189,6 +210,8 @@ class SampleFieldsUpdate(BaseModel):
         fields: The new value of each field, for example `{"width": 640}`.
     """
 
+    model_config = pydantic.ConfigDict(extra="forbid")
+
     sample_id: UUID
     fields: dict[str, Any] = pydantic.Field(min_length=1)
 
@@ -200,6 +223,8 @@ class SampleFieldsUpdateRequest(BaseModel):
         sample_type: The type of the samples.
         samples: The new field values of each sample.
     """
+
+    model_config = pydantic.ConfigDict(extra="forbid")
 
     sample_type: SampleType
     samples: list[SampleFieldsUpdate] = pydantic.Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
@@ -342,6 +367,8 @@ class SampleBatchGetRequest(BaseModel):
         include: The related data to return with each sample.
     """
 
+    model_config = pydantic.ConfigDict(extra="forbid")
+
     sample_type: RecordSampleType
     sample_ids: list[UUID] = pydantic.Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
     include: list[SampleInclude] = []
@@ -380,6 +407,8 @@ class SampleLookupRequest(BaseModel):
         file_paths: Absolute, normalized file paths. The lookup compares them exactly to the
             stored image paths.
     """
+
+    model_config = pydantic.ConfigDict(extra="forbid")
 
     file_paths: list[str] = pydantic.Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
 

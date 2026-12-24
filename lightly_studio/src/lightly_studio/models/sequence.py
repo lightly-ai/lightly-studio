@@ -24,6 +24,8 @@ class SampleSequenceLinkCreate(SQLModel):
     The sequence is named once per call, so it is not repeated on every link.
     """
 
+    model_config = {"extra": "forbid"}
+
     sample_id: UUID
     seq_number: int
     timestamp_ns: int | None = None
@@ -31,6 +33,8 @@ class SampleSequenceLinkCreate(SQLModel):
 
 class SampleSequenceLinkAddRequest(SQLModel):
     """Request body to put samples in the slots of a sequence."""
+
+    model_config = {"extra": "forbid"}
 
     links: list[SampleSequenceLinkCreate]
     """The samples to put in the sequence and the slot of each."""

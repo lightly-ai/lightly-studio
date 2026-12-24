@@ -50,6 +50,8 @@ class RecordingTable(RecordingBase, table=True):
 class RecordingCreateRequest(RecordingBase):
     """Request body to add a recording to a dataset."""
 
+    model_config = {"extra": "forbid"}
+
 
 class RecordingView(BaseModel):
     """API view of a recording.
@@ -73,6 +75,8 @@ class RecordingView(BaseModel):
 
 class ReferenceFramesSetRequest(BaseModel):
     """Request body to set the reference frames of a recording."""
+
+    model_config = ConfigDict(extra="forbid")
 
     reference_frame_ids: list[str]
     """The coordinate frame ids, in menu order. The first is the default."""

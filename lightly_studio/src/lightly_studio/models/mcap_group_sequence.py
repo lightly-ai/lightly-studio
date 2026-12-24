@@ -118,6 +118,8 @@ class McapSequenceRecordingView(BaseModel):
 class McapSequenceCreateRequest(BaseModel):
     """Request body to add an MCAP sequence for a recording."""
 
+    model_config = ConfigDict(extra="forbid")
+
     recording_id: UUID
     """The ID of the recording the groups of the sequence are indexed from."""
 

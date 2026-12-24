@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from lightly_studio.core.mcap.component_spec import McapComponentSpec
 from lightly_studio.core.mcap.matching import BuiltInMatch
@@ -28,6 +28,8 @@ class AddImagesFromPathBody(BaseModel):
         limit: The maximum number of images to add. None adds all.
     """
 
+    model_config = ConfigDict(extra="forbid")
+
     path: str
     allowed_extensions: Sequence[str] | None = None
     embed: bool = True
@@ -41,6 +43,8 @@ class AddImagesBody(BaseModel):
     Attributes:
         images: The images to add. Each path must be on the server or in a cloud bucket.
     """
+
+    model_config = ConfigDict(extra="forbid")
 
     images: Sequence[ImageCreate]
 
@@ -61,6 +65,8 @@ class AddVideosFromPathBody(BaseModel):
         use_hardware_decoder: If True, try hardware decoding on the server.
     """
 
+    model_config = ConfigDict(extra="forbid")
+
     path: str
     allowed_extensions: Sequence[str] | None = None
     num_decode_threads: int | None = None
@@ -79,6 +85,8 @@ class AddVideosBody(BaseModel):
         embed_frames: If True, compute embeddings for the video frames.
         target_fps: The frame rate to keep frames at. None keeps all frames.
     """
+
+    model_config = ConfigDict(extra="forbid")
 
     paths: Sequence[str]
     embed_frames: bool
@@ -100,6 +108,8 @@ class AddMcapsFromPathBody(BaseModel):
         embed: If True, compute embeddings for the new sequences.
     """
 
+    model_config = ConfigDict(extra="forbid")
+
     path: str
     sync_component: str
     components: Sequence[McapComponentSpec]
@@ -116,6 +126,8 @@ class EmbedSamplesBody(BaseModel):
         sample_ids: The samples to embed.
     """
 
+    model_config = ConfigDict(extra="forbid")
+
     sample_ids: Sequence[UUID]
 
 
@@ -124,3 +136,5 @@ class EmbedAnnotationsBody(BaseModel):
 
     It has no fields. The collection in the path is the annotation source.
     """
+
+    model_config = ConfigDict(extra="forbid")

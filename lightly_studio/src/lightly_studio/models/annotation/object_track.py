@@ -69,6 +69,8 @@ class ObjectTrackView(BaseModel):
 class ObjectTrackCreate(SQLModel):
     """Input model for creating an object track."""
 
+    model_config = {"extra": "forbid"}
+
     object_track_number: int
     dataset_id: UUID
     source_track_id: int | None = None
@@ -102,6 +104,8 @@ class TrackWithClassNameView(BaseModel):
 class ObjectTrackCreateRequest(BaseModel):
     """Request body to add object tracks."""
 
+    model_config = ConfigDict(extra="forbid")
+
     tracks: list[ObjectTrackCreate] = PydanticField(max_length=MAX_OBJECT_TRACKS_PER_REQUEST)
 
 
@@ -113,6 +117,8 @@ class ObjectTrackCreateResponse(BaseModel):
 
 class ObjectTrackDeleteEmptyRequest(BaseModel):
     """Request body to delete the object tracks that have no annotations and no child tracks."""
+
+    model_config = ConfigDict(extra="forbid")
 
     object_track_ids: list[UUID] = PydanticField(max_length=MAX_OBJECT_TRACKS_PER_REQUEST)
 

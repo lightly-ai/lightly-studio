@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from lightly_studio.models.export_format import ExportFormat
 from lightly_studio.models.sample_query import SampleQueryRequest
@@ -39,6 +39,8 @@ class ExportSamplesBody(BaseModel):
         image_extension: The file extension of the video frame images, for example ".png".
     """
 
+    model_config = ConfigDict(extra="forbid")
+
     request: SampleQueryRequest
     limit: int | None = Field(default=None, ge=0)
     export_format: ExportFormat
@@ -57,6 +59,8 @@ class ExportMcapAnnotationsBody(BaseModel):
         suffix: The suffix of the file names.
         output_dir: The folder for the files. None keeps the files on the server for a download.
     """
+
+    model_config = ConfigDict(extra="forbid")
 
     sequence_ids: list[UUID]
     annotation_source: str

@@ -31,11 +31,15 @@ class StaticTransformBase(SQLModel):
 class StaticTransformCreate(StaticTransformBase):
     """Input model for inserting a static transform row."""
 
+    model_config = {"extra": "forbid"}
+
     recording_id: UUID
 
 
 class StaticTransformAddRequest(SQLModel):
     """Request body to add static transforms to MCAP recordings."""
+
+    model_config = {"extra": "forbid"}
 
     static_transforms: list[StaticTransformCreate] = Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
     """The static transforms to add."""

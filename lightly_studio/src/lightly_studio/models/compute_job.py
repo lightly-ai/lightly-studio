@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from lightly_studio.errors import CollectionMismatchError
 from lightly_studio.models.evaluation_task import EvaluationTask
@@ -24,6 +24,8 @@ class ComputeTypicalityBody(BaseModel):
         metadata_name: The metadata key for the values.
     """
 
+    model_config = ConfigDict(extra="forbid")
+
     embedding_model_name: str | None = None
     metadata_name: str = "typicality"
 
@@ -36,6 +38,8 @@ class ComputeSimilarityBody(BaseModel):
         embedding_model_name: The embedding model. None uses the default model.
         metadata_name: The metadata key for the values. None makes a new key.
     """
+
+    model_config = ConfigDict(extra="forbid")
 
     query_tag_name: str
     embedding_model_name: str | None = None
@@ -51,6 +55,8 @@ class SamplingBody(BaseModel):
             `cursor` and the `limit` of the request are not used.
         limit: The maximum number of samples to sample from. None uses all.
     """
+
+    model_config = ConfigDict(extra="forbid")
 
     config: SamplingConfig
     request: SampleQueryRequest
@@ -88,6 +94,8 @@ class EvaluateBody(BaseModel):
         limit: The maximum number of samples to evaluate. None uses all.
         task: The evaluation run to create.
     """
+
+    model_config = ConfigDict(extra="forbid")
 
     request: SampleQueryRequest
     limit: int | None = Field(default=None, ge=0)

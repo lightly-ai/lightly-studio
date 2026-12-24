@@ -288,7 +288,7 @@ def test_update_annotation__cuboid_3d_interpolates_track_around_cuboid(
             annotation_id=end_id,
             collection_id=end.annotation_collection_id,
             cuboid_3d=Cuboid3DCreate.model_validate(
-                end.cuboid_3d_details.model_dump() | {"px": 10.0}
+                end.cuboid_3d_details.model_dump(exclude={"sample_id"}) | {"px": 10.0}
             ),
         ),
     )

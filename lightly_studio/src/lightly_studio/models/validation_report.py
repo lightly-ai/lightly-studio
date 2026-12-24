@@ -5,7 +5,7 @@ from __future__ import annotations
 from uuid import UUID
 
 import pydantic
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from lightly_studio.models.sample_query import SampleQueryRequest
 
@@ -43,6 +43,8 @@ class ValidateAnnotationsBody(BaseModel):
         limit: The maximum number of samples to check. None checks all.
         annotation_source: The name of the annotation source to check.
     """
+
+    model_config = ConfigDict(extra="forbid")
 
     request: SampleQueryRequest
     limit: int | None = pydantic.Field(default=None, ge=0)

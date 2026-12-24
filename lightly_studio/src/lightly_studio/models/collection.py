@@ -68,9 +68,13 @@ class CollectionTable(CollectionBase, table=True):
 class CollectionCreate(CollectionBase):
     """Collection class when inserting."""
 
+    model_config = {"extra": "forbid"}
+
 
 class ChildCollectionGetOrCreateRequest(SQLModel):
     """Request body to get the child collection with a sample type, or to create it."""
+
+    model_config = {"extra": "forbid"}
 
     sample_type: SampleType
     """The sample type of the child collection."""
@@ -81,6 +85,8 @@ class ChildCollectionGetOrCreateRequest(SQLModel):
 
 class GroupComponentsCreateRequest(SQLModel):
     """Request body to create the component collections of a group collection."""
+
+    model_config = {"extra": "forbid"}
 
     components: list[GroupComponentDefinition]
     """The name and the sample type of each component, in order."""

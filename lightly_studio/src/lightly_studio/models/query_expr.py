@@ -33,12 +33,16 @@ class OrdinalComparisonOperator(str, Enum):
 class FieldRef(BaseModel):
     """Reference to a field on a table."""
 
+    model_config = pydantic.ConfigDict(extra="forbid")
+
     table: str
     name: str
 
 
 class StringExpr(BaseModel):
     """Leaf node for equality comparisons on string sample fields."""
+
+    model_config = pydantic.ConfigDict(extra="forbid")
 
     type: Literal["string_expr"] = "string_expr"
     field: FieldRef
@@ -49,6 +53,8 @@ class StringExpr(BaseModel):
 class IntegerExpr(BaseModel):
     """Leaf node for ordinal comparisons on integer sample fields."""
 
+    model_config = pydantic.ConfigDict(extra="forbid")
+
     type: Literal["integer_expr"] = "integer_expr"
     field: FieldRef
     operator: OrdinalComparisonOperator
@@ -57,6 +63,8 @@ class IntegerExpr(BaseModel):
 
 class DatetimeExpr(BaseModel):
     """Leaf node for ordinal comparisons on datetime sample fields."""
+
+    model_config = pydantic.ConfigDict(extra="forbid")
 
     type: Literal["datetime_expr"] = "datetime_expr"
     field: FieldRef
@@ -67,6 +75,8 @@ class DatetimeExpr(BaseModel):
 class OrdinalFloatExpr(BaseModel):
     """Leaf node for ordinal comparisons on float sample fields."""
 
+    model_config = pydantic.ConfigDict(extra="forbid")
+
     type: Literal["ordinal_float_expr"] = "ordinal_float_expr"
     field: FieldRef
     operator: OrdinalComparisonOperator
@@ -76,6 +86,8 @@ class OrdinalFloatExpr(BaseModel):
 class EqualityFloatExpr(BaseModel):
     """Leaf node for equality comparisons on equality-only float sample fields."""
 
+    model_config = pydantic.ConfigDict(extra="forbid")
+
     type: Literal["equality_float_expr"] = "equality_float_expr"
     field: FieldRef
     operator: EqualityComparisonOperator
@@ -84,6 +96,8 @@ class EqualityFloatExpr(BaseModel):
 
 class TagsContainsExpr(BaseModel):
     """Leaf node checking if a sample has a specific tag."""
+
+    model_config = pydantic.ConfigDict(extra="forbid")
 
     type: Literal["tags_contains_expr"] = "tags_contains_expr"
     field: FieldRef
@@ -98,6 +112,8 @@ class MetadataComparisonExpr(BaseModel):
         operator: Equality, inequality, or numeric ordering operator.
         value: Strict JSON scalar. Ordering requires a number, excluding booleans.
     """
+
+    model_config = pydantic.ConfigDict(extra="forbid")
 
     type: Literal["metadata_comparison_expr"] = "metadata_comparison_expr"
     path: str
@@ -222,12 +238,16 @@ class FalseNegativeMatchExpr(BaseModel):
 class ClassificationMatchExpr(BaseModel):
     """Leaf node checking if a sample has a matching classification annotation."""
 
+    model_config = pydantic.ConfigDict(extra="forbid")
+
     type: Literal["classification_match_expr"] = "classification_match_expr"
     subexpr: MatchExpr | None = None
 
 
 class VideoEventMatchExpr(BaseModel):
     """Match a temporal classification annotation on a video."""
+
+    model_config = pydantic.ConfigDict(extra="forbid")
 
     type: Literal["video_event_match_expr"] = "video_event_match_expr"
     subexpr: MatchExpr
@@ -236,12 +256,16 @@ class VideoEventMatchExpr(BaseModel):
 class VideoFrameMatchExpr(BaseModel):
     """Match a video with one frame that satisfies all criteria."""
 
+    model_config = pydantic.ConfigDict(extra="forbid")
+
     type: Literal["video_frame_match_expr"] = "video_frame_match_expr"
     subexpr: MatchExpr
 
 
 class ObjectDetectionMatchExpr(BaseModel):
     """Leaf node checking if a sample has a matching object detection annotation."""
+
+    model_config = pydantic.ConfigDict(extra="forbid")
 
     type: Literal["object_detection_match_expr"] = "object_detection_match_expr"
     subexpr: MatchExpr | None = None
@@ -250,12 +274,16 @@ class ObjectDetectionMatchExpr(BaseModel):
 class SegmentationMaskMatchExpr(BaseModel):
     """Leaf node checking if a sample has a matching segmentation mask annotation."""
 
+    model_config = pydantic.ConfigDict(extra="forbid")
+
     type: Literal["segmentation_mask_match_expr"] = "segmentation_mask_match_expr"
     subexpr: MatchExpr | None = None
 
 
 class PolygonMatchExpr(BaseModel):
     """Leaf node checking if a sample has a matching polygon annotation."""
+
+    model_config = pydantic.ConfigDict(extra="forbid")
 
     type: Literal["polygon_match_expr"] = "polygon_match_expr"
     subexpr: MatchExpr
@@ -264,6 +292,8 @@ class PolygonMatchExpr(BaseModel):
 class AndExpr(BaseModel):
     """Boolean AND of multiple query nodes."""
 
+    model_config = pydantic.ConfigDict(extra="forbid")
+
     type: Literal["and"] = "and"
     children: list[MatchExpr] = Field(min_length=1)
 
@@ -271,12 +301,16 @@ class AndExpr(BaseModel):
 class OrExpr(BaseModel):
     """Boolean OR of multiple query nodes."""
 
+    model_config = pydantic.ConfigDict(extra="forbid")
+
     type: Literal["or"] = "or"
     children: list[MatchExpr] = Field(min_length=1)
 
 
 class NotExpr(BaseModel):
     """Boolean NOT of a single query node."""
+
+    model_config = pydantic.ConfigDict(extra="forbid")
 
     type: Literal["not"] = "not"
     child: MatchExpr
@@ -333,6 +367,8 @@ ANNOTATION_TABLES: Mapping[type[BaseModel], str] = {
 
 class QueryExpr(BaseModel):
     """Top-level model representing a complete query expression."""
+
+    model_config = pydantic.ConfigDict(extra="forbid")
 
     match_expr: MatchExpr
 

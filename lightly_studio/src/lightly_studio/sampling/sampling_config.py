@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 AnnotationsClassName = str
 AnnotationClassToTarget = dict[AnnotationsClassName, float]
@@ -18,6 +18,8 @@ MetadataValueToTarget = dict[MetadataValueName, float]
 
 class _SamplingStrategyBase(BaseModel):
     """Shared fields of the sampling strategies."""
+
+    model_config = ConfigDict(extra="forbid")
 
     strength: float = 1.0
 
@@ -115,6 +117,8 @@ class SampleSelectionConfig(BaseModel):
 
 class SamplingConfig(SampleSelectionConfig):
     """Configuration for sampling into a result tag."""
+
+    model_config = ConfigDict(extra="forbid")
 
     sampling_result_tag_name: str
     selected_sequence_length: int | None = Field(
