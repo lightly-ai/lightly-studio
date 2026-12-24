@@ -7,10 +7,13 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from PIL import Image as PILImage
 from pytest_mock import MockerFixture
+from sqlmodel import Session
 
 from lightly_studio import ImageDataset, VideoDataset
 from lightly_studio.analytics import tracking
+from lightly_studio.core.annotation import CreatePolygon
 from lightly_studio.core.dataset_query.image_sample_field import ImageSampleField
 from lightly_studio.core.dataset_query.order_by import OrderByField
 from lightly_studio.core.dataset_query.video_frame_sample_field import VideoFrameSampleField
@@ -67,6 +70,58 @@ def test_export(connect_transport: Callable[[], None], tmp_path: Path) -> None:
     yolo_labels = tmp_path / "yolo" / "labels"
     assert (yolo_labels / "c.txt").read_text() == "0 0.08333333333333333 0.4 0.1 0.4\n"
     assert (yolo_labels / "d.txt").read_text() == ""
+
+
+@pytest.mark.usefixtures("both_transports")
+def test_export__image_formats(db_session: Session, tmp_path: Path) -> None:
+    dataset = ImageDataset.create(name="my_dataset")
+    # The mask covers the full image of 4 x 2 pixels.
+    image_path = tmp_path / "a.png"
+    PILImage.new(mode="RGB", size=(4, 2)).save(image_path)
+    image = create_image(
+        session=db_session,
+        collection_id=dataset.collection_id,
+        file_path_abs=str(image_path),
+        width=4,
+        height=2,
+    )
+    cat = create_annotation_label(
+        session=db_session, root_collection_id=dataset.collection_id, label_name="cat"
+    )
+    mask = {"x": 0, "y": 0, "width": 4, "height": 2, "segmentation_mask": [0, 8]}
+    for annotation_type, annotation_data in [
+        (AnnotationType.CLASSIFICATION, {}),
+        (AnnotationType.SEGMENTATION_MASK, mask),
+    ]:
+        create_annotation(
+            session=db_session,
+            collection_id=dataset.collection_id,
+            sample_id=image.sample_id,
+            annotation_label_id=cat.annotation_label_id,
+            annotation_type=annotation_type,
+            annotation_data=annotation_data,
+        )
+    sample = dataset.get_sample(image.sample_id)
+    sample.add_caption("A cat.")
+    # The YOLO export contains only polygons.
+    polygon = CreatePolygon(class_name="cat", polygons=[[(0, 0), (4, 0), (4, 2)]])
+    sample.add_annotation(polygon)
+    export = dataset.export()
+
+    export.to_coco_captions(output_json=tmp_path / "captions.json")
+    export.to_coco_instance_segmentation(output_json=tmp_path / "masks.json")
+    export.to_yolo_instance_segmentation(output_folder=tmp_path / "yolo")
+    export.to_pascalvoc_segmentation_mask(output_folder=tmp_path / "voc")
+    export.to_csv_classifications(output_csv=tmp_path / "classes.csv")
+
+    captions = json.loads((tmp_path / "captions.json").read_text())
+    assert [annotation["caption"] for annotation in captions["annotations"]] == ["A cat."]
+    masks = json.loads((tmp_path / "masks.json").read_text())
+    assert [annotation["bbox"] for annotation in masks["annotations"]] == [[0, 0, 4, 2]] * 2
+    assert (tmp_path / "yolo" / "labels" / "a.txt").read_text().startswith("0 ")
+    voc_mask = PILImage.open(tmp_path / "voc" / "SegmentationClass" / "a.png")
+    assert voc_mask.size == (4, 2)
+    assert "cat" in (tmp_path / "classes.csv").read_text()
 
 
 @pytest.mark.usefixtures("patch_collection")

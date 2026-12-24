@@ -14,11 +14,16 @@ from tests.helpers_resolvers import create_collection
 
 
 class TestMcapComponent:
+    @pytest.mark.usefixtures("both_transports")
     def test_properties(self, persistent_session: Session) -> None:
         component = _create_component(
             session=persistent_session, name="front", mcap_data_type=McapDataType.VIDEO_FRAME
         )
 
+        definition = mcap_group_component_definition_resolver.get_by_collection_id(
+            session=persistent_session, collection_id=component.collection_id
+        )
+        assert definition is not None
         assert component.name == "front"
         assert component.mcap_data_type == McapDataType.VIDEO_FRAME
         # The channel and the frame are filled by the first recording that is indexed.

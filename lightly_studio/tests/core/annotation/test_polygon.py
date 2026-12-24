@@ -49,6 +49,8 @@ class TestPolygonAnnotation:
 
         annotation.polygons = [[(1, 2), (9.5, 2), (9.5, 7)]]
 
+        assert annotation.polygons == [[(1, 2), (9.5, 2), (9.5, 7)]]
+        assert (annotation.x, annotation.y, annotation.width, annotation.height) == (1, 2, 9, 5)
         stored = annotation_resolver.get_by_id(
             session=db_session, annotation_id=annotation.annotation_id
         )

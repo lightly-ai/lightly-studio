@@ -52,6 +52,9 @@ class TestBoundingBoxAnnotation:
         assert isinstance(annotation, ObjectDetectionAnnotation)
 
         annotation.x = 10
+        annotation.y = 20
+        annotation.width = 30
+        annotation.height = 40
 
         stored = annotation_resolver.get_by_id(
             session=db_session, annotation_id=annotation.annotation_id
@@ -59,7 +62,7 @@ class TestBoundingBoxAnnotation:
         assert stored is not None
         details = stored.object_detection_details
         assert details is not None
-        assert (details.x, details.y, details.width, details.height) == (10, 2, 3, 4)
+        assert (details.x, details.y, details.width, details.height) == (10, 20, 30, 40)
 
 
 def _object_detection(x: float, y: float, width: float, height: float) -> ObjectDetectionAnnotation:
