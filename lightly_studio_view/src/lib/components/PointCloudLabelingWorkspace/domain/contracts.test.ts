@@ -137,6 +137,34 @@ describe('point-cloud domain contracts', () => {
         expect(() => createCuboidAnnotation({ ...annotation, rotation: [0, 0, 0, 2] })).toThrow();
     });
 
+    it('isolates and freezes the attribute values of an annotation', () => {
+        const value = {
+            attribute: { attribute_id: 'visibility-id', name: 'visibility' },
+            option: { attribute_option_id: 'good-id', name: 'good' },
+            source: 'set' as const
+        };
+        const attributeValues = [value];
+        const annotation = createCuboidAnnotation({
+            ...createAnnotationFixture(),
+            attributeValues
+        });
+
+        value.option.name = 'poor';
+        attributeValues.pop();
+
+        expect(annotation.attributeValues).toEqual([
+            {
+                attribute: { attribute_id: 'visibility-id', name: 'visibility' },
+                option: { attribute_option_id: 'good-id', name: 'good' },
+                source: 'set'
+            }
+        ]);
+        expect(annotation.attributeValues).toSatisfy(Object.isFrozen);
+        expect(annotation.attributeValues?.[0]).toSatisfy(Object.isFrozen);
+        expect(annotation.attributeValues?.[0].attribute).toSatisfy(Object.isFrozen);
+        expect(annotation.attributeValues?.[0].option).toSatisfy(Object.isFrozen);
+    });
+
     it('rejects implicit changes of origin, axes or units', () => {
         const frame = canonicalCoordinateFrame('lidar-0');
         expect(() => assertCompatibleCoordinates(frame, frame)).not.toThrow();
