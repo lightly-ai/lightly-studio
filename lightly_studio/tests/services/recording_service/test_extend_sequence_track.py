@@ -66,7 +66,8 @@ def test_extend_sequence_track__interpolates_up_to_the_new_edge(db_session: Sess
         session=db_session,
         annotation_id=boundary.annotation_id,
         cuboid_3d=Cuboid3DCreate.model_validate(
-            annotation.cuboid_3d_details.model_dump() | {"px": 4.0, "interpolated": True}
+            annotation.cuboid_3d_details.model_dump(exclude={"sample_id"})
+            | {"px": 4.0, "interpolated": True}
         ),
     )
 
@@ -329,7 +330,7 @@ def _set_interpolated(session: Session, setup: TrackSetup, seq_number: int) -> N
         session=session,
         annotation_id=item.annotation_id,
         cuboid_3d=Cuboid3DCreate.model_validate(
-            annotation.cuboid_3d_details.model_dump() | {"interpolated": True}
+            annotation.cuboid_3d_details.model_dump(exclude={"sample_id"}) | {"interpolated": True}
         ),
     )
 

@@ -10,9 +10,10 @@ from pydantic import BaseModel, Field
 from lightly_studio.core.image.create_image import CreateImage
 from lightly_studio.core.mcap.create_mcap import CreateMcap
 from lightly_studio.core.video.create_video import CreateVideo
+from lightly_studio.models.request_model import RequestModel
 
 
-class ImageComponentSample(BaseModel):
+class ImageComponentSample(RequestModel):
     """An image sample to create in an image component."""
 
     kind: Literal["image"] = "image"
@@ -21,7 +22,7 @@ class ImageComponentSample(BaseModel):
     """The image sample to create."""
 
 
-class VideoComponentSample(BaseModel):
+class VideoComponentSample(RequestModel):
     """A video sample to create in a video component."""
 
     kind: Literal["video"] = "video"
@@ -30,7 +31,7 @@ class VideoComponentSample(BaseModel):
     """The video sample to create."""
 
 
-class McapComponentSample(BaseModel):
+class McapComponentSample(RequestModel):
     """An MCAP sample to create in an MCAP component."""
 
     kind: Literal["mcap"] = "mcap"
@@ -45,7 +46,7 @@ ComponentSample = Annotated[
 ]
 
 
-class GroupSamplesAddRequest(BaseModel):
+class GroupSamplesAddRequest(RequestModel):
     """Request body to add group samples to a group collection."""
 
     groups: list[dict[str, ComponentSample]]

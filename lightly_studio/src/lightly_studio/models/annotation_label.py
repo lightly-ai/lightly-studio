@@ -37,6 +37,8 @@ class AnnotationLabelView(AnnotationLabelBase):
 class AnnotationLabelGetOrCreateRequest(SQLModel):
     """Request body to get annotation labels by name and to create the missing labels."""
 
+    model_config = {"extra": "forbid"}
+
     label_names: list[str] = Field(max_length=MAX_LABEL_NAMES_PER_REQUEST)
 
 

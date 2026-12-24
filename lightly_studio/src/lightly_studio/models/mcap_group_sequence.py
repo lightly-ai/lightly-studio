@@ -17,6 +17,7 @@ from lightly_studio.models.mcap_group_component_definition import (
     McapGroupComponentDefinitionView,
 )
 from lightly_studio.models.recording import RecordingDetails, RecordingTable
+from lightly_studio.models.request_model import RequestModel
 
 
 class McapGroupSequenceTable(SQLModel, table=True):
@@ -115,7 +116,7 @@ class McapSequenceRecordingView(BaseModel):
     uri: str
 
 
-class McapSequenceCreateRequest(BaseModel):
+class McapSequenceCreateRequest(RequestModel):
     """Request body to add an MCAP sequence for a recording."""
 
     recording_id: UUID

@@ -9,6 +9,8 @@ from pydantic import Field as PydanticField
 from sqlalchemy.orm import Mapped, relationship
 from sqlmodel import Field, Relationship, SQLModel
 
+from lightly_studio.models.request_model import RequestModel
+
 MAX_OBJECT_TRACKS_PER_REQUEST = 1000
 # The free numbers come from one query, so a client cannot split a larger count.
 MAX_FREE_OBJECT_TRACK_NUMBERS = 100_000
@@ -69,6 +71,8 @@ class ObjectTrackView(BaseModel):
 class ObjectTrackCreate(SQLModel):
     """Input model for creating an object track."""
 
+    model_config = {"extra": "forbid"}
+
     object_track_number: int
     dataset_id: UUID
     source_track_id: int | None = None
@@ -99,7 +103,7 @@ class TrackWithClassNameView(BaseModel):
     parent_object_track_id: UUID | None = None
 
 
-class ObjectTrackCreateRequest(BaseModel):
+class ObjectTrackCreateRequest(RequestModel):
     """Request body to add object tracks."""
 
     tracks: list[ObjectTrackCreate] = PydanticField(max_length=MAX_OBJECT_TRACKS_PER_REQUEST)
@@ -111,7 +115,7 @@ class ObjectTrackCreateResponse(BaseModel):
     object_track_ids: list[UUID]
 
 
-class ObjectTrackDeleteEmptyRequest(BaseModel):
+class ObjectTrackDeleteEmptyRequest(RequestModel):
     """Request body to delete the object tracks that have no annotations and no child tracks."""
 
     object_track_ids: list[UUID] = PydanticField(max_length=MAX_OBJECT_TRACKS_PER_REQUEST)

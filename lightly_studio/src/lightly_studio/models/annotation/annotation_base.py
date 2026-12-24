@@ -164,6 +164,8 @@ class AnnotationBaseTable(SQLModel, table=True):
 class AnnotationCreate(ABC, SQLModel):
     """Input model for creating annotations."""
 
+    model_config = {"extra": "forbid"}
+
     # Required properties for all annotations.
     annotation_label_id: UUID
     annotation_type: AnnotationType

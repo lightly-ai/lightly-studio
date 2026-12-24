@@ -8,15 +8,16 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import Field
 
 from lightly_studio.errors import CollectionMismatchError
 from lightly_studio.models.evaluation_task import EvaluationTask
+from lightly_studio.models.request_model import RequestModel
 from lightly_studio.models.sample_query import SampleQueryRequest
 from lightly_studio.sampling.sampling_config import SamplingConfig
 
 
-class ComputeTypicalityBody(BaseModel):
+class ComputeTypicalityBody(RequestModel):
     """The body of a request to compute the typicality of each sample.
 
     Attributes:
@@ -28,7 +29,7 @@ class ComputeTypicalityBody(BaseModel):
     metadata_name: str = "typicality"
 
 
-class ComputeSimilarityBody(BaseModel):
+class ComputeSimilarityBody(RequestModel):
     """The body of a request to compute the similarity of each sample to the tagged samples.
 
     Attributes:
@@ -42,7 +43,7 @@ class ComputeSimilarityBody(BaseModel):
     metadata_name: str | None = None
 
 
-class SamplingBody(BaseModel):
+class SamplingBody(RequestModel):
     """The body of a request to sample from the matching image samples.
 
     Attributes:
@@ -79,7 +80,7 @@ class SamplingJobBody(SamplingBody):
     checked_sample_ids: list[UUID] | None = None
 
 
-class EvaluateBody(BaseModel):
+class EvaluateBody(RequestModel):
     """The body of a request to create an evaluation run on the matching image samples.
 
     Attributes:

@@ -22,6 +22,8 @@ class SensorCalibrationBase(SQLModel):
 class SensorCalibrationCreate(SensorCalibrationBase):
     """Input model for inserting a sensor calibration row."""
 
+    model_config = {"extra": "forbid"}
+
     recording_id: UUID
     collection_id: UUID
     """Must be an MCAP group component definition with ``mcap_data_type=video_frame``."""
@@ -31,6 +33,8 @@ class SensorCalibrationCreate(SensorCalibrationBase):
 
 class SensorCalibrationAddRequest(SQLModel):
     """Request body to add sensor calibrations to MCAP recordings."""
+
+    model_config = {"extra": "forbid"}
 
     sensor_calibrations: list[SensorCalibrationCreate] = Field(
         max_length=MAX_SAMPLE_IDS_PER_REQUEST

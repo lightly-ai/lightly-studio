@@ -36,5 +36,7 @@ class EmbeddingModelTable(EmbeddingModelBase, table=True):
 class RemoteEmbedderRegisterRequest(SQLModel):
     """Request body to store a remote embedding server for a dataset."""
 
+    model_config = {"extra": "forbid"}
+
     url: str
     api_key: str | None = Field(default=None, repr=False)

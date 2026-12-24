@@ -6,7 +6,9 @@ from collections.abc import Sequence
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+
+from lightly_studio.models.request_model import RequestModel
 
 AnnotationsClassName = str
 AnnotationClassToTarget = dict[AnnotationsClassName, float]
@@ -16,7 +18,7 @@ MetadataValueName = str | bool
 MetadataValueToTarget = dict[MetadataValueName, float]
 
 
-class _SamplingStrategyBase(BaseModel):
+class _SamplingStrategyBase(RequestModel):
     """Shared fields of the sampling strategies."""
 
     strength: float = 1.0
@@ -115,6 +117,8 @@ class SampleSelectionConfig(BaseModel):
 
 class SamplingConfig(SampleSelectionConfig):
     """Configuration for sampling into a result tag."""
+
+    model_config = ConfigDict(extra="forbid")
 
     sampling_result_tag_name: str
     selected_sequence_length: int | None = Field(

@@ -8,14 +8,13 @@ from __future__ import annotations
 from collections.abc import Sequence
 from uuid import UUID
 
-from pydantic import BaseModel
-
 from lightly_studio.core.mcap.component_spec import McapComponentSpec
 from lightly_studio.core.mcap.matching import BuiltInMatch
 from lightly_studio.models.image import ImageCreate
+from lightly_studio.models.request_model import RequestModel
 
 
-class AddImagesFromPathBody(BaseModel):
+class AddImagesFromPathBody(RequestModel):
     """The body of a request to add the raw images from a path to a collection.
 
     The job checks the options as local mode does, so that the client gets the same errors.
@@ -35,7 +34,7 @@ class AddImagesFromPathBody(BaseModel):
     limit: int | None = None
 
 
-class AddImagesBody(BaseModel):
+class AddImagesBody(RequestModel):
     """The body of a request to add images with known dimensions to a collection.
 
     Attributes:
@@ -45,7 +44,7 @@ class AddImagesBody(BaseModel):
     images: Sequence[ImageCreate]
 
 
-class AddVideosFromPathBody(BaseModel):
+class AddVideosFromPathBody(RequestModel):
     """The body of a request to add the raw videos from a path to a collection.
 
     The job checks the options as local mode does, so that the client gets the same errors.
@@ -71,7 +70,7 @@ class AddVideosFromPathBody(BaseModel):
     use_hardware_decoder: bool = True
 
 
-class AddVideosBody(BaseModel):
+class AddVideosBody(RequestModel):
     """The body of a request to add videos from a list of file paths to a collection.
 
     Attributes:
@@ -85,7 +84,7 @@ class AddVideosBody(BaseModel):
     target_fps: float | None = None
 
 
-class AddMcapsFromPathBody(BaseModel):
+class AddMcapsFromPathBody(RequestModel):
     """The body of a request to index the MCAP recordings under a path into an MCAP dataset.
 
     The job checks the options as local mode does, so that the client gets the same errors.
@@ -109,7 +108,7 @@ class AddMcapsFromPathBody(BaseModel):
     embed: bool = True
 
 
-class EmbedSamplesBody(BaseModel):
+class EmbedSamplesBody(RequestModel):
     """The body of a request to compute embeddings for samples of a collection.
 
     Attributes:
@@ -119,7 +118,7 @@ class EmbedSamplesBody(BaseModel):
     sample_ids: Sequence[UUID]
 
 
-class EmbedAnnotationsBody(BaseModel):
+class EmbedAnnotationsBody(RequestModel):
     """The body of a request to compute embeddings for the annotations of an annotation source.
 
     It has no fields. The collection in the path is the annotation source.
