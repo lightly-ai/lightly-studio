@@ -18,6 +18,7 @@ from lightly_studio.resolvers.video_resolver.count_video_frame_annotations_by_co
     CountAnnotationsView,
 )
 from lightly_studio.resolvers.video_resolver.video_filter import VideoFilter
+from lightly_studio.services import attribute_service
 
 video_router = APIRouter(tags=["video"])
 
@@ -162,7 +163,15 @@ def get_video_by_id(
     Returns:
         A video object.
     """
-    return video_resolver.get_view_by_id(session=session, sample_id=sample_id)
+    view = video_resolver.get_view_by_id(session=session, sample_id=sample_id)
+    if view is None:
+        return None
+    annotations = attribute_service.add_values_to_views(
+        session=session, annotations=view.sample.annotations
+    )
+    return view.model_copy(
+        update={"sample": view.sample.model_copy(update={"annotations": annotations})}
+    )
 
 
 @video_router.post(

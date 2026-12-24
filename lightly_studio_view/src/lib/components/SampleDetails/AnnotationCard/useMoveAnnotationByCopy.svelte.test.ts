@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import { HISTORY_REQUEST, type ReversibleAction } from '#lib/hooks/useReversibleActions.ts';
 import { annotationIds } from '#lib/services/annotationIdMap.ts';
+import { oneSetAndOneInheritedValue } from '#lib/services/buildAnnotationRestoreInput.testHelpers.ts';
 import type { CardRequest, MaskEditStore, MaskEdits } from '#lib/services/maskEditStore/index.ts';
 import { applyMaskEdits } from '../applyMaskEdits';
 import { useMoveAnnotationByCopy } from './useMoveAnnotationByCopy.svelte';
@@ -205,18 +206,7 @@ describe('useMoveAnnotationByCopy', () => {
         await moveByCopy(
             {
                 ...box,
-                attribute_values: [
-                    {
-                        attribute: { attribute_id: 'visibility', name: 'visibility' },
-                        option: { attribute_option_id: 'good', name: 'good' },
-                        source: 'set'
-                    },
-                    {
-                        attribute: { attribute_id: 'parked', name: 'parked' },
-                        option: { attribute_option_id: 'yes', name: 'yes' },
-                        source: 'inherited'
-                    }
-                ]
+                attribute_values: oneSetAndOneInheritedValue
             },
             'gt'
         );
@@ -439,18 +429,7 @@ describe('useMoveAnnotationByCopy', () => {
         await moveByCopy(
             {
                 ...box,
-                attribute_values: [
-                    {
-                        attribute: { attribute_id: 'visibility', name: 'visibility' },
-                        option: { attribute_option_id: 'good', name: 'good' },
-                        source: 'set'
-                    },
-                    {
-                        attribute: { attribute_id: 'parked', name: 'parked' },
-                        option: { attribute_option_id: 'yes', name: 'yes' },
-                        source: 'inherited'
-                    }
-                ]
+                attribute_values: oneSetAndOneInheritedValue
             },
             'gt'
         );

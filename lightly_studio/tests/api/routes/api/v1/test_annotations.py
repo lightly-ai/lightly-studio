@@ -4,7 +4,7 @@ from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_BAD_REQUEST,
@@ -16,6 +16,11 @@ from lightly_studio.api.routes.api.status import (
 )
 from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationType
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
+from lightly_studio.models.attribute import (
+    AttributeOptionTable,
+    AttributeTable,
+    AttributeValueTable,
+)
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sequence import SampleSequenceLinkCreate
 from lightly_studio.models.tag import MAX_SAMPLE_IDS_PER_REQUEST
@@ -248,6 +253,43 @@ def test_v1_create_annotations__ns_span_as_strings(
     assert created.temporal_span_details is not None
     assert created.temporal_span_details.start_time_ns == 1_700_000_000_000_000_001
     assert created.temporal_span_details.end_time_ns == 1_700_000_000_500_000_000
+
+
+def test_v1_create_annotations__ignores_attribute_values(
+    test_client: TestClient, db_session: Session
+) -> None:
+    # The route does not validate attribute values, so it must not store them.
+    collection = create_collection(session=db_session)
+    image = create_image(session=db_session, collection_id=collection.collection_id)
+    label = create_annotation_label(session=db_session, root_collection_id=collection.collection_id)
+    parked = AttributeTable(dataset_id=collection.dataset_id, name="parked")
+    db_session.add(parked)
+    db_session.commit()
+    yes = AttributeOptionTable(attribute_id=parked.attribute_id, name="yes", position=0)
+    db_session.add(yes)
+    db_session.commit()
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection.collection_id}/annotations:create",
+        json={
+            "annotations": [
+                {
+                    "parent_sample_id": str(image.sample_id),
+                    "annotation_label_id": str(label.annotation_label_id),
+                    "annotation_type": "classification",
+                    "attribute_values": [
+                        {
+                            "attribute_id": str(parked.attribute_id),
+                            "attribute_option_id": str(yes.attribute_option_id),
+                        }
+                    ],
+                }
+            ]
+        },
+    )
+
+    assert response.status_code == HTTP_STATUS_CREATED
+    assert db_session.exec(select(AttributeValueTable)).all() == []
 
 
 @pytest.mark.parametrize(

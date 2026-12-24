@@ -5,7 +5,7 @@ from uuid import UUID
 import pytest
 from sqlmodel import Session
 
-from lightly_studio.errors import NotFoundError
+from lightly_studio.errors import InvalidAttributeValuesError, NotFoundError
 from lightly_studio.models.attribute import (
     AttributeOptionTable,
     AttributeTable,
@@ -50,7 +50,7 @@ def test_validate_values__option_of_other_attribute(db_session: Session) -> None
     db_session.add(good)
     db_session.commit()
 
-    with pytest.raises(ValueError, match="is not an option of attribute"):
+    with pytest.raises(InvalidAttributeValuesError, match="is not an option of attribute"):
         attribute_service.validate_values(
             session=db_session,
             collection_id=dataset.collection_id,
@@ -72,7 +72,7 @@ def test_validate_values__attribute_of_other_dataset(db_session: Session) -> Non
     db_session.add(yes)
     db_session.commit()
 
-    with pytest.raises(ValueError, match="is not in the dataset"):
+    with pytest.raises(InvalidAttributeValuesError, match="is not in the dataset"):
         attribute_service.validate_values(
             session=db_session,
             collection_id=dataset.collection_id,
@@ -94,7 +94,7 @@ def test_validate_values__two_values_for_one_attribute(db_session: Session) -> N
     db_session.add_all([yes, no])
     db_session.commit()
 
-    with pytest.raises(ValueError, match="only one value for each attribute"):
+    with pytest.raises(InvalidAttributeValuesError, match="only one value for each attribute"):
         attribute_service.validate_values(
             session=db_session,
             collection_id=dataset.collection_id,

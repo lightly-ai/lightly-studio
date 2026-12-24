@@ -4,6 +4,7 @@ import type {
     AnnotationView
 } from '#lib/api/lightly_studio_local/index.ts';
 import { buildAnnotationRestoreInput } from './buildAnnotationRestoreInput';
+import { oneSetAndOneInheritedValue } from './buildAnnotationRestoreInput.testHelpers';
 
 const annotation: AnnotationView = {
     sample_id: 'annotation-123',
@@ -141,18 +142,7 @@ describe('buildAnnotationRestoreInput', () => {
         const input = buildAnnotationRestoreInput(
             {
                 ...annotation,
-                attribute_values: [
-                    {
-                        attribute: { attribute_id: 'visibility', name: 'visibility' },
-                        option: { attribute_option_id: 'good', name: 'good' },
-                        source: 'set'
-                    },
-                    {
-                        attribute: { attribute_id: 'parked', name: 'parked' },
-                        option: { attribute_option_id: 'yes', name: 'yes' },
-                        source: 'inherited'
-                    }
-                ]
+                attribute_values: oneSetAndOneInheritedValue
             },
             'label-id-car',
             sources

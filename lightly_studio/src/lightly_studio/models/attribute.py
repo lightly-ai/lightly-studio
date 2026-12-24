@@ -78,7 +78,12 @@ class AttributeValueTable(SQLModel, table=True):
 
 
 class AttributeValueCreate(BaseModel):
-    """The option to set for an attribute on an annotation."""
+    """The option to set for an attribute on an annotation.
+
+    Attributes:
+        attribute_id: The attribute of the value.
+        attribute_option_id: The chosen option of the attribute.
+    """
 
     attribute_id: UUID
     attribute_option_id: UUID

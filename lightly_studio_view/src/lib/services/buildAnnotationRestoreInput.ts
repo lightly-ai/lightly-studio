@@ -16,13 +16,13 @@ const getSourceName = (
     sources.find((source) => source.collection_id === annotation.annotation_collection_id)?.name;
 
 /**
- * The attribute values that are set on the annotation. A value from an earlier frame is left out,
+ * The values that are set on the annotation itself. A value from an earlier frame is left out,
  * because the annotation gets it from its object track again.
  */
 export const getSetAttributeValues = (
-    annotation: AnnotationView
+    attributeValues: AnnotationView['attribute_values']
 ): AnnotationCreateInput['attribute_values'] =>
-    annotation.attribute_values
+    attributeValues
         ?.filter(({ source }) => source === AttributeValueSource.SET)
         .map(({ attribute, option }) => ({
             attribute_id: attribute.attribute_id,
@@ -41,5 +41,5 @@ export const buildAnnotationRestoreInput = (
     annotation_collection_name: getSourceName(annotation, sources),
     ...buildAnnotationShapeInput(annotation),
     object_track_id: annotation.object_track_id,
-    attribute_values: getSetAttributeValues(annotation)
+    attribute_values: getSetAttributeValues(annotation.attribute_values)
 });
