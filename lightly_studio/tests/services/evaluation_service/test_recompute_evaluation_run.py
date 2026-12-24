@@ -301,6 +301,7 @@ def test_recompute_evaluation_run__unknown_field_in_stored_config(db_session: Se
     )
     assert run is not None
     run.config_json = {**run.config_json, "unknown": 1}
+    db_session.commit()
 
     recomputed = evaluation_service.recompute_evaluation_run(session=db_session, run=run)
 

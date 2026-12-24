@@ -7,7 +7,7 @@ from uuid import UUID
 import pytest
 from fastapi.testclient import TestClient
 
-from lightly_studio.api.app import create_app
+from lightly_studio.api import app
 from lightly_studio.api.routes.api.status import HTTP_STATUS_UNPROCESSABLE_ENTITY
 
 SCHEMA_REF_PREFIX = "#/components/schemas/"
@@ -53,7 +53,7 @@ def test_v1_request_bodies__unknown_field(
 
 def _get_v1_models(operation_key: str) -> dict[str, bool]:
     """Return if each model in the requests or the responses of `/api/v1` forbids extra fields."""
-    openapi = create_app().openapi()
+    openapi = app.create_app().openapi()
     schemas = openapi["components"]["schemas"]
     operation_parts = [
         operation[operation_key]
