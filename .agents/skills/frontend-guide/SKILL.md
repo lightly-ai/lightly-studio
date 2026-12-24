@@ -162,6 +162,10 @@ Use Svelte 5 patterns in all new code:
 
 **Event handlers** - use `onclick`, `onchange`, etc. (not `on:click`, `on:change`).
 
+While a numeric field is being edited, preserve incomplete input such as `1e` and block
+submission until the value is valid. Use a browser test that types one key at a time for
+this behavior. Setting the final value directly skips the incomplete states.
+
 **Reactive declarations** - use `$derived` or `derived()` stores, not `$:`. Do not mix the two approaches - pick one per file/module.
 
 **Page state** - use `$app/state`:
