@@ -57,18 +57,18 @@ def test_get_all_by_dataset_id__same_creation_time(db_session: Session) -> None:
     created_at = datetime(2026, 1, 1, tzinfo=timezone.utc)
     db_session.add(
         AttributeTable(
-            attribute_id=UUID("00000000-0000-0000-0000-000000000002"),
+            attribute_id=UUID("00000000-0000-0000-0000-000000000001"),
             dataset_id=dataset.dataset_id,
-            name="parked",
+            name="visibility",
             created_at=created_at,
         )
     )
     db_session.commit()
     db_session.add(
         AttributeTable(
-            attribute_id=UUID("00000000-0000-0000-0000-000000000001"),
+            attribute_id=UUID("00000000-0000-0000-0000-000000000002"),
             dataset_id=dataset.dataset_id,
-            name="visibility",
+            name="parked",
             created_at=created_at,
         )
     )
@@ -78,7 +78,7 @@ def test_get_all_by_dataset_id__same_creation_time(db_session: Session) -> None:
         session=db_session, dataset_id=dataset.dataset_id
     )
 
-    assert [attribute.name for attribute in attributes] == ["visibility", "parked"]
+    assert [attribute.name for attribute in attributes] == ["parked", "visibility"]
 
 
 def test_get_all_by_dataset_id__no_attributes(db_session: Session) -> None:

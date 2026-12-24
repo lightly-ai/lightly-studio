@@ -28,7 +28,8 @@ def get_all_by_dataset_id(session: Session, dataset_id: UUID) -> list[AttributeW
     attributes = session.exec(
         select(AttributeTable)
         .where(col(AttributeTable.dataset_id) == dataset_id)
-        .order_by(col(AttributeTable.created_at), col(AttributeTable.attribute_id))
+        # A copy of the dataset has new IDs, but the same names. The name keeps the order equal.
+        .order_by(col(AttributeTable.created_at), col(AttributeTable.name))
     ).all()
     if not attributes:
         return []
