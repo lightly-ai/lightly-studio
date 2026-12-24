@@ -17,12 +17,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Usage tracking in the GUI now reports failed server requests. A report has the error type and the HTTP status, but not the message, the response body or the request URL.
 - BREAKING: Renaming or deleting a tag through the REST API needs the new action `tag.manage` instead of `tag.write`. If you replace `get_policy`, allow the new action. Nothing changes for local use.
 - Python SDK: Deleting captions now deletes none of them when one does not exist. A remote connection checks this for each request of up to 1000 captions.
+- MCAP files no longer show the top menu. The breadcrumb row now has the buttons for editing, undo, redo, plugins, export and settings.
 - BREAKING: The response to deleting an annotation or a caption that does not exist now has the message in the key `error` instead of `detail`. Read `error` in API clients that show this message.
 - The response to deleting an annotation class that does not exist now has the ID of the class and says "Annotation class" instead of "Annotation label".
 
 ### Deprecated
 
 ### Removed
+
+- MCAP files no longer have a fullscreen button.
 
 ### Fixed
 
@@ -32,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Delete or Backspace now deletes the selected segmentation mask and a box that you just drew.
 - Undo works again after LightlyStudio could not delete a caption.
 - Running a classifier now marks the evaluation runs of its annotation source as stale, so you know to recompute them.
+- In the 3D workspace, playback no longer shows the old position of a cuboid for a moment after you edit it.
 
 ### Security
 

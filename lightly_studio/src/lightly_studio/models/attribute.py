@@ -64,7 +64,8 @@ class AttributeValueTable(SQLModel, table=True):
 
     A row exists only where a value was set. Later frames of the same object track inherit the
     value and have no row, so a filter or an export must not read only this table. The database
-    checks that the option belongs to the attribute.
+    checks that the option belongs to the attribute. It does not check that the sample and the
+    attribute are in the same dataset, so the code that writes values must check that.
 
     Attributes:
         sample_id: The sample of the annotation.

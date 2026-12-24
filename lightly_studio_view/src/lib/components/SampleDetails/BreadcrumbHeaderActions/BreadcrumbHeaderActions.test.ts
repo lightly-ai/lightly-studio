@@ -218,6 +218,42 @@ describe('BreadcrumbHeaderActions', () => {
         input.remove();
     });
 
+    it('ignores shortcuts pressed on a button in a dialog', async () => {
+        isEditingMode.set(true);
+        reversibleActions.set([createAction('action-1', 'Add annotation')]);
+        redoableActions.set([createAction('action-2', 'Delete annotation')]);
+        render(BreadcrumbHeaderActions, { props: { collectionId: 'collection-1' } });
+        const dialog = document.createElement('div');
+        dialog.setAttribute('role', 'dialog');
+        const button = document.createElement('button');
+        dialog.appendChild(button);
+        document.body.appendChild(dialog);
+
+        await fireEvent.keyDown(button, { key: 'e' });
+        await fireEvent.keyDown(button, { key: 'z', ctrlKey: true });
+        await fireEvent.keyDown(button, { key: 'y', ctrlKey: true });
+        dialog.remove();
+
+        expect(mocks.setIsEditingMode).not.toHaveBeenCalled();
+        expect(mocks.undo).not.toHaveBeenCalled();
+        expect(mocks.redo).not.toHaveBeenCalled();
+    });
+
+    it('ignores shortcuts typed in an editable element', async () => {
+        reversibleActions.set([createAction('action-1', 'Add annotation')]);
+        render(BreadcrumbHeaderActions, { props: { collectionId: 'collection-1' } });
+        const editable = document.createElement('div');
+        editable.contentEditable = 'true';
+        document.body.appendChild(editable);
+
+        await fireEvent.keyDown(editable, { key: 'e' });
+        await fireEvent.keyDown(editable, { key: 'z', ctrlKey: true });
+        editable.remove();
+
+        expect(mocks.setIsEditingMode).not.toHaveBeenCalled();
+        expect(mocks.undo).not.toHaveBeenCalled();
+    });
+
     it('hides Edit and Undo and ignores shortcuts for a user below labeler', async () => {
         mocks.userRole = 'viewer';
         reversibleActions.set([
@@ -355,5 +391,22 @@ describe('BreadcrumbHeaderActions', () => {
         await fireEvent.keyDown(window, { key: 'e' });
 
         expect(mocks.setIsEditingMode).not.toHaveBeenCalled();
+    });
+
+    it('runs the export of the screen when Export is clicked', async () => {
+        const onExport = vi.fn();
+        render(BreadcrumbHeaderActions, { props: { collectionId: 'collection-1', onExport } });
+
+        await fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+        expect(onExport).toHaveBeenCalledOnce();
+    });
+
+    it('shows Export to a viewer', () => {
+        mocks.userRole = 'viewer';
+        render(BreadcrumbHeaderActions, {
+            props: { collectionId: 'collection-1', onExport: vi.fn() }
+        });
+
+        expect(screen.getAllByRole('button').map((button) => button.ariaLabel)).toEqual(['Export']);
     });
 });

@@ -154,7 +154,10 @@ export { useRecomputeEvaluationRun } from '#lib/hooks/useRecomputeEvaluationRun/
 export { useMcapSequenceSummary } from '#lib/hooks/useMcapSequenceSummary/useMcapSequenceSummary.ts';
 export { useMcapSequenceTicks } from '#lib/hooks/useMcapSequenceTicks/useMcapSequenceTicks.svelte.ts';
 export { useTickDetails } from '#lib/hooks/useTickDetails/useTickDetails.ts';
-export { getTickDetailsSequenceQueryKey } from '#lib/hooks/useTickDetails/getTickDetailsOptions.ts';
+export {
+    getTickDetailsSequenceQueryKey,
+    type TickDetailsQueryKey
+} from '#lib/hooks/useTickDetails/getTickDetailsOptions.ts';
 export { useCloudPointFrame } from '#lib/hooks/useCloudPointFrame/useCloudPointFrame.svelte.ts';
 export { useTickCameraFrames } from '#lib/hooks/useTickData/useTickCameraFrames.svelte.ts';
 export { useMcapTickDetailsPrefetch } from '#lib/hooks/useMcapTickDetailsPrefetch/index.ts';

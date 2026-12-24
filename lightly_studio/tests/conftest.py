@@ -58,6 +58,8 @@ from tests.helpers_resolvers import (
 from tests.write_recorder import helpers
 from tests.write_recorder.helpers import FailingRecorder, ListRecorder
 
+pytest_plugins = ["pytester", "tests.write_recorder.write_check_plugin"]
+
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     """Add --postgres CLI option to run tests against a real Postgres container."""

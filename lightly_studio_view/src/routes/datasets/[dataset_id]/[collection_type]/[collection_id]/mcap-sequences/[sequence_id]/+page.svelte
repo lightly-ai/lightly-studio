@@ -3,7 +3,7 @@
     import { goto } from '$app/navigation';
     import { page } from '$app/state';
     import { useMcapSequenceSummary } from '#lib/hooks/index.ts';
-    import { LayoutCard } from '#lib/components/index.ts';
+    import { SampleDetailsPageContainer } from '#lib/components/index.ts';
     import PointCloudLabelingWorkspace from '#lib/components/PointCloudLabelingWorkspace/PointCloudLabelingWorkspace.svelte';
     import { useSequenceHashState } from './useSequenceHashState.svelte';
     import { routeHelpers } from '#lib/routes.ts';
@@ -82,28 +82,26 @@
         href ? () => void goto(href) : undefined;
 </script>
 
-<div class="flex h-full min-h-0 w-full flex-1 px-4 pb-4" data-testid="point-cloud-labeling-route">
-    <LayoutCard className="min-h-0 overflow-hidden px-4 py-2">
-        <ExtensionSlot
-            name="sample.details.navigation"
-            props={{ sampleId: sequenceId, toSampleHref: toSequenceHref }}
-        >
-            {#snippet children(hrefs?: NavigationHrefs)}
-                {@const targets = hrefs ?? sequencesGridHrefs}
-                <PointCloudLabelingWorkspace
-                    {datasetId}
-                    {annotationSourceCollectionId}
-                    {sequenceId}
-                    {sourcePath}
-                    toSampleHref={toSequenceHref}
-                    tickNumber={hashState.tick}
-                    openCamera={hashState.openCamera}
-                    onOpenCameraChange={hashState.setOpenCamera}
-                    onTickChange={hashState.setTick}
-                    onPreviousSequence={toNavigationCallback(targets.previousHref)}
-                    onNextSequence={toNavigationCallback(targets.nextHref)}
-                />
-            {/snippet}
-        </ExtensionSlot>
-    </LayoutCard>
-</div>
+<SampleDetailsPageContainer data-testid="point-cloud-labeling-route">
+    <ExtensionSlot
+        name="sample.details.navigation"
+        props={{ sampleId: sequenceId, toSampleHref: toSequenceHref }}
+    >
+        {#snippet children(hrefs?: NavigationHrefs)}
+            {@const targets = hrefs ?? sequencesGridHrefs}
+            <PointCloudLabelingWorkspace
+                {datasetId}
+                {annotationSourceCollectionId}
+                {sequenceId}
+                {sourcePath}
+                toSampleHref={toSequenceHref}
+                tickNumber={hashState.tick}
+                openCamera={hashState.openCamera}
+                onOpenCameraChange={hashState.setOpenCamera}
+                onTickChange={hashState.setTick}
+                onPreviousSequence={toNavigationCallback(targets.previousHref)}
+                onNextSequence={toNavigationCallback(targets.nextHref)}
+            />
+        {/snippet}
+    </ExtensionSlot>
+</SampleDetailsPageContainer>
