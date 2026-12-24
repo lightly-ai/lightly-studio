@@ -132,6 +132,24 @@ class TestDataset:
         assert len(train) == 3
 
     @pytest.mark.usefixtures("both_transports")
+    def test_query_sampling(self, db_session: Session) -> None:
+        dataset = VideoDataset.create(name="test_dataset")
+        for path in ["/a.mp4", "/b.mp4", "/c.mp4"]:
+            create_video(
+                session=db_session,
+                collection_id=dataset.collection_id,
+                video=VideoStub(path=path),
+            )
+        for video, weight in zip(dataset, [0.0, 1.0, 0.0]):
+            video.metadata["weight"] = weight
+
+        dataset.query().sampling().metadata_weighting(
+            n_samples_to_select=1, sampling_result_tag_name="selected", metadata_key="weight"
+        )
+
+        assert [video.file_name for video in dataset if "selected" in video.tags] == ["b.mp4"]
+
+    @pytest.mark.usefixtures("both_transports")
     def test_dataset_add_videos_from_path__valid(
         self,
         db_session: Session,

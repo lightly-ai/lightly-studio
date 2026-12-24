@@ -51,7 +51,7 @@ class TestLocalComputeTransport:
             )
 
     def test_sampling(self, mocker: MockerFixture) -> None:
-        sample_matching_images = mocker.patch.object(sampling_service, "sample_matching_images")
+        sample_from_query = mocker.patch.object(sampling_service, "sample_from_query")
         config = SamplingConfig(
             collection_id=uuid4(),
             n_samples_to_select=1,
@@ -63,7 +63,7 @@ class TestLocalComputeTransport:
 
         transport.sampling(config=config, request=request, limit=2)
 
-        sample_matching_images.assert_called_once_with(
+        sample_from_query.assert_called_once_with(
             session=db_manager.persistent_session(), config=config, request=request, limit=2
         )
 

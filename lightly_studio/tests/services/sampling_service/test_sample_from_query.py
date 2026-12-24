@@ -26,7 +26,7 @@ from tests.helpers_resolvers import (
 )
 
 
-def test_sample_matching_images(db_session: Session) -> None:
+def test_sample_from_query(db_session: Session) -> None:
     collection_id = create_collection(session=db_session).collection_id
     embedding_model = create_embedding_model(
         session=db_session, collection_id=collection_id, set_as_default=True
@@ -46,7 +46,7 @@ def test_sample_matching_images(db_session: Session) -> None:
         value=15,
     )
 
-    sampling_service.sample_matching_images(
+    sampling_service.sample_from_query(
         session=db_session,
         config=_config(collection_id=collection_id),
         request=SampleQueryRequest(query_expr=QueryExpr(match_expr=narrow)),
@@ -65,13 +65,15 @@ def test_sample_matching_images(db_session: Session) -> None:
     assert selected_ids == {images[0].sample_id}
 
 
-def test_sample_matching_images__video_collection(db_session: Session) -> None:
+def test_sample_from_query__annotation_collection(db_session: Session) -> None:
     collection_id = create_collection(
-        session=db_session, sample_type=SampleType.VIDEO
+        session=db_session, sample_type=SampleType.ANNOTATION
     ).collection_id
 
-    with pytest.raises(ValueError, match=r"is not an image collection"):
-        sampling_service.sample_matching_images(
+    with pytest.raises(
+        ValueError, match=r"is not an image, video, video frame or group collection"
+    ):
+        sampling_service.sample_from_query(
             session=db_session,
             config=_config(collection_id=collection_id),
             request=SampleQueryRequest(),
@@ -79,9 +81,11 @@ def test_sample_matching_images__video_collection(db_session: Session) -> None:
         )
 
 
-def test_sample_matching_images__unknown_collection(db_session: Session) -> None:
-    with pytest.raises(ValueError, match=r"is not an image collection"):
-        sampling_service.sample_matching_images(
+def test_sample_from_query__unknown_collection(db_session: Session) -> None:
+    with pytest.raises(
+        ValueError, match=r"is not an image, video, video frame or group collection"
+    ):
+        sampling_service.sample_from_query(
             session=db_session,
             config=_config(collection_id=uuid4()),
             request=SampleQueryRequest(),
