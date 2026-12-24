@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import { HISTORY_REQUEST, type ReversibleAction } from '#lib/hooks/useReversibleActions.ts';
 import { annotationIds } from '#lib/services/annotationIdMap.ts';
+import { oneSetAndOneInheritedValue } from '#lib/services/buildAnnotationRestoreInput.testHelpers.ts';
 import type { CardRequest, MaskEditStore, MaskEdits } from '#lib/services/maskEditStore/index.ts';
 import { applyMaskEdits } from '../applyMaskEdits';
 import { useMoveAnnotationByCopy } from './useMoveAnnotationByCopy.svelte';
@@ -196,6 +197,29 @@ describe('useMoveAnnotationByCopy', () => {
         expect(mocks.remove).toHaveBeenCalledWith('original', 'object_detection', 'images');
         expect(mocks.create.mock.invocationCallOrder[0]).toBeLessThan(
             mocks.remove.mock.invocationCallOrder[0]
+        );
+    });
+
+    it('keeps the attribute values, also the values from an earlier frame', async () => {
+        mocks.create.mockResolvedValue({ sample_id: 'copy' });
+
+        await moveByCopy(
+            {
+                ...box,
+                attribute_values: oneSetAndOneInheritedValue
+            },
+            'gt'
+        );
+
+        expect(mocks.create).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({
+                annotation_collection_name: 'gt',
+                attribute_values: [
+                    { attribute_id: 'visibility', attribute_option_id: 'good' },
+                    { attribute_id: 'parked', attribute_option_id: 'yes' }
+                ]
+            }),
+            { collectionId: 'images' }
         );
     });
 
@@ -398,6 +422,27 @@ describe('useMoveAnnotationByCopy', () => {
             HISTORY_REQUEST
         );
         expect(refetch).toHaveBeenCalled();
+    });
+
+    it('adds an undo that restores the set attribute values of the original', async () => {
+        mocks.create.mockResolvedValue({ sample_id: 'copy', annotation_type: 'object_detection' });
+        await moveByCopy(
+            {
+                ...box,
+                attribute_values: oneSetAndOneInheritedValue
+            },
+            'gt'
+        );
+        mocks.create.mockClear();
+
+        await mocks.undoActions[0].execute();
+
+        expect(mocks.create).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({
+                attribute_values: [{ attribute_id: 'visibility', attribute_option_id: 'good' }]
+            }),
+            { ...HISTORY_REQUEST, collectionId: 'images' }
+        );
     });
 
     it('adds an undo that only deletes the copy when the original stayed', async () => {

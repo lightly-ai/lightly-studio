@@ -90,6 +90,18 @@ class AttributeValueTable(SQLModel, table=True):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
+class AttributeValueCreate(BaseModel):
+    """The option to set for an attribute on an annotation.
+
+    Attributes:
+        attribute_id: The attribute of the value.
+        attribute_option_id: The chosen option of the attribute.
+    """
+
+    attribute_id: UUID
+    attribute_option_id: UUID
+
+
 class AttributeOptionView(BaseModel):
     """An option of an attribute in API responses.
 

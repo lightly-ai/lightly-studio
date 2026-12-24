@@ -9,18 +9,19 @@ from sqlmodel import Session
 
 from lightly_studio.models.annotation.annotation_base import (
     AnnotationBaseTable,
-    AnnotationCreate,
     AnnotationType,
+    AnnotationWithAttributeValuesCreate,
 )
 from lightly_studio.models.annotation.cuboid_3d import Cuboid3DCreate
 from lightly_studio.models.annotation.polygon import Polygons
+from lightly_studio.models.attribute import AttributeValueCreate
 from lightly_studio.models.collection import SampleType
 from lightly_studio.resolvers import (
     annotation_resolver,
     collection_resolver,
     object_track_resolver,
 )
-from lightly_studio.services import annotations_service, object_track_service
+from lightly_studio.services import annotations_service, attribute_service, object_track_service
 from lightly_studio.write_recorder import recorder
 from lightly_studio.write_recorder.action_type import ActionType
 
@@ -51,6 +52,7 @@ class AnnotationCreateParams(BaseModel):
     start_time_s: float | None = None
     end_time_s: float | None = None
     cuboid_3d: Cuboid3DCreate | None = None
+    attribute_values: list[AttributeValueCreate] = []
 
 
 def create_annotation(session: Session, annotation: AnnotationCreateParams) -> AnnotationBaseTable:
@@ -69,6 +71,11 @@ def create_annotation(session: Session, annotation: AnnotationCreateParams) -> A
     Returns:
         The retrieved annotation.
     """
+    attribute_service.validate_values(
+        session=session,
+        collection_id=annotation.collection_id,
+        values=annotation.attribute_values,
+    )
     try:
         annotation_id = _create_and_interpolate(session=session, annotation=annotation)
     except Exception:
@@ -84,7 +91,7 @@ def create_annotation(session: Session, annotation: AnnotationCreateParams) -> A
 
 
 def _create_and_interpolate(session: Session, annotation: AnnotationCreateParams) -> UUID:
-    """Creates the annotation and interpolates its track in one write block."""
+    """Creates the annotation with its values and interpolates its track in one write block."""
     annotation_data = annotation.model_dump(exclude={"create_new_track"})
     annotation_data["object_track_id"] = _resolve_object_track_id(
         session=session, annotation=annotation
@@ -93,7 +100,7 @@ def _create_and_interpolate(session: Session, annotation: AnnotationCreateParams
         new_annotation_ids = annotations_service.create_annotations(
             session=session,
             parent_collection_id=annotation.collection_id,
-            annotations=[AnnotationCreate(**annotation_data)],
+            annotations=[AnnotationWithAttributeValuesCreate(**annotation_data)],
             collection_name=annotation.annotation_collection_name,
         )
         if not new_annotation_ids:
