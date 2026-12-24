@@ -557,6 +557,8 @@ def test_read_image__batched_annotation_details(
     # Only the details response has attribute values.
     expected["annotations"][0]["attribute_values"] = []
     expected["annotations"][1]["attribute_values"] = []
+    expected["sample"]["annotations"][0]["attribute_values"] = []
+    expected["sample"]["annotations"][1]["attribute_values"] = []
     db_session.expunge_all()
 
     connection = db_session.connection()

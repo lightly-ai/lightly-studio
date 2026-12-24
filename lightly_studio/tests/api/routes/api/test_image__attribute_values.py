@@ -92,6 +92,10 @@ def test_image_details(db_session: Session, test_client: TestClient) -> None:
         ],
         str(without_values.sample_id): [],
     }
+    assert {
+        annotation["sample_id"]: annotation["attribute_values"]
+        for annotation in response.json()["sample"]["annotations"]
+    } == values
 
 
 def test_image_details__dataset_without_attributes(

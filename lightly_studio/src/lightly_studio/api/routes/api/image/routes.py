@@ -192,7 +192,17 @@ def read_image(
     annotations = attribute_service.add_values_to_views(
         session=session, annotations=view.annotations
     )
-    return view.model_copy(update={"annotations": annotations})
+    # The nested annotations have the same order, but not all fields of the top-level annotations.
+    sample_annotations = [
+        sample_annotation.model_copy(update={"attribute_values": annotation.attribute_values})
+        for sample_annotation, annotation in zip(view.sample.annotations, annotations, strict=True)
+    ]
+    return view.model_copy(
+        update={
+            "annotations": annotations,
+            "sample": view.sample.model_copy(update={"annotations": sample_annotations}),
+        }
+    )
 
 
 class SampleAdjacentsParams(BaseModel):
