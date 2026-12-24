@@ -72,8 +72,8 @@ Rules:
 - A new v1 route or field raises `API_VERSION` in `api_compatibility.py` by 1. If a public Python
   method needs a route, a field or a behavior that older servers do not have, also raise
   `MIN_SERVER_API_VERSION` to the new `API_VERSION`.
-- A v1 request body forbids unknown fields, also in nested models: set
-  `model_config = ConfigDict(extra="forbid")`, or `{"extra": "forbid"}` on a `SQLModel`. A response
+- A v1 request body forbids unknown fields, also in nested models: inherit from `RequestModel` in
+  `models/request_model.py`, or set `model_config = {"extra": "forbid"}` on a `SQLModel`. A response
   model does not, because a client must ignore the new fields of a newer server. If a request and a
   response need the same model, add a subclass for the request, as `MetadataRecordInput` does.
 - If a feature can only work locally, raise a clear error after `ls.connect()` and say so in the
