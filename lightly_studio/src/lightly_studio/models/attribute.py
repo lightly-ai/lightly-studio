@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from enum import Enum
 from uuid import UUID, uuid4
 
+from pydantic import BaseModel
 from sqlalchemy import ForeignKeyConstraint, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
@@ -86,3 +88,60 @@ class AttributeValueTable(SQLModel, table=True):
     attribute_id: UUID = Field(foreign_key="attribute.attribute_id", primary_key=True, index=True)
     attribute_option_id: UUID = Field(index=True)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class AttributeOptionView(BaseModel):
+    """An option of an attribute in API responses.
+
+    Attributes:
+        attribute_option_id: The ID of the option.
+        name: The name of the option.
+    """
+
+    attribute_option_id: UUID
+    name: str
+
+
+class AttributeView(BaseModel):
+    """An attribute in API responses.
+
+    Attributes:
+        attribute_id: The ID of the attribute.
+        name: The name of the attribute.
+    """
+
+    attribute_id: UUID
+    name: str
+
+
+class AttributeWithOptions(AttributeView):
+    """An attribute with its options.
+
+    Attributes:
+        options: The options of the attribute, in display order.
+    """
+
+    options: list[AttributeOptionView]
+
+
+class AttributeValueSource(str, Enum):
+    """Where the value of an attribute on an annotation comes from."""
+
+    SET = "set"
+    """The value is stored on the annotation."""
+    INHERITED = "inherited"
+    """The value is stored on an earlier frame of the same object track."""
+
+
+class AttributeValueView(BaseModel):
+    """The effective value of an attribute on an annotation in API responses.
+
+    Attributes:
+        attribute: The attribute of the value.
+        option: The chosen option of the attribute.
+        source: Where the value comes from.
+    """
+
+    attribute: AttributeView
+    option: AttributeOptionView
+    source: AttributeValueSource

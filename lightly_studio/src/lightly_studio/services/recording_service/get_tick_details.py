@@ -28,6 +28,7 @@ from lightly_studio.resolvers import (
     sensor_calibration_resolver,
 )
 from lightly_studio.resolvers.annotation_resolver import parent_track_lookup
+from lightly_studio.services import attribute_service
 from lightly_studio.services.recording_service import (
     cuboids_in_frame,
     load_dynamic_transforms,
@@ -98,7 +99,7 @@ def get_tick_details(
         elif data_type is McapDataType.VIDEO_FRAME:
             camera_channels[name] = channel.model_copy(update={"projection": projections.get(name)})
     annotation_rows = annotation_resolver.get_all_by_parent_sample_ids(
-        session=session, parent_sample_ids=[link.sample_id]
+        session=session, parent_sample_ids=[link.sample_id], load_view_relationships=True
     )
     parent_track_class_names = parent_track_lookup.fetch_parent_track_class_names(
         session=session, annotations=annotation_rows
@@ -118,6 +119,7 @@ def get_tick_details(
             target_frame_id=target_frame_id,
             timestamp_ns=link.timestamp_ns,
         )
+    annotations = attribute_service.add_values_to_views(session=session, annotations=annotations)
     tick_sample = sample_resolver.get_by_id(session=session, sample_id=link.sample_id)
     if tick_sample is None:
         raise RuntimeError("Expected `tick_sample` to be set.")
