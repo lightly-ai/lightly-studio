@@ -42,6 +42,7 @@ fix: keep the selected tag when the grid reloads
   for a reader who does not know the code.
 - Write in ASD-STE100 Simplified Technical English: short sentences, active voice, present tense.
 - Tick one changelog box. A change that users see needs an entry; see the changelog skill.
+- Tick the `ls.connect()` box when it is true. For new Python API, see the backend-guide skill.
 - Add screenshots or a recording for a GUI change.
 
 ```markdown
@@ -54,6 +55,8 @@ fix: keep the selected tag when the grid reloads
 
 - Added a unit test for `useTags`.
 - Reloaded the grid with a selected tag in the GUI.
+
+- [x] New Python API works after `ls.connect()`, or this PR adds no new Python API
 
 ## Did you update [CHANGELOG.md](../CHANGELOG.md)?
 
