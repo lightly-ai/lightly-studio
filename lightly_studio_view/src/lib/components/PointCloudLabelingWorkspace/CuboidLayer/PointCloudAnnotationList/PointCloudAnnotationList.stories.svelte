@@ -33,6 +33,24 @@
         annotationClassId: 'pedestrian',
         annotationSourceId: 'ground-truth'
     });
+    const cuboidWithAttributeValues = createCuboidAnnotation({
+        ...base,
+        id: 'with-attribute-values',
+        annotationClassId: 'vehicle',
+        annotationSourceId: 'ground-truth',
+        attributeValues: [
+            {
+                attribute: { attribute_id: 'parked', name: 'parked' },
+                option: { attribute_option_id: 'yes', name: 'yes' },
+                source: 'inherited'
+            },
+            {
+                attribute: { attribute_id: 'visibility', name: 'visibility' },
+                option: { attribute_option_id: 'good', name: 'good' },
+                source: 'set'
+            }
+        ]
+    });
     const predCuboid = createCuboidAnnotation({
         ...base,
         id: 'annotation-2',
@@ -152,6 +170,14 @@
 <Story name="Single source" />
 
 <Story name="Single source — expanded" args={{ selectedCuboidId: 'annotation-0' }} />
+
+<Story
+    name="Attribute values"
+    args={{
+        cuboids: [cuboidWithAttributeValues, gtCuboid2],
+        selectedCuboidId: 'with-attribute-values'
+    }}
+/>
 
 <Story
     name="Multiple sources"
