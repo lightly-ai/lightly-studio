@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from pathlib import Path
 from uuid import UUID
 
@@ -204,6 +205,47 @@ def test_write_sequence_labels__overwrite_keeps_annotations_with_only_reserved_f
         )
 
     assert len(_cuboid_annotations(group_ids=group_ids)) == 1
+
+
+def test_write_sequence_labels__checks_attributes_of_unmatched_cuboids(
+    patch_collection: None,  # noqa: ARG001
+    tmp_path: Path,
+) -> None:
+    dataset, sequence, group_ids = _index_recording(tmp_path=tmp_path)
+    timestamp_ns = helpers.LIDAR_LOG_TIMES_NS[0]
+    matched_cuboid = _cuboid(timestamp_ns=timestamp_ns, track_id=1)
+    # No tick has this timestamp.
+    unmatched_cuboid = replace(
+        _cuboid(timestamp_ns=timestamp_ns + 1, track_id=1), attributes=(("colour", "red"),)
+    )
+
+    with pytest.raises(ValueError, match="The dataset has no attributes named 'colour'"):
+        _write_cuboids(
+            dataset=dataset, sequence=sequence, cuboids=(matched_cuboid, unmatched_cuboid)
+        )
+
+    assert _cuboid_annotations(group_ids=group_ids) == []
+    tracks = object_track_resolver.get_all_by_dataset_id(
+        session=db_manager.persistent_session(), dataset_id=dataset.dataset_id
+    )
+    assert tracks == []
+
+
+@pytest.mark.parametrize("connect_transport", ["remote"], indirect=True)
+@pytest.mark.usefixtures("patch_collection")
+def test_write_sequence_labels__attributes_on_remote_server(
+    connect_transport: Callable[[], None],
+    tmp_path: Path,
+) -> None:
+    dataset, sequence, _ = _index_recording(tmp_path=tmp_path)
+    cuboid = replace(
+        _cuboid(timestamp_ns=helpers.LIDAR_LOG_TIMES_NS[0], track_id=1),
+        attributes=(("visibility", "fair"),),
+    )
+    connect_transport()
+
+    with pytest.raises(ValueError, match="Attributes are not supported on a remote server"):
+        _write_cuboids(dataset=dataset, sequence=sequence, cuboids=(cuboid,))
 
 
 @pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)

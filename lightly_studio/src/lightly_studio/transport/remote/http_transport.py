@@ -5,6 +5,7 @@ from __future__ import annotations
 import httpx
 
 from lightly_studio.transport.remote.http_annotation_transport import HttpAnnotationTransport
+from lightly_studio.transport.remote.http_attribute_transport import HttpAttributeTransport
 from lightly_studio.transport.remote.http_caption_transport import HttpCaptionTransport
 from lightly_studio.transport.remote.http_collection_transport import HttpCollectionTransport
 from lightly_studio.transport.remote.http_compute_transport import HttpComputeTransport
@@ -31,6 +32,7 @@ class HttpTransport:
         """
         self._client = client
         self.annotations = HttpAnnotationTransport(client=client)
+        self.attributes = HttpAttributeTransport()
         self.captions = HttpCaptionTransport(client=client)
         self.collections = HttpCollectionTransport(client=client)
         self.metadata = HttpMetadataTransport(client=client)

@@ -126,7 +126,8 @@ def add_labels_from_folder(  # noqa: PLR0913
 
     A file that cannot be used is skipped and the reason is logged. The reasons are
     a missing or ambiguous recording, a file that is not a readable MCAP, a missing
-    topic, and labels that do not join the ticks.
+    topic, labels that do not join the ticks, and attributes or options that the
+    dataset does not have.
 
     A sequence that already has cuboids of the annotation source is skipped. With
     `overwrite`, its cuboids of the annotation source are replaced instead. A sequence
