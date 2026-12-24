@@ -121,8 +121,8 @@ def add_labels_from_folder(  # noqa: PLR0913
     suffix: str = annotation_mcap.DEFAULT_ANNOTATION_MCAP_SUFFIX,
     annotation_source: str = add_labels.DEFAULT_ANNOTATION_SOURCE,
     overwrite: bool = False,
-) -> None:
-    """Store cuboids from annotation MCAPs in a folder on indexed sequences.
+) -> int:
+    """Store cuboids and their attribute values from annotation MCAPs on indexed sequences.
 
     A file that cannot be used is skipped and the reason is logged. The reasons are
     a missing or ambiguous recording, a file that is not a readable MCAP, a missing
@@ -132,6 +132,9 @@ def add_labels_from_folder(  # noqa: PLR0913
     A sequence that already has cuboids of the annotation source is skipped. With
     `overwrite`, its cuboids of the annotation source are replaced instead. A sequence
     gets labels from at most one file per call.
+
+    Returns:
+        The number of stored attribute values.
     """
     by_uri, by_file_name = recording_index(dataset_id=dataset.dataset_id)
     context = _LabelingContext(
@@ -157,10 +160,14 @@ def add_labels_from_folder(  # noqa: PLR0913
             "No annotation MCAPs named '<recording>%s.mcap' found under '%s'.", suffix, path
         )
     report = FileOutcomeReport()
+    attribute_value_count = 0
     for annotation_uri in annotation_uris:
         with report.track(annotation_uri):
-            _add_labels_from_file(context=context, annotation_uri=annotation_uri)
+            attribute_value_count += _add_labels_from_file(
+                context=context, annotation_uri=annotation_uri
+            )
     report.log_summary()
+    return attribute_value_count
 
 
 def _labeled_sequence_ids(dataset: McapDataset, annotation_source: str) -> set[UUID]:
@@ -178,8 +185,12 @@ def _labeled_sequence_ids(dataset: McapDataset, annotation_source: str) -> set[U
     )
 
 
-def _add_labels_from_file(context: _LabelingContext, annotation_uri: str) -> None:
-    """Persist cuboids from one annotation MCAP onto the sequence it names."""
+def _add_labels_from_file(context: _LabelingContext, annotation_uri: str) -> int:
+    """Persist cuboids from one annotation MCAP onto the sequence it names.
+
+    Returns:
+        The number of stored attribute values.
+    """
     sequence_ref = match_sequence(
         annotation_uri=annotation_uri,
         suffix=context.suffix,
@@ -201,7 +212,7 @@ def _add_labels_from_file(context: _LabelingContext, annotation_uri: str) -> Non
         messages = add_labels.read_scene_updates(
             annotation_mcap_uri=annotation_uri, topic=context.topic
         )
-        add_labels.write_sequence_labels(
+        attribute_value_count = add_labels.write_sequence_labels(
             dataset=context.dataset,
             sequence=sequence,
             annotation_mcap_uri=annotation_uri,
@@ -217,3 +228,4 @@ def _add_labels_from_file(context: _LabelingContext, annotation_uri: str) -> Non
         logger.error("Cannot add annotations from '%s': %s", annotation_uri, error)
         raise BrokenInputFileError() from error
     context.labeled_sequence_ids.add(sequence_ref.sample_id)
+    return attribute_value_count
