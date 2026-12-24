@@ -55,6 +55,30 @@ Use the layers with the following intent:
 
 Thin endpoints may call resolvers directly. Services are mainly for cross-entity operations, not as a mandatory wrapper around every route.
 
+## Python API and `ls.connect()`
+
+After `ls.connect()`, the Python API sends all data access to the server over HTTP. A new public
+Python feature must work locally and after `ls.connect()`. Add:
+
+- A method in the interface, `transport/<area>_transport.py`.
+- The local version in `transport/local/` and the HTTP version in `transport/remote/`.
+- A route in `api/routes/api/v1/` for the HTTP version.
+- A test with the `both_transports` fixture. It runs the test locally and over HTTP.
+
+Rules:
+
+- New public Python code in `core/` calls `active_transport.get_transport()`. It does not use the
+  database session.
+- A new v1 route or field raises `API_VERSION` in `api_compatibility.py` by 1. If a public Python
+  method needs a route, a field or a behavior that older servers do not have, also raise
+  `MIN_SERVER_API_VERSION` to the new `API_VERSION`.
+- A v1 request body forbids unknown fields, also in nested models: set
+  `model_config = ConfigDict(extra="forbid")`, or `{"extra": "forbid"}` on a `SQLModel`. A response
+  model does not, because a client must ignore the new fields of a newer server. If a request and a
+  response need the same model, add a subclass for the request, as `MetadataRecordInput` does.
+- If a feature can only work locally, raise a clear error after `ls.connect()` and say so in the
+  docstring and the docs.
+
 ## Error handling
 
 - Raise a domain error from `errors.py`, for example `NotFoundError`. Add a new error class there
@@ -83,7 +107,7 @@ if tag is None:
 - `database/db_manager.py` centralizes engine and session management.
 - FastAPI dependencies provide short-lived sessions for request handling. A route gets its session from the `SessionDep` argument type by default. The media routes (`api/routes/images.py`, `video_media.py`, `video_frames_media.py`) do not use `SessionDep`: they open and close a session before the file I/O, because the dependency holds a thread pool slot for the full request.
 - The app lifespan also initializes and shuts down plugins, then closes the database engine cleanly.
-- Python API classes in `core/` use a long-lived `db_manager.persistent_session()`. Currently this is a design limitation, causing issues with DuckDB's single-writer model.
+- The Python API classes in `core/` use the active transport (`transport/active_transport.py`), not a database session. In local mode, the transports in `transport/local/` use the long-lived `db_manager.persistent_session()`. This causes issues with DuckDB's single-writer model. A few places in `core/` still use this session, for example for SQL queries that only work locally. Do not add more.
 
 ### DuckDB
 
