@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { get } from 'svelte/store';
 import type { SlotRegistry } from '#lib/extensions/index.ts';
 import type { Collection } from '#lib/services/types.ts';
 import { registry } from '#lib/extensions/registry.ts';
@@ -10,7 +11,8 @@ import FakeSlotWrapper, {
     resetFakeSlotWrapper,
     setFakeSlotWrapper
 } from '#lib/extensions/ExtensionSlot/FakeSlotWrapper.test.svelte';
-import { isEditingAfterLeavingLockedSample } from '#lib/hooks/useEndEditModeOnLeave/useEndEditModeOnLeave.testHelpers.ts';
+import { useGlobalStorage } from '#lib/hooks/index.ts';
+import { leaveLockedSample } from '#lib/hooks/useEndEditModeWhenLeavingUneditableSample/useEndEditModeWhenLeavingUneditableSample.testHelpers.ts';
 import ImageDetails from './ImageDetails.svelte';
 
 const { gotoMock } = vi.hoisted(() => ({ gotoMock: vi.fn() }));
@@ -140,10 +142,8 @@ describe('ImageDetails extension slots', () => {
 
 describe('ImageDetails edit mode', () => {
     it('ends edit mode when a locked image is left for the grid', () => {
-        const isEditing = isEditingAfterLeavingLockedSample(() =>
-            render(ImageDetails, { props: defaultProps })
-        );
+        leaveLockedSample(() => render(ImageDetails, { props: defaultProps }));
 
-        expect(isEditing).toBe(false);
+        expect(get(useGlobalStorage().isEditingMode)).toBe(false);
     });
 });

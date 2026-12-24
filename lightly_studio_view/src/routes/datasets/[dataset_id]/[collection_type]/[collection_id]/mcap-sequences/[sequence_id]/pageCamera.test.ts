@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { get } from 'svelte/store';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { goto } from '$app/navigation';
-import { isEditingAfterLeavingLockedSample } from '#lib/hooks/useEndEditModeOnLeave/useEndEditModeOnLeave.testHelpers.ts';
+import { useGlobalStorage } from '#lib/hooks/index.ts';
+import { leaveLockedSample } from '#lib/hooks/useEndEditModeWhenLeavingUneditableSample/useEndEditModeWhenLeavingUneditableSample.testHelpers.ts';
 import Page from './+page.svelte';
 import type { PageData } from './$types';
 
@@ -14,8 +16,8 @@ vi.mock('$app/state', () => ({
     },
     navigating: { type: null }
 }));
-vi.mock('#lib/hooks/index.ts', async () => ({
-    ...(await import('#lib/hooks/useEndEditModeOnLeave/useEndEditModeOnLeave.ts')),
+vi.mock('#lib/hooks/index.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/hooks/index.ts')>()),
     useMcapSequenceSummary: () => ({ summary: { data: undefined } })
 }));
 vi.mock('#lib/hooks/useAdjacentMcapSequences/useAdjacentMcapSequences.ts', () => ({
@@ -56,10 +58,8 @@ describe('point-cloud sequence page hash state', () => {
 
 describe('point-cloud sequence page edit mode', () => {
     it('ends edit mode when a locked sequence is left for the grid', () => {
-        const isEditing = isEditingAfterLeavingLockedSample(() =>
-            render(Page, { props: { data } })
-        );
+        leaveLockedSample(() => render(Page, { props: { data } }));
 
-        expect(isEditing).toBe(false);
+        expect(get(useGlobalStorage().isEditingMode)).toBe(false);
     });
 });

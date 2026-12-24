@@ -4,7 +4,7 @@
     import { type Snippet } from 'svelte';
     import { getImageURLById } from '#lib/utils/index.ts';
     import { useImage } from '#lib/hooks/useImage/useImage.ts';
-    import { useEndEditModeOnLeave } from '#lib/hooks/index.ts';
+    import { useEndEditModeWhenLeavingUneditableSample } from '#lib/hooks/index.ts';
     import type { Collection } from '#lib/services/types.ts';
     import SampleDetailsPanel from './SampleDetailsPanel.svelte';
     import SampleMetadata from '../SampleMetadata/SampleMetadata.svelte';
@@ -41,7 +41,7 @@
         }
     };
 
-    useEndEditModeOnLeave();
+    useEndEditModeWhenLeavingUneditableSample();
 
     const { image, refetch } = useImage(() => ({ sampleId }));
     const queryClient = useQueryClient();

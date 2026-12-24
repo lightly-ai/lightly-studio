@@ -109,7 +109,7 @@ vi.mock('#lib/hooks/index.ts', async () => {
     return {
         useSettings,
         useEditLock,
-        useEndEditModeOnLeave: vi.fn(),
+        useEndEditModeWhenLeavingUneditableSample: vi.fn(),
         useFeatureFlags: () => ({ featureFlags: readonly(featureFlags) }),
         useGlobalStorage: () => ({
             isEditingMode: writable(false),
