@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { get } from 'svelte/store';
 import type { SlotRegistry } from '#lib/extensions/index.ts';
 import type { Collection } from '#lib/services/types.ts';
 import { registry } from '#lib/extensions/registry.ts';
@@ -10,6 +11,8 @@ import FakeSlotWrapper, {
     resetFakeSlotWrapper,
     setFakeSlotWrapper
 } from '#lib/extensions/ExtensionSlot/FakeSlotWrapper.test.svelte';
+import { useGlobalStorage } from '#lib/hooks/index.ts';
+import { leaveLockedSample } from '#lib/hooks/useEndEditModeWhenLeavingUneditableSample/useEndEditModeWhenLeavingUneditableSample.testHelpers.ts';
 import ImageDetails from './ImageDetails.svelte';
 
 const { gotoMock } = vi.hoisted(() => ({ gotoMock: vi.fn() }));
@@ -20,7 +23,7 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) => {
     return { ...original, useQueryClient: () => new original.QueryClient() };
 });
 vi.mock('#lib/extensions/registry.ts', () => ({ registry: {} as SlotRegistry }));
-vi.mock('$app/navigation', () => ({ goto: gotoMock, preloadData: vi.fn() }));
+vi.mock('$app/navigation', () => ({ goto: gotoMock, onNavigate: vi.fn(), preloadData: vi.fn() }));
 vi.mock('$app/state', () => ({
     page: {
         params: {
@@ -134,5 +137,13 @@ describe('ImageDetails extension slots', () => {
             '/datasets/dataset-1/images/collection-1/images/target-sample'
         );
         expect(screen.queryByRole('button', { name: 'Previous sample' })).not.toBeInTheDocument();
+    });
+});
+
+describe('ImageDetails edit mode', () => {
+    it('ends edit mode when a locked image is left for the grid', () => {
+        leaveLockedSample(() => render(ImageDetails, { props: defaultProps }));
+
+        expect(get(useGlobalStorage().isEditingMode)).toBe(false);
     });
 });

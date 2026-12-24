@@ -5,6 +5,7 @@ export { useVideoFrameAnnotations } from '#lib/hooks/useVideoFrameAnnotations/us
 export { useSamplesInfinite } from '#lib/hooks/useSamplesInfinite/useSamplesInfinite.svelte.ts';
 export { holdEditLock } from '#lib/hooks/holdEditLock/holdEditLock.svelte.ts';
 export { useEditLock, type EditLock } from '#lib/hooks/useEditLock/useEditLock.ts';
+export { useEndEditModeWhenLeavingUneditableSample } from '#lib/hooks/useEndEditModeWhenLeavingUneditableSample/useEndEditModeWhenLeavingUneditableSample.ts';
 export { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
 export { useHasEmbeddings } from '#lib/hooks/useHasEmbeddings/useHasEmbeddings.ts';
 export {

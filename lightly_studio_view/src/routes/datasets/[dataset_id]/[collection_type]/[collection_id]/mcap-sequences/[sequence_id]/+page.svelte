@@ -2,7 +2,10 @@
     import type { PageData } from './$types';
     import { goto } from '$app/navigation';
     import { page } from '$app/state';
-    import { useMcapSequenceSummary } from '#lib/hooks/index.ts';
+    import {
+        useEndEditModeWhenLeavingUneditableSample,
+        useMcapSequenceSummary
+    } from '#lib/hooks/index.ts';
     import { SampleDetailsPageContainer } from '#lib/components/index.ts';
     import PointCloudLabelingWorkspace from '#lib/components/PointCloudLabelingWorkspace/PointCloudLabelingWorkspace.svelte';
     import { useSequenceHashState } from './useSequenceHashState.svelte';
@@ -20,6 +23,7 @@
         sequenceId
     } = $derived(data);
     const hashState = useSequenceHashState({ getSequenceId: () => sequenceId });
+    useEndEditModeWhenLeavingUneditableSample();
     // The workspace loads the same summary, so this query is deduplicated by TanStack.
     const { summary } = useMcapSequenceSummary({
         getDatasetId: () => datasetId,
