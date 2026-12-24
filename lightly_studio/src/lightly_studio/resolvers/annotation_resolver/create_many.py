@@ -11,6 +11,7 @@ from lightly_studio.models.annotation.annotation_base import (
     AnnotationBaseTable,
     AnnotationCreate,
     AnnotationType,
+    AnnotationWithAttributeValuesCreate,
 )
 from lightly_studio.models.annotation.cuboid_3d import Cuboid3DAnnotationTable
 from lightly_studio.models.annotation.object_detection import (
@@ -20,6 +21,7 @@ from lightly_studio.models.annotation.polygon import PolygonAnnotationTable
 from lightly_studio.models.annotation.segmentation import (
     SegmentationAnnotationTable,
 )
+from lightly_studio.models.attribute import AttributeValueTable
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.mcap_group_sequence import McapGroupSequenceTable
 from lightly_studio.models.sample import SampleCreate
@@ -40,8 +42,8 @@ def create_many(
     """Create multiple annotations in bulk with their respective type-specific details.
 
     Creates base annotations and their associated type-specific details (object detection,
-    segmentation, polygon, or cuboid) in the annotation collection child of the provided parent
-    collection.
+    segmentation, polygon, or cuboid) and attribute values in the annotation collection child
+    of the provided parent collection. All rows of the annotations are stored in one commit.
 
     Callers must supply parent samples from the specified collection. Annotations with a
     temporal span are checked against their parent samples before insertion.
@@ -67,6 +69,7 @@ def create_many(
     polygon_annotations = []
     cuboid_annotations = []
     temporal_spans = []
+    attribute_values: list[AttributeValueTable] = []
     annotation_collection_id = collection_resolver.get_or_create_child_collection(
         session=session,
         collection_id=parent_collection_id,
@@ -147,12 +150,23 @@ def create_many(
             temporal_span.sample_id = base_annotations[i].sample_id
             temporal_spans.append(temporal_span)
 
+        if isinstance(annotation_create, AnnotationWithAttributeValuesCreate):
+            attribute_values.extend(
+                AttributeValueTable(
+                    sample_id=base_annotations[i].sample_id,
+                    attribute_id=value.attribute_id,
+                    attribute_option_id=value.attribute_option_id,
+                )
+                for value in annotation_create.attribute_values
+            )
+
     # Bulk save object detection annotations
     session.bulk_save_objects(object_detection_annotations)
     session.bulk_save_objects(segmentation_annotations)
     session.bulk_save_objects(polygon_annotations)
     session.bulk_save_objects(cuboid_annotations)
     session.bulk_save_objects(temporal_spans)
+    session.bulk_save_objects(attribute_values)
 
     # Bulk add annotation collection coverage entries.
     annotation_collection_coverage_resolver.add_many(

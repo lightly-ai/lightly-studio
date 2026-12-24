@@ -6,7 +6,8 @@ from uuid import UUID
 
 import pytest
 from pytest_mock import MockerFixture
-from sqlmodel import Session
+from sqlalchemy.exc import IntegrityError
+from sqlmodel import Session, select
 
 from lightly_studio.models.annotation.annotation_base import (
     AnnotationBaseTable,
@@ -15,14 +16,21 @@ from lightly_studio.models.annotation.annotation_base import (
 from lightly_studio.models.annotation.cuboid_3d import Cuboid3DCreate
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate, ObjectTrackTable
 from lightly_studio.models.annotation_label import AnnotationLabelTable
+from lightly_studio.models.attribute import (
+    AttributeTable,
+    AttributeValueCreate,
+    AttributeValueTable,
+)
 from lightly_studio.models.collection import CollectionCreate, CollectionTable, SampleType
 from lightly_studio.models.evaluation_run import EvaluationRunCreate, EvaluationTaskType
 from lightly_studio.models.image import ImageTable
+from lightly_studio.models.sample import SampleTable
 from lightly_studio.resolvers import (
     collection_resolver,
     evaluation_run_resolver,
     object_track_resolver,
 )
+from lightly_studio.services import attribute_service
 from lightly_studio.services.annotations_service.create_annotation import (
     AnnotationCreateParams,
     create_annotation,
@@ -510,6 +518,58 @@ def test_create_annotation__failed_annotation_does_not_commit_new_track(
         session=db_session, dataset_id=collection.dataset_id
     )
     assert tracks == []
+
+
+def test_create_annotation__failed_attribute_value_leaves_no_annotation(
+    db_session: Session,
+    collection: CollectionTable,
+    samples: list[ImageTable],
+    annotation_labels: list[AnnotationLabelTable],
+    mocker: MockerFixture,
+) -> None:
+    visibility = AttributeTable(dataset_id=collection.dataset_id, name="visibility")
+    db_session.add(visibility)
+    db_session.commit()
+    (track_id,) = object_track_resolver.create_many(
+        session=db_session,
+        tracks=[ObjectTrackCreate(object_track_number=1, dataset_id=collection.dataset_id)],
+    )
+    annotation = AnnotationCreateParams(
+        annotation_label_id=annotation_labels[0].annotation_label_id,
+        annotation_type=AnnotationType.CUBOID_3D,
+        collection_id=collection.collection_id,
+        parent_sample_id=samples[0].sample_id,
+        object_track_id=track_id,
+        cuboid_3d=Cuboid3DCreate(
+            frame_id="odom",
+            px=1.0,
+            py=0.0,
+            pz=0.5,
+            qx=0.0,
+            qy=0.0,
+            qz=0.0,
+            qw=1.0,
+            sx=2.0,
+            sy=1.0,
+            sz=1.5,
+        ),
+        attribute_values=[
+            AttributeValueCreate(
+                attribute_id=visibility.attribute_id,
+                attribute_option_id=UUID(int=1),
+            )
+        ],
+    )
+    # Another request can delete the option after the validation.
+    mocker.patch.object(attribute_service, "validate_values")
+    sample_ids_before = set(db_session.exec(select(SampleTable.sample_id)).all())
+
+    with pytest.raises(IntegrityError):
+        create_annotation(session=db_session, annotation=annotation)
+
+    assert db_session.exec(select(AnnotationBaseTable)).all() == []
+    assert db_session.exec(select(AttributeValueTable)).all() == []
+    assert set(db_session.exec(select(SampleTable.sample_id)).all()) == sample_ids_before
 
 
 def test_create_annotation__cuboid_on_track_interpolates_track(db_session: Session) -> None:

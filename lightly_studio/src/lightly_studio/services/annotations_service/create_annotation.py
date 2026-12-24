@@ -9,8 +9,8 @@ from sqlmodel import Session
 
 from lightly_studio.models.annotation.annotation_base import (
     AnnotationBaseTable,
-    AnnotationCreate,
     AnnotationType,
+    AnnotationWithAttributeValuesCreate,
 )
 from lightly_studio.models.annotation.cuboid_3d import Cuboid3DCreate
 from lightly_studio.models.annotation.polygon import Polygons
@@ -18,7 +18,6 @@ from lightly_studio.models.attribute import AttributeValueCreate
 from lightly_studio.models.collection import SampleType
 from lightly_studio.resolvers import (
     annotation_resolver,
-    attribute_value_resolver,
     collection_resolver,
     object_track_resolver,
 )
@@ -93,7 +92,7 @@ def create_annotation(session: Session, annotation: AnnotationCreateParams) -> A
 
 def _create_and_interpolate(session: Session, annotation: AnnotationCreateParams) -> UUID:
     """Creates the annotation with its values and interpolates its track in one write block."""
-    annotation_data = annotation.model_dump(exclude={"create_new_track", "attribute_values"})
+    annotation_data = annotation.model_dump(exclude={"create_new_track"})
     annotation_data["object_track_id"] = _resolve_object_track_id(
         session=session, annotation=annotation
     )
@@ -101,7 +100,7 @@ def _create_and_interpolate(session: Session, annotation: AnnotationCreateParams
         new_annotation_ids = annotations_service.create_annotations(
             session=session,
             parent_collection_id=annotation.collection_id,
-            annotations=[AnnotationCreate(**annotation_data)],
+            annotations=[AnnotationWithAttributeValuesCreate(**annotation_data)],
             collection_name=annotation.annotation_collection_name,
         )
         if not new_annotation_ids:
@@ -109,10 +108,6 @@ def _create_and_interpolate(session: Session, annotation: AnnotationCreateParams
         if annotation.object_track_id is not None:
             object_track_service.interpolate_around_cuboid(
                 session=session, annotation_id=new_annotation_ids[0]
-            )
-        if annotation.attribute_values:
-            attribute_value_resolver.create_many(
-                session=session, sample_id=new_annotation_ids[0], values=annotation.attribute_values
             )
     return new_annotation_ids[0]
 

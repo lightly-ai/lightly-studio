@@ -10,7 +10,7 @@ import {
 } from '#lib/hooks/index.ts';
 import { addAnnotationMoveToUndoStack } from '#lib/services/addAnnotationMoveToUndoStack.ts';
 import { annotationIds } from '#lib/services/annotationIdMap.ts';
-import { getSetAttributeValues } from '#lib/services/buildAnnotationRestoreInput.ts';
+import { getSetAttributeValues } from '#lib/services/index.ts';
 import { buildAnnotationShapeInput } from '#lib/services/buildAnnotationShapeInput.ts';
 import {
     createCardDelete,
@@ -75,7 +75,7 @@ export const useMoveAnnotationByCopy = (getCollectionId: () => string) => {
                     ...copyInput,
                     annotation_collection_name: originalSource.name,
                     object_track_id: annotation.object_track_id,
-                    attribute_values: getSetAttributeValues(annotation)
+                    attribute_values: getSetAttributeValues(annotation.attribute_values)
                 },
                 refetch
             });

@@ -32,7 +32,7 @@ from lightly_studio.models.annotation.segmentation import (
     SegmentationAnnotationTable,
     SegmentationAnnotationView,
 )
-from lightly_studio.models.attribute import AttributeValueView
+from lightly_studio.models.attribute import AttributeValueCreate, AttributeValueView
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.temporal_span import TemporalSpanTable, TemporalSpanView
@@ -194,6 +194,19 @@ class AnnotationCreate(ABC, SQLModel):
 
     # Optional properties for cuboid_3d.
     cuboid_3d: Cuboid3DCreate | None = None
+
+
+class AnnotationWithAttributeValuesCreate(AnnotationCreate):
+    """Input model for creating an annotation together with its attribute values.
+
+    `AnnotationCreate` is the request body of the v1 API, which does not validate attribute
+    values. The caller must validate the values of this model.
+
+    Attributes:
+        attribute_values: The attribute values to set, at most one for each attribute.
+    """
+
+    attribute_values: list[AttributeValueCreate]
 
 
 class AnnotationView(BaseModel):
