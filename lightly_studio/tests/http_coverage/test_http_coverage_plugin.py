@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pytest_mock import MockerFixture
+
 from lightly_studio.core.sample import Sample
 from tests.http_coverage import http_coverage_plugin, public_members
 from tests.http_coverage.public_members import PublicMember
@@ -19,6 +21,17 @@ def test_get_public_members() -> None:
         "Sample.tags (set)",
     } <= set(keys)
     assert not any("._" in key.replace(".__", ".") for key in keys)
+
+
+def test_recorded_function__iterator(mocker: MockerFixture) -> None:
+    covered_keys = mocker.patch.object(http_coverage_plugin, "_covered_keys", set())
+    recorded_iter = http_coverage_plugin._recorded_function(function=iter, key="Dataset.__iter__")
+
+    iterator = recorded_iter([1, 2])
+
+    assert covered_keys == set()
+    assert list(iterator) == [1, 2]
+    assert covered_keys == {"Dataset.__iter__"}
 
 
 def test_find_problems() -> None:

@@ -8,7 +8,7 @@ be recorded or be in `EXEMPT_MEMBERS`. The check needs the full test suite.
 from __future__ import annotations
 
 import functools
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Iterator, Mapping
 from typing import Any
 
 import pytest
@@ -120,7 +120,15 @@ def _recorded_function(function: Callable[..., Any], key: str) -> Callable[..., 
     @functools.wraps(function)
     def recorded_function(*args: Any, **kwargs: Any) -> Any:
         result = function(*args, **kwargs)
+        if isinstance(result, Iterator):
+            return _recorded_iterator(iterator=result, key=key)
         _covered_keys.add(key)
         return result
 
     return recorded_function
+
+
+def _recorded_iterator(iterator: Iterator[Any], key: str) -> Iterator[Any]:
+    """Record the member at the end of the loop, because a generator sends its requests there."""
+    yield from iterator
+    _covered_keys.add(key)

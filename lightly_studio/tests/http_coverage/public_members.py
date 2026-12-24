@@ -37,7 +37,7 @@ _CLASSES: tuple[type[Any], ...] = (
     TransportVideoDatasetExport,
     ls.McapDataset,
 )
-_PUBLIC_OPERATORS = frozenset({"__getitem__", "__iter__"})
+_PUBLIC_OPERATORS = frozenset({"__getitem__", "__iter__", "__setitem__"})
 
 
 @dataclass(frozen=True)
