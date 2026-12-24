@@ -1,4 +1,10 @@
-import type { CoordinateFrame, CuboidAnnotation, Quaternion, Vector3 } from './contracts';
+import type {
+    CoordinateFrame,
+    CuboidAnnotation,
+    CuboidAttributeValue,
+    Quaternion,
+    Vector3
+} from './contracts';
 
 /** Creates the canonical meter/right-handed frame descriptor for an identifier. */
 export const canonicalCoordinateFrame = (id: string): CoordinateFrame =>
@@ -40,6 +46,15 @@ export function freezeRotation(value: Quaternion): Quaternion {
     return Object.freeze(values) as Quaternion;
 }
 
+/** Copies and freezes an attribute value so that a change to the input cannot affect it. */
+function freezeAttributeValue(value: CuboidAttributeValue): CuboidAttributeValue {
+    return Object.freeze({
+        ...value,
+        attribute: Object.freeze({ ...value.attribute }),
+        option: Object.freeze({ ...value.option })
+    });
+}
+
 /** Validates and returns an immutable annotation suitable for persistence or rendering. */
 export function createCuboidAnnotation(input: CuboidAnnotation): CuboidAnnotation {
     assertCompatibleCoordinates(
@@ -54,6 +69,8 @@ export function createCuboidAnnotation(input: CuboidAnnotation): CuboidAnnotatio
     return Object.freeze({
         ...input,
         coordinateFrame: canonicalCoordinateFrame(input.coordinateFrame.id),
+        attributeValues:
+            input.attributeValues && Object.freeze(input.attributeValues.map(freezeAttributeValue)),
         center: freezeVector(input.center),
         size,
         rotation: freezeRotation(input.rotation)
