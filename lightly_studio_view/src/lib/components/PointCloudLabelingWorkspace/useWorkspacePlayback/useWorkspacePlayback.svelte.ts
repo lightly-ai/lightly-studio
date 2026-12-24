@@ -31,13 +31,6 @@ export function useWorkspacePlayback(
             ? bufferingStart.seqNumber
             : getWorkspace().currentTick
     );
-    $effect(() => {
-        const scope = bufferingScope;
-        const enabled = buffering.current;
-        untrack(() => {
-            bufferingStart = enabled ? { scope, seqNumber: getWorkspace().currentTick } : undefined;
-        });
-    });
     const tickPrefetch = useMcapTickPrefetchScheduler({
         getDatasetId: () => getOptions().datasetId,
         getSequenceId: () => getOptions().sequenceId,
@@ -72,6 +65,15 @@ export function useWorkspacePlayback(
                 accumulationRadius: getAccumulationRadius()
             });
         }
+    });
+    $effect(() => {
+        const scope = bufferingScope;
+        const enabled = buffering.current;
+        // Changed ticks load again, so start with the ones that playback needs next.
+        void tickPrefetch.evictionCount;
+        untrack(() => {
+            bufferingStart = enabled ? { scope, seqNumber: getWorkspace().currentTick } : undefined;
+        });
     });
     const isTickBuffered = (index: number) => {
         const radius = getAccumulationRadius();
