@@ -13,12 +13,11 @@
 
     const INHERITED_HINT = 'from an earlier frame';
 
-    const isInherited = ({ source }: AttributeValueView) =>
-        source === AttributeValueSource.INHERITED;
+    const isInherited = (source: AttributeValueSource) => source === AttributeValueSource.INHERITED;
 
     const getFullLine = (value: AttributeValueView) => {
         const line = `${value.attribute.name}: ${value.option.name}`;
-        return isInherited(value) ? `${line} ${INHERITED_HINT}` : line;
+        return isInherited(value.source) ? `${line} ${INHERITED_HINT}` : line;
     };
 </script>
 
@@ -39,7 +38,7 @@
                 <span class="max-w-[60%] shrink-0 truncate text-foreground">
                     {value.option.name}
                 </span>
-                {#if isInherited(value)}
+                {#if isInherited(value.source)}
                     <span class="min-w-10 shrink-[1000] truncate text-muted-foreground">
                         {INHERITED_HINT}
                     </span>

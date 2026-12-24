@@ -18,6 +18,11 @@ from lightly_studio.models.annotation.object_track import ObjectTrackCreate, Obj
 from lightly_studio.models.annotation.segmentation import SegmentationAnnotationTable
 from lightly_studio.models.annotation_collection_coverage import AnnotationCollectionCoverageTable
 from lightly_studio.models.annotation_label import AnnotationLabelTable
+from lightly_studio.models.attribute import (
+    AttributeOptionTable,
+    AttributeTable,
+    AttributeValueTable,
+)
 from lightly_studio.models.caption import CaptionTable
 from lightly_studio.models.collection import CollectionTable, SampleType
 from lightly_studio.models.collection_embedding_model import CollectionEmbeddingModelTable
@@ -93,6 +98,9 @@ def _dataset_table_counts(session: Session, dataset_id: UUID) -> dict[str, int]:
     recording_ids = select(RecordingTable.recording_id).where(
         col(RecordingTable.dataset_id) == dataset_id
     )
+    attribute_ids = select(AttributeTable.attribute_id).where(
+        col(AttributeTable.dataset_id) == dataset_id
+    )
     run_ids = select(EvaluationRunTable.id).where(
         col(EvaluationRunTable.gt_annotation_collection_id).in_(collection_ids)
     )
@@ -152,6 +160,13 @@ def _dataset_table_counts(session: Session, dataset_id: UUID) -> dict[str, int]:
         ),
         "annotation_label": count(
             AnnotationLabelTable, col(AnnotationLabelTable.dataset_id) == dataset_id
+        ),
+        "attribute": count(AttributeTable, col(AttributeTable.dataset_id) == dataset_id),
+        "attribute_option": count(
+            AttributeOptionTable, col(AttributeOptionTable.attribute_id).in_(attribute_ids)
+        ),
+        "attribute_value": count(
+            AttributeValueTable, col(AttributeValueTable.sample_id).in_(sample_ids)
         ),
         "object_track": count(ObjectTrackTable, col(ObjectTrackTable.dataset_id) == dataset_id),
         "recording": count(RecordingTable, col(RecordingTable.dataset_id) == dataset_id),
@@ -231,13 +246,30 @@ def _build_full_dataset(session: Session, name: str) -> UUID:
         uri=f"/data/{name}.mcap",
         format_=RecordingFormat.MCAP,
     )
-    create_annotation(
+    classification = create_annotation(
         session=session,
         collection_id=root.collection_id,
         sample_id=img1.sample_id,
         annotation_label_id=label.annotation_label_id,
         annotation_type=AnnotationType.CLASSIFICATION,
     )
+
+    # attribute + option + value on the classification
+    attribute = AttributeTable(dataset_id=root.dataset_id, name="visibility")
+    session.add(attribute)
+    session.commit()
+    option = AttributeOptionTable(attribute_id=attribute.attribute_id, name="fair", position=0)
+    session.add(option)
+    session.commit()
+    session.add(
+        AttributeValueTable(
+            sample_id=classification.sample_id,
+            attribute_id=attribute.attribute_id,
+            attribute_option_id=option.attribute_option_id,
+        )
+    )
+    session.commit()
+
     create_annotation(
         session=session,
         collection_id=root.collection_id,
@@ -392,6 +424,9 @@ def test_deep_copy_then_delete_round_trip(db_session: Session) -> None:
         "embedding_model",
         "collection_embedding_model",
         "annotation_label",
+        "attribute",
+        "attribute_option",
+        "attribute_value",
         "object_track",
         "recording",
         "evaluation_run",
