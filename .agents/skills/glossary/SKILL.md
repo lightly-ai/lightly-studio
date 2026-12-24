@@ -23,6 +23,8 @@ Add new topics as their own `##` section below.
 | Creating annotations | **labeling** | - | the noun 'label' |
 | An instance outline made of one or more parts | **polygon** | - | multipolygon |
 | One closed ring of vertices in a polygon | **part** | - | ring, sub-polygon |
+| A property of an annotation, e.g. `visibility` or `parked`, that a dataset defines once for all its annotations | **attribute** | - | tag, annotation metadata, flag |
+| One of the values that an attribute allows, e.g. `fair` | **option** | - | choice, enum value |
 
 ## Data ingestion
 

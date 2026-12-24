@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - In the 3D workspace, set the dimensions of a cuboid once and copy them to its whole track with **Apply dimensions to track**.
 - Servers with several users can limit which samples a user may annotate, caption, tag or sample from: replace `get_sample_write_check` in `create_app`.
+- See the attribute values of each annotation, such as `visibility: fair`, in the annotation list of the image and video frame details, with a note on values that come from an earlier frame. The values are read-only, and you cannot add them to images and videos yet.
 
 ### Changed
 

@@ -1,5 +1,6 @@
 <script lang="ts">
     import { type AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+    import { AttributeValues } from '#lib/components/AttributeValues/index.ts';
 
     interface Props {
         annotation: AnnotationView;
@@ -32,6 +33,7 @@
     data-color-by-source={colorBySource}
 >
     <span>{annotation.annotation_label.annotation_label_name}</span>
+    <AttributeValues values={annotation.attribute_values} />
     <button type="button" data-testid="mock-annotation-row-toggle" onclick={onToggleShowAnnotation}>
         {isHidden ? 'hidden' : 'visible'}
     </button>
