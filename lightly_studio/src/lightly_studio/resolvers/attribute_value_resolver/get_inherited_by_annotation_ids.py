@@ -49,7 +49,8 @@ def get_inherited_by_annotation_ids(
 
     An earlier value is on an annotation of the same object track, on a lower frame number of
     the same video or a lower sequence number of the same sequence. An annotation without an
-    object track or without a frame position inherits nothing.
+    object track or without a frame position inherits nothing. If a video frame is also in a
+    sequence, the value from the sequence wins.
 
     Args:
         session: The database session.
@@ -61,14 +62,18 @@ def get_inherited_by_annotation_ids(
     if not annotation_ids:
         return []
     # One query for each table. A single query needs outer joins, which are slow on PostgreSQL.
-    return [
-        *_get_nearest_values(
-            session=session, annotation_ids=annotation_ids, frames=_get_video_frames()
-        ),
-        *_get_nearest_values(
-            session=session, annotation_ids=annotation_ids, frames=_get_sequence_frames()
-        ),
-    ]
+    video_values = _get_nearest_values(
+        session=session, annotation_ids=annotation_ids, frames=_get_video_frames()
+    )
+    sequence_values = _get_nearest_values(
+        session=session, annotation_ids=annotation_ids, frames=_get_sequence_frames()
+    )
+    # The sequence values are last, so they replace the video values with the same key.
+    values_by_key = {
+        (value.annotation_id, value.attribute_id): value
+        for value in [*video_values, *sequence_values]
+    }
+    return list(values_by_key.values())
 
 
 def _get_video_frames() -> _FramePair:

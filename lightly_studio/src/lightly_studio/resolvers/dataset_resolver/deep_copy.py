@@ -128,7 +128,7 @@ def deep_copy(
     # 1. New dataset row (parents must exist before their FK children).
     session.exec(insert(_table(DatasetTable)).values(dataset_id=new_dataset_id))
 
-    # 2. Build the id maps. The 9 entities below have new ids referenced by other tables.
+    # 2. Build the id maps. The entities below have new ids referenced by other tables.
     _build_id_maps(session=session, old_dataset_id=dataset_id)
 
     # 3. Copy each table with a single INSERT ... SELECT, in FK dependency order

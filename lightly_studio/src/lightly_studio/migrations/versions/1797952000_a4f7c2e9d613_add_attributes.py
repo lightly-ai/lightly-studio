@@ -37,6 +37,7 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["attribute_id"], ["attribute.attribute_id"]),
         sa.PrimaryKeyConstraint("attribute_option_id"),
         sa.UniqueConstraint("attribute_id", "name"),
+        sa.UniqueConstraint("attribute_id", "attribute_option_id"),
     )
     op.create_index(
         op.f("ix_attribute_option_attribute_id"),
@@ -52,7 +53,10 @@ def upgrade() -> None:
         sa.Column("attribute_option_id", sa.Uuid(), nullable=False),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.ForeignKeyConstraint(["attribute_id"], ["attribute.attribute_id"]),
-        sa.ForeignKeyConstraint(["attribute_option_id"], ["attribute_option.attribute_option_id"]),
+        sa.ForeignKeyConstraint(
+            ["attribute_id", "attribute_option_id"],
+            ["attribute_option.attribute_id", "attribute_option.attribute_option_id"],
+        ),
         sa.ForeignKeyConstraint(["sample_id"], ["sample.sample_id"]),
         sa.PrimaryKeyConstraint("sample_id", "attribute_id"),
     )
@@ -69,6 +73,10 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     """Drop the attribute tables."""
+    op.drop_index(op.f("ix_attribute_value_attribute_option_id"), table_name="attribute_value")
+    op.drop_index(op.f("ix_attribute_value_attribute_id"), table_name="attribute_value")
     op.drop_table("attribute_value")
+    op.drop_index(op.f("ix_attribute_option_attribute_id"), table_name="attribute_option")
     op.drop_table("attribute_option")
+    op.drop_index(op.f("ix_attribute_dataset_id"), table_name="attribute")
     op.drop_table("attribute")

@@ -23,11 +23,15 @@ def test_get_by_sample_ids(db_session: Session) -> None:
     without_value = create_image(
         session=db_session, collection_id=dataset.collection_id, file_path_abs="/third.png"
     )
+    not_requested = create_image(
+        session=db_session, collection_id=dataset.collection_id, file_path_abs="/fourth.png"
+    )
     parked = AttributeTable(dataset_id=dataset.dataset_id, name="parked")
     db_session.add(parked)
     db_session.commit()
     yes = AttributeOptionTable(attribute_id=parked.attribute_id, name="yes", position=0)
-    db_session.add(yes)
+    no = AttributeOptionTable(attribute_id=parked.attribute_id, name="no", position=1)
+    db_session.add_all([yes, no])
     db_session.commit()
     db_session.add(
         AttributeValueTable(
@@ -40,17 +44,28 @@ def test_get_by_sample_ids(db_session: Session) -> None:
         AttributeValueTable(
             sample_id=second.sample_id,
             attribute_id=parked.attribute_id,
+            attribute_option_id=no.attribute_option_id,
+        )
+    )
+    db_session.add(
+        AttributeValueTable(
+            sample_id=not_requested.sample_id,
+            attribute_id=parked.attribute_id,
             attribute_option_id=yes.attribute_option_id,
         )
     )
     db_session.commit()
 
-    [value] = attribute_value_resolver.get_by_sample_ids(
-        session=db_session, sample_ids=[first.sample_id, without_value.sample_id]
+    values = attribute_value_resolver.get_by_sample_ids(
+        session=db_session,
+        sample_ids=[first.sample_id, second.sample_id, without_value.sample_id],
     )
 
-    assert value.sample_id == first.sample_id
-    assert value.attribute_option_id == yes.attribute_option_id
+    assert len(values) == 2
+    assert {(value.sample_id, value.attribute_option_id) for value in values} == {
+        (first.sample_id, yes.attribute_option_id),
+        (second.sample_id, no.attribute_option_id),
+    }
 
 
 def test_get_by_sample_ids__no_samples(db_session: Session) -> None:
