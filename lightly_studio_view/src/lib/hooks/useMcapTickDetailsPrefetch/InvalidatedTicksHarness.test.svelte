@@ -1,7 +1,7 @@
 <script lang="ts">
     import { setQueryClientContext, type QueryClient } from '@tanstack/svelte-query';
     import type { TickDetailView, TickView } from '#lib/api/lightly_studio_local/types.gen.ts';
-    import { useTickDetails } from '#lib/hooks/useTickDetails/useTickDetails.ts';
+    import { useTickDetails } from '#lib/hooks/index.ts';
     import { useMcapTickPrefetchScheduler } from './useMcapTickPrefetchScheduler.svelte';
 
     interface Props {

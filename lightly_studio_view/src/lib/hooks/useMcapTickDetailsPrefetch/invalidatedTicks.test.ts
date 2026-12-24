@@ -2,7 +2,7 @@ import { render } from '@testing-library/svelte';
 import { QueryClient } from '@tanstack/svelte-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TickDetailView } from '#lib/api/lightly_studio_local/types.gen.ts';
-import { getTickDetailsSequenceQueryKey } from '#lib/hooks/useTickDetails/getTickDetailsOptions.ts';
+import { getTickDetailsSequenceQueryKey } from '#lib/hooks/index.ts';
 import Harness from './InvalidatedTicksHarness.test.svelte';
 import type { useMcapTickPrefetchScheduler } from './useMcapTickPrefetchScheduler.svelte';
 

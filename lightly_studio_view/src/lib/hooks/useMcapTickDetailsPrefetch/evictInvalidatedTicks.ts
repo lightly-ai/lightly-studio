@@ -1,11 +1,6 @@
 import { matchQuery, type Query, type QueryClient } from '@tanstack/svelte-query';
-import {
-    getTickDetailsSequenceQueryKey,
-    type getTickDetailsOptions
-} from '#lib/hooks/useTickDetails/getTickDetailsOptions.ts';
+import { getTickDetailsSequenceQueryKey, type TickDetailsQueryKey } from '#lib/hooks/index.ts';
 import type { McapTickDetailsPrefetchParams } from './types';
-
-type TickDetailsQueryKey = ReturnType<typeof getTickDetailsOptions>['queryKey'];
 
 interface EvictInvalidatedTicksParams extends Pick<
     McapTickDetailsPrefetchParams,
