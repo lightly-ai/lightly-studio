@@ -19,7 +19,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python SDK: Deleting captions now deletes none of them when one does not exist. A remote connection checks this for each request of up to 1000 captions.
 - MCAP files no longer show the top menu. The breadcrumb row now has the buttons for editing, undo, redo, plugins, export and settings.
 - BREAKING: The response to deleting an annotation or a caption that does not exist now has the message in the key `error` instead of `detail`. Read `error` in API clients that show this message.
-- Python SDK: `ls.connect()` now fails with an upgrade message if the server is older than the client needs. Before, a script could fail later. Upgrade the server first.
 - BREAKING: The `/api/v1` REST API now rejects a request body with an unknown field with status 422. Before, it ignored the field. Remove unknown fields from your requests.
 - The response to deleting an annotation class that does not exist now has the ID of the class and says "Annotation class" instead of "Annotation label".
 

@@ -37,16 +37,6 @@ def test_check_server_compatibility__too_old(
         server_compatibility.check_server_compatibility(client=client)
 
 
-def test_check_server_compatibility__server_1_6_0() -> None:
-    body = {"api_version": 1, "min_client_version": "1.5.0"}
-
-    with (
-        _client(body=body) as client,
-        pytest.raises(RuntimeError, match=r"server is too old.*the server has API version 1\."),
-    ):
-        server_compatibility.check_server_compatibility(client=client)
-
-
 @pytest.mark.parametrize(
     ("body", "status_code"),
     [

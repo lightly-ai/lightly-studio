@@ -10,10 +10,5 @@ URL, for example `/api/v2`. It does not follow the package version.
 MIN_CLIENT_VERSION = "1.5.0"
 """Lowest `lightly-studio` release that the server accepts as an HTTP client."""
 
-MIN_SERVER_API_VERSION = 19
-"""Lowest `API_VERSION` of a server that this client can use.
-
-Raise it to the new `API_VERSION` when a public Python method needs a route, a field or a behavior
-that older servers do not have. The client then fails at `ls.connect()`, not in the middle of a
-script.
-"""
+MIN_SERVER_API_VERSION = 1
+"""Lowest `API_VERSION` of a server that this client can use."""
