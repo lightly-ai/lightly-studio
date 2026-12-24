@@ -112,3 +112,24 @@ def test_track_samples_ingested__remote(mocker: MockerFixture) -> None:
             "protocol": "s3",
         },
     )
+
+
+def test_track_samples_ingested__attribute_value_count(mocker: MockerFixture) -> None:
+    mock_track = mocker.patch.object(tracking, "track")
+
+    ingest_tracking.track_samples_ingested(
+        source=IngestSource(kind=IngestSourceKind.LOCAL),
+        sample_type=SampleType.MCAP,
+        ingest_format=IngestFormat.MCAP_LABELS,
+        attribute_value_count=0,
+    )
+
+    mock_track.assert_called_once_with(
+        event="samples_ingested",
+        properties={
+            "source": "local",
+            "sample_type": "mcap",
+            "format": "mcap_labels",
+            "attribute_value_count": 0,
+        },
+    )

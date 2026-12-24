@@ -43,6 +43,7 @@ class IngestFormat(str, Enum):
     LIGHTLY = "lightly"
     YOUTUBE_VIS = "youtube_vis"
     MCAP = "mcap"
+    MCAP_LABELS = "mcap_labels"
 
 
 @dataclass(frozen=True)
@@ -93,6 +94,7 @@ def track_samples_ingested(
     sample_type: SampleType,
     ingest_format: IngestFormat,
     use_hardware_decoder: bool | None = None,
+    attribute_value_count: int | None = None,
 ) -> None:
     """Report a finished ingest. Never raises.
 
@@ -101,6 +103,8 @@ def track_samples_ingested(
         sample_type: Type of the ingested samples.
         ingest_format: Format the ingest method reads.
         use_hardware_decoder: Whether video ingestion requested hardware decoding.
+        attribute_value_count: The number of stored attribute values. None if the format has no
+            attribute values.
     """
     properties: dict[str, object] = {
         "source": source.kind.value,
@@ -111,4 +115,6 @@ def track_samples_ingested(
         properties["protocol"] = source.protocol
     if use_hardware_decoder is not None:
         properties["use_hardware_decoder"] = use_hardware_decoder
+    if attribute_value_count is not None:
+        properties["attribute_value_count"] = attribute_value_count
     tracking.track(event=tracking.SAMPLES_INGESTED, properties=properties)

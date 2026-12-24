@@ -283,9 +283,9 @@ class McapDataset:
         """Attach cuboids from annotation MCAPs in a folder to indexed sequences.
 
         A cuboid can have attribute values in its metadata, with the key `attribute.<name>` and
-        the name of an option as the value. The case of the names is ignored. The values are
-        checked, but not stored yet. A file with an attribute or option that the dataset does
-        not have is skipped, and the reason is logged.
+        the name of an option as the value. The case of the names is ignored. A cuboid without
+        a value gets the value of the nearest earlier frame of its track. A file with an
+        attribute or option that the dataset does not have is skipped, and the reason is logged.
 
         Args:
             path: Folder of annotation MCAPs, or an object-storage URI.
@@ -293,20 +293,27 @@ class McapDataset:
             suffix: Inserted before `.mcap`. The default is `_labeled`.
             annotation_source: Name of the annotation source that stores the cuboids.
             overwrite: Replace the annotations of `annotation_source` on a sequence that
-                already has them. By default, such a sequence is skipped. Frame tags
-                that the earlier file added are kept. A file whose labels match no
-                tick of the sequence is skipped, and the annotations are kept.
+                already has them, with their attribute values. By default, such a sequence
+                is skipped. Frame tags that the earlier file added are kept. A file whose
+                labels match no tick of the sequence is skipped, and the annotations are kept.
                 After `ls.connect()`, a failed run can leave a part of the annotations on
                 a sequence. Use `overwrite=True` to replace them.
         """
+        source = ingest_tracking.get_source(path=path)
         remote_storage.configure_connections(paths=[str(path)])
-        folder_labels.add_labels_from_folder(
+        attribute_value_count = folder_labels.add_labels_from_folder(
             dataset=self,
             path=path,
             topic=topic,
             suffix=suffix,
             annotation_source=annotation_source,
             overwrite=overwrite,
+        )
+        ingest_tracking.track_samples_ingested(
+            source=source,
+            sample_type=SampleType.MCAP,
+            ingest_format=IngestFormat.MCAP_LABELS,
+            attribute_value_count=attribute_value_count,
         )
 
     def export_annotations_to_folder(  # noqa: PLR0913
