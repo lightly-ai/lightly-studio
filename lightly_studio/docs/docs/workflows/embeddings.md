@@ -191,6 +191,10 @@ query. The [API reference](../api/embeddings.md) gives the full method signature
 
 Examples below show how an embedder is built from the image interfaces.
 
+!!! note "LightlyStudio Enterprise"
+    `ls.register_default_embedder` raises an error after `ls.connect()`. See
+    [Custom Embeddings](../enterprise/embeddings.md) for how to use your own vectors there.
+
 !!! warning "A capability you skip disables its feature"
     A capability you do not subclass, such as `TextEmbedder`, leaves its feature
     unavailable — text search and text axes, in that case.
