@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AnnotationCountMode, AnnotationType } from '$lib/api/lightly_studio_local/types.gen';
+import { AnnotationCountMode, AnnotationType } from '#lib/api/lightly_studio_local/types.gen.ts';
 import { buildImageAnnotationCountsBySampleTagsRequest } from './buildImageAnnotationCountsBySampleTagsRequest';
 
 const params = {

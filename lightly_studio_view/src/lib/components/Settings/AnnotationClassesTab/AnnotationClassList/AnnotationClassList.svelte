@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { NameListAddRow } from '$lib/components/Settings/NameList';
+    import { NameListAddRow } from '#lib/components/Settings/NameList/index.ts';
     import { AnnotationClassRow } from '../AnnotationClassRow';
 
     interface AnnotationClassItem {

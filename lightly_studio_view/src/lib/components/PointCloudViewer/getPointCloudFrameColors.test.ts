@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createSegmentedPointBatch } from '$lib/hooks/useCloudPointFrame/createSegmentedPointBatch';
+import { createSegmentedPointBatch } from '#lib/hooks/useCloudPointFrame/createSegmentedPointBatch.ts';
 import { getPointCloudColors } from './getPointCloudColors';
 import { countPointsInsideCuboid, getPointCloudFrameColors } from './getPointCloudFrameColors';
 import type { ColorMode } from './pointCloudUtils';

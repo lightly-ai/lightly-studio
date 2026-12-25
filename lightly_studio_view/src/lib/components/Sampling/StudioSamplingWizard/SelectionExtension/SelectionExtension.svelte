@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { Button } from '$lib/components/ui/button';
-    import { PreselectedTagField } from '$lib/components/Sampling/PreselectedTagField';
+    import { Button } from '#lib/components/ui/button/index.ts';
+    import { PreselectedTagField } from '#lib/components/Sampling/PreselectedTagField/index.ts';
     import type { SelectionExtensionState } from '../useSelectionExtension/useSelectionExtension';
 
     interface Props {
@@ -42,7 +42,6 @@
             {disabled}
             onValueChange={(id) => onchange(id ?? null)}
             status={availability.status}
-            available={availability.count}
         />
         {#if kept !== undefined}
             <div class="flex items-center justify-between">

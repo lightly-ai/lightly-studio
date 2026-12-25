@@ -1,15 +1,15 @@
-import type { AnnotatedSamples } from '$lib/services/types';
+import type { AnnotatedSamples } from '#lib/services/types.ts';
 import { page } from '$app/state';
 import { get, writable, type Readable } from 'svelte/store';
-import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-import { triggerDownloadBlob } from '$lib/utils';
+import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+import { triggerDownloadBlob } from '#lib/utils/index.ts';
 import {
     getNegativeSamples,
     saveClassifierToFile,
     loadClassifierFromBuffer,
     updateClassifiersAnnotations,
     trainClassifier as trainClassifierApi
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 
 interface PrepareSamplesResponse {
     positiveSampleIds: string[];
@@ -50,7 +50,7 @@ export function useClassifierUtils(): UseClassifierUtilsReturn {
 
             const contentDisposition = response.response?.headers.get('content-disposition');
             const filenameMatch = contentDisposition?.match(/filename="(.+)"/);
-            const filename = filenameMatch?.[1] ?? `classifier_${classifierId}.pkl`;
+            const filename = filenameMatch?.[1] ?? `classifier_${classifierId}.json`;
 
             if (!response.data) {
                 error.set(new Error('No data received from the server'));
@@ -78,14 +78,15 @@ export function useClassifierUtils(): UseClassifierUtilsReturn {
         try {
             await loadClassifierFromBuffer({
                 query: { collection_id: collectionId },
-                body: { file }
+                body: { file },
+                throwOnError: true
             });
-
-            // Reset the input.
-            input.value = '';
         } catch (err) {
             error.set(err as Error);
             throw err;
+        } finally {
+            // The user can select the same file again.
+            input.value = '';
         }
     };
 

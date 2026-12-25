@@ -1,4 +1,4 @@
-import type { TickDetailView } from '$lib/api/lightly_studio_local/types.gen';
+import type { TickDetailView } from '#lib/api/lightly_studio_local/types.gen.ts';
 import { createQuery, type CreateQueryResult } from '@tanstack/svelte-query';
 import { getTickDetailsOptions } from './getTickDetailsOptions';
 

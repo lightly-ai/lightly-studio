@@ -1,4 +1,4 @@
-import { SampleType } from '$lib/api/lightly_studio_local';
+import { SampleType } from '#lib/api/lightly_studio_local/index.ts';
 
 interface SourceOwner {
     parent_sample_type: SampleType;

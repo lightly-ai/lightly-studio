@@ -1,5 +1,5 @@
 import { untrack } from 'svelte';
-import { toBufferedRanges, type BufferedRange } from '$lib/components/VideoControls';
+import { toBufferedRanges, type BufferedRange } from '#lib/components/VideoControls/index.ts';
 import { readVolumePreference, writeVolumePreference } from './volumePreference';
 
 interface UseVideoPlaybackParams {

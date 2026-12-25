@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Select as SelectPrimitive } from "bits-ui";
-	import { cn } from "$lib/utils/shadcn.js";
+	import { cn } from "#lib/utils/shadcn.js";
 
 	let {
 		ref = $bindable(null),

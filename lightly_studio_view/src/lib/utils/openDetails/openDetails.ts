@@ -1,6 +1,6 @@
 import { goto } from '$app/navigation';
-import { useOnboarding } from '$lib/hooks';
-import { routeHelpers } from '$lib/routes';
+import { useOnboarding } from '#lib/hooks/index.ts';
+import { routeHelpers } from '#lib/routes.ts';
 
 export type DetailsItemType = 'image' | 'video' | 'annotation' | 'sequence';
 

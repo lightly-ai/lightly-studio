@@ -1,6 +1,6 @@
 <script lang="ts">
     import { List } from 'svelte-virtual';
-    import { readCollectionOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+    import { readCollectionOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
     import { createQuery } from '@tanstack/svelte-query';
 
     import {
@@ -9,7 +9,7 @@
         useTags,
         createMetadataFilters,
         useMetadataFilters
-    } from '$lib/hooks';
+    } from '#lib/hooks/index.ts';
     import {
         LazyTrigger,
         Spinner,
@@ -17,7 +17,7 @@
         Separator,
         CaptionsItem,
         ShowFiltersButton
-    } from '$lib/components';
+    } from '#lib/components/index.ts';
 
     const {
         collectionId
@@ -44,9 +44,9 @@
     });
 
     // Tags and metadata filters are kept per parent collection, so they match the images tab.
-    const { tagsSelected } = $derived(useTags({ collection_id: parentCollectionId }));
-    const { metadataValues, categoricalMetadataValues } = $derived(
-        useMetadataFilters(parentCollectionId)
+    const { tagsSelected } = useTags({ collection_id: () => parentCollectionId });
+    const { metadataValues, categoricalMetadataValues } = useMetadataFilters(
+        () => parentCollectionId
     );
 
     const { data, query, loadMore, refresh } = useSamplesInfinite(() => ({

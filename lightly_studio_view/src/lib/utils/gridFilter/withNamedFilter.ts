@@ -1,4 +1,4 @@
-import type { SampleFilter } from '$lib/api/lightly_studio_local';
+import type { SampleFilter } from '#lib/api/lightly_studio_local/index.ts';
 
 export type NamedFilters = NonNullable<SampleFilter['named_filters']>;
 

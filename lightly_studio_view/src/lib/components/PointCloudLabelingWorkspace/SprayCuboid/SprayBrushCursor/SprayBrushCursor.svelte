@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onMount } from 'svelte';
-    import { cn } from '$lib/utils';
-    import type { ScreenPoint } from '$lib/components/PointCloudLabelingWorkspace/CuboidDraft';
+    import { cn } from '#lib/utils/index.ts';
+    import type { ScreenPoint } from '#lib/components/PointCloudLabelingWorkspace/CuboidDraft/index.ts';
     import { getLastClientPointer } from './lastClientPointer';
 
     /** Circle of the spray brush that follows the pointer over its parent element. */

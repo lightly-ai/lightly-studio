@@ -2,7 +2,7 @@ import { MIN_CUBOID_EXTENT, type AxisExtent, type CuboidBox } from './cuboidDraf
 import { GROUND_CONTACT_DISTANCE } from './fitCuboidToPoints';
 
 /** Fewest selected points that give a cuboid. */
-export const MIN_SPRAY_POINTS = 5;
+const MIN_SPRAY_POINTS = 5;
 /** Fewest points that give a heading from their shape. */
 const MIN_HEADING_POINTS = 10;
 /**

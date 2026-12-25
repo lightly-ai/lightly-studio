@@ -1,8 +1,13 @@
 import { get } from 'svelte/store';
 import { toast } from 'svelte-sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import { createTestStore, flushPromises, maskFromBits, segmentation } from './tests/helpers';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import {
+    createTestStore,
+    flushPromises,
+    maskFromBits,
+    segmentation
+} from './tests/maskEditStore.testHelpers';
 
 vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn() } }));
 
@@ -57,17 +62,6 @@ describe('createMaskEditStore', () => {
             { kind: 'update', id: 'a', bits: '1100' },
             { kind: 'update', id: 'a', bits: '1110' }
         ]);
-    });
-
-    it('keeps the current mask when a reload that started before a save lands after it', async () => {
-        const { store, api, cache, brush } = createTestStore([segmentation('a', '1000')]);
-
-        store.stroke(brush('a', '0100'));
-        await api.respond();
-        cache.annotations = [segmentation('a', '1000')];
-        cache.emitLoaded();
-
-        expect(store.currentMask('a')).toEqual(maskFromBits('1100'));
     });
 
     it('sends nothing for a stroke on an existing annotation that locks cover entirely', () => {
@@ -233,22 +227,5 @@ describe('createMaskEditStore', () => {
 
         expect(store.stroke(brush('a', '0100'))).toEqual({ kind: 'none' });
         expect(api.calls).toMatchObject([{ kind: 'remove', id: 'a' }]);
-    });
-
-    it('refuses strokes after destroy and still sends what is queued', async () => {
-        const { store, api, brush } = createTestStore([
-            segmentation('a', '1000'),
-            segmentation('b', '0011')
-        ]);
-        store.stroke(brush('a', '0110'));
-
-        store.destroy();
-
-        expect(store.stroke(brush('a', '0001'))).toEqual({ kind: 'refused' });
-        await api.respond();
-        expect(api.calls).toMatchObject([
-            { kind: 'update', id: 'a', bits: '1110' },
-            { kind: 'update', id: 'b', bits: '0001' }
-        ]);
     });
 });

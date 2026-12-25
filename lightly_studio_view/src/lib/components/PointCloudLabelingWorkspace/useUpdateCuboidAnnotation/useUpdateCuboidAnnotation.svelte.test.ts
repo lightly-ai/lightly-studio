@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'svelte-sonner';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import { HISTORY_REQUEST, type ReversibleAction } from '$lib/hooks/useReversibleActions';
-import { createAnnotationIdMap } from '$lib/services/annotationIdMap';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import { HISTORY_REQUEST, type ReversibleAction } from '#lib/hooks/useReversibleActions.ts';
+import { createAnnotationIdMap } from '#lib/services/annotationIdMap.ts';
 import { useUpdateCuboidAnnotation } from './useUpdateCuboidAnnotation.svelte';
 
 const { updateAnnotations } = vi.hoisted(() => ({ updateAnnotations: vi.fn() }));
 
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     useUpdateAnnotationsMutation: () => ({ updateAnnotations })
 }));
 vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn() } }));
@@ -323,5 +323,67 @@ describe('useUpdateCuboidAnnotation', () => {
         await waiting;
 
         expect(isWaiting).toBe(false);
+    });
+
+    it('waitForSaves resolves to true without a pending save', async () => {
+        const { waitForSaves } = useUpdateCuboidAnnotation(defaultParams);
+
+        expect(await waitForSaves('annotation-1')).toBe(true);
+    });
+
+    it('waitForSaves resolves to false when the pending save fails', async () => {
+        let failSave!: (error: Error) => void;
+        updateAnnotations.mockReturnValue(new Promise<void>((_, reject) => (failSave = reject)));
+        const { handleCuboidTransform, waitForSaves } = useUpdateCuboidAnnotation(defaultParams);
+        void handleCuboidTransform(transform);
+
+        const waiting = waitForSaves('annotation-1');
+        failSave(new Error('500'));
+
+        expect(await waiting).toBe(false);
+    });
+
+    it('waitForSaves resolves to true after an earlier save failed and settled', async () => {
+        updateAnnotations.mockRejectedValueOnce(new Error('500'));
+        const { handleCuboidTransform, waitForSaves } = useUpdateCuboidAnnotation(defaultParams);
+        await handleCuboidTransform(transform);
+
+        expect(await waitForSaves('annotation-1')).toBe(true);
+    });
+
+    it('waitForAllSaves waits for the saves of every cuboid', async () => {
+        let finishSave!: () => void;
+        updateAnnotations
+            .mockResolvedValueOnce(undefined)
+            .mockReturnValueOnce(new Promise<void>((resolve) => (finishSave = resolve)));
+        const { handleCuboidTransform, waitForAllSaves } = useUpdateCuboidAnnotation(defaultParams);
+        void handleCuboidTransform(transform);
+        void handleCuboidTransform({ ...transform, annotationId: 'annotation-2' });
+        let isWaiting = true;
+
+        const waiting = waitForAllSaves().then((saved) => {
+            isWaiting = false;
+            return saved;
+        });
+        await Promise.resolve();
+        expect(isWaiting).toBe(true);
+        finishSave();
+
+        expect(await waiting).toBe(true);
+    });
+
+    it('waitForAllSaves resolves to false when one pending save fails', async () => {
+        let failSave!: (error: Error) => void;
+        updateAnnotations
+            .mockResolvedValueOnce(undefined)
+            .mockReturnValueOnce(new Promise<void>((_, reject) => (failSave = reject)));
+        const { handleCuboidTransform, waitForAllSaves } = useUpdateCuboidAnnotation(defaultParams);
+        void handleCuboidTransform(transform);
+        void handleCuboidTransform({ ...transform, annotationId: 'annotation-2' });
+
+        const waiting = waitForAllSaves();
+        failSave(new Error('500'));
+
+        expect(await waiting).toBe(false);
     });
 });

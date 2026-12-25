@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { VideoFrameView } from '$lib/api/lightly_studio_local';
+import type { VideoFrameView } from '#lib/api/lightly_studio_local/index.ts';
 import { toFrameDetailsSample } from './toFrameDetailsSample';
 
 describe('toFrameDetailsSample', () => {

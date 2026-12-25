@@ -1,6 +1,6 @@
 import type { Object3D } from 'three';
-import type * as Domain from '$lib/components/PointCloudLabelingWorkspace/domain';
-import type { useUpdateCuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/useUpdateCuboidAnnotation';
+import type * as Domain from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
+import type { useUpdateCuboidAnnotation } from '#lib/components/PointCloudLabelingWorkspace/useUpdateCuboidAnnotation/index.ts';
 import { MIN_CUBOID_SIZE } from './CuboidFaceResize/cuboidFaceResize';
 
 export function captureTransformSnapshot(obj: Object3D) {

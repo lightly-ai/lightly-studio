@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import DistributionConfigDialog from './DistributionConfigDialog.svelte';
 import type { DistributionConfig } from '../types';
-import { AnnotationCountMode } from '$lib/api/lightly_studio_local/types.gen';
+import { AnnotationCountMode } from '#lib/api/lightly_studio_local/types.gen.ts';
 
 const baseConfig: DistributionConfig = {
     mode: 'topN',

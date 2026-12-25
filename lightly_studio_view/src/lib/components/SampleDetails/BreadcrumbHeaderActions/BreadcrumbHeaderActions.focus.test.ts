@@ -6,7 +6,7 @@ import BreadcrumbHeaderActions from './BreadcrumbHeaderActions.svelte';
 
 const isEditingMode = writable(false);
 
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => ({
         isEditingMode,
         setIsEditingMode: vi.fn(),
@@ -16,18 +16,20 @@ vi.mock('$lib/hooks/useGlobalStorage', () => ({
         redo: vi.fn()
     })
 }));
-vi.mock('$lib/hooks/usePostHog', () => ({
+vi.mock('#lib/hooks/usePostHog.ts', () => ({
     usePostHog: () => ({ trackEvent: vi.fn() })
 }));
-vi.mock('$lib/hooks', async () => ({
-    useEditLock: (await import('$lib/hooks/useEditLock/useEditLock')).useEditLock,
+vi.mock('#lib/hooks/index.ts', async () => ({
+    useEditLock: (await import('#lib/hooks/useEditLock/useEditLock.ts')).useEditLock,
+    useAuth: () => ({ user: { role: 'editor' } }),
+    hasMinimumRole: () => true,
     useOperatorsDialog: () => ({ openOperatorsDialog: vi.fn() }),
     useSettings: () => ({ settingsStore: writable({ key_toggle_edit_mode: 'e' }) })
 }));
-vi.mock('$lib/hooks/useSettingsDialog/useSettingsDialog', () => ({
+vi.mock('#lib/hooks/useSettingsDialog/useSettingsDialog.ts', () => ({
     useSettingsDialog: () => ({ openSettingsDialog: vi.fn() })
 }));
-vi.mock('$lib/hooks/useAuth/useAuth', () => ({
+vi.mock('#lib/hooks/useAuth/useAuth.ts', () => ({
     default: () => ({ user: { role: 'editor' } })
 }));
 

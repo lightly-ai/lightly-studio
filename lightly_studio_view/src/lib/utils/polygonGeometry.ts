@@ -1,5 +1,5 @@
-import type { AnnotationUpdateInput } from '$lib/api/lightly_studio_local';
-import type { BoundingBox } from '$lib/types';
+import type { AnnotationUpdateInput } from '#lib/api/lightly_studio_local/index.ts';
+import type { BoundingBox } from '#lib/types.ts';
 
 export type PolygonParts = NonNullable<AnnotationUpdateInput['polygons']>;
 export type PolygonPoint = PolygonParts[number][number];

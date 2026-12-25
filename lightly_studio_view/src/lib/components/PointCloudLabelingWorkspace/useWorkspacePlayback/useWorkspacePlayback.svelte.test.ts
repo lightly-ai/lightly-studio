@@ -1,11 +1,13 @@
 import { render } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
+import { fromStore, writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PointCloudWorkspaceContext } from '../provider/types';
 import type { useWorkspacePlayback } from './useWorkspacePlayback.svelte';
-import Harness from './UseWorkspacePlaybackHarness.svelte';
+import Harness from './UseWorkspacePlaybackHarness.test.svelte';
 
 const capture = vi.hoisted(() => ({
+    evictTicks: () => {},
     params: undefined as
         | {
               getRanges: () => { startIndex: number; endIndex: number }[];
@@ -14,10 +16,21 @@ const capture = vi.hoisted(() => ({
         | undefined
 }));
 
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     useMcapTickPrefetchScheduler: (params: NonNullable<typeof capture.params>) => {
         capture.params = params;
-        return { bufferedRanges: [], errors: new Map(), isRetrying: false, retryFailed: vi.fn() };
+        const evictionCount = writable(0);
+        capture.evictTicks = () => evictionCount.update((count) => count + 1);
+        const currentEvictionCount = fromStore(evictionCount);
+        return {
+            bufferedRanges: [],
+            errors: new Map(),
+            isRetrying: false,
+            retryFailed: vi.fn(),
+            get evictionCount() {
+                return currentEvictionCount.current;
+            }
+        };
     }
 }));
 
@@ -100,6 +113,25 @@ describe('useWorkspacePlayback buffering', () => {
         flushSync();
 
         expect(capture.params?.getRanges()).toEqual([{ startIndex: 110, endIndex: 119 }]);
+    });
+
+    it('buffers the whole sequence again from the playhead after annotations change', async () => {
+        sessionStorage.setItem('lightlyStudio_pointCloudBufferEntireSequence', 'true');
+        const view = render(Harness, {
+            workspace: createWorkspace(0),
+            options: defaultOptions,
+            onReady: () => undefined
+        });
+        flushSync();
+        await view.rerender({ workspace: createWorkspace(80) });
+
+        capture.evictTicks();
+        flushSync();
+
+        expect(capture.params?.getRanges()).toEqual([
+            { startIndex: 80, endIndex: 119 },
+            { startIndex: 0, endIndex: 79 }
+        ]);
     });
 
     it('resets whole-sequence buffering when the sequence or reference frame changes', async () => {

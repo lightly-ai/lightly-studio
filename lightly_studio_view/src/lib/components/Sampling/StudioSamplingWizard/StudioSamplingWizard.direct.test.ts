@@ -1,4 +1,4 @@
-import { ApiError } from '$lib/api/ApiError';
+import { ApiError } from '#lib/api/ApiError.ts';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import {
     StudioSamplingWizard,
@@ -15,7 +15,7 @@ import {
     setAllSelectedSampleIds,
     trackEvent,
     publishCount
-} from './tests/setupTests';
+} from './tests/StudioSamplingWizard.testHelpers';
 
 it('discards an empty preview and keeps the tag name available for a direct save', async () => {
     render(StudioSamplingWizard, props);
@@ -44,7 +44,7 @@ it('samples the new count directly when editing a completed preview', async () =
     await screen.findByText('Saved 3 images to Revised.');
     expect(screen.getByLabelText('Result tag')).toHaveValue('');
     await fireEvent.click(preview());
-    await screen.findByText('2 images selected in the grid.');
+    await screen.findByText('2 images in preview');
     expect(saveButton()).toBeDisabled();
     expect(createSampling.mock.calls[0][0].body.n_samples_to_select).toBe(3);
     expect(createTagWithSamples).not.toHaveBeenCalled();

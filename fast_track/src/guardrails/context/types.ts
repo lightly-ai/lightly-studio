@@ -7,8 +7,6 @@ export interface ChangedFile {
     status: FileStatus;
     additions: number;
     deletions: number;
-    /** Unified diff patch for this file. Absent for binary files and very large diffs. */
-    patch?: string;
 }
 
 /** Backed by git locally and the API in CI. */

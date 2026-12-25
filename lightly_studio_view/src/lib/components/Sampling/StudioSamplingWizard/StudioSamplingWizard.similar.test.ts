@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { onTestFinished } from 'vitest';
-import type { PreselectionCounts } from '$lib/api/lightly_studio_local';
+import type { PreselectionCounts } from '#lib/api/lightly_studio_local/index.ts';
 import {
     StudioSamplingWizard,
     props,
@@ -18,8 +18,8 @@ import {
     publishCount,
     trackEvent,
     setAllSelectedSampleIds
-} from './tests/setupTests';
-import { countSamplingPreselectionOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+} from './tests/StudioSamplingWizard.testHelpers';
+import { countSamplingPreselectionOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 
 async function chooseSimilar() {
     await fireEvent.click(screen.getByRole('button', { name: /Change goal/ }));
@@ -72,7 +72,7 @@ it('previews and saves with the same similarity computation, independently of se
     previewSampling.mockResolvedValue({ data: ['a', 'b', 'c', 'd'] });
     await waitFor(() => expect(preview()).toBeEnabled());
     await fireEvent.click(preview());
-    await screen.findByText('Save all 4 previewed images.');
+    await screen.findByText('4 images in total');
     expect(previewSampling.mock.lastCall![0].body).toEqual(direct);
     expect(trackEvent).toHaveBeenCalledWith(
         'sampling_preview_created',
@@ -86,7 +86,7 @@ it('previews and saves with the same similarity computation, independently of se
     countSamplingPreselection.mockReturnValueOnce(otherMembers.promise);
     await chooseTag('Example tag', 'Other');
     await screen.findByText('Loading example images…');
-    expect(screen.queryByText('Save all 4 previewed images.')).toBeNull();
+    expect(screen.queryByText('4 images in total')).toBeNull();
     expect(preview()).toBeDisabled();
     otherMembers.resolve({ data: { retained: 0, outside_filter: 0, available: 4 } });
     await screen.findByText('Choose an example tag that contains images.');

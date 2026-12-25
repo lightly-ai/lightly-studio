@@ -41,12 +41,16 @@ from lightly_studio.resolvers import (
 from lightly_studio.resolvers.annotations.annotations_filter import (
     AnnotationsFilter,
 )
+from lightly_studio.write_recorder.action_type import ActionType
+from lightly_studio.write_recorder.entity_type import EntityType
 from tests.helpers_resolvers import (
     create_collection,
     create_embedding_model,
     create_image,
     create_sample_embedding,
 )
+from tests.write_recorder import helpers
+from tests.write_recorder.helpers import ListRecorder
 
 
 class TestClassifierManagerProvider:
@@ -351,7 +355,7 @@ class TestClassifierManager:
         classifier_manager: ClassifierManager,
     ) -> None:
         """Test saving a classifier to file and loading it back."""
-        save_path = tmp_path / "classifier.pkl"
+        save_path = tmp_path / "classifier.json"
         classifier_manager.save_classifier_to_file(
             classifier_id=classifier.classifier_id, file_path=save_path
         )
@@ -375,7 +379,7 @@ class TestClassifierManager:
         classifier_manager: ClassifierManager,
     ) -> None:
         """Test saving a classifier to file and loading it back."""
-        save_path = tmp_path / "classifier.pkl"
+        save_path = tmp_path / "classifier.json"
         classifier_manager.save_classifier_to_file(
             classifier_id=classifier.classifier_id, file_path=save_path
         )
@@ -402,7 +406,7 @@ class TestClassifierManager:
         with pytest.raises(ValueError, match=f"Classifier with ID {invalid_id} not found."):
             classifier_manager.save_classifier_to_file(
                 classifier_id=invalid_id,
-                file_path=tmp_path / "test.pkl",
+                file_path=tmp_path / "test.json",
             )
 
     def test_save_classifier_to_file__inactive(
@@ -412,7 +416,7 @@ class TestClassifierManager:
         classifier_manager: ClassifierManager,
     ) -> None:
         classifier.is_active = False
-        save_path = tmp_path / "classifier.pkl"
+        save_path = tmp_path / "classifier.json"
 
         with pytest.raises(ValueError, match=r"is not active and cannot be saved\."):
             classifier_manager.save_classifier_to_file(
@@ -1002,6 +1006,47 @@ class TestClassifierManager:
             ),
         ).annotations
         assert len(annotations_in_classifier_collection) == 10
+
+    def test_run_classifier__is_one_action(
+        self,
+        db_session: Session,
+        samples: list[ImageTable],
+        mocker: MockerFixture,
+        classifier: ClassifierEntry,
+        embedding_model: EmbeddingModelTable,
+    ) -> None:
+        classifier_manager = ClassifierManager()
+        classifier_manager._classifiers[classifier.classifier_id] = classifier
+        sample_embedding_resolver.create_many(
+            session=db_session,
+            sample_embeddings=[
+                SampleEmbeddingCreate(
+                    sample_id=samples[0].sample_id,
+                    embedding=np.array([0.1, 0.2, 0.3], dtype=np.float32),
+                    embedding_model_id=embedding_model.embedding_model_id,
+                )
+            ],
+        )
+        mocker.patch.object(RandomForest, "predict", return_value=[[0.9, 0.1]])
+        list_recorder = ListRecorder()
+
+        with helpers.use_recorder(write_recorder=list_recorder):
+            for _ in range(2):
+                classifier_manager.run_classifier(
+                    session=db_session,
+                    classifier_id=classifier.classifier_id,
+                    collection_id=samples[0].sample.collection_id,
+                )
+
+        # The second run replaces the annotation of the first run.
+        first_run, second_run = list_recorder.actions
+        assert first_run.action_type == ActionType.ANNOTATION_CLASSIFY
+        assert first_run.deleted_ids == {}
+        assert len(first_run.created_ids[EntityType.ANNOTATION]) == 1
+        assert second_run.action_type == ActionType.ANNOTATION_CLASSIFY
+        assert second_run.deleted_ids == first_run.created_ids
+        assert len(second_run.created_ids[EntityType.ANNOTATION]) == 1
+        assert second_run.created_ids != first_run.created_ids
 
     def test_run_classifier__no_samples_in_database(
         self,

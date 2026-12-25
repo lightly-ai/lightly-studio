@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { findFrame } from './frame';
-import type { FrameView } from '$lib/api/lightly_studio_local';
+import type { FrameView } from '#lib/api/lightly_studio_local/index.ts';
 
 const createFrame = (frame_timestamp_s: number, sample_id: string): FrameView =>
     ({
@@ -29,6 +29,14 @@ describe('findFrame', () => {
         const frames = [createFrame(0, 'a'), createFrame(1, 'b'), createFrame(2, 'c')];
 
         const result = findFrame({ frames, currentTime: 1.4 });
+
+        expect(result).toEqual({ frame: frames[1], index: 1 });
+    });
+
+    it('returns the frame whose timestamp equals the current time', () => {
+        const frames = [createFrame(0, 'a'), createFrame(1, 'b'), createFrame(2, 'c')];
+
+        const result = findFrame({ frames, currentTime: 1 });
 
         expect(result).toEqual({ frame: frames[1], index: 1 });
     });

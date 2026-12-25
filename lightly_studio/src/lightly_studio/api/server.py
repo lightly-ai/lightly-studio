@@ -4,13 +4,19 @@ from __future__ import annotations
 
 import random
 import socket
+from collections.abc import Sequence
 from contextlib import suppress
 
 import uvicorn
 from fastapi import FastAPI
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from lightly_studio.api import app as app_module
 from lightly_studio.dataset import env
+
+# A server on these hosts listens on all network interfaces.
+_ALL_INTERFACES = ("", "0.0.0.0", "::")
+_LOOPBACK_HOSTS = ("localhost", "127.0.0.1", "[::1]")
 
 
 class Server:
@@ -53,7 +59,14 @@ class Server:
     def create_uvicorn_server(self) -> uvicorn.Server:
         """Create a Uvicorn server instance."""
         config = uvicorn.Config(
-            app=self.app,
+            # The Host check stops DNS rebinding: a web page on another domain cannot read the
+            # answers. A server on all interfaces is reached by any name, so it has no check.
+            app=TrustedHostMiddleware(
+                app=self.app,
+                allowed_hosts=_allowed_hosts(
+                    host=self.host, extra_hosts=env.LIGHTLY_STUDIO_ALLOWED_HOSTS
+                ),
+            ),
             host=self.host,
             port=self.port,
             http="h11",
@@ -65,6 +78,19 @@ class Server:
             access_log=env.LIGHTLY_STUDIO_DEBUG,
         )
         return uvicorn.Server(config=config)
+
+
+def _allowed_hosts(host: str, extra_hosts: Sequence[str]) -> list[str]:
+    """Get the values of the Host header that a server on the given host accepts.
+
+    Args:
+        host: The host that the server listens on.
+        extra_hosts: More values to accept, for example the domain of a port forward.
+    """
+    if host in _ALL_INTERFACES:
+        return ["*"]
+    # The Host header has an IPv6 address in brackets.
+    return [*_LOOPBACK_HOSTS, f"[{host}]" if ":" in host else host, *extra_hosts]
 
 
 def _is_ipv6_available() -> bool:

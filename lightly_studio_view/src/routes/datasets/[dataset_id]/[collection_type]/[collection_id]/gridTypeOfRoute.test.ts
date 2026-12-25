@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { APP_ROUTES } from '$lib/routes';
+import { APP_ROUTES } from '#lib/routes.ts';
 import { gridTypeOfRoute } from './gridTypeOfRoute';
 
 describe('gridTypeOfRoute', () => {

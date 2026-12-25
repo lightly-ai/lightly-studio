@@ -17,12 +17,13 @@ from lightly_studio.embed import embed_samples
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.image import ImageCreate
 from lightly_studio.models.mcap_group_component_definition import McapDataType
-from lightly_studio.models.recording import RecordingFormat
+from lightly_studio.models.recording import RecordingFormat, RecordingView
 from lightly_studio.models.static_transform import StaticTransformCreate
 from lightly_studio.resolvers import (
     collection_resolver,
     image_resolver,
     mcap_group_component_definition_resolver,
+    mcap_group_sequence_resolver,
     recording_resolver,
     sequence_resolver,
     static_transform_resolver,
@@ -213,6 +214,18 @@ class TestLocalIngestionTransport:
 
         embed_video_samples.assert_not_called()
 
+    def test_embed_annotations(self, mocker: MockerFixture) -> None:
+        embed_annotation_collection = mocker.patch.object(
+            embed_samples, "embed_annotation_collection"
+        )
+        collection_id = uuid4()
+
+        LocalIngestionTransport().embed_annotations(collection_id=collection_id)
+
+        embed_annotation_collection.assert_called_once_with(
+            session=db_manager.persistent_session(), annotation_collection_id=collection_id
+        )
+
     def test_add_group_samples(self, tmp_path: Path) -> None:
         Image.new("RGB", (4, 3)).save(tmp_path / "a.png")
         group_ds = GroupDataset.create(components=[("img", SampleType.IMAGE)])
@@ -276,6 +289,65 @@ class TestLocalIngestionTransport:
         )
         assert definition is not None
         assert (definition.channel_id, definition.frame_id) == (7, "cam_front")
+
+    def test_create_recording(self) -> None:
+        session = db_manager.persistent_session()
+        collection = create_collection(session=session, sample_type=SampleType.SEQUENCE)
+        transport: IngestionTransport = LocalIngestionTransport()
+
+        recording = transport.create_recording(
+            dataset_id=collection.dataset_id,
+            uri="/data/a.mcap",
+            recording_format=RecordingFormat.MCAP,
+        )
+
+        assert recording == RecordingView(
+            recording_id=recording.recording_id,
+            dataset_id=collection.dataset_id,
+            format=RecordingFormat.MCAP,
+            uri="/data/a.mcap",
+            reference_frame_ids=[],
+        )
+        assert (
+            recording_resolver.get_by_id(session=session, recording_id=recording.recording_id)
+            is not None
+        )
+
+    def test_create_mcap_sequence(self) -> None:
+        session = db_manager.persistent_session()
+        collection = create_collection(session=session, sample_type=SampleType.SEQUENCE)
+        recording_id = recording_resolver.create(
+            session=session,
+            dataset_id=collection.dataset_id,
+            uri="/data/a.mcap",
+            format_=RecordingFormat.MCAP,
+        )
+        transport: IngestionTransport = LocalIngestionTransport()
+
+        sample_id = transport.create_mcap_sequence(
+            collection_id=collection.collection_id, recording_id=recording_id
+        )
+
+        sequence = mcap_group_sequence_resolver.get_by_id(session=session, sample_id=sample_id)
+        assert sequence is not None
+        assert sequence.recording_id == recording_id
+
+    def test_set_reference_frame_ids(self) -> None:
+        session = db_manager.persistent_session()
+        collection = create_collection(session=session, sample_type=SampleType.SEQUENCE)
+        recording_id = recording_resolver.create(
+            session=session,
+            dataset_id=collection.dataset_id,
+            uri="/data/a.mcap",
+            format_=RecordingFormat.MCAP,
+        )
+        transport: IngestionTransport = LocalIngestionTransport()
+
+        transport.set_reference_frame_ids(recording_id=recording_id, frame_ids=["map", "lidar"])
+
+        recording = recording_resolver.get_by_id(session=session, recording_id=recording_id)
+        assert recording is not None
+        assert recording.reference_frame_ids == ["map", "lidar"]
 
     def test_add_mcaps_from_path(self, tmp_path: Path) -> None:
         mcap_helpers.write_mcap(tmp_path / "a.mcap")

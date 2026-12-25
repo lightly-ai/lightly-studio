@@ -1,9 +1,9 @@
 import {
     type VideoFrameFieldsBoundsView,
     type VideoFrameFilter
-} from '$lib/api/lightly_studio_local';
-import { createMetadataFilters } from '$lib/hooks/useMetadataFilters/useMetadataFilters.js';
-import type { AnnotationsFilter } from '$lib/api/lightly_studio_local/types.gen.js';
+} from '#lib/api/lightly_studio_local/index.ts';
+import { createMetadataFilters } from '#lib/hooks/useMetadataFilters/useMetadataFilters.js';
+import type { AnnotationsFilter } from '#lib/api/lightly_studio_local/types.gen.js';
 
 type MetadataFilters = ReturnType<typeof createMetadataFilters>;
 

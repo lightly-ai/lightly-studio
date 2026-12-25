@@ -1,9 +1,12 @@
 <script lang="ts">
-    import { AnnotationsGridItem, SelectableBox } from '$lib/components';
-    import { GridItem } from '$lib/components/GridItem';
-    import { hasValueBadge } from '$lib/components/SampleValueBadge/SampleValueBadge.helpers';
-    import { AnnotationType, type AnnotationWithPayloadView } from '$lib/api/lightly_studio_local';
-    import { TILE_FIELD_CLASSES, type TileFieldId } from '$lib/utils';
+    import { AnnotationsGridItem, SelectableBox } from '#lib/components/index.ts';
+    import { GridItem } from '#lib/components/GridItem/index.ts';
+    import { hasValueBadge } from '#lib/components/SampleValueBadge/SampleValueBadge.helpers.ts';
+    import {
+        AnnotationType,
+        type AnnotationWithPayloadView
+    } from '#lib/api/lightly_studio_local/index.ts';
+    import { TILE_FIELD_CLASSES, type TileFieldId } from '#lib/utils/index.ts';
     import AnnotationClassificationGridItem from '../AnnotationClassificationGridItem/AnnotationClassificationGridItem.svelte';
     import type { CropWindow } from '../AnnotationItem/renderCropObjectUrl';
     import AnnotationTileChips from './AnnotationTileChips/AnnotationTileChips.svelte';

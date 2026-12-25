@@ -1,33 +1,37 @@
 <script lang="ts">
-    import { getErrorMessage } from '$lib/api/ApiError';
-    import { useSelectedAnnotationsFilter } from '$lib/hooks/useAnnotationsFilter/useAnnotationsFilter';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-    import { useHasEmbeddings } from '$lib/hooks/useHasEmbeddings/useHasEmbeddings';
-    import { useAnnotationPlotSelection } from '$lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations';
-    import { useSettings } from '$lib/hooks/useSettings';
-    import { useTags } from '$lib/hooks/useTags/useTags';
-    import { openAnnotationDetails } from '$lib/utils/openDetails';
+    import { getErrorMessage } from '#lib/api/ApiError.ts';
+    import { useSelectedAnnotationsFilter } from '#lib/hooks/useAnnotationsFilter/useAnnotationsFilter.ts';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+    import { useHasEmbeddings } from '#lib/hooks/useHasEmbeddings/useHasEmbeddings.ts';
+    import { useAnnotationPlotSelection } from '#lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations.ts';
+    import { useSettings } from '#lib/hooks/useSettings.ts';
+    import { useTags } from '#lib/hooks/useTags/useTags.ts';
+    import { openAnnotationDetails } from '#lib/utils/openDetails/index.ts';
     import { onDestroy, onMount } from 'svelte';
     import { page } from '$app/state';
-    import { useAnnotationsInfinite } from '$lib/hooks/useAnnotationsInfinite/useAnnotationsInfinite';
-    import { useAnnotationSortBy, useBulkRelabelAnnotations, useTileFields } from '$lib/hooks';
+    import { useAnnotationsInfinite } from '#lib/hooks/useAnnotationsInfinite/useAnnotationsInfinite.ts';
+    import {
+        useAnnotationSortBy,
+        useBulkRelabelAnnotations,
+        useTileFields
+    } from '#lib/hooks/index.ts';
     import { afterNavigate } from '$app/navigation';
     import SelectedAnnotations from './SelectedAnnotations/SelectedAnnotations.svelte';
-    import { useScrollRestoration } from '$lib/hooks/useScrollRestoration/useScrollRestoration';
-    import { addAnnotationLabelChangeToUndoStack } from '$lib/services/addAnnotationLabelChangeToUndoStack';
-    import { useUpdateAnnotationsMutation } from '$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation';
-    import type { AnnotationWithPayloadView } from '$lib/api/lightly_studio_local';
-    import useAuth from '$lib/hooks/useAuth/useAuth';
-    import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
-    import { GridContainer } from '$lib/components/GridContainer';
-    import { Grid } from '$lib/components/Grid';
+    import { useScrollRestoration } from '#lib/hooks/useScrollRestoration/useScrollRestoration.ts';
+    import { addAnnotationLabelChangeToUndoStack } from '#lib/services/addAnnotationLabelChangeToUndoStack.ts';
+    import { useUpdateAnnotationsMutation } from '#lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation.ts';
+    import type { AnnotationWithPayloadView } from '#lib/api/lightly_studio_local/index.ts';
+    import useAuth from '#lib/hooks/useAuth/useAuth.ts';
+    import { hasMinimumRole } from '#lib/hooks/useAuth/hasMinimumRole.ts';
+    import { GridContainer } from '#lib/components/GridContainer/index.ts';
+    import { Grid } from '#lib/components/Grid/index.ts';
     import { useAnnotationCropPreview } from './useAnnotationCropPreview/useAnnotationCropPreview.svelte';
     import { useAnnotationTileSelection } from './useAnnotationTileSelection/useAnnotationTileSelection';
     import AnnotationTile from './AnnotationTile/AnnotationTile.svelte';
     import {
         ANNOTATION_TILE_FIELD_GRID,
         annotationTileFieldsKey
-    } from '$lib/components/TileFieldsMenu';
+    } from '#lib/components/TileFieldsMenu/index.ts';
     import { get } from 'svelte/store';
     import { toast } from 'svelte-sonner';
 
@@ -43,11 +47,7 @@
     const { sortByFor } = useAnnotationSortBy();
 
     // Use the collection_id for tags - tags should use the specific collection, not root
-    const { tagsSelected } = $derived(
-        useTags({
-            collection_id: collection_id
-        })
-    );
+    const { tagsSelected } = useTags({ collection_id: () => collection_id });
 
     // Access the settings store
     const { showAnnotationTextLabelsStore } = useSettings();

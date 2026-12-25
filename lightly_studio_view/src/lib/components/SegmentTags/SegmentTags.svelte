@@ -1,12 +1,12 @@
 <script lang="ts">
-    import { Button, Segment } from '$lib/components';
+    import { Button, Segment } from '#lib/components/index.ts';
     import TagsIcon from '@lucide/svelte/icons/tags';
     import X from '@lucide/svelte/icons/x';
-    import { useTags, useAddTagToSample } from '$lib/hooks';
-    import { useRemoveTagFromSample } from '$lib/hooks';
-    import useAuth from '$lib/hooks/useAuth/useAuth';
-    import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
-    import { useEditLock } from '$lib/hooks';
+    import { useTags, useAddTagToSample } from '#lib/hooks/index.ts';
+    import { useRemoveTagFromSample } from '#lib/hooks/index.ts';
+    import useAuth from '#lib/hooks/useAuth/useAuth.ts';
+    import { hasMinimumRole } from '#lib/hooks/useAuth/hasMinimumRole.ts';
+    import { useEditLock } from '#lib/hooks/index.ts';
     import { toast } from 'svelte-sonner';
     import AddTagPopover from './AddTagPopover.svelte';
 
@@ -48,9 +48,10 @@
         onRefetch();
     }
 
-    const { tags: allCollectionTags, loadTags } = $derived(
-        useTags({ collection_id: collectionId })
-    );
+    const { tags: allCollectionTags, loadTags } = useTags({
+        collection_id: () => collectionId,
+        autoLoad: false
+    });
 
     const {
         busy: addTagBusy,
@@ -117,6 +118,12 @@
     </div>
 
     {#if canManageTags}
-        <AddTagPopover {options} {attachedTagNames} busy={$addTagBusy} onSelect={handleSelect} />
+        <AddTagPopover
+            {options}
+            {attachedTagNames}
+            busy={$addTagBusy}
+            onOpen={loadTags}
+            onSelect={handleSelect}
+        />
     {/if}
 </Segment>

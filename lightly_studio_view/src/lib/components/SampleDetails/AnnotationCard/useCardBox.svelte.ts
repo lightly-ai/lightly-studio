@@ -1,8 +1,8 @@
 import { untrack } from 'svelte';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import { getBoundingBox } from '$lib/components/SampleAnnotation/utils';
-import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-import type { BoundingBox } from '$lib/types';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import { getBoundingBox } from '#lib/components/SampleAnnotation/utils.ts';
+import { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
+import type { BoundingBox } from '#lib/types.ts';
 
 /**
  * The box the card sits beside. After a move or resize of the annotation it is the dropped box,

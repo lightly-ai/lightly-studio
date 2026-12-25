@@ -50,11 +50,26 @@ export function createMcapTickPrefetchExecutor({
         return queue.enqueue(session, getTickIndexes(ranges, getTicks().length));
     };
 
+    /** Marks ticks as not loaded, so that the next request loads them again. */
+    const forgetTicks = (seqNumbers: ReadonlySet<number>) => {
+        if (!session) return;
+        const ticks = getTicks();
+        const completed = [...session.completed].filter(
+            (index) => !seqNumbers.has(ticks[index]?.seq_number)
+        );
+        const { requestId, scopeKey } = session;
+        // The eviction cancels requests in flight, so a new session must request these ticks again.
+        discardPrefetchSession(session);
+        session = createPrefetchSession(requestId, scopeKey);
+        session.completed = new Set(completed);
+        notify(session);
+    };
+
     const cancel = () => {
         discardPrefetchSession(session);
         session = undefined;
         onStateChange(new Set(), new Map());
     };
 
-    return { cancel, prefetchRanges };
+    return { cancel, forgetTicks, prefetchRanges };
 }

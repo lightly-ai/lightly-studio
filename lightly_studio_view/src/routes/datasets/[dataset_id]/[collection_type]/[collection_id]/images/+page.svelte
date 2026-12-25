@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { Images } from '$lib/components/index.js';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage.js';
-    import { useTags } from '$lib/hooks/useTags/useTags';
+    import { Images } from '#lib/components/index.js';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.js';
+    import { useTags } from '#lib/hooks/useTags/useTags.ts';
     import { page } from '$app/state';
 
     const { data } = $props();
@@ -13,11 +13,8 @@
 
     const { lastGridType } = useGlobalStorage();
 
-    const { clearTagsSelected } = $derived(
-        useTags({
-            collection_id
-        })
-    );
+    // The grid loads the tags.
+    const { clearTagsSelected } = useTags({ collection_id: () => collection_id, autoLoad: false });
 
     $effect(() => {
         if ($lastGridType !== 'images' && $lastGridType !== 'captions') {

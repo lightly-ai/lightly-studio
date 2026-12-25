@@ -2,17 +2,17 @@
     import type { PageData } from './$types';
     import { page } from '$app/state';
     import { get } from 'svelte/store';
-    import { McapSequencesGrid } from '$lib/components/McapSequencesGrid';
+    import { McapSequencesGrid } from '#lib/components/McapSequencesGrid/index.ts';
     import {
         useAnnotationLabels,
         useGlobalStorage,
         useMcapSequenceFilters,
         useMcapSequencesInfinite,
         useSelectedAnnotationsFilter
-    } from '$lib/hooks';
-    import { useTags } from '$lib/hooks/useTags/useTags';
-    import { openSequenceDetails } from '$lib/utils/openDetails';
-    import { selectRangeByAnchor } from '$lib/utils/selectRangeByAnchor';
+    } from '#lib/hooks/index.ts';
+    import { useTags } from '#lib/hooks/useTags/useTags.ts';
+    import { openSequenceDetails } from '#lib/utils/openDetails/index.ts';
+    import { selectRangeByAnchor } from '#lib/utils/selectRangeByAnchor.ts';
     import { selectCollectionLabelIds } from './selectCollectionLabelIds';
 
     // The page layout provides data, but this route loads its own sequence data.
@@ -26,7 +26,7 @@
         useGlobalStorage();
     const { mcapSequenceFilter, setCollectionId, updateAnnotationLabelIds, updateTagIds } =
         useMcapSequenceFilters();
-    const { tagsSelected } = $derived.by(() => useTags({ collection_id: collectionId }));
+    const { tagsSelected } = useTags({ collection_id: () => collectionId });
     const { selectedAnnotationFilterIdsArray } = useSelectedAnnotationsFilter();
     const annotationLabels = useAnnotationLabels(() => ({ collectionId }));
 

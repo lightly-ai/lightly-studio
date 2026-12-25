@@ -2,11 +2,11 @@
     import DistributionPlotContainer from './DistributionPlotContainer/DistributionPlotContainer.svelte';
     import { untrack } from 'svelte';
     import X from '@lucide/svelte/icons/x';
-    import { Button, PanelTitleBar } from '$lib/components';
-    import { Select, type SelectItem } from '$lib/components/Select';
-    import { BarChart, type CategoryCount } from '$lib/components/BarChart';
-    import type { CategoryCountSeries } from '$lib/components/BarChart/types';
-    import { Histogram, type HistogramRange } from '$lib/components/Histogram';
+    import { Button, PanelTitleBar } from '#lib/components/index.ts';
+    import { Select, type SelectItem } from '#lib/components/Select/index.ts';
+    import { BarChart, type CategoryCount } from '#lib/components/BarChart/index.ts';
+    import type { CategoryCountSeries } from '#lib/components/BarChart/types.ts';
+    import { Histogram, type HistogramRange } from '#lib/components/Histogram/index.ts';
     import DistributionConfigDialog from './DistributionConfigDialog/DistributionConfigDialog.svelte';
     import ExpandDialog from './ExpandDialog/ExpandDialog.svelte';
     import HistogramExpandDialog from './HistogramExpandDialog/HistogramExpandDialog.svelte';
@@ -21,11 +21,11 @@
         type DistributionSource,
         type DistributionSourceGroup
     } from './types';
-    import { AnnotationCountMode } from '$lib/api/lightly_studio_local/types.gen';
-    import { MetadataCategoricalFilter } from '$lib/components/MetadataCategoricalFilter';
+    import { AnnotationCountMode } from '#lib/api/lightly_studio_local/types.gen.ts';
+    import { MetadataCategoricalFilter } from '#lib/components/MetadataCategoricalFilter/index.ts';
     import HistogramToolbar from './HistogramToolbar/HistogramToolbar.svelte';
     import type { ValueMode } from './PanelHeader/ValueModeSelect';
-    import type { CategoricalMetadataValue } from '$lib/services/types';
+    import type { CategoricalMetadataValue } from '#lib/services/types.ts';
 
     interface Props {
         /**

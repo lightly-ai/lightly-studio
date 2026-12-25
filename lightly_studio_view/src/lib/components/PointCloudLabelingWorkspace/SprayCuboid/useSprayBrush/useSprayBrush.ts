@@ -1,7 +1,7 @@
 import { useThrelte } from '@threlte/core';
 import { onMount } from 'svelte';
-import type { PointBatch } from '$lib/components/PointCloudViewer';
-import type { ScreenPoint } from '$lib/components/PointCloudLabelingWorkspace/CuboidDraft';
+import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
+import type { ScreenPoint } from '#lib/components/PointCloudLabelingWorkspace/CuboidDraft/index.ts';
 import { estimateStrokeGround, selectPointsUnderBrush, type BrushSample } from '../brushSelection';
 import { createProjectionCache } from '../projectionCache';
 import { getSprayView } from '../sprayView';

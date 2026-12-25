@@ -1,29 +1,29 @@
 <script lang="ts">
     import { createQuery } from '@tanstack/svelte-query';
-    import { FormField, Select, AnnotationSourceSelect } from '$lib/components';
-    import * as Tabs from '$lib/components/ui/tabs/index.js';
-    import {
-        exportCollectionSceneUpdatePrepare,
-        type exportCollectionSceneUpdateOptions
-    } from '$lib/api/lightly_studio_local';
-    import { exportCollectionSceneUpdateOptionsOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-    import { PUBLIC_LIGHTLY_STUDIO_API_URL } from '$env/static/public';
+    import { FormField, Select, AnnotationSourceSelect } from '#lib/components/index.ts';
+    import * as Tabs from '#lib/components/ui/tabs/index.js';
+    import { exportCollectionSceneUpdatePrepare } from '#lib/api/lightly_studio_local/index.ts';
+    import { exportCollectionSceneUpdateOptionsOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+    import { PUBLIC_LIGHTLY_STUDIO_API_URL } from '$app/env/public';
     import { useExportDownload, triggerDownload } from '../useExportDownload';
     import ExportDownloadButton from '../ExportDownloadButton/ExportDownloadButton.svelte';
     import SceneUpdateFileFields from './SceneUpdateFileFields/SceneUpdateFileFields.svelte';
     import SceneUpdateS3Write from './SceneUpdateS3Write/SceneUpdateS3Write.svelte';
     import { isValidSuffix } from './sceneUpdateFileOptions';
-    import { hasMinimumRole, useAuth } from '$lib/hooks';
+    import { hasMinimumRole, useAuth } from '#lib/hooks/index.ts';
     import { page } from '$app/state';
     import { getDatasetName } from '../datasetName';
+    import type { SceneUpdateScope } from '#lib/extensions/index.ts';
+    import { registry } from '#lib/extensions/registry.ts';
+    import { withRequestQuery, type RequestQuery } from './withRequestQuery';
 
     interface Props {
         /** The ID of the collection the export runs on. */
         collectionId: string;
         /** The recordings to export: one sequence or an MCAP sequence filter. */
-        scope: Parameters<typeof exportCollectionSceneUpdateOptions>[0]['body'];
-        /** Optional callback invoked when the download button is clicked. */
-        onDownloadClick?: () => void;
+        scope: SceneUpdateScope;
+        /** Optional callback invoked when the download button is clicked. Returns the callback that reports the result. */
+        onDownloadClick?: () => (success: boolean) => void;
     }
 
     let { collectionId, scope, onDownloadClick }: Props = $props();
@@ -50,6 +50,11 @@
     let selectedFrameId = $state<string>();
     let topicInput = $state<string>();
     let suffixInput = $state<string>();
+    const optionQueries: (RequestQuery | undefined)[] = [];
+    function requestQuery(): RequestQuery | undefined {
+        const query = Object.assign({}, ...optionQueries);
+        return Object.keys(query).length ? query : undefined;
+    }
 
     const annotationCollections = $derived(optionsQuery.data?.annotation_collections ?? []);
     const sources = $derived(
@@ -86,10 +91,12 @@
     });
 
     const { isLoading, errorMessage, handleDownload } = useExportDownload(async () => {
-        const response = await exportCollectionSceneUpdatePrepare({
-            path: { collection_id: collectionId },
-            body: requestBody()
-        });
+        const response = await exportCollectionSceneUpdatePrepare(
+            withRequestQuery(
+                { path: { collection_id: collectionId }, body: requestBody() },
+                requestQuery()
+            )
+        );
         if (response.error) throw response.error;
         const exportKey = response.data?.export_key;
         if (!exportKey) throw new Error('Unexpected empty response data');
@@ -136,6 +143,13 @@
                 The selected recordings share no coordinate frame.
             </p>
         {/if}
+        {#each registry['export.scene-update.options'] ?? [] as Option, index (index)}
+            <Option
+                {collectionId}
+                {scope}
+                setRequestQuery={(query) => (optionQueries[index] = query)}
+            />
+        {/each}
     </div>
 
     {#snippet downloadButton()}
@@ -143,9 +157,10 @@
             isLoading={$isLoading}
             disabled={!canExport}
             errorMessage={$errorMessage}
-            onclick={() => {
-                onDownloadClick?.();
-                handleDownload();
+            onclick={async () => {
+                const reportResult = onDownloadClick?.();
+                const success = await handleDownload();
+                reportResult?.(success);
             }}
             testId="scene-update-download-button"
         />
@@ -165,7 +180,13 @@
                 {@render downloadButton()}
             </Tabs.Content>
             <Tabs.Content value="cloud">
-                <SceneUpdateS3Write {collectionId} {datasetName} {canExport} {requestBody} />
+                <SceneUpdateS3Write
+                    {collectionId}
+                    {datasetName}
+                    {canExport}
+                    {requestBody}
+                    {requestQuery}
+                />
             </Tabs.Content>
         </Tabs.Root>
     {:else}

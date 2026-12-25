@@ -1,8 +1,8 @@
 import type { InfiniteData } from '@tanstack/svelte-query';
 import { infiniteQueryOptions } from '@tanstack/svelte-query';
-import type { ReadImagesResponse } from '$lib/api/lightly_studio_local';
-import { readImages } from '$lib/api/lightly_studio_local';
-import { createMetadataFilters } from '$lib/hooks/useMetadataFilters/useMetadataFilters';
+import type { ReadImagesResponse } from '#lib/api/lightly_studio_local/index.ts';
+import { readImages } from '#lib/api/lightly_studio_local/index.ts';
+import { createMetadataFilters } from '#lib/hooks/useMetadataFilters/useMetadataFilters.ts';
 import { buildRequestBody } from './buildRequestBody';
 import type { ImagesInfiniteParams, SamplesQueryKey } from './types';
 

@@ -1,5 +1,5 @@
 import { get, type Readable } from 'svelte/store';
-import { useVideoFilters } from '$lib/hooks/useVideoFilters/useVideoFilters';
+import { useVideoFilters } from '#lib/hooks/useVideoFilters/useVideoFilters.ts';
 import { useRegionFilterVisibility } from './useRegionFilterVisibility';
 import { EMPTY_PLOT_SELECTION } from './useEmbeddingPlotSelection';
 

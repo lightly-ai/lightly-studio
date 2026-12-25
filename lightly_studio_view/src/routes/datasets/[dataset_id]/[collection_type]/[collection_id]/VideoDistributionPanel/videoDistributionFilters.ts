@@ -1,6 +1,6 @@
-import type { VideoFilter } from '$lib/api/lightly_studio_local';
-import { buildVideoFilter } from '$lib/hooks';
-import { withFilterOverrides } from '$lib/utils';
+import type { VideoFilter } from '#lib/api/lightly_studio_local/index.ts';
+import { buildVideoFilter } from '#lib/hooks/index.ts';
+import { withFilterOverrides } from '#lib/utils/index.ts';
 
 type VideoFilterParams = Parameters<typeof buildVideoFilter>[0];
 

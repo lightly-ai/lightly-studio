@@ -1,10 +1,11 @@
 <script lang="ts">
+    import type { ApplyParams } from '#lib/components/PointCloudLabelingWorkspace/useApplyTrackDimensions/index.ts';
     import type {
         AnnotationClass,
         AnnotationSource,
         CuboidAnnotation
-    } from '$lib/components/PointCloudLabelingWorkspace/domain';
-    import type { useUpdateCuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/useUpdateCuboidAnnotation';
+    } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
+    import type { useUpdateCuboidAnnotation } from '#lib/components/PointCloudLabelingWorkspace/useUpdateCuboidAnnotation/index.ts';
     import {
         groupAnnotationsBySource,
         groupAnnotationsWithEmptySources,
@@ -16,18 +17,18 @@
         buildAnnotationForest,
         subtreeContainsId
     } from './pointCloudAnnotationList';
-    import { resolveCuboidColor } from '$lib/components/PointCloudLabelingWorkspace/CuboidLayer/cuboidColors';
-    import PointCloudAnnotationListGroup from '$lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationList/PointCloudAnnotationListGroup';
-    import PointCloudAnnotationListItem from '$lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationList/PointCloudAnnotationListItem';
-    import PointCloudAnnotationParentGroup from '$lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationList/PointCloudAnnotationParentGroup';
-    import { Typography } from '$lib/components/Typography';
-    import type { PointBatch } from '$lib/components/PointCloudViewer';
+    import { resolveCuboidColor } from '#lib/components/PointCloudLabelingWorkspace/CuboidLayer/cuboidColors.ts';
+    import PointCloudAnnotationListGroup from '#lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationList/PointCloudAnnotationListGroup/index.ts';
+    import PointCloudAnnotationListItem from '#lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationList/PointCloudAnnotationListItem/index.ts';
+    import PointCloudAnnotationParentGroup from '#lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationList/PointCloudAnnotationParentGroup/index.ts';
+    import { Typography } from '#lib/components/Typography/index.ts';
+    import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
     import PointCloudSourcePicker from './PointCloudSourcePicker';
     import {
         getFlatDistance,
         isBeyondRange,
         type EgoRange
-    } from '$lib/components/PointCloudLabelingWorkspace/EgoRange';
+    } from '#lib/components/PointCloudLabelingWorkspace/EgoRange/index.ts';
 
     type AnnotationTreeNode = ReturnType<typeof buildAnnotationForest>[number];
 
@@ -52,6 +53,10 @@
         ) => void;
         /** Called after the annotation's track assignment changes. */
         onTrackChange?: () => Promise<void>;
+        /** Gives every cuboid of the track the dimensions of a cuboid. */
+        onApplyDimensions?: (params: ApplyParams) => void;
+        /** True while the dimensions of a track are applied. */
+        isApplyingDimensions?: boolean;
         /** Deletes a cuboid annotation by ID. */
         onDeleteCuboid?: (cuboidId: string) => void;
         /** Picks the source for new cuboids. Without it, the list shows no source picker. */
@@ -79,6 +84,8 @@
         onCuboidTransform,
         onLabelChange,
         onTrackChange,
+        onApplyDimensions,
+        isApplyingDimensions = false,
         onDeleteCuboid,
         isCuboidHidden = () => false,
         isSourceHidden = () => false,
@@ -142,6 +149,8 @@
         {onCuboidTransform}
         {onLabelChange}
         {onTrackChange}
+        {onApplyDimensions}
+        {isApplyingDimensions}
         onDelete={onDeleteCuboid}
         isHidden={isCuboidHidden(cuboid)}
         isVisibilityLocked={isSourceHidden(cuboid.annotationSourceId)}

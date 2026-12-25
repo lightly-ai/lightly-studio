@@ -1,10 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FrameView, VideoView } from '$lib/api/lightly_studio_local';
+import type { FrameView, VideoView } from '#lib/api/lightly_studio_local/index.ts';
 import type { ComponentProps } from 'svelte';
 import Video from './Video.svelte';
 
-vi.mock('$env/static/public', () => ({
+vi.mock('$app/env/public', () => ({
     PUBLIC_VIDEOS_MEDIA_URL: '/videos/media',
     PUBLIC_VIDEOS_FRAMES_MEDIA_URL: '/frames/media'
 }));
@@ -14,7 +14,13 @@ const frames = [
     { sample_id: 'frame-1', frame_timestamp_s: 1 }
 ] as unknown as FrameView[];
 
+const TIME_IN_FIRST_FRAME_S = 0.5;
 const TIME_IN_SECOND_FRAME_S = 1.5;
+const FRAME_CALLBACK_ID = 1;
+
+// jsdom does not implement video frame callbacks.
+const requestVideoFrameCallback = vi.fn<HTMLVideoElement['requestVideoFrameCallback']>();
+const cancelVideoFrameCallback = vi.fn<HTMLVideoElement['cancelVideoFrameCallback']>();
 
 const defaultProps = {
     video: { sample_id: 'video-1' } as VideoView,
@@ -32,20 +38,28 @@ const setCurrentTime = (videoEl: HTMLVideoElement, currentTime: number) => {
     Object.defineProperty(videoEl, 'currentTime', { value: currentTime, configurable: true });
 };
 
-const runAnimationFrame = () => {
-    const [onAnimationFrame] = vi.mocked(window.requestAnimationFrame).mock.lastCall!;
-    onAnimationFrame(0);
+const runVideoFrame = (mediaTime: number) => {
+    const [onVideoFrame] = requestVideoFrameCallback.mock.lastCall!;
+    onVideoFrame(0, { mediaTime } as VideoFrameCallbackMetadata);
 };
 
 describe('Video', () => {
     beforeEach(() => {
         defaultProps.update.mockReset();
-        vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1);
-        vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
+        requestVideoFrameCallback.mockReset().mockReturnValue(FRAME_CALLBACK_ID);
+        cancelVideoFrameCallback.mockReset();
+        Object.assign(HTMLVideoElement.prototype, {
+            requestVideoFrameCallback,
+            cancelVideoFrameCallback
+        });
     });
 
     afterEach(() => {
-        vi.restoreAllMocks();
+        // Unmount before the mocks go away, because the unmount cancels the frame callback.
+        cleanup();
+        const prototype: Partial<HTMLVideoElement> = HTMLVideoElement.prototype;
+        delete prototype.requestVideoFrameCallback;
+        delete prototype.cancelVideoFrameCallback;
     });
 
     it('uses the video media URL as the default source', () => {
@@ -71,7 +85,7 @@ describe('Video', () => {
         renderVideo();
 
         expect(defaultProps.update).toHaveBeenCalledExactlyOnceWith(frames[0], 0);
-        expect(window.requestAnimationFrame).not.toHaveBeenCalled();
+        expect(requestVideoFrameCallback).not.toHaveBeenCalled();
     });
 
     it('runs the frame loop only while the video plays', async () => {
@@ -79,26 +93,30 @@ describe('Video', () => {
         const videoEl = renderVideo({ onplay });
 
         await fireEvent.play(videoEl);
-        expect(window.requestAnimationFrame).toHaveBeenCalledTimes(1);
+        expect(requestVideoFrameCallback).toHaveBeenCalledTimes(1);
         expect(onplay).toHaveBeenCalledTimes(1);
 
         await fireEvent.pause(videoEl);
-        expect(window.cancelAnimationFrame).toHaveBeenCalledWith(1);
+        expect(cancelVideoFrameCallback).toHaveBeenCalledWith(FRAME_CALLBACK_ID);
 
         await fireEvent.play(videoEl);
         await fireEvent.ended(videoEl);
-        expect(window.cancelAnimationFrame).toHaveBeenCalledTimes(2);
+        expect(cancelVideoFrameCallback).toHaveBeenCalledTimes(2);
     });
 
-    it('shows the frame at the current time on each animation frame', async () => {
+    // A preview clip has fewer frames than the source, and `currentTime` runs ahead between them.
+    it('shows the frame that is on screen, not the frame at the current time', async () => {
         const videoEl = renderVideo();
         await fireEvent.play(videoEl);
+        defaultProps.update.mockClear();
         setCurrentTime(videoEl, TIME_IN_SECOND_FRAME_S);
 
-        runAnimationFrame();
+        runVideoFrame(TIME_IN_FIRST_FRAME_S);
+        expect(defaultProps.update).not.toHaveBeenCalled();
 
-        expect(defaultProps.update).toHaveBeenLastCalledWith(frames[1], 1);
-        expect(window.requestAnimationFrame).toHaveBeenCalledTimes(2);
+        runVideoFrame(frames[1].frame_timestamp_s);
+        expect(defaultProps.update).toHaveBeenCalledExactlyOnceWith(frames[1], 1);
+        expect(requestVideoFrameCallback).toHaveBeenCalledTimes(3);
     });
 
     // A browser fires only `emptied` when the source is removed right after a pause.
@@ -112,7 +130,7 @@ describe('Video', () => {
             await fireEvent[eventName](videoEl);
 
             expect(defaultProps.update).toHaveBeenLastCalledWith(frames[1], 1);
-            expect(window.cancelAnimationFrame).toHaveBeenCalledExactlyOnceWith(1);
+            expect(cancelVideoFrameCallback).toHaveBeenCalledExactlyOnceWith(FRAME_CALLBACK_ID);
         }
     );
 

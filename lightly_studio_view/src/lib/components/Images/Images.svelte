@@ -1,43 +1,43 @@
 <script lang="ts">
-    import { getImagePreviewOrder } from '$lib/contexts/ImagePreviewOrder';
-    import { useDimensions } from '$lib/hooks/useDimensions/useDimensions';
+    import { getImagePreviewOrder } from '#lib/contexts/ImagePreviewOrder.ts';
+    import { useDimensions } from '#lib/hooks/useDimensions/useDimensions.ts';
     import {
         useAnnotationCollectionsFilter,
         useOnboarding,
         useTileFields,
         useUnannotatedSamplesFilter
-    } from '$lib/hooks';
-    import { type TextEmbedding, useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+    } from '#lib/hooks/index.ts';
+    import { type TextEmbedding, useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
     import {
         useMetadataFilters,
         createMetadataFilters
-    } from '$lib/hooks/useMetadataFilters/useMetadataFilters';
-    import { useSettings } from '$lib/hooks/useSettings';
-    import { useSelectedAnnotationsFilter } from '$lib/hooks/useAnnotationsFilter/useAnnotationsFilter';
-    import { useTags } from '$lib/hooks/useTags/useTags';
-    import { openImageDetails } from '$lib/utils/openDetails';
+    } from '#lib/hooks/useMetadataFilters/useMetadataFilters.ts';
+    import { useSettings } from '#lib/hooks/useSettings.ts';
+    import { useSelectedAnnotationsFilter } from '#lib/hooks/useAnnotationsFilter/useAnnotationsFilter.ts';
+    import { useTags } from '#lib/hooks/useTags/useTags.ts';
+    import { openImageDetails } from '#lib/utils/openDetails/index.ts';
     import { onMount } from 'svelte';
     import type { Readable } from 'svelte/store';
     import {
         useImagesInfinite,
         type ImagesInfiniteParams
-    } from '$lib/hooks/useImagesInfinite/useImagesInfinite';
-    import { useScrollRestoration } from '$lib/hooks/useScrollRestoration/useScrollRestoration';
-    import { useImageFilters } from '$lib/hooks/useImageFilters/useImageFilters';
-    import type { ImageView } from '$lib/api/lightly_studio_local';
+    } from '#lib/hooks/useImagesInfinite/useImagesInfinite.ts';
+    import { useScrollRestoration } from '#lib/hooks/useScrollRestoration/useScrollRestoration.ts';
+    import { useImageFilters } from '#lib/hooks/useImageFilters/useImageFilters.ts';
+    import type { ImageView } from '#lib/api/lightly_studio_local/index.ts';
     import { isEqual } from 'lodash-es';
     import { mergeExternalFilters, paramsWithoutExternalFilters } from './syncFilterParams';
     import { getImagesFilterHash } from './getImagesFilterHash';
-    import { clearPlotSelectionForCollection } from '$lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection';
+    import { clearPlotSelectionForCollection } from '#lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection.ts';
     import { GridContainer } from '../GridContainer';
     import { Grid } from '../Grid';
     import { GridItem } from '../GridItem';
-    import { getGridImageURL, getLoadedPageItems, TILE_FIELD_FILENAME } from '$lib/utils';
-    import { selectRangeByAnchor } from '$lib/utils/selectRangeByAnchor';
+    import { getGridImageURL, getLoadedPageItems, TILE_FIELD_FILENAME } from '#lib/utils/index.ts';
+    import { selectRangeByAnchor } from '#lib/utils/selectRangeByAnchor.ts';
     import { page } from '$app/state';
-    import { SampleGridItemSlot } from '$lib/extensions';
+    import { SampleGridItemSlot } from '#lib/extensions/index.ts';
     import SampleImageGridItem from '../SampleImageGridItem/SampleImageGridItem.svelte';
-    import { IMAGE_TILE_FIELD_GRID } from '$lib/components/TileFieldsMenu';
+    import { IMAGE_TILE_FIELD_GRID } from '#lib/components/TileFieldsMenu/index.ts';
     import BulkClassificationPanelContainer from '../BulkClassificationPanel/BulkClassificationPanelContainer.svelte';
 
     // Import the settings hook
@@ -53,11 +53,7 @@
     const { selectedAnnotationFilterIdsArray: selectedAnnotationFilterIds } =
         useSelectedAnnotationsFilter();
 
-    const { tagsSelected } = $derived.by(() =>
-        useTags({
-            collection_id
-        })
-    );
+    const { tagsSelected } = useTags({ collection_id: () => collection_id });
 
     const { dimensionsValues: dimensions } = useDimensions();
     const { includeUnannotatedSamples } = useUnannotatedSamplesFilter();
@@ -65,9 +61,7 @@
         useAnnotationCollectionsFilter();
     // Without sources, every image is unannotated, so the "No annotations" filter matches all.
     const filtersUnannotatedImages = $derived($includeUnannotatedSamples && !$allSourcesHidden);
-    const { metadataValues, categoricalMetadataValues } = $derived.by(() =>
-        useMetadataFilters(collection_id)
-    );
+    const { metadataValues, categoricalMetadataValues } = useMetadataFilters(() => collection_id);
 
     const {
         getCollectionVersion,

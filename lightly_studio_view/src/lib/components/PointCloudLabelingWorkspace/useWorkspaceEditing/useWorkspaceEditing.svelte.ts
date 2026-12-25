@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/svelte-query';
 import { fromStore } from 'svelte/store';
+import { toast } from 'svelte-sonner';
 import type { PointCloudWorkspaceContext } from '../provider/types';
 import type { WorkspaceOptions } from '../workspaceOptions';
 import type { useWorkspaceSceneData } from '../useWorkspaceSceneData/useWorkspaceSceneData.svelte';
@@ -8,16 +9,17 @@ import { useDeleteCuboidAnnotation } from '../useDeleteCuboidAnnotation';
 import { useUpdateCuboidAnnotation } from '../useUpdateCuboidAnnotation';
 import { useStartSequenceTrack } from '../useStartSequenceTrack';
 import { useExtendSequenceTrack } from '../useExtendSequenceTrack';
+import { useApplyTrackDimensions } from '../useApplyTrackDimensions';
 import { useDeleteSequenceTrack } from '../useDeleteSequenceTrack';
 import { useUpdateCuboidClass } from '../useUpdateCuboidClass';
 import { getSequenceTracksSequenceQueryKey } from '../FrameTimeline/sequenceTracksQueryKey';
 import { createCuboidTransformState } from '../CuboidLayer/cuboidTransformState';
-import { annotationIds } from '$lib/services/annotationIdMap';
-import { getTickDetailsSequenceQueryKey, useGlobalStorage } from '$lib/hooks';
+import { annotationIds } from '#lib/services/annotationIdMap.ts';
+import { getTickDetailsSequenceQueryKey, useGlobalStorage } from '#lib/hooks/index.ts';
 import type { WorkspaceTool } from '../domain';
-import type { CuboidBox } from '$lib/components/PointCloudLabelingWorkspace/CuboidDraft';
+import type { CuboidBox } from '#lib/components/PointCloudLabelingWorkspace/CuboidDraft/index.ts';
 import type { CuboidTarget } from '../useCuboidTargetSource';
-import { useSprayCuboid } from '$lib/components/PointCloudLabelingWorkspace/SprayCuboid';
+import { useSprayCuboid } from '#lib/components/PointCloudLabelingWorkspace/SprayCuboid/index.ts';
 
 /** Shared annotation selection, tools, and persistence for every scene viewport. */
 export function useWorkspaceEditing(
@@ -89,7 +91,7 @@ export function useWorkspaceEditing(
         }
     });
 
-    const { handleCuboidTransform, waitForSaves } = useUpdateCuboidAnnotation({
+    const { handleCuboidTransform, waitForSaves, waitForAllSaves } = useUpdateCuboidAnnotation({
         getCollectionId: () => getOptions().annotationSourceCollectionId,
         onUpdated: async () => {
             void refreshTracks();
@@ -125,6 +127,14 @@ export function useWorkspaceEditing(
         getDatasetId: () => getOptions().datasetId,
         getSequenceId: () => getOptions().sequenceId,
         onExtended: () => getWorkspace().tickDetails.refetch({ throwOnError: true })
+    });
+
+    const { handleApplyDimensions, isApplying: isApplyingDimensions } = useApplyTrackDimensions({
+        getDatasetId: () => getOptions().datasetId,
+        getSequenceId: () => getOptions().sequenceId,
+        waitForAllSaves,
+        annotationIds,
+        onApplied: () => getWorkspace().tickDetails.refetch({ throwOnError: true })
     });
 
     const { handleDeleteTrack: deleteTrack } = useDeleteSequenceTrack({
@@ -164,7 +174,14 @@ export function useWorkspaceEditing(
     });
 
     const transforms = createCuboidTransformState({
-        onTransform: (payload) => handleCuboidTransform(payload)
+        onTransform: (payload) => {
+            // The edit holds the size from before the apply, so its save would undo the apply.
+            if (isApplyingDimensions()) {
+                toast.info('Wait until the dimensions are applied, then edit the cuboid again.');
+                return Promise.resolve(false);
+            }
+            return handleCuboidTransform(payload);
+        }
     });
     const { annotations } = transforms;
 
@@ -334,6 +351,10 @@ export function useWorkspaceEditing(
         handleDeleteCuboid,
         handleStartTrack,
         handleExtendTrack,
+        handleApplyDimensions,
+        get isApplyingDimensions() {
+            return isApplyingDimensions();
+        },
         handleDeleteTrack,
         handleLabelChange,
         handleTrackChange,

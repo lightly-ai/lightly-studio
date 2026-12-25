@@ -2,11 +2,11 @@ import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { QueryClient } from '@tanstack/svelte-query';
 import type { ComponentProps } from 'svelte';
-import { getTracksQueryKey } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import { getTracksQueryKey } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { TrackWithClassNameView } from '$lib/api/lightly_studio_local';
-import { createAnnotationFixture } from '$lib/components/PointCloudLabelingWorkspace/domain/fixtures';
-import TrackEditingHarness from './TrackEditingHarness.svelte';
+import type { TrackWithClassNameView } from '#lib/api/lightly_studio_local/index.ts';
+import { createAnnotationFixture } from '#lib/components/PointCloudLabelingWorkspace/domain/domain.testHelpers.ts';
+import TrackEditingHarness from './TrackEditingHarness.test.svelte';
 
 const { updateAnnotations, updateParentTrack, refetchTracks } = vi.hoisted(() => ({
     updateAnnotations: vi.fn(),
@@ -18,7 +18,7 @@ let queryClient: QueryClient;
 function setServerTracks(data: TrackWithClassNameView[]) {
     serverTracks = data;
 }
-vi.mock('$lib/hooks/useUpdateTrackMutation/useUpdateTrackMutation.svelte', () => ({
+vi.mock('#lib/hooks/useUpdateTrackMutation/useUpdateTrackMutation.svelte.ts', () => ({
     useUpdateTrackMutation: () => ({
         updateParentTrack: async (trackId: string, parentTrackId: string | null) => {
             await updateParentTrack({
@@ -31,8 +31,8 @@ vi.mock('$lib/hooks/useUpdateTrackMutation/useUpdateTrackMutation.svelte', () =>
         }
     })
 }));
-vi.mock('$lib/api/lightly_studio_local/sdk.gen', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/api/lightly_studio_local/sdk.gen')>()),
+vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/api/lightly_studio_local/sdk.gen.ts')>()),
     getTracks: async (...args: unknown[]) => {
         await refetchTracks(...args);
         return { data: serverTracks };
@@ -49,7 +49,7 @@ vi.mock('$lib/api/lightly_studio_local/sdk.gen', async (importOriginal) => ({
     getAnalyticsConfig: async () => ({ data: undefined })
 }));
 vi.mock(
-    '$lib/components/PointCloudLabelingWorkspace/pointCloudWorkspaceLayoutContext.svelte',
+    '#lib/components/PointCloudLabelingWorkspace/pointCloudWorkspaceLayoutContext.svelte.ts',
     () => ({ usePointCloudWorkspaceLayoutContext: () => () => ({ datasetId: 'ds-1' }) })
 );
 

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { get } from 'svelte/store';
-import { useVideoFilters } from '$lib/hooks';
+import { useVideoFilters } from '#lib/hooks/index.ts';
 import type {
     AnnotationsFilter,
     QueryExpr,
     VideoFieldsBoundsView,
     VideoFilter
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 import { buildVideoAnnotationCountsFilter } from './videoAnnotationCountsFilter';
 
 const region = {

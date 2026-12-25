@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { Locator, Page } from '@playwright/test';
-import type { ImageView, ReadImageSampleIdsRequest, TagView } from '$lib/api/lightly_studio_local';
+import type {
+    ImageView,
+    ReadImageSampleIdsRequest,
+    TagView
+} from '#lib/api/lightly_studio_local/index.ts';
 import type { SamplesPage } from '../pages';
 import { expect } from '../utils';
 import { cocoDataset } from './fixtures';
@@ -57,7 +61,7 @@ export async function preview(page: Page, count: number, goal?: string) {
     const ids: string[] = await response.json();
     expect(ids).toHaveLength(count);
     expect(new Set(ids).size).toBe(count);
-    await expect(panel.getByRole('status')).toHaveText(`${count} images selected in the grid.`);
+    await expect(panel.getByRole('status')).toHaveText('Preview ready');
     return { panel, ids, samplingRequests };
 }
 

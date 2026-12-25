@@ -6,8 +6,11 @@ from sqlmodel import Session
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.resolvers import annotation_resolver, object_track_resolver
 from lightly_studio.services import recording_service
+from lightly_studio.write_recorder.action_type import ActionType
+from lightly_studio.write_recorder.entity_type import EntityType
 from tests.services.recording_service import sequence_track_helpers
 from tests.services.recording_service.sequence_track_helpers import TrackSetup
+from tests.write_recorder.helpers import ListRecorder
 
 
 def test_delete_sequence_track(db_session: Session) -> None:
@@ -35,6 +38,22 @@ def test_delete_sequence_track(db_session: Session) -> None:
         session=db_session, dataset_id=setup.fixture.sequence_collection.dataset_id
     )
     assert setup.track_id not in [track.object_track_id for track in remaining]
+
+
+def test_delete_sequence_track__names_the_deleted_cuboids(
+    db_session: Session, list_recorder: ListRecorder
+) -> None:
+    setup = sequence_track_helpers.create_track(session=db_session, tick_count=5, covered=[1, 2])
+    annotation_ids = {
+        annotation.annotation_id
+        for annotation in sequence_track_helpers.track_annotations(session=db_session, setup=setup)
+    }
+
+    _delete(session=db_session, setup=setup)
+
+    [action] = list_recorder.actions
+    assert action.action_type == ActionType.ANNOTATION_DELETE
+    assert action.deleted_ids == {EntityType.ANNOTATION: annotation_ids}
 
 
 def test_delete_sequence_track__keeps_other_tracks(db_session: Session) -> None:

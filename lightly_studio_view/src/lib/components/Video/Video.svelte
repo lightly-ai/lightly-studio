@@ -1,9 +1,13 @@
 <script lang="ts">
     import { untrack } from 'svelte';
-    import { PUBLIC_VIDEOS_FRAMES_MEDIA_URL, PUBLIC_VIDEOS_MEDIA_URL } from '$env/static/public';
-    import type { FrameView, VideoFrameView, VideoView } from '$lib/api/lightly_studio_local';
-    import { getGridFrameURL, getGridThumbnailRequestSize } from '$lib/utils';
-    import { findFrame } from '$lib/utils/frame';
+    import { PUBLIC_VIDEOS_FRAMES_MEDIA_URL, PUBLIC_VIDEOS_MEDIA_URL } from '$app/env/public';
+    import type {
+        FrameView,
+        VideoFrameView,
+        VideoView
+    } from '#lib/api/lightly_studio_local/index.ts';
+    import { getGridFrameURL, getGridThumbnailRequestSize } from '#lib/utils/index.ts';
+    import { findFrame } from '#lib/utils/frame.ts';
 
     interface VideoProps {
         video: VideoView;
@@ -23,6 +27,8 @@
         onseeked?: (event: Event) => void;
         onerror?: () => void;
     }
+
+    type VideoFrameCallback = Parameters<HTMLVideoElement['requestVideoFrameCallback']>[0];
 
     let {
         video,
@@ -44,7 +50,8 @@
     }: VideoProps = $props();
 
     let previousIndex: number | null = null;
-    let frameRequestId: number | null = null;
+    // The element is kept, because `videoEl` can already be null when the loop stops.
+    let frameCallback: { el: HTMLVideoElement; id: number } | null = null;
     let previousVideoSrc: string | null = null;
     let sourceLoadError = $state<string | null>(null);
     // A refetch creates a new `video` object. Depend on the URL string only, so
@@ -82,7 +89,11 @@
 
     function syncCurrentFrame() {
         if (!videoEl) return;
-        const { frame, index } = findFrame({ frames, currentTime: videoEl.currentTime });
+        syncFrameAt(videoEl.currentTime);
+    }
+
+    function syncFrameAt(timeS: number) {
+        const { frame, index } = findFrame({ frames, currentTime: timeS });
 
         if (index !== null && previousIndex !== index) {
             // The sync effect depends on `frames` only, not on what `update` reads.
@@ -91,27 +102,24 @@
         }
     }
 
-    // The loop runs only during playback. A paused tile does no work per animation frame.
+    // The loop runs only during playback. A paused tile does no work per frame.
     function startFrameLoop() {
         clearFrameLoop();
+        const el = videoEl;
+        if (!el) return;
 
-        function tick() {
-            if (!videoEl) {
-                frameRequestId = null;
-                return;
-            }
-            syncCurrentFrame();
-            frameRequestId = requestAnimationFrame(tick);
-        }
-
-        frameRequestId = requestAnimationFrame(tick);
+        // `mediaTime` is the time of the frame on screen. `currentTime` runs ahead between
+        // the frames of a preview clip, which has fewer frames than the source.
+        const onVideoFrame: VideoFrameCallback = (_now, { mediaTime }) => {
+            syncFrameAt(mediaTime);
+            frameCallback = { el, id: el.requestVideoFrameCallback(onVideoFrame) };
+        };
+        frameCallback = { el, id: el.requestVideoFrameCallback(onVideoFrame) };
     }
 
     function clearFrameLoop() {
-        if (frameRequestId !== null) {
-            cancelAnimationFrame(frameRequestId);
-            frameRequestId = null;
-        }
+        frameCallback?.el.cancelVideoFrameCallback(frameCallback.id);
+        frameCallback = null;
     }
 
     // `load()` discards a queued `pause` event, so `emptied` must also stop the loop.

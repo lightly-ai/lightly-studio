@@ -1,4 +1,4 @@
-import type { PointBatch } from '$lib/components/PointCloudViewer';
+import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
 import {
     MIN_CUBOID_EXTENT,
     getFootprintBox,
@@ -108,7 +108,7 @@ function createFootprintTest(footprint: DraftFootprint): PointTest {
 }
 
 /** Extent from the lowest height to the first large gap, from the ground when near it. */
-export function getObjectExtent(heights: number[], groundZ: number): AxisExtent {
+function getObjectExtent(heights: number[], groundZ: number): AxisExtent {
     heights.sort((a, b) => a - b);
     const lowest = heights[0];
     let highest = lowest;

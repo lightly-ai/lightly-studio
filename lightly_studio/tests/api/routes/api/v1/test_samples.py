@@ -11,7 +11,7 @@ from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio.api.app import app
-from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies import authorization, sample_write_check
 from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_ACCEPTED,
     HTTP_STATUS_BAD_REQUEST,
@@ -42,12 +42,15 @@ from lightly_studio.resolvers import (
 )
 from lightly_studio.services.sample_services import sample_query_service
 from tests.api.dependencies import helpers
+from tests.api.sample_write_check.helpers import AllowAllSamples
 from tests.helpers_resolvers import (
+    ImageStub,
     create_annotation,
     create_annotation_label,
     create_caption,
     create_collection,
     create_image,
+    create_images,
     create_tag,
 )
 from tests.resolvers.video.helpers import VideoStub, create_video, create_video_with_frames
@@ -673,6 +676,34 @@ def test_v1_run_sampling(
     assert job_input["config"] == config
     assert job_input["request"]["offset"] == 1
     assert job_input["limit"] == 10
+    assert job_input["checked_sample_ids"] is None
+
+
+def test_v1_run_sampling__gives_the_checked_samples_to_the_job(
+    test_client: TestClient, db_session: Session, mocker: MockerFixture
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    images = create_images(
+        db_session=db_session,
+        collection_id=collection_id,
+        images=[ImageStub(path="a.png"), ImageStub(path="b.png")],
+    )
+    runner = mocker.MagicMock()
+    runner.submit.return_value = uuid.uuid4()
+    app.dependency_overrides[job_runner.get_job_runner] = lambda: runner
+    app.dependency_overrides[sample_write_check.get_sample_write_check] = AllowAllSamples
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection_id}/samples:runSampling",
+        json={
+            "config": _sampling_config(collection_id=collection_id),
+            "request": {"offset": 1},
+        },
+    )
+
+    assert response.status_code == HTTP_STATUS_ACCEPTED
+    job_input = runner.submit.call_args.kwargs["job_input"]
+    assert job_input["checked_sample_ids"] == [str(images[1].sample_id)]
 
 
 def test_v1_run_sampling__config_of_other_collection(

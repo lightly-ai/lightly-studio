@@ -1,6 +1,6 @@
 import { createMutation } from '@tanstack/svelte-query';
-import { createTagWithSamples } from '$lib/api/lightly_studio_local';
-import { useInvalidateAnnotationGridQueries, usePostHog, useTags } from '$lib/hooks';
+import { createTagWithSamples } from '#lib/api/lightly_studio_local/index.ts';
+import { useInvalidateAnnotationGridQueries, usePostHog, useTags } from '#lib/hooks/index.ts';
 import { useSaveCurrentView, type CurrentViewRequest } from './useSaveCurrentView';
 
 interface SaveTagParams {

@@ -1,29 +1,33 @@
 <script lang="ts">
-    import { Button } from '$lib/components';
-    import { Tooltip } from '$lib/components/ui/tooltip';
-    import { EDIT_LOCKED_REASON, useEditModeControls } from '$lib/components/EditModeControls';
-    import { useOperatorsDialog, useSettings } from '$lib/hooks';
-    import { useSettingsDialog } from '$lib/hooks/useSettingsDialog/useSettingsDialog';
-    import useAuth from '$lib/hooks/useAuth/useAuth';
-    import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
-    import { getHistoryShortcut, isInputElement } from '$lib/utils';
+    import { Button } from '#lib/components/index.ts';
+    import { Tooltip } from '#lib/components/ui/tooltip/index.ts';
+    import {
+        EDIT_LOCKED_REASON,
+        useEditModeControls,
+        useEditModeShortcuts
+    } from '#lib/components/EditModeControls/index.ts';
+    import { useOperatorsDialog } from '#lib/hooks/index.ts';
+    import { useSettingsDialog } from '#lib/hooks/useSettingsDialog/useSettingsDialog.ts';
+    import useAuth from '#lib/hooks/useAuth/useAuth.ts';
+    import { hasMinimumRole } from '#lib/hooks/useAuth/hasMinimumRole.ts';
     import Check from '@lucide/svelte/icons/check';
+    import Download from '@lucide/svelte/icons/download';
     import Pencil from '@lucide/svelte/icons/pencil';
     import Puzzle from '@lucide/svelte/icons/puzzle';
     import Redo2 from '@lucide/svelte/icons/redo-2';
     import Settings from '@lucide/svelte/icons/settings';
     import Undo2 from '@lucide/svelte/icons/undo-2';
-    import { get } from 'svelte/store';
 
     interface Props {
         collectionId: string;
+        /** Opens the export of this screen. Without it, the Export button does not show. */
+        onExport?: () => void;
     }
 
-    let { collectionId }: Props = $props();
+    let { collectionId, onExport }: Props = $props();
 
     const { openOperatorsDialog } = useOperatorsDialog();
     const { openSettingsDialog } = useSettingsDialog();
-    const { settingsStore } = useSettings();
     const { user } = useAuth();
     const {
         isEditingMode,
@@ -36,26 +40,10 @@
         undo,
         redo
     } = useEditModeControls(() => collectionId);
+    const { handleKeyDown } = useEditModeShortcuts(() => collectionId);
 
     const canEdit = $derived(hasMinimumRole(user?.role, 'labeler'));
     const isEditor = $derived(hasMinimumRole(user?.role, 'editor'));
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-        if (isInputElement(event.target)) return;
-        if (!canEdit) return;
-
-        const historyShortcut = getHistoryShortcut(event);
-        if (event.key === get(settingsStore).key_toggle_edit_mode) {
-            setEditMode(!$isEditingMode, 'keyboard_shortcut');
-        } else if (historyShortcut === 'undo') {
-            event.preventDefault();
-            void undo('keyboard_shortcut');
-        } else if (historyShortcut === 'redo' && $isEditingMode) {
-            // Redo applies an edit again, so it runs only while the Redo button shows.
-            event.preventDefault();
-            void redo('keyboard_shortcut');
-        }
-    };
 
     const undoTooltip = $derived(
         $reversibleActions[0] ? `Undo: ${$reversibleActions[0].description}` : ''
@@ -151,6 +139,22 @@
                 }}
             />
         </Tooltip>
+    {/if}
+    {#if onExport}
+        <Tooltip content="Export" position="bottom" noTriggerRole>
+            <Button
+                icon={Download}
+                variant="ghost"
+                ariaLabel="Export"
+                buttonProps={{
+                    onclick: onExport,
+                    'data-testid': 'breadcrumb-export-button',
+                    class: 'h-8 px-2'
+                }}
+            />
+        </Tooltip>
+    {/if}
+    {#if isEditor}
         <Tooltip content="Settings" position="bottom" noTriggerRole>
             <Button
                 icon={Settings}

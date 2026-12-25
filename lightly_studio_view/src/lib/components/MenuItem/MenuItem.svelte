@@ -1,8 +1,8 @@
 <script lang="ts">
-    import { Button } from '$lib/components';
-    import { Select } from '$lib/components/Select';
+    import { Button } from '#lib/components/index.ts';
+    import { Select } from '#lib/components/Select/index.ts';
     import { goto } from '$app/navigation';
-    import { cn } from '$lib/utils/shadcn';
+    import { cn } from '#lib/utils/shadcn.ts';
     import type { NavigationMenuItem } from '../NavigationMenu/types';
 
     interface Props {

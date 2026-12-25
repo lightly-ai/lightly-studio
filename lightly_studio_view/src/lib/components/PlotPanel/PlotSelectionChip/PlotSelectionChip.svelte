@@ -2,7 +2,7 @@
     import SquareDashed from '@lucide/svelte/icons/square-dashed';
     import MousePointerClick from '@lucide/svelte/icons/mouse-pointer-click';
     import X from '@lucide/svelte/icons/x';
-    import { Button } from '$lib/components/ui/button';
+    import { Button } from '#lib/components/ui/button/index.ts';
     import type { PointHint } from './PlotSelectionChip.helpers';
 
     interface Props {

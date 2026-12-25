@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { SampleType } from '$lib/api/lightly_studio_local';
+    import type { SampleType } from '#lib/api/lightly_studio_local/index.ts';
     import { AnnotationSourceRow } from '../AnnotationSourceRow';
     import { getSourceOwnerLabel } from './getSourceOwnerLabel';
 

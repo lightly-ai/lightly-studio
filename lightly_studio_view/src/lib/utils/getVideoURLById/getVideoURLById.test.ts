@@ -1,8 +1,8 @@
 import { vi } from 'vitest';
-import { getVideoURLById } from './getVideoURLById';
+import { getDetailVideoURLById, getVideoURLById } from './getVideoURLById';
 
 // Mock the environment variable
-vi.mock('$env/static/public', () => ({
+vi.mock('$app/env/public', () => ({
     PUBLIC_VIDEOS_MEDIA_URL: 'https://example.com'
 }));
 
@@ -13,5 +13,13 @@ describe('getVideoURLById', () => {
 
     test('handles empty string', () => {
         expect(getVideoURLById('')).toBe('https://example.com/');
+    });
+});
+
+describe('getDetailVideoURLById', () => {
+    test('asks for detail playback', () => {
+        expect(getDetailVideoURLById('video123')).toBe(
+            'https://example.com/video123?playback=detail'
+        );
     });
 });

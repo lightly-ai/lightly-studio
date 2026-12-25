@@ -289,7 +289,7 @@ def test_load_into_dataset_from_labelformat__records_missing_already_present_add
 
     # Act
     with caplog.at_level("INFO", logger="lightly_studio.core.file_outcome_report"):
-        sample_ids = add_images.load_into_dataset_from_labelformat(
+        loaded = add_images.load_into_dataset_from_labelformat(
             ingestion=LocalIngestionTransport(),
             root_collection_id=collection.collection_id,
             input_labels=label_input,
@@ -297,7 +297,8 @@ def test_load_into_dataset_from_labelformat__records_missing_already_present_add
         )
 
     # Assert: only the added file becomes a new sample.
-    assert len(sample_ids) == 1
+    assert len(loaded.created_sample_ids) == 1
+    assert len(loaded.sample_ids) == 3
     samples = image_resolver.get_all_by_collection_id(
         session=persistent_session, collection_id=collection.collection_id
     ).samples
@@ -369,7 +370,7 @@ def test_load_into_collection_from_labelformat__obj_det(
     # paths (including remote schemes) do not exist, so treat every file as present.
     mocker.patch.object(add_images, "_file_exists", return_value=True)
 
-    sample_ids = add_images.load_into_dataset_from_labelformat(
+    loaded = add_images.load_into_dataset_from_labelformat(
         ingestion=LocalIngestionTransport(),
         root_collection_id=collection.collection_id,
         input_labels=label_input,
@@ -382,7 +383,7 @@ def test_load_into_collection_from_labelformat__obj_det(
     ).samples
     assert len(samples) == 1
 
-    assert samples[0].sample_id == sample_ids[0]
+    assert samples[0].sample_id == loaded.created_sample_ids[0]
     assert samples[0].file_name == "image.jpg"
     if images_path == "images":
         expected_file_path = str(Path("images/image.jpg").absolute())
@@ -453,7 +454,7 @@ def test_load_into_collection_from_labelformat__ins_seg(
             return self.labels
 
     collection = helpers_resolvers.create_collection(session=persistent_session)
-    sample_ids = add_images.load_into_dataset_from_labelformat(
+    loaded = add_images.load_into_dataset_from_labelformat(
         ingestion=LocalIngestionTransport(),
         root_collection_id=collection.collection_id,
         input_labels=TestLabelInput(),
@@ -466,7 +467,7 @@ def test_load_into_collection_from_labelformat__ins_seg(
     ).samples
     assert len(samples) == 1
 
-    assert samples[0].sample_id == sample_ids[0]
+    assert samples[0].sample_id == loaded.created_sample_ids[0]
     assert samples[0].file_name == "image.jpg"
     assert samples[0].file_path_abs == images_path.rstrip("/\\") + "/image.jpg"
     assert samples[0].width == 10
@@ -485,7 +486,7 @@ def test_load_into_collection_from_labelformat__ins_seg(
     assert anns[0].segmentation_details.height == 5.0
 
 
-def test_load_into_dataset_from_labelformat__does_not_annotate_existing_images(
+def test_load_into_dataset_from_labelformat__annotates_existing_images(
     persistent_session: Session,
 ) -> None:
     collection = helpers_resolvers.create_collection(persistent_session)
@@ -498,20 +499,47 @@ def test_load_into_dataset_from_labelformat__does_not_annotate_existing_images(
     )
     label_input = _get_labelformat_input_obj_det(filename="image.jpg")
 
-    sample_ids = add_images.load_into_dataset_from_labelformat(
+    loaded = add_images.load_into_dataset_from_labelformat(
         ingestion=LocalIngestionTransport(),
         root_collection_id=collection.collection_id,
         input_labels=label_input,
         images_path="/images",
     )
 
-    assert sample_ids == []
+    assert loaded.created_sample_ids == []
+    assert loaded.sample_ids == [images[0].sample_id]
     samples = image_resolver.get_all_by_collection_id(
         session=persistent_session, collection_id=collection.collection_id
     ).samples
     assert len(samples) == 1
     assert samples[0].sample_id == images[0].sample_id
-    assert len(samples[0].sample.annotations) == 0
+    assert len(samples[0].sample.annotations) == 1
+
+
+def test_load_into_dataset_from_labelformat__second_run_adds_no_duplicates(
+    persistent_session: Session,
+) -> None:
+    collection = helpers_resolvers.create_collection(persistent_session)
+    helpers_resolvers.create_images(
+        persistent_session,
+        collection.collection_id,
+        [ImageStub(path="/images/image.jpg", width=100, height=200)],
+    )
+    label_input = _get_labelformat_input_obj_det(filename="image.jpg")
+
+    for _ in range(2):
+        add_images.load_into_dataset_from_labelformat(
+            ingestion=LocalIngestionTransport(),
+            root_collection_id=collection.collection_id,
+            input_labels=label_input,
+            images_path="/images",
+        )
+
+    samples = image_resolver.get_all_by_collection_id(
+        session=persistent_session, collection_id=collection.collection_id
+    ).samples
+    assert len(samples) == 1
+    assert len(samples[0].sample.annotations) == 1
 
 
 def test_load_into_collection_from_coco_captions(
@@ -583,14 +611,14 @@ def test_load_into_dataset_from_coco_captions__writes_captions_per_batch(
     mocker.patch.object(add_images, "COCO_CAPTION_BATCH_SIZE", 2)
     create_captions_spy = mocker.spy(caption_resolver, "create_many")
 
-    sample_ids = add_images.load_into_dataset_from_coco_captions(
+    loaded = add_images.load_into_dataset_from_coco_captions(
         ingestion=active_transport.get_transport().ingestion,
         root_collection_id=collection.collection_id,
         annotations_json=annotations_path,
         images_path=tmp_path,
     )
 
-    assert len(sample_ids) == 3
+    assert len(loaded.created_sample_ids) == 3
     caption_texts_per_call = [
         [caption.text for caption in call.kwargs["captions"]]
         for call in create_captions_spy.call_args_list
@@ -635,7 +663,7 @@ def test_load_into_dataset_from_coco_captions__records_missing_already_present_a
 
     # Act
     with caplog.at_level("INFO", logger="lightly_studio.core.file_outcome_report"):
-        sample_ids = add_images.load_into_dataset_from_coco_captions(
+        loaded = add_images.load_into_dataset_from_coco_captions(
             ingestion=LocalIngestionTransport(),
             root_collection_id=collection.collection_id,
             annotations_json=annotations_path,
@@ -643,7 +671,8 @@ def test_load_into_dataset_from_coco_captions__records_missing_already_present_a
         )
 
     # Assert: only the added file becomes a new sample.
-    assert len(sample_ids) == 1
+    assert len(loaded.created_sample_ids) == 1
+    assert len(loaded.sample_ids) == 3
     samples = image_resolver.get_all_by_collection_id(
         session=persistent_session, collection_id=collection.collection_id
     ).samples

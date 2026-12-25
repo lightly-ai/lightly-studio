@@ -1,12 +1,16 @@
 <script lang="ts">
-    import type { CuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/domain';
-    import type { useUpdateCuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/useUpdateCuboidAnnotation';
-    import PointCloudAnnotationDetails from '$lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationDetails';
-    import AnnotationEgoDistance from '$lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationDetails/AnnotationEgoDistance';
+    import type { ApplyParams } from '#lib/components/PointCloudLabelingWorkspace/useApplyTrackDimensions/index.ts';
+    import type { CuboidAnnotation } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
+    import type { useUpdateCuboidAnnotation } from '#lib/components/PointCloudLabelingWorkspace/useUpdateCuboidAnnotation/index.ts';
+    import PointCloudAnnotationDetails from '#lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationDetails/index.ts';
+    import AnnotationEgoDistance from '#lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationDetails/AnnotationEgoDistance/index.ts';
     import PointCloudAnnotationHeader from './PointCloudAnnotationHeader';
-    import { cn } from '$lib/utils';
+    import { cn } from '#lib/utils/index.ts';
     import type { ComponentProps } from 'svelte';
-    import { countPointsInsideCuboid, type PointBatch } from '$lib/components/PointCloudViewer';
+    import {
+        countPointsInsideCuboid,
+        type PointBatch
+    } from '#lib/components/PointCloudViewer/index.ts';
 
     interface Props {
         /** Cuboid displayed by this row. */
@@ -35,6 +39,10 @@
         ) => void;
         /** Called after the annotation's track assignment changes. */
         onTrackChange?: () => Promise<void>;
+        /** Gives every cuboid of the track the dimensions of a cuboid. */
+        onApplyDimensions?: (params: ApplyParams) => void;
+        /** True while the dimensions of a track are applied. */
+        isApplyingDimensions?: boolean;
         /** Deletes this cuboid annotation. */
         onDelete?: (cuboidId: string) => void;
         /** Whether the cuboid is hidden in the scene. */
@@ -61,6 +69,8 @@
         onCuboidTransform,
         onLabelChange,
         onTrackChange,
+        onApplyDimensions,
+        isApplyingDimensions = false,
         onDelete,
         isHidden = false,
         isVisibilityLocked = false,
@@ -119,6 +129,15 @@
                 {occupiedTrackIds}
                 onAnnotationChange={handleAnnotationChange}
                 {onTrackChange}
+                onApplyDimensions={onApplyDimensions && cuboid.trackId
+                    ? () =>
+                          onApplyDimensions({
+                              annotationId: cuboid.id,
+                              trackId: cuboid.trackId!,
+                              annotationSourceId: cuboid.annotationSourceId
+                          })
+                    : undefined}
+                {isApplyingDimensions}
             />
             {#if distance}
                 <dl class="mt-3 text-diffuse-foreground">

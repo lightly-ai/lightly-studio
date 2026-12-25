@@ -336,3 +336,73 @@ def test_v1_embed_videos__forbidden(test_client: TestClient) -> None:
 
     assert response.status_code == HTTP_STATUS_FORBIDDEN
     assert response.json() == {"error": "The action 'embedding.write' is not allowed."}
+
+
+def test_v1_embed_annotations(
+    test_client: TestClient, db_session: Session, mocker: MockerFixture
+) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.ANNOTATION
+    ).collection_id
+    job_id = uuid.uuid4()
+    runner = mocker.MagicMock()
+    runner.submit.return_value = job_id
+    app.dependency_overrides[job_runner.get_job_runner] = lambda: runner
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection_id}/samples:embedAnnotations", json={}
+    )
+
+    assert response.status_code == HTTP_STATUS_ACCEPTED
+    assert response.json() == {"job_id": str(job_id)}
+    runner.submit.assert_called_once_with(
+        job_name="embed_annotations", job_input={"collection_id": str(collection_id)}
+    )
+
+
+def test_v1_embed_annotations__not_an_annotation_collection(
+    test_client: TestClient, db_session: Session, mocker: MockerFixture
+) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.IMAGE
+    ).collection_id
+    runner = mocker.MagicMock()
+    app.dependency_overrides[job_runner.get_job_runner] = lambda: runner
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection_id}/samples:embedAnnotations", json={}
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {
+        "error": f"Collection with id {collection_id} is having sample type 'image', "
+        "expected 'annotation'."
+    }
+    runner.submit.assert_not_called()
+
+
+def test_v1_embed_annotations__unknown_collection(
+    test_client: TestClient, mocker: MockerFixture
+) -> None:
+    collection_id = uuid.uuid4()
+    runner = mocker.MagicMock()
+    app.dependency_overrides[job_runner.get_job_runner] = lambda: runner
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection_id}/samples:embedAnnotations", json={}
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {"error": f"Collection with id {collection_id} not found."}
+    runner.submit.assert_not_called()
+
+
+def test_v1_embed_annotations__forbidden(test_client: TestClient) -> None:
+    app.dependency_overrides[authorization.get_policy] = helpers.get_deny_all_policy
+
+    response = test_client.post(
+        f"/api/v1/collections/{uuid.uuid4()}/samples:embedAnnotations", json={}
+    )
+
+    assert response.status_code == HTTP_STATUS_FORBIDDEN
+    assert response.json() == {"error": "The action 'embedding.write' is not allowed."}

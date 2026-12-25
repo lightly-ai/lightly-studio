@@ -24,6 +24,7 @@ from lightly_studio.models.image import AddImagesResult, ImageCreate
 from lightly_studio.models.mcap_group_component_definition import (
     McapDataType,
 )
+from lightly_studio.models.recording import RecordingFormat, RecordingView
 from lightly_studio.models.sensor_calibration import SensorCalibrationCreate
 from lightly_studio.models.sequence import SampleSequenceLinkCreate
 from lightly_studio.models.static_transform import StaticTransformCreate
@@ -34,9 +35,12 @@ from lightly_studio.resolvers import (
     group_resolver,
     image_resolver,
     mcap_group_component_definition_resolver,
+    mcap_group_sequence_resolver,
+    recording_resolver,
     sensor_calibration_resolver,
     sequence_resolver,
     static_transform_resolver,
+    video_resolver,
 )
 
 logger = logging.getLogger(__name__)
@@ -187,13 +191,29 @@ class LocalIngestionTransport:
         return video_path_to_id
 
     def embed_videos(self, collection_id: UUID, sample_ids: Sequence[UUID]) -> None:
-        """Compute embeddings for videos with the default video embedding model."""
-        if not sample_ids:
+        """Compute embeddings for videos with the default video embedding model.
+
+        The videos of the collection without an embedding of the default model get one too,
+        so a rerun completes an embedding that failed or did not run before.
+        """
+        session = self._get_session()
+        default_model_id = collection_embedding_model_resolver.get_default_by_collection_id(
+            session=session, collection_id=collection_id
+        )
+        unembedded_sample_ids = video_resolver.get_unembedded_sample_ids(
+            session=session, collection_id=collection_id, embedding_model_id=default_model_id
+        )
+        ids_to_embed = list(dict.fromkeys([*sample_ids, *unembedded_sample_ids]))
+        if not ids_to_embed:
             return
         embed_samples.embed_video_samples(
-            session=self._get_session(),
-            collection_id=collection_id,
-            sample_ids=list(dict.fromkeys(sample_ids)),
+            session=session, collection_id=collection_id, sample_ids=ids_to_embed
+        )
+
+    def embed_annotations(self, collection_id: UUID) -> None:
+        """Compute embeddings for the annotations of an annotation source without one."""
+        embed_samples.embed_annotation_collection(
+            session=self._get_session(), annotation_collection_id=collection_id
         )
 
     def add_group_samples(
@@ -250,6 +270,31 @@ class LocalIngestionTransport:
             collection_id=collection_id,
             channel_id=channel_id,
             frame_id=frame_id,
+        )
+
+    def create_recording(
+        self, dataset_id: UUID, uri: str, recording_format: RecordingFormat
+    ) -> RecordingView:
+        """Add an MCAP recording to a dataset. The file is not read."""
+        session = self._get_session()
+        recording_id = recording_resolver.create(
+            session=session, dataset_id=dataset_id, uri=uri, format_=recording_format
+        )
+        recording = recording_resolver.get_by_id(session=session, recording_id=recording_id)
+        if recording is None:
+            raise RuntimeError("Failed to retrieve the created recording.")
+        return RecordingView.model_validate(obj=recording)
+
+    def create_mcap_sequence(self, collection_id: UUID, recording_id: UUID) -> UUID:
+        """Add an MCAP sequence for a recording to a sequence collection."""
+        return mcap_group_sequence_resolver.create(
+            session=self._get_session(), collection_id=collection_id, recording_id=recording_id
+        )
+
+    def set_reference_frame_ids(self, recording_id: UUID, frame_ids: Sequence[str]) -> None:
+        """Set the frames the scene of an MCAP recording can be shown in, in menu order."""
+        recording_resolver.set_reference_frame_ids(
+            session=self._get_session(), recording_id=recording_id, frame_ids=frame_ids
         )
 
     def add_mcaps_from_path(  # noqa: PLR0913

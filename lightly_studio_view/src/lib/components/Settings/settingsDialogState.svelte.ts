@@ -2,7 +2,7 @@ import type {
     GridViewSampleRenderingType,
     GridViewThumbnailQualityType,
     SettingView
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 import type { ShortcutSettingKey } from './settingsDialogConfig';
 
 type RenderingMode = GridViewSampleRenderingType;
@@ -34,6 +34,7 @@ interface SettingsDialogFormState {
     showAnnotationTextLabels: boolean;
     showBoundingBoxesForSegmentation: boolean;
     enforceColoringByClass: boolean;
+    showAnnotationCard: boolean;
 }
 
 interface ShortcutKeyboardEvent {
@@ -65,7 +66,8 @@ export function createSettingsDialogFormState(settings: SettingView): SettingsDi
         imageInterpolation: settings.image_interpolation,
         showAnnotationTextLabels: settings.show_annotation_text_labels,
         showBoundingBoxesForSegmentation: settings.show_bounding_boxes_for_segmentation,
-        enforceColoringByClass: settings.enforce_coloring_by_class
+        enforceColoringByClass: settings.enforce_coloring_by_class,
+        showAnnotationCard: settings.show_annotation_card
     };
 }
 
@@ -81,6 +83,7 @@ export function createSettingsSavePayload(
         show_annotation_text_labels: formState.showAnnotationTextLabels,
         show_bounding_boxes_for_segmentation: formState.showBoundingBoxesForSegmentation,
         enforce_coloring_by_class: formState.enforceColoringByClass,
+        show_annotation_card: formState.showAnnotationCard,
         key_toolbar_selection: formState.shortcutSettings.keyToolbarSelection,
         key_toolbar_drag: formState.shortcutSettings.keyToolbarDrag,
         key_toolbar_bounding_box: formState.shortcutSettings.keyToolbarBoundingBox,
@@ -173,6 +176,7 @@ export class SettingsDialogState {
     showAnnotationTextLabels = $state(false);
     showBoundingBoxesForSegmentation = $state(true);
     enforceColoringByClass = $state(false);
+    showAnnotationCard = $state(true);
     recordingShortcut: ShortcutSettingKey | null = $state(null);
     isSaving = $state(false);
     // Payload of the last hydrated settings, to detect unsaved changes.
@@ -196,6 +200,7 @@ export class SettingsDialogState {
         this.showAnnotationTextLabels = formState.showAnnotationTextLabels;
         this.showBoundingBoxesForSegmentation = formState.showBoundingBoxesForSegmentation;
         this.enforceColoringByClass = formState.enforceColoringByClass;
+        this.showAnnotationCard = formState.showAnnotationCard;
         this.savedPayload = createSettingsSavePayload(formState);
     }
 
@@ -257,7 +262,8 @@ export class SettingsDialogState {
             imageInterpolation: this.imageInterpolation,
             showAnnotationTextLabels: this.showAnnotationTextLabels,
             showBoundingBoxesForSegmentation: this.showBoundingBoxesForSegmentation,
-            enforceColoringByClass: this.enforceColoringByClass
+            enforceColoringByClass: this.enforceColoringByClass,
+            showAnnotationCard: this.showAnnotationCard
         });
     }
 }

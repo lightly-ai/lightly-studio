@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { writable } from 'svelte/store';
-import type { VideoFilter } from '$lib/api/lightly_studio_local/types.gen';
+import type { VideoFilter } from '#lib/api/lightly_studio_local/types.gen.ts';
 import YoutubeVisTab from './YoutubeVisTab.svelte';
-import { useVideoFilters } from '$lib/hooks';
+import { useVideoFilters } from '#lib/hooks/index.ts';
 
 const pageMock = vi.hoisted(() => ({ params: { collection_id: 'test-collection' } }));
 vi.mock('$app/state', () => ({ page: pageMock }));
@@ -12,12 +12,12 @@ const mocks = vi.hoisted(() => ({
     exportCollectionYoutubeVisPrepare: vi.fn(),
     triggerDownload: vi.fn()
 }));
-vi.mock('$lib/api/lightly_studio_local', async (importOriginal) => ({
+vi.mock('#lib/api/lightly_studio_local/index.ts', async (importOriginal) => ({
     ...(await importOriginal()),
     exportCollectionYoutubeVisPrepare: mocks.exportCollectionYoutubeVisPrepare
 }));
 
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     useVideoFilters: vi.fn()
 }));
 
@@ -55,7 +55,8 @@ describe('YoutubeVisTab', () => {
         mocks.exportCollectionYoutubeVisPrepare.mockResolvedValue({
             data: { export_key: 'key123' }
         });
-        render(YoutubeVisTab);
+        const reportResult = vi.fn();
+        render(YoutubeVisTab, { props: { onDownloadClick: () => reportResult } });
         await fireEvent.click(
             screen.getByTestId('submit-button-youtube-vis-instance-segmentations')
         );
@@ -67,6 +68,7 @@ describe('YoutubeVisTab', () => {
             expect(mocks.triggerDownload).toHaveBeenCalledWith(
                 expect.stringContaining('/export/download/key123')
             );
+            expect(reportResult).toHaveBeenCalledWith(true);
         });
     });
 
@@ -100,12 +102,14 @@ describe('YoutubeVisTab', () => {
 
     it('shows an error message when the API fails', async () => {
         mocks.exportCollectionYoutubeVisPrepare.mockRejectedValue(new Error('Network error'));
-        render(YoutubeVisTab);
+        const reportResult = vi.fn();
+        render(YoutubeVisTab, { props: { onDownloadClick: () => reportResult } });
         await fireEvent.click(
             screen.getByTestId('submit-button-youtube-vis-instance-segmentations')
         );
         await waitFor(() => {
             expect(screen.getByText(/Export failed/)).toBeInTheDocument();
+            expect(reportResult).toHaveBeenCalledWith(false);
         });
     });
 

@@ -11,8 +11,13 @@ from fastapi.params import Body
 from pydantic import BaseModel, Field
 from sqlmodel import Session
 
-from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies import annotation_listener, authorization
+from lightly_studio.api.dependencies.annotation_listener import (
+    AnnotationListener,
+    AnnotationListenerDep,
+)
 from lightly_studio.api.dependencies.authorization import Action
+from lightly_studio.api.dependencies.sample_write_check import SampleWriteGuardDep
 from lightly_studio.api.routes.api.collection import get_and_validate_collection_id
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.models.collection import CollectionTable
@@ -63,16 +68,20 @@ def bulk_relabel_annotations(
     ],
     session: SessionDep,
     body: Annotated[BulkRelabelAnnotationsInput, Body()],
+    listener: AnnotationListenerDep,
+    write_guard: SampleWriteGuardDep,
 ) -> BulkRelabelAnnotationsResult:
     """Assign an annotation class to the given annotations.
 
     IDs that do not exist are ignored.
     """
+    write_guard.check_annotations_with_object_tracks(annotation_ids=body.annotation_ids)
     return _relabel_annotations(
         session=session,
         collection_id=collection_id,
         annotation_ids=body.annotation_ids,
         label_name=body.label_name,
+        listener=listener,
     )
 
 
@@ -89,6 +98,8 @@ def bulk_relabel_annotations_by_filter(
     ],
     session: SessionDep,
     body: Annotated[BulkRelabelAnnotationsByFilterInput, Body()],
+    listener: AnnotationListenerDep,
+    write_guard: SampleWriteGuardDep,
 ) -> BulkRelabelAnnotationsResult:
     """Assign an annotation class to the annotations of an annotation source that match a filter."""
     annotation_ids_query = grid_filter_sample_ids.build_sample_ids_query(
@@ -96,18 +107,28 @@ def bulk_relabel_annotations_by_filter(
         collection_id=collection.collection_id,
         grid_filter=body.filter,
     )
+    annotation_ids = session.exec(annotation_ids_query).all()
+    write_guard.check_annotations_with_object_tracks(annotation_ids=annotation_ids)
     return _relabel_annotations(
         session=session,
         collection_id=collection.collection_id,
-        annotation_ids=session.exec(annotation_ids_query).all(),
+        annotation_ids=annotation_ids,
         label_name=body.label_name,
+        listener=listener,
     )
 
 
 def _relabel_annotations(
-    session: Session, collection_id: UUID, annotation_ids: Sequence[UUID], label_name: str
+    session: Session,
+    collection_id: UUID,
+    annotation_ids: Sequence[UUID],
+    label_name: str,
+    listener: AnnotationListener,
 ) -> BulkRelabelAnnotationsResult:
-    """Relabel annotations and return their annotation classes from before the change."""
+    """Relabel annotations and return their annotation classes from before the change.
+
+    Tells `listener` about the samples of the relabeled annotations and of their object tracks.
+    """
     annotations = annotation_resolver.get_by_ids(session=session, annotation_ids=annotation_ids)
     previous_labels = [
         PreviousAnnotationLabel(
@@ -126,5 +147,10 @@ def _relabel_annotations(
             )
             for previous_label in previous_labels
         ],
+    )
+    annotation_listener.notify_annotations_with_object_tracks(
+        listener=listener,
+        session=session,
+        annotation_ids=[previous_label.annotation_id for previous_label in previous_labels],
     )
     return BulkRelabelAnnotationsResult(previous_labels=previous_labels)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GRID_PAGE_SIZE } from '$lib/constants';
+import { GRID_PAGE_SIZE } from '#lib/constants.ts';
 import { getLoadedPageItems } from './getLoadedPageItems';
 
 const createIds = (count: number) => Array.from({ length: count }, (_, index) => `sample-${index}`);

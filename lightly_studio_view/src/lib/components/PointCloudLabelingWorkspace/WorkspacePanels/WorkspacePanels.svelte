@@ -5,7 +5,7 @@
     import { WorkspacePanel } from '../WorkspacePanel';
     import WorkspaceStatusPanel from '../WorkspaceStatusPanel/WorkspaceStatusPanel.svelte';
     import { useWorkspaceControllerContext } from '../pointCloudWorkspaceLayoutContext.svelte';
-    import { hasMinimumRole, useAuth } from '$lib/hooks';
+    import { hasMinimumRole, useAuth } from '#lib/hooks/index.ts';
     import { useQueryClient } from '@tanstack/svelte-query';
     import { TICK_TAGS_QUERY_KEY } from '../FrameTimeline/tickTagsQueryKey';
     const controller = useWorkspaceControllerContext();
@@ -78,6 +78,8 @@
                             onCuboidTransform={editing.panelCuboidTransform}
                             onLabelChange={editing.handleLabelChange}
                             onTrackChange={editing.handleTrackChange}
+                            onApplyDimensions={editing.handleApplyDimensions}
+                            isApplyingDimensions={editing.isApplyingDimensions}
                             onDeleteCuboid={presentation.isEditingMode
                                 ? editing.handleDeleteCuboid
                                 : undefined}
@@ -89,6 +91,16 @@
                             isSourceHidden={controller.visibility.isSourceHidden}
                             onToggleTrackVisibility={controller.visibility.toggleTrack}
                             onToggleSourceVisibility={controller.visibility.toggleSource}
+                            sequenceWorkspace={controller.options.sequenceId
+                                ? {
+                                      datasetId: controller.options.datasetId,
+                                      sequenceId: controller.options.sequenceId,
+                                      ticks: workspace.ticks,
+                                      currentTick: workspace.currentTick,
+                                      isEditing: presentation.isEditingMode,
+                                      onSelectTick: controller.playback.handleSelectTick
+                                  }
+                                : undefined}
                         />
                     </WorkspacePanel>
                 {/if}

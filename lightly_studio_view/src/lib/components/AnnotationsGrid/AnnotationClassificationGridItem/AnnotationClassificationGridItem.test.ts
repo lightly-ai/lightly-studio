@@ -9,10 +9,10 @@ import {
     type ImageAnnotationView,
     type VideoFrameAnnotationView,
     type AnnotationView
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 import AnnotationClassificationGridItem from './AnnotationClassificationGridItem.svelte';
 
-vi.mock('$lib/hooks/useSettings', async () => {
+vi.mock('#lib/hooks/useSettings.ts', async () => {
     const { writable } = await import('svelte/store');
     return {
         useSettings: vi.fn(() => ({
@@ -22,8 +22,8 @@ vi.mock('$lib/hooks/useSettings', async () => {
     };
 });
 
-vi.mock('$lib/utils', async (importOriginal) => {
-    const actual = await importOriginal<typeof import('$lib/utils')>();
+vi.mock('#lib/utils/index.ts', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('#lib/utils/index.ts')>();
     return {
         ...actual,
         getGridImageURL: ({ sampleId }: { sampleId: string }) => `http://images/sample/${sampleId}`,

@@ -1,16 +1,17 @@
 import { flushSync } from 'svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { toast } from 'svelte-sonner';
 import type { PointCloudWorkspaceContext } from '../provider/types';
 import type { WorkspaceOptions } from '../workspaceOptions';
 import type { useWorkspaceSceneData } from '../useWorkspaceSceneData/useWorkspaceSceneData.svelte';
-import { getTickDetailsSequenceQueryKey } from '$lib/hooks';
-import type { PointBatch } from '$lib/components/PointCloudViewer';
+import { getTickDetailsSequenceQueryKey } from '#lib/hooks/index.ts';
+import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
 import type { CuboidBox } from '../CuboidDraft';
 import { useWorkspaceEditing } from './useWorkspaceEditing.svelte';
 
 const { invalidateQueries } = vi.hoisted(() => ({ invalidateQueries: vi.fn() }));
 vi.mock('@tanstack/svelte-query', () => ({ useQueryClient: () => ({ invalidateQueries }) }));
-vi.mock('$lib/hooks', async () => {
+vi.mock('#lib/hooks/index.ts', async () => {
     const { writable } = await import('svelte/store');
     return {
         useGlobalStorage: () => ({ addReversibleAction: vi.fn() }),
@@ -40,14 +41,24 @@ const { deleteCuboid, waitForSaves, useDeleteCuboidAnnotation } = vi.hoisted(() 
     };
 });
 vi.mock('../useDeleteCuboidAnnotation', () => ({ useDeleteCuboidAnnotation }));
+const { handleCuboidTransform, isApplyingDimensions } = vi.hoisted(() => ({
+    handleCuboidTransform: vi.fn(),
+    isApplyingDimensions: vi.fn(() => false)
+}));
 vi.mock('../useUpdateCuboidAnnotation', () => ({
     useUpdateCuboidAnnotation: (params: { onUpdated: () => Promise<unknown> }) => {
         captured.onGeometryUpdated = params.onUpdated;
-        return { waitForSaves };
+        return { waitForSaves, handleCuboidTransform };
     }
 }));
 vi.mock('../useStartSequenceTrack', () => ({ useStartSequenceTrack: () => ({}) }));
 vi.mock('../useExtendSequenceTrack', () => ({ useExtendSequenceTrack: () => ({}) }));
+vi.mock('../useApplyTrackDimensions', () => ({
+    useApplyTrackDimensions: () => ({ isApplying: isApplyingDimensions })
+}));
+vi.mock('svelte-sonner', () => ({
+    toast: { info: vi.fn(), error: vi.fn(), success: vi.fn(), warning: vi.fn() }
+}));
 vi.mock('../useDeleteSequenceTrack', () => ({ useDeleteSequenceTrack: () => ({}) }));
 vi.mock('../useUpdateCuboidClass', () => ({ useUpdateCuboidClass: () => ({}) }));
 
@@ -61,7 +72,16 @@ const refetchAnnotationSources = vi.fn();
 type SceneData = ReturnType<typeof useWorkspaceSceneData>;
 type Cuboid = SceneData['cuboids'][number];
 
-const cuboid = (id: string, trackId: string | null) => ({ id, trackId }) as Cuboid;
+function cuboid(id: string, trackId: string | null): Cuboid {
+    const fields: Partial<Cuboid> = {
+        id,
+        trackId,
+        center: [0, 0, 0],
+        rotation: [0, 0, 0, 1],
+        size: [1, 1, 1]
+    };
+    return fields as Cuboid;
+}
 
 /** Points on the surface of a 4 x 2 x 1.5 box. */
 function createBoxSurfaceBatch(): PointBatch {
@@ -249,6 +269,40 @@ describe('useWorkspaceEditing', () => {
             refetchType: 'none'
         });
         expect(refetch).toHaveBeenCalledOnce();
+    });
+
+    describe('geometry edits', () => {
+        const transform = {
+            annotationId: 'cuboid-1',
+            frameId: 'odom',
+            center: [1, 2, 3],
+            rotation: [0, 0, 0, 1],
+            size: [4, 2, 1.5]
+        } as Parameters<ReturnType<typeof setup>['panelCuboidTransform']>[0];
+
+        beforeEach(() => {
+            handleCuboidTransform.mockReset();
+            handleCuboidTransform.mockResolvedValue(true);
+            vi.mocked(toast.info).mockClear();
+        });
+
+        it('saves an edit', async () => {
+            const editing = setup('labels', [cuboid('cuboid-1', 'track-1')]);
+
+            await editing.panelCuboidTransform(transform);
+
+            expect(handleCuboidTransform).toHaveBeenCalledExactlyOnceWith(transform);
+        });
+
+        it('rejects an edit while dimensions are applied', async () => {
+            isApplyingDimensions.mockReturnValueOnce(true);
+            const editing = setup('labels', [cuboid('cuboid-1', 'track-1')]);
+
+            await editing.panelCuboidTransform(transform);
+
+            expect(handleCuboidTransform).not.toHaveBeenCalled();
+            expect(toast.info).toHaveBeenCalledOnce();
+        });
     });
 
     it('deletes a cuboid after its running saves are complete', async () => {

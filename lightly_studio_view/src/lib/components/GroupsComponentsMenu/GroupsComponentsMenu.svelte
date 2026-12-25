@@ -1,12 +1,12 @@
 <script lang="ts">
     import { untrack } from 'svelte';
-    import { useGroupComponents } from '$lib/hooks/useGroupComponents/useGroupComponents';
-    import { SampleType, type GroupComponentView } from '$lib/api/lightly_studio_local';
-    import { GroupComponents } from '$lib/components/GroupComponents';
-    import * as utils from '$lib/utils';
-    import GroupComponent from '$lib/components/GroupComponent/GroupComponent.svelte';
+    import { useGroupComponents } from '#lib/hooks/useGroupComponents/useGroupComponents.ts';
+    import { SampleType, type GroupComponentView } from '#lib/api/lightly_studio_local/index.ts';
+    import { GroupComponents } from '#lib/components/GroupComponents/index.ts';
+    import * as utils from '#lib/utils/index.ts';
+    import GroupComponent from '#lib/components/GroupComponent/GroupComponent.svelte';
     import { goto } from '$app/navigation';
-    import { routeHelpers } from '$lib/routes';
+    import { routeHelpers } from '#lib/routes.ts';
     import { usePointCloudNavigation } from './usePointCloudNavigation.svelte';
 
     const { navigate: navigateToPointCloud } = usePointCloudNavigation();
@@ -43,7 +43,7 @@
                     sampleId: componentId,
                     groupId
                 }),
-                { invalidateAll: true }
+                { refreshAll: true }
             );
         } else if (type === 'video') {
             goto(
@@ -54,7 +54,7 @@
                     sampleId: componentId,
                     groupId
                 }),
-                { invalidateAll: true }
+                { refreshAll: true }
             );
         } else {
             throw new Error('Unknown component type');

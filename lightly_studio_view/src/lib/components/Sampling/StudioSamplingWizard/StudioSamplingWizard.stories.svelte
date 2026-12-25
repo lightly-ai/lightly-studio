@@ -3,9 +3,9 @@
     import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
     import type { ComponentProps } from 'svelte';
     import { expect, fn, waitFor, within } from 'storybook/test';
-    import { client } from '$lib/api/lightly_studio_local/client.gen';
-    import { useGlobalStorage } from '$lib/hooks';
-    import { createImagesInfiniteOptions } from '$lib/hooks/useImagesInfinite';
+    import { client } from '#lib/api/lightly_studio_local/client.gen.ts';
+    import { useGlobalStorage } from '#lib/hooks/index.ts';
+    import { createImagesInfiniteOptions } from '#lib/hooks/useImagesInfinite/index.ts';
     import StudioSamplingWizard from './StudioSamplingWizard.svelte';
 
     const SERVICE_UNAVAILABLE_STATUS = 503;
@@ -141,9 +141,7 @@
         await userEvent.clear(count);
         await userEvent.type(count, '2');
         await userEvent.click(canvas.getByRole('button', { name: 'Preview' }));
-        await expect(await canvas.findByRole('status')).toHaveTextContent(
-            '2 images selected in the grid.'
-        );
+        await expect(await canvas.findByRole('status')).toHaveTextContent('Preview ready');
     }}
 />
 <Story
@@ -164,9 +162,11 @@
     play={async ({ args, canvas, userEvent }) => {
         await userEvent.click(canvas.getByRole('button', { name: 'Preview' }));
         const status = await canvas.findByRole('status');
-        await expect(status).toHaveTextContent('4 images selected in the grid.');
+        await expect(status).toHaveTextContent('Preview ready');
         useGlobalStorage().setAllSelectedSampleIds(args.collectionId, new Set());
-        await expect(await canvas.findByText('0 images selected in the grid.')).toBe(status);
+        await expect(
+            await canvas.findByText('Save will use the original 4 previewed images.')
+        ).toBeVisible();
     }}
 />
 
@@ -176,7 +176,7 @@
     {template}
     play={async ({ canvas, userEvent }) => {
         await userEvent.click(canvas.getByRole('button', { name: 'Preview' }));
-        await expect(await canvas.findByText('4 images selected in the grid.')).toBeVisible();
+        await expect(await canvas.findByText('Preview ready')).toBeVisible();
         await userEvent.type(await canvas.findByLabelText('Result tag'), 'Batch 1');
         await userEvent.click(canvas.getByRole('button', { name: 'Save tag' }));
         await expect(await canvas.findByText('Saved 4 images to Batch 1.')).toBeVisible();
@@ -188,7 +188,7 @@
     args={storyArgs('direct-save')}
     {template}
     play={async ({ canvas, userEvent }) => {
-        await canvas.findByText('4 images in the current view.');
+        await canvas.findByText('4 available');
         await userEvent.type(canvas.getByLabelText('Result tag'), 'Batch 1');
         const save = canvas.getByRole('button', { name: 'Save tag' });
         await waitFor(() => expect(save).toBeEnabled());
@@ -229,7 +229,7 @@
         await expect(maximum).toHaveValue(null);
         await userEvent.type(maximum, '2');
         await userEvent.click(canvas.getByRole('button', { name: 'Preview' }));
-        await expect(await canvas.findByText('Save all 2 previewed images.')).toBeVisible();
+        await expect(await canvas.findByText('2 images remaining')).toBeVisible();
     }}
 />
 
@@ -249,7 +249,7 @@
             await canvas.findByRole('button', { name: 'Change goal: Custom combination' })
         ).toBeVisible();
         await userEvent.click(canvas.getByRole('button', { name: 'Preview' }));
-        await expect(await canvas.findByText('Save all 4 previewed images.')).toBeVisible();
+        await expect(await canvas.findByText('Preview ready')).toBeVisible();
     }}
 />
 
@@ -264,7 +264,7 @@
         await userEvent.clear(count);
         await userEvent.type(count, '2');
         await userEvent.click(canvas.getByRole('button', { name: 'Preview' }));
-        await canvas.findByText('Save all 2 previewed images.');
+        await canvas.findByText('Preview ready');
         await userEvent.type(canvas.getByLabelText('Result tag'), 'Review');
         const save = canvas.getByRole('button', { name: 'Save tag' });
         await userEvent.click(save);

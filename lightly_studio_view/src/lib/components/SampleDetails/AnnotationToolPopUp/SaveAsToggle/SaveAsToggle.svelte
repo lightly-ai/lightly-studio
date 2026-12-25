@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { cn } from '$lib/utils';
-    import { Button } from '$lib/components/ui/button';
+    import { cn } from '#lib/utils/index.ts';
+    import { Button } from '#lib/components/ui/button/index.ts';
 
     type SaveAs = (typeof saveAsOptions)[number]['value'];
 

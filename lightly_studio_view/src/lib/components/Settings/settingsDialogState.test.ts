@@ -1,4 +1,4 @@
-import type { SettingView } from '$lib/api/lightly_studio_local';
+import type { SettingView } from '#lib/api/lightly_studio_local/index.ts';
 import { describe, expect, it } from 'vitest';
 import {
     createSettingsDialogFormState,
@@ -21,6 +21,7 @@ const TEST_SETTINGS: SettingView = {
     show_sample_filenames: false,
     show_bounding_boxes_for_segmentation: true,
     enforce_coloring_by_class: false,
+    show_annotation_card: true,
     created_at: new Date(),
     updated_at: new Date(),
     key_toolbar_selection: 's',
@@ -62,7 +63,8 @@ describe('createSettingsDialogFormState', () => {
             imageInterpolation: true,
             showAnnotationTextLabels: false,
             showBoundingBoxesForSegmentation: true,
-            enforceColoringByClass: false
+            enforceColoringByClass: false,
+            showAnnotationCard: true
         });
     });
 });
@@ -93,7 +95,8 @@ describe('createSettingsSavePayload', () => {
                 imageInterpolation: false,
                 showAnnotationTextLabels: true,
                 showBoundingBoxesForSegmentation: false,
-                enforceColoringByClass: true
+                enforceColoringByClass: true,
+                showAnnotationCard: false
             })
         ).toEqual({
             key_hide_annotations: 'h',
@@ -104,6 +107,7 @@ describe('createSettingsSavePayload', () => {
             show_annotation_text_labels: true,
             show_bounding_boxes_for_segmentation: false,
             enforce_coloring_by_class: true,
+            show_annotation_card: false,
             key_toolbar_selection: 'a',
             key_toolbar_drag: 'g',
             key_toolbar_bounding_box: 'q',
@@ -148,7 +152,8 @@ describe('SettingsDialogState', () => {
             image_interpolation: false,
             grid_view_sample_rendering: 'cover',
             show_annotation_text_labels: true,
-            enforce_coloring_by_class: true
+            enforce_coloring_by_class: true,
+            show_annotation_card: false
         };
 
         state.hydrate(customSettings);
@@ -158,6 +163,7 @@ describe('SettingsDialogState', () => {
         expect(state.gridViewRendering).toBe('cover');
         expect(state.showAnnotationTextLabels).toBe(true);
         expect(state.enforceColoringByClass).toBe(true);
+        expect(state.showAnnotationCard).toBe(false);
     });
 
     it('clears recording state on clearRecording', () => {
@@ -391,6 +397,7 @@ describe('SettingsDialogState', () => {
         state.shortcuts.hideAnnotations = 'z';
         state.imageInterpolation = false;
         state.enforceColoringByClass = true;
+        state.showAnnotationCard = false;
 
         const payload = state.getSavePayload();
 
@@ -399,6 +406,7 @@ describe('SettingsDialogState', () => {
                 key_hide_annotations: 'z',
                 image_interpolation: false,
                 enforce_coloring_by_class: true,
+                show_annotation_card: false,
                 grid_view_sample_rendering: 'contain'
             })
         );

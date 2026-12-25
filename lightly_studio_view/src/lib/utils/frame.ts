@@ -1,4 +1,4 @@
-import type { FrameView, VideoFrameView } from '$lib/api/lightly_studio_local';
+import type { FrameView, VideoFrameView } from '#lib/api/lightly_studio_local/index.ts';
 
 const EPS = 0.002;
 
@@ -17,7 +17,8 @@ export function findFrame({
 
     while (low <= high) {
         const mid = Math.floor((low + high) / 2);
-        const ts = frames[mid].frame_timestamp_s + EPS;
+        // The time can be the exact timestamp of a frame, so the tolerance is before it.
+        const ts = frames[mid].frame_timestamp_s - EPS;
 
         if (ts <= currentTime) {
             best = mid;

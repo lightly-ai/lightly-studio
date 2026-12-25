@@ -1,12 +1,12 @@
 import type { Camera } from 'three';
-import type { PointBatch } from '$lib/components/PointCloudViewer';
-import type { Vector3 } from '$lib/components/PointCloudLabelingWorkspace/domain';
+import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
+import type { Vector3 } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
 import type { ScreenPoint } from './cuboidDraft';
 import { forEachPoint } from './forEachPoint';
 import { createScreenProjection, type ViewportRect } from './screenProjection';
 
 /** Pick radii in pixels; the larger ones reach the ground between lidar rings. */
-export const PICK_RADII_PX = [6, 12, 24, 48] as const;
+const PICK_RADII_PX = [6, 12, 24, 48] as const;
 const MAX_PICK_RADIUS_PX = PICK_RADII_PX[PICK_RADII_PX.length - 1];
 
 /**

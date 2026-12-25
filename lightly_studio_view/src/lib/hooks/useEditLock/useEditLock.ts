@@ -1,8 +1,8 @@
 import { derived, readonly, writable, type Readable } from 'svelte/store';
 
 /**
- * Whether the open sample can be edited. `pending` suspends edit mode until the answer is known.
- * `locked` ends it.
+ * Whether the open sample can be edited. `pending` is for the time until the answer is known. Both
+ * `pending` and `locked` suspend edit mode, and it resumes when the lock opens.
  */
 export type EditLock = 'open' | 'pending' | 'locked';
 
@@ -19,7 +19,7 @@ interface UseEditLockReturn {
 
 const RESTRICTION: Record<EditLock, number> = { open: 0, pending: 1, locked: 2 };
 
-// Global, not a context: the app header has an edit button and is outside the sample views.
+// Global, not a context: for video files, the edit button is in the app header.
 // Each holder keeps its own lock, so a holder that unmounts cannot open the lock of another.
 const locksByHolder = new Map<symbol, EditLock>();
 const editLock = writable<EditLock>('open');

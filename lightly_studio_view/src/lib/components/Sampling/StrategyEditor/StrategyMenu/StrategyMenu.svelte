@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { QueryStatus } from '@tanstack/svelte-query';
-    import type { StrategyInstance, StrategyType } from '$lib/hooks/useStrategyBuilder';
+    import type { StrategyInstance, StrategyType } from '#lib/hooks/useStrategyBuilder/index.ts';
     import AddStrategyButton from '../../AddStrategyButton.svelte';
     import type { useStrategyFields } from '../../useSamplingCombinationDialog/useStrategyOptions.svelte';
 

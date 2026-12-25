@@ -1,6 +1,6 @@
 <script lang="ts">
-    import type { CategoricalMetadataBucket } from '$lib/hooks/useCategoricalMetadataDistribution/types';
-    import type { CategoricalMetadataValue } from '$lib/services/types';
+    import type { CategoricalMetadataBucket } from '#lib/hooks/useCategoricalMetadataDistribution/types.ts';
+    import type { CategoricalMetadataValue } from '#lib/services/types.ts';
     import { buildOptions, getSelectionSummary } from './helpers';
     import MetadataCategoricalFilterLayout from './MetadataCategoricalFilterLayout.svelte';
     import MetadataCategoricalFilterOptions from './MetadataCategoricalFilterOptions.svelte';

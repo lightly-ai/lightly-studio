@@ -8,14 +8,13 @@ import { useWorkspacePresentation } from './useWorkspacePresentation/useWorkspac
 import { useWorkspacePlayback } from './useWorkspacePlayback/useWorkspacePlayback.svelte';
 import { useWorkspaceSceneData } from './useWorkspaceSceneData/useWorkspaceSceneData.svelte';
 import { useWorkspaceEditing } from './useWorkspaceEditing/useWorkspaceEditing.svelte';
-import { useWorkspaceFullscreen } from './useWorkspaceFullscreen/useWorkspaceFullscreen.svelte';
 import { usePanelVisibility } from './usePanelVisibility/usePanelVisibility.svelte';
 import { useCollapsiblePane } from './useCollapsiblePane/useCollapsiblePane.svelte';
 import { useCuboidTargetSource } from './useCuboidTargetSource';
 import { useDeleteSelectedCuboidShortcut } from './useDeleteSelectedCuboidShortcut';
 import { useSprayCuboidShortcuts } from './useSprayCuboidShortcuts';
 import { useOpenCameraState } from './useOpenCameraState';
-import { useSessionStorage } from '$lib/hooks/useSessionStorage/useSessionStorage';
+import { useSessionStorage } from '#lib/hooks/useSessionStorage/useSessionStorage.ts';
 import { isSelectedCuboidHidden, useAnnotationVisibility } from './useAnnotationVisibility';
 import { useEgoRange } from './EgoRange';
 
@@ -58,7 +57,6 @@ export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
     }));
 
     const presentation = useWorkspacePresentation();
-    const fullscreen = useWorkspaceFullscreen();
     const cameraPane = useCollapsiblePane('lightlyStudio_pointCloudCameraStripCollapsed');
     const detailsPane = useCollapsiblePane('lightlyStudio_pointCloudDetailsCollapsed');
     const objectTracksPanel = usePanelVisibility('lightlyStudio_pointCloudObjectTracksShown', true);
@@ -205,7 +203,6 @@ export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
             return workspace;
         },
         presentation,
-        fullscreen,
         cameraPane,
         detailsPane,
         objectTracksPanel,

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { CuboidDraftPreview } from '$lib/components/PointCloudLabelingWorkspace/CuboidDraft';
+    import { CuboidDraftPreview } from '#lib/components/PointCloudLabelingWorkspace/CuboidDraft/index.ts';
     import SprayHighlightPoints from '../SprayHighlightPoints/SprayHighlightPoints.svelte';
     import { useSprayBrush } from '../useSprayBrush';
     import type { SprayCuboid } from '../useSprayCuboid';

@@ -4,7 +4,7 @@ import * as tanstackQuery from '@tanstack/svelte-query';
 import { get } from 'svelte/store';
 import { render } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
-import UseGroupsInfiniteHarness from './UseGroupsInfiniteHarness.svelte';
+import UseGroupsInfiniteHarness from './UseGroupsInfiniteHarness.test.svelte';
 import type { useGroupsInfinite } from './';
 
 describe('useGroupsInfinite Hook', () => {

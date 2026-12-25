@@ -1,13 +1,13 @@
 <script lang="ts">
-    import type { ImageView } from '$lib/api/lightly_studio_local';
-    import SampleValueBadge from '$lib/components/SampleValueBadge/SampleValueBadge.svelte';
-    import { hasValueBadge } from '$lib/components/SampleValueBadge/SampleValueBadge.helpers';
-    import { getImageTileChips, TileFieldChips } from '$lib/components/TileFieldChips';
-    import { useAnnotationCollectionsFilter, useCustomSourceColors } from '$lib/hooks';
-    import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
-    import { useImageFilters } from '$lib/hooks/useImageFilters/useImageFilters';
-    import { useSettings } from '$lib/hooks/useSettings';
-    import type { TileFieldId } from '$lib/utils';
+    import type { ImageView } from '#lib/api/lightly_studio_local/index.ts';
+    import SampleValueBadge from '#lib/components/SampleValueBadge/SampleValueBadge.svelte';
+    import { hasValueBadge } from '#lib/components/SampleValueBadge/SampleValueBadge.helpers.ts';
+    import { getImageTileChips, TileFieldChips } from '#lib/components/TileFieldChips/index.ts';
+    import { useAnnotationCollectionsFilter, useCustomSourceColors } from '#lib/hooks/index.ts';
+    import { useCustomLabelColors } from '#lib/hooks/useCustomLabelColors.ts';
+    import { useImageFilters } from '#lib/hooks/useImageFilters/useImageFilters.ts';
+    import { useSettings } from '#lib/hooks/useSettings.ts';
+    import type { TileFieldId } from '#lib/utils/index.ts';
     import { SampleAnnotations, SampleImage } from '..';
     import type { SampleImageObjectFit } from '../SampleImage/types';
 

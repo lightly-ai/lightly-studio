@@ -1,19 +1,19 @@
+import type { Page } from '$app/state';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 import NavigationMenu from './NavigationMenu.svelte';
-import { SampleType, type CollectionView } from '$lib/api/lightly_studio_local';
+import { SampleType, type CollectionView } from '#lib/api/lightly_studio_local/index.ts';
 import '@testing-library/jest-dom';
-import * as useAuthModule from '$lib/hooks/useAuth/useAuth';
-import * as useGlobalStorageModule from '$lib/hooks/useGlobalStorage';
+import * as useAuthModule from '#lib/hooks/useAuth/useAuth.ts';
+import * as useGlobalStorageModule from '#lib/hooks/useGlobalStorage.ts';
 import * as appState from '$app/state';
-import type { Page } from '@sveltejs/kit';
-import type { SlotRegistry } from '$lib/extensions';
-import { registry } from '$lib/extensions/registry';
+import type { SlotRegistry } from '#lib/extensions/index.ts';
+import { registry } from '#lib/extensions/registry.ts';
 import FakeCollectionWrapper from './FakeCollectionWrapper.test.svelte';
 
-vi.mock('$lib/hooks/useAuth/useAuth');
-vi.mock('$lib/hooks/useGlobalStorage');
-vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
+vi.mock('#lib/hooks/useAuth/useAuth.ts');
+vi.mock('#lib/hooks/useGlobalStorage.ts');
+vi.mock('#lib/extensions/registry.ts', () => ({ registry: {} as SlotRegistry }));
 
 describe('NavigationMenu', () => {
     const mockSetCollection = vi.fn();

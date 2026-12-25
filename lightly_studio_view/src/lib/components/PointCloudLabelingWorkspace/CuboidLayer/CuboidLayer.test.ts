@@ -1,12 +1,12 @@
 import { render } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import { describe, expect, it, vi } from 'vitest';
-import type { PointBatch } from '$lib/components/PointCloudViewer';
-import { createAnnotationFixture } from '$lib/components/PointCloudLabelingWorkspace/domain/fixtures';
-import { createCuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/domain';
+import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
+import { createAnnotationFixture } from '#lib/components/PointCloudLabelingWorkspace/domain/domain.testHelpers.ts';
+import { createCuboidAnnotation } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
 import { createCuboidTransformState } from './cuboidTransformState';
 import { createCuboidRenderItems } from './cuboidRenderItems';
-import type { SprayCuboid } from '$lib/components/PointCloudLabelingWorkspace/SprayCuboid';
+import type { SprayCuboid } from '#lib/components/PointCloudLabelingWorkspace/SprayCuboid/index.ts';
 import CuboidLayer from './CuboidLayer.svelte';
 
 vi.mock('@threlte/core', () => ({

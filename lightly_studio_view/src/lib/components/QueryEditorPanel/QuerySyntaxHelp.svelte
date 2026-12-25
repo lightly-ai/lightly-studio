@@ -1,5 +1,5 @@
 <script lang="ts">
-    import Typography from '$lib/components/Typography/Typography.svelte';
+    import Typography from '#lib/components/Typography/Typography.svelte';
 
     interface Props {
         sampleType: 'image' | 'video';

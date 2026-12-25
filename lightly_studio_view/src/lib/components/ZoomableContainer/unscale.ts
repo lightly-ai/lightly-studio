@@ -13,10 +13,11 @@ export interface ScaleIndependentElement extends SVGGraphicsElement {
  * relative to its parent SVG container. This is useful for creating elements that
  * maintain a consistent visual size regardless of parent SVG transformations.
  *
+ * If the element has no parent, or the parent has no screen CTM (Current Transform Matrix),
+ * the visual size of the element does not change.
+ *
  * @param el - The SVG element to make scale-independent
  * @param svgContainer - The parent SVG container element
- * @throws {Error} If the element has no parent SVGGraphicsElement
- * @throws {Error} If the element has no screen CTM (Current Transform Matrix)
  */
 export function unscale(el: ScaleIndependentElement, svgContainer: SVGSVGElement) {
     let xf = el.scaleIndependentXForm;

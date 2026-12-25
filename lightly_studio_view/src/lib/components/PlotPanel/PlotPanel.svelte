@@ -2,12 +2,12 @@
     import { untrack } from 'svelte';
     import LoaderCircle from '@lucide/svelte/icons/loader-circle';
     import X from '@lucide/svelte/icons/x';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-    import { Button, PanelTitleBar } from '$lib/components';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+    import { Button, PanelTitleBar } from '#lib/components/index.ts';
     import PlotToolPill from './PlotToolPill/PlotToolPill.svelte';
     import PlotSelectionChip from './PlotSelectionChip/PlotSelectionChip.svelte';
     import { getPointHint } from './PlotSelectionChip/PlotSelectionChip.helpers';
-    import { useLingeringValue } from '$lib/hooks';
+    import { useLingeringValue } from '#lib/hooks/index.ts';
     import { PlotAxesEditor } from './PlotAxesEditor';
     import { PlotAxesLabels } from './PlotAxesLabels';
     import PlotAxisLines from './PlotAxisLines/PlotAxisLines.svelte';
@@ -32,17 +32,17 @@
         createSelectablePointCheck,
         createThumbnailResolver
     } from './PlotHoverPreview';
-    import { useEmbeddings } from '$lib/hooks/useEmbeddings/useEmbeddings';
-    import { useImageFilters } from '$lib/hooks/useImageFilters/useImageFilters';
-    import { useVideoFilters } from '$lib/hooks/useVideoFilters/useVideoFilters';
-    import { useAnnotationPlotSelection } from '$lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations';
+    import { useEmbeddings } from '#lib/hooks/useEmbeddings/useEmbeddings.ts';
+    import { useImageFilters } from '#lib/hooks/useImageFilters/useImageFilters.ts';
+    import { useVideoFilters } from '#lib/hooks/useVideoFilters/useVideoFilters.ts';
+    import { useAnnotationPlotSelection } from '#lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations.ts';
     import {
         clearPlotSelectionCount,
         EMPTY_PLOT_SELECTION,
         getPlotSelectionCount,
         setPlotSelectionCount,
         type PlotSelection
-    } from '$lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection';
+    } from '#lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection.ts';
     import { getPlotRequestFilter } from './getPlotRequestFilter/getPlotRequestFilter';
     import { usePlotData } from './usePlotData/usePlotData';
     import PlotPanelLegend from './PlotPanelLegend.svelte';
@@ -58,17 +58,17 @@
         NO_CATEGORY_LABEL
     } from './plotCategories';
     import { page } from '$app/state';
-    import { cn } from '$lib/utils';
-    import { openDetails, type DetailsItemType } from '$lib/utils/openDetails';
-    import { isAnnotationsRoute, isMcapSequencesRoute, isVideosRoute } from '$lib/routes';
-    import { useMcapSequenceFilters } from '$lib/hooks/useMcapSequenceFilters/useMcapSequenceFilters';
+    import { cn } from '#lib/utils/index.ts';
+    import { openDetails, type DetailsItemType } from '#lib/utils/openDetails/index.ts';
+    import { isAnnotationsRoute, isMcapSequencesRoute, isVideosRoute } from '#lib/routes.ts';
+    import { useMcapSequenceFilters } from '#lib/hooks/useMcapSequenceFilters/useMcapSequenceFilters.ts';
     import { usePlotColorByType } from './PlotColorByPopover/usePlotColorByType/usePlotColorByType';
-    import { useTags } from '$lib/hooks/useTags/useTags';
+    import { useTags } from '#lib/hooks/useTags/useTags.ts';
     import { usePlotColorBy } from './usePlotColorBy/usePlotColorBy';
-    import { useAnnotationLabels } from '$lib/hooks/useAnnotationLabels/useAnnotationLabels';
-    import { useSelectedAnnotationsFilter } from '$lib/hooks/useAnnotationsFilter/useAnnotationsFilter';
+    import { useAnnotationLabels } from '#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts';
+    import { useSelectedAnnotationsFilter } from '#lib/hooks/useAnnotationsFilter/useAnnotationsFilter.ts';
     import { writable, get, readable, toStore } from 'svelte/store';
-    import { usePostHog } from '$lib/hooks';
+    import { usePostHog } from '#lib/hooks/index.ts';
 
     const NO_LEGEND = new Map<number, string>();
 
@@ -119,8 +119,8 @@
     });
 
     // The active annotation label/tag filter, mirroring what the annotations grid applies.
-    const { annotationFilter: selectedAnnotationsFilter } = $derived.by(() =>
-        useSelectedAnnotationsFilter(collectionId)
+    const { annotationFilter: selectedAnnotationsFilter } = useSelectedAnnotationsFilter(
+        () => collectionId
     );
 
     // Prepare filter for embeddings API - use VideoFilter for videos, ImageFilter for images

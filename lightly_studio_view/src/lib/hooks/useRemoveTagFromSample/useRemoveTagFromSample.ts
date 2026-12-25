@@ -1,4 +1,4 @@
-import { removeTagFromSampleMutation } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import { removeTagFromSampleMutation } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import { createMutation } from '@tanstack/svelte-query';
 
 export const useRemoveTagFromSample = ({ getCollectionId }: { getCollectionId: () => string }) => {

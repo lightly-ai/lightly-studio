@@ -1,7 +1,7 @@
 <script lang="ts">
     import { untrack } from 'svelte';
-    import { ClassSetConfigDialog } from '$lib/components/ClassSetConfig';
-    import type { SelectItem } from '$lib/components/Select';
+    import { ClassSetConfigDialog } from '#lib/components/ClassSetConfig/index.ts';
+    import type { SelectItem } from '#lib/components/Select/index.ts';
     import { CLASS_SORT_LABELS, type ClassSortOption } from '../topNMatrix';
     import type { ClassSetConfig, ColorConfig } from './types';
     import ColoringControls from './ColoringControls/ColoringControls.svelte';

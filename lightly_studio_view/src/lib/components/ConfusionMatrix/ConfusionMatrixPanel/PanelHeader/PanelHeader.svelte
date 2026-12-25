@@ -1,7 +1,7 @@
 <script lang="ts">
     import Maximize2Icon from '@lucide/svelte/icons/maximize-2';
     import SettingsIcon from '@lucide/svelte/icons/settings';
-    import { Button } from '$lib/components';
+    import { Button } from '#lib/components/index.ts';
     import { CLASS_SORT_LABELS } from '../../topNMatrix';
     import type { ClassSetConfig, ColorConfig } from '../../ClassSetDialog/types';
 

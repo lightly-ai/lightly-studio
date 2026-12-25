@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { useGlobalStorage, usePostHog, useVideoOrderBy } from '$lib/hooks';
-    import { type SelectItem } from '$lib/components/Select';
+    import { useGlobalStorage, usePostHog, useVideoOrderBy } from '#lib/hooks/index.ts';
+    import { type SelectItem } from '#lib/components/Select/index.ts';
     import OrderByControl from './OrderByControl.svelte';
 
     interface Props {

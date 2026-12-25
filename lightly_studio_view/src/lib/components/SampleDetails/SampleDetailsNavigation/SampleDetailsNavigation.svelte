@@ -1,11 +1,11 @@
 <script lang="ts">
     import { page } from '$app/state';
     import { goto, preloadData } from '$app/navigation';
-    import { routeHelpers } from '$lib/routes';
-    import SteppingNavigation from '$lib/components/SteppingNavigation/SteppingNavigation.svelte';
-    import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-    import { useAdjacentImages } from '$lib/hooks/useAdjacentImages/useAdjacentImages';
-    import type { NavigationHrefs } from '$lib/extensions';
+    import { routeHelpers } from '#lib/routes.ts';
+    import SteppingNavigation from '#lib/components/SteppingNavigation/SteppingNavigation.svelte';
+    import { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
+    import { useAdjacentImages } from '#lib/hooks/useAdjacentImages/useAdjacentImages.ts';
+    import type { NavigationHrefs } from '#lib/extensions/index.ts';
 
     interface Props {
         /** Targets of previous and next. Without them, the order of the image grid applies. */
@@ -18,12 +18,11 @@
     const collectionType = $derived(page.params.collection_type!);
     const collectionId = $derived(page.params.collection_id!);
 
-    const { query: sampleAdjacentQuery } = $derived(
-        useAdjacentImages({
-            sampleId: page.params.sampleId!,
-            collectionId
-        })
-    );
+    const { query: sampleAdjacentQuery } = useAdjacentImages(() => ({
+        sampleId: page.params.sampleId!,
+        collectionId,
+        enabled: !hrefs
+    }));
 
     const nextURL = $derived.by(() => {
         if (sampleAdjacentQuery.data?.next_sample_id) {

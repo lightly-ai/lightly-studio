@@ -1,4 +1,4 @@
-import type { PanelType } from '$lib/hooks/useGlobalStorage';
+import type { PanelType } from '#lib/hooks/useGlobalStorage.ts';
 
 interface PanelVisibilityOptions {
     isImages: boolean;

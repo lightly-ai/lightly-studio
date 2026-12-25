@@ -6,10 +6,12 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
+from sqlmodel import Session
 
 from lightly_studio.api.dependencies import authorization, jobs
 from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.dependencies.jobs import JobRunnerDep
+from lightly_studio.api.dependencies.sample_write_check import SampleWriteGuard, SampleWriteGuardDep
 from lightly_studio.api.routes.api.status import HTTP_STATUS_ACCEPTED, HTTP_STATUS_NO_CONTENT
 from lightly_studio.api.routes.api.v1 import collections
 from lightly_studio.database.db_manager import SessionDep
@@ -18,7 +20,7 @@ from lightly_studio.errors import NotFoundError, SampleFieldError
 from lightly_studio.jobs import compute_jobs
 from lightly_studio.metadata import metadata_arrow
 from lightly_studio.models.collection import SampleType
-from lightly_studio.models.compute_job import SamplingBody
+from lightly_studio.models.compute_job import SamplingBody, SamplingJobBody
 from lightly_studio.models.job import JobStartedView
 from lightly_studio.models.sample_query import (
     GroupComponentResponse,
@@ -211,7 +213,11 @@ def v1_query_metadata(collection_id: UUID, body: MetadataQueryBody) -> Streaming
     dependencies=[Depends(jobs.require_job_action(job_name=compute_jobs.SAMPLING))],
 )
 def v1_run_sampling(
-    session: SessionDep, collection_id: UUID, body: SamplingBody, runner: JobRunnerDep
+    session: SessionDep,
+    collection_id: UUID,
+    body: SamplingBody,
+    runner: JobRunnerDep,
+    write_guard: SampleWriteGuardDep,
 ) -> JobStartedView:
     """Start a job that samples from the matching image samples and tags the result.
 
@@ -220,9 +226,42 @@ def v1_run_sampling(
     """
     body.check_collection(collection_id=collection_id)
     sample_query_service.check_image_collection(session=session, collection_id=collection_id)
-    return jobs.start_job(
-        runner=runner, job_name=compute_jobs.SAMPLING, collection_id=collection_id, body=body
+    job_body = SamplingJobBody(
+        config=body.config,
+        request=body.request,
+        limit=body.limit,
+        checked_sample_ids=_get_checked_sample_ids(
+            session=session,
+            collection_id=collection_id,
+            request=body.request,
+            limit=body.limit,
+            write_guard=write_guard,
+        ),
     )
+    return jobs.start_job(
+        runner=runner, job_name=compute_jobs.SAMPLING, collection_id=collection_id, body=job_body
+    )
+
+
+def _get_checked_sample_ids(
+    session: Session,
+    collection_id: UUID,
+    request: SampleQueryRequest,
+    limit: int | None,
+    write_guard: SampleWriteGuard,
+) -> list[UUID] | None:
+    """Check a tag write to the matching samples. The job runs later and has no user to check."""
+    if not write_guard.has_check:
+        return None
+    sample_ids = sample_query_service.get_sample_ids(
+        session=session,
+        collection_id=collection_id,
+        sample_type=SampleType.IMAGE,
+        request=request,
+        limit=limit,
+    )
+    write_guard.check_samples(action=Action.TAG_WRITE, sample_ids=sample_ids)
+    return sample_ids
 
 
 def _check_file_paths(request: SampleFieldsUpdateRequest) -> None:

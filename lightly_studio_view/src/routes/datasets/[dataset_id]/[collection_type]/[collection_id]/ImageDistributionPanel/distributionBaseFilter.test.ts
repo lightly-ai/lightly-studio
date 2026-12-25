@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ImageFilter } from '$lib/api/lightly_studio_local';
+import type { ImageFilter } from '#lib/api/lightly_studio_local/index.ts';
 import { buildDistributionBaseFilter } from './distributionBaseFilter';
 
 const region = {

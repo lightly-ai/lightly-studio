@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 from typing import Any
+from uuid import uuid4
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
 from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_CREATED,
+    HTTP_STATUS_NOT_FOUND,
     HTTP_STATUS_OK,
 )
 from lightly_studio.resolvers import (
@@ -187,6 +190,52 @@ def test_remove_tag_from_sample_calls_remove_tag_from_sample(
 
     # Assert that the tag was removed
     assert len(image.sample.tags) == 0
+
+
+@pytest.mark.parametrize(("method", "is_tagged"), [("POST", False), ("DELETE", True)])
+def test_sample_tag_routes__tag_of_other_collection(
+    db_session: Session,
+    test_client: TestClient,
+    method: str,
+    is_tagged: bool,
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    other_collection_id = create_collection(
+        session=db_session, collection_name="other"
+    ).collection_id
+    image = create_image(session=db_session, collection_id=other_collection_id)
+    tag = create_tag(session=db_session, collection_id=other_collection_id)
+    if is_tagged:
+        tag_resolver.add_tag_to_sample(session=db_session, tag_id=tag.tag_id, sample=image.sample)
+
+    response = test_client.request(
+        method=method,
+        url=f"/api/collections/{collection_id}/samples/{image.sample_id}/tag/{tag.tag_id}",
+    )
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+    assert response.json() == {
+        "error": f"Tag {tag.tag_id} not found in collection {collection_id}."
+    }
+    db_session.refresh(image.sample)
+    assert bool(image.sample.tags) == is_tagged
+
+
+@pytest.mark.parametrize("method", ["POST", "DELETE"])
+def test_sample_tag_routes__unknown_sample(
+    db_session: Session, test_client: TestClient, method: str
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    tag = create_tag(session=db_session, collection_id=collection_id)
+    sample_id = uuid4()
+
+    response = test_client.request(
+        method=method,
+        url=f"/api/collections/{collection_id}/samples/{sample_id}/tag/{tag.tag_id}",
+    )
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+    assert response.json() == {"error": f"Sample {sample_id} not found."}
 
 
 def test_read_samples__total_caption_count(

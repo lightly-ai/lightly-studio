@@ -3,13 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom';
 import { tick } from 'svelte';
 import { writable, type Writable } from 'svelte/store';
-import type { ImageView } from '$lib/api/lightly_studio_local';
-import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite/useImagesInfinite';
-import { IMAGE_TILE_FIELD_GRID } from '$lib/components/TileFieldsMenu';
-import { useTileFields } from '$lib/hooks';
-import { routeHelpers } from '$lib/routes';
-import { TILE_FIELD_FILENAME } from '$lib/utils';
-import { getImagePreviewOrder, ImagePreviewOrder } from '$lib/contexts/ImagePreviewOrder';
+import type { ImageView } from '#lib/api/lightly_studio_local/index.ts';
+import type { ImagesInfiniteParams } from '#lib/hooks/useImagesInfinite/useImagesInfinite.ts';
+import { IMAGE_TILE_FIELD_GRID } from '#lib/components/TileFieldsMenu/index.ts';
+import { useTileFields } from '#lib/hooks/index.ts';
+import { routeHelpers } from '#lib/routes.ts';
+import { TILE_FIELD_FILENAME } from '#lib/utils/index.ts';
+import { getImagePreviewOrder, ImagePreviewOrder } from '#lib/contexts/ImagePreviewOrder.ts';
 import Images from './Images.svelte';
 
 const COLLECTION_ID = 'col-1';
@@ -38,8 +38,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('$app/navigation', () => ({ goto: mocks.goto }));
 
-vi.mock('$lib/contexts/ImagePreviewOrder', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/contexts/ImagePreviewOrder')>()),
+vi.mock('#lib/contexts/ImagePreviewOrder.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/contexts/ImagePreviewOrder.ts')>()),
     getImagePreviewOrder: vi.fn()
 }));
 
@@ -47,10 +47,10 @@ vi.mock('$app/state', () => ({
     page: { params: { dataset_id: 'ds-1', collection_type: 'image' } }
 }));
 
-vi.mock('$lib/hooks', async (importOriginal) => {
+vi.mock('#lib/hooks/index.ts', async (importOriginal) => {
     const { writable } = await import('svelte/store');
     return {
-        ...(await importOriginal<typeof import('$lib/hooks')>()),
+        ...(await importOriginal<typeof import('#lib/hooks/index.ts')>()),
         useAnnotationCollectionsFilter: () => ({
             selectedCollectionIds: writable<string[]>([]),
             allSourcesHidden: writable(false)
@@ -66,12 +66,12 @@ vi.mock('$lib/hooks', async (importOriginal) => {
     };
 });
 
-vi.mock('$lib/hooks/useDimensions/useDimensions', async () => {
+vi.mock('#lib/hooks/useDimensions/useDimensions.ts', async () => {
     const { writable } = await import('svelte/store');
     return { useDimensions: () => ({ dimensionsValues: writable(null) }) };
 });
 
-vi.mock('$lib/hooks/useGlobalStorage', async () => {
+vi.mock('#lib/hooks/useGlobalStorage.ts', async () => {
     const { writable } = await import('svelte/store');
     mocks.selectedSampleIds = writable(new Set<string>());
     return {
@@ -86,7 +86,7 @@ vi.mock('$lib/hooks/useGlobalStorage', async () => {
     };
 });
 
-vi.mock('$lib/hooks/useMetadataFilters/useMetadataFilters', async () => {
+vi.mock('#lib/hooks/useMetadataFilters/useMetadataFilters.ts', async () => {
     const { writable } = await import('svelte/store');
     return {
         useMetadataFilters: () => ({
@@ -97,14 +97,14 @@ vi.mock('$lib/hooks/useMetadataFilters/useMetadataFilters', async () => {
     };
 });
 
-vi.mock('$lib/hooks/useSettings', async () => {
+vi.mock('#lib/hooks/useSettings.ts', async () => {
     const { writable } = await import('svelte/store');
     return {
         useSettings: () => ({ gridViewSampleRenderingStore: writable('contain') })
     };
 });
 
-vi.mock('$lib/hooks/useAnnotationsFilter/useAnnotationsFilter', async () => {
+vi.mock('#lib/hooks/useAnnotationsFilter/useAnnotationsFilter.ts', async () => {
     const { writable } = await import('svelte/store');
     mocks.annotationLabelIds = writable<string[]>([]);
     return {
@@ -114,13 +114,13 @@ vi.mock('$lib/hooks/useAnnotationsFilter/useAnnotationsFilter', async () => {
     };
 });
 
-vi.mock('$lib/hooks/useTags/useTags', async () => {
+vi.mock('#lib/hooks/useTags/useTags.ts', async () => {
     const { writable } = await import('svelte/store');
     mocks.tagsSelected = writable(new Set<string>());
     return { useTags: () => ({ tagsSelected: mocks.tagsSelected }) };
 });
 
-vi.mock('$lib/hooks/useImagesInfinite/useImagesInfinite', () => ({
+vi.mock('#lib/hooks/useImagesInfinite/useImagesInfinite.ts', () => ({
     useImagesInfinite: (getParams: () => unknown) => ({
         queryParams: (mocks.imagesQueryParams = getParams()),
         samples: {
@@ -135,7 +135,7 @@ vi.mock('$lib/hooks/useImagesInfinite/useImagesInfinite', () => ({
     })
 }));
 
-vi.mock('$lib/hooks/useScrollRestoration/useScrollRestoration', () => ({
+vi.mock('#lib/hooks/useScrollRestoration/useScrollRestoration.ts', () => ({
     useScrollRestoration: () => ({
         initialize: vi.fn(),
         savePosition: mocks.savePosition,
@@ -143,7 +143,7 @@ vi.mock('$lib/hooks/useScrollRestoration/useScrollRestoration', () => ({
     })
 }));
 
-vi.mock('$lib/hooks/useImageFilters/useImageFilters', async () => {
+vi.mock('#lib/hooks/useImageFilters/useImageFilters.ts', async () => {
     const { writable } = await import('svelte/store');
     mocks.filterParams = writable({});
     return {
@@ -156,30 +156,33 @@ vi.mock('$lib/hooks/useImageFilters/useImageFilters', async () => {
     };
 });
 
-vi.mock('$lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection', async (importOriginal) => ({
+vi.mock('#lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection.ts', async (importOriginal) => ({
     ...(await importOriginal<
-        typeof import('$lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection')
+        typeof import('#lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection.ts')
     >()),
     clearPlotSelectionForCollection: mocks.clearPlotSelectionForCollection
 }));
 
-vi.mock('$lib/components/GridContainer', async () => {
-    const { default: GridContainer } = await import('./ImagesGridContainer.mock.svelte');
+vi.mock('#lib/components/GridContainer/index.ts', async () => {
+    const { default: GridContainer } = await import('./ImagesGridContainerMock.test.svelte');
     return { GridContainer };
 });
 
-vi.mock('$lib/components/Grid', async () => {
-    const { default: Grid } = await import('./ImagesGrid.mock.svelte');
+vi.mock('#lib/components/Grid/index.ts', async () => {
+    const { default: Grid } = await import('./ImagesGridMock.test.svelte');
     return { Grid };
 });
 
-vi.mock('../SampleImageGridItem/SampleImageGridItem.svelte', async () => ({
+vi.mock('#lib/components/SampleImageGridItem/SampleImageGridItem.svelte', async () => ({
     default: (await import('./SampleImageGridItemStub.test.svelte')).default
 }));
 
-vi.mock('../BulkClassificationPanel/BulkClassificationPanelContainer.svelte', async () => ({
-    default: (await import('../SampleImageGridItem/Empty.mock.svelte')).default
-}));
+vi.mock(
+    '#lib/components/BulkClassificationPanel/BulkClassificationPanelContainer.svelte',
+    async () => ({
+        default: (await import('../SampleImageGridItem/EmptyMock.test.svelte')).default
+    })
+);
 
 function buildSample(sampleId: string): ImageView {
     return { sample_id: sampleId, file_name: `${sampleId}.jpg` } as ImageView;

@@ -13,7 +13,7 @@ from sqlalchemy import ColumnElement, exists
 from sqlmodel import Session, col
 
 from lightly_studio.api import app as app_module
-from lightly_studio.api.dependencies import action_context, identity
+from lightly_studio.api.dependencies import action_context, export, identity
 from lightly_studio.api.dependencies.identity import Identity, IdentityDep, Role
 from lightly_studio.api.replaceable import Replaceable
 from lightly_studio.api.routes.api.status import (
@@ -29,6 +29,7 @@ from lightly_studio.models.sample import SampleTable
 from lightly_studio.resolvers import image_resolver, tag_resolver
 from lightly_studio.resolvers.image_filter import ImageFilter
 from lightly_studio.resolvers.named_filters import NamedFilter
+from tests.api.dependencies import helpers
 from tests.helpers_resolvers import (
     create_annotation,
     create_annotation_label,
@@ -52,6 +53,24 @@ def test_create_app__serves_extra_router_before_webapp_catch_all() -> None:
     assert _route_paths(app=app).index("/api/extra/ping") < _route_paths(app=app).index(
         "/{path:path}"
     )
+
+
+def test_create_app__allowed_origins() -> None:
+    client = TestClient(app_module.create_app(allowed_origins=["https://studio.example.com"]))
+
+    allowed = client.get("/healthz", headers={"Origin": "https://studio.example.com"})
+    vite = client.get("/healthz", headers={"Origin": "http://localhost:5173"})
+
+    assert allowed.headers["access-control-allow-origin"] == "https://studio.example.com"
+    assert "access-control-allow-origin" not in vite.headers
+
+
+def test_create_app__no_allowed_origins() -> None:
+    client = TestClient(app_module.create_app(allowed_origins=()))
+
+    response = client.get("/healthz", headers={"Origin": "http://localhost:5173"})
+
+    assert "access-control-allow-origin" not in response.headers
 
 
 def test_create_app__api_routes_set_the_action_context() -> None:
@@ -111,6 +130,16 @@ def test_create_app__replace() -> None:
     response = TestClient(app).get("/api/whoami")
     assert response.json() == {"email": "ada@example.com", "role": "viewer"}
     assert app.dependency_overrides == {identity.get_identity: _get_ada}
+
+
+def test_create_app__replace_scene_update_frame_marker() -> None:
+    app = app_module.create_app(
+        replace=Replaceable(get_scene_update_frame_marker=helpers.get_fake_frame_marker)
+    )
+
+    assert app.dependency_overrides == {
+        export.get_scene_update_frame_marker: helpers.get_fake_frame_marker
+    }
 
 
 def test_create_app__replace_with_default() -> None:

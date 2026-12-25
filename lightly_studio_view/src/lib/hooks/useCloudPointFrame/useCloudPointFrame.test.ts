@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, type CreateQueryResult } from '@tanstack/svelte-query';
 import * as tanstackQuery from '@tanstack/svelte-query';
-import { getTickDataOptions } from '$lib/hooks/useTickData/getTickDataOptions';
-import type { TickData } from '$lib/hooks/useTickData/fetchTickData';
+import { getTickDataOptions } from '#lib/hooks/useTickData/getTickDataOptions.ts';
+import type { TickData } from '#lib/hooks/useTickData/fetchTickData.ts';
 import { useCloudPointFrame } from './useCloudPointFrame.svelte';
 import type { CloudPointFrame, CloudPointFrameParams } from './types';
 
-vi.mock('$lib/hooks/useTickData/getTickDataOptions', () => ({
+vi.mock('#lib/hooks/useTickData/getTickDataOptions.ts', () => ({
     getTickDataOptions: vi.fn(() => ({ queryKey: ['tick-data'], queryFn: vi.fn() }))
 }));
 

@@ -2,10 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { writable } from 'svelte/store';
 import '@testing-library/jest-dom';
-import { useEditLock } from '$lib/hooks/useEditLock/useEditLock';
-import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
+import { useEditLock } from '#lib/hooks/useEditLock/useEditLock.ts';
+import type { ReversibleAction } from '#lib/hooks/useReversibleActions.ts';
 import BreadcrumbHeaderActions from './BreadcrumbHeaderActions.svelte';
-import { TEST_EDIT_LOCK_HOLDER } from '$lib/hooks/useEditLock/testEditLockHolder';
+import { TEST_EDIT_LOCK_HOLDER } from '#lib/hooks/useEditLock/editLockHolder.testHelpers.ts';
 
 const mocks = vi.hoisted(() => ({
     setIsEditingMode: vi.fn(),
@@ -21,7 +21,7 @@ const isEditingMode = writable(false);
 const reversibleActions = writable<ReversibleAction[]>([]);
 const redoableActions = writable<ReversibleAction[]>([]);
 
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => ({
         isEditingMode,
         setIsEditingMode: mocks.setIsEditingMode,
@@ -31,19 +31,19 @@ vi.mock('$lib/hooks/useGlobalStorage', () => ({
         redo: mocks.redo
     })
 }));
-vi.mock('$lib/hooks/useOperatorsDialog/useOperatorsDialog', () => ({
+vi.mock('#lib/hooks/useOperatorsDialog/useOperatorsDialog.ts', () => ({
     useOperatorsDialog: () => ({ openOperatorsDialog: mocks.openOperatorsDialog })
 }));
-vi.mock('$lib/hooks/useSettingsDialog/useSettingsDialog', () => ({
+vi.mock('#lib/hooks/useSettingsDialog/useSettingsDialog.ts', () => ({
     useSettingsDialog: () => ({ openSettingsDialog: mocks.openSettingsDialog })
 }));
-vi.mock('$lib/hooks/useSettings', () => ({
+vi.mock('#lib/hooks/useSettings.ts', () => ({
     useSettings: () => ({ settingsStore: writable({ key_toggle_edit_mode: 'e' }) })
 }));
-vi.mock('$lib/hooks/usePostHog', () => ({
+vi.mock('#lib/hooks/usePostHog.ts', () => ({
     usePostHog: () => ({ trackEvent: mocks.trackEvent })
 }));
-vi.mock('$lib/hooks/useAuth/useAuth', () => ({
+vi.mock('#lib/hooks/useAuth/useAuth.ts', () => ({
     default: () => ({ user: mocks.userRole ? { role: mocks.userRole } : undefined })
 }));
 
@@ -218,6 +218,42 @@ describe('BreadcrumbHeaderActions', () => {
         input.remove();
     });
 
+    it('ignores shortcuts pressed on a button in a dialog', async () => {
+        isEditingMode.set(true);
+        reversibleActions.set([createAction('action-1', 'Add annotation')]);
+        redoableActions.set([createAction('action-2', 'Delete annotation')]);
+        render(BreadcrumbHeaderActions, { props: { collectionId: 'collection-1' } });
+        const dialog = document.createElement('div');
+        dialog.setAttribute('role', 'dialog');
+        const button = document.createElement('button');
+        dialog.appendChild(button);
+        document.body.appendChild(dialog);
+
+        await fireEvent.keyDown(button, { key: 'e' });
+        await fireEvent.keyDown(button, { key: 'z', ctrlKey: true });
+        await fireEvent.keyDown(button, { key: 'y', ctrlKey: true });
+        dialog.remove();
+
+        expect(mocks.setIsEditingMode).not.toHaveBeenCalled();
+        expect(mocks.undo).not.toHaveBeenCalled();
+        expect(mocks.redo).not.toHaveBeenCalled();
+    });
+
+    it('ignores shortcuts typed in an editable element', async () => {
+        reversibleActions.set([createAction('action-1', 'Add annotation')]);
+        render(BreadcrumbHeaderActions, { props: { collectionId: 'collection-1' } });
+        const editable = document.createElement('div');
+        editable.contentEditable = 'true';
+        document.body.appendChild(editable);
+
+        await fireEvent.keyDown(editable, { key: 'e' });
+        await fireEvent.keyDown(editable, { key: 'z', ctrlKey: true });
+        editable.remove();
+
+        expect(mocks.setIsEditingMode).not.toHaveBeenCalled();
+        expect(mocks.undo).not.toHaveBeenCalled();
+    });
+
     it('hides Edit and Undo and ignores shortcuts for a user below labeler', async () => {
         mocks.userRole = 'viewer';
         reversibleActions.set([
@@ -355,5 +391,22 @@ describe('BreadcrumbHeaderActions', () => {
         await fireEvent.keyDown(window, { key: 'e' });
 
         expect(mocks.setIsEditingMode).not.toHaveBeenCalled();
+    });
+
+    it('runs the export of the screen when Export is clicked', async () => {
+        const onExport = vi.fn();
+        render(BreadcrumbHeaderActions, { props: { collectionId: 'collection-1', onExport } });
+
+        await fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+        expect(onExport).toHaveBeenCalledOnce();
+    });
+
+    it('shows Export to a viewer', () => {
+        mocks.userRole = 'viewer';
+        render(BreadcrumbHeaderActions, {
+            props: { collectionId: 'collection-1', onExport: vi.fn() }
+        });
+
+        expect(screen.getAllByRole('button').map((button) => button.ariaLabel)).toEqual(['Export']);
     });
 });

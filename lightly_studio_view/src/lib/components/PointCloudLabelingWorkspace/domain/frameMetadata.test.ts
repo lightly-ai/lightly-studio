@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createPointCloudFrame } from './index';
-import { createCameraFixture, createFrameInput } from './fixtures';
+import { createCameraFixture, createFrameInput } from './domain.testHelpers';
 
 describe('camera and source metadata', () => {
     it('rejects calibration in a different frame and invalid projection geometry', () => {

@@ -5,14 +5,14 @@
         SampleAnnotationLabel,
         SampleAnnotationPolygon,
         SampleAnnotationSegmentationRLE
-    } from '$lib/components';
-    import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
-    import { useCustomSourceColors } from '$lib/hooks';
-    import { IMAGE_ADJUSTMENT_DEFAULTS } from '$lib/constants';
-    import { useAnnotationCollectionsFilter } from '$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter';
-    import { isPolygonAnnotation, type Annotation } from '$lib/services/types';
-    import type { BoundingBox } from '$lib/types';
-    import { getConstrainedCoordinates } from '$lib/utils/getConstrainedCoordinates';
+    } from '#lib/components/index.ts';
+    import { useCustomLabelColors } from '#lib/hooks/useCustomLabelColors.ts';
+    import { useCustomSourceColors } from '#lib/hooks/index.ts';
+    import { IMAGE_ADJUSTMENT_DEFAULTS } from '#lib/constants.ts';
+    import { useAnnotationCollectionsFilter } from '#lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter.ts';
+    import { isPolygonAnnotation, type Annotation } from '#lib/services/types.ts';
+    import type { BoundingBox } from '#lib/types.ts';
+    import { getConstrainedCoordinates } from '#lib/utils/getConstrainedCoordinates.ts';
     import ResizableRectangle from '../ResizableRectangle/ResizableRectangle.svelte';
     import { getAnnotationColors, getBoundingBox, rleToSvgPath } from './utils';
 

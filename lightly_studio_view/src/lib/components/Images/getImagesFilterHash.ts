@@ -1,6 +1,6 @@
-import type { ConfusionCell, MetadataFilter } from '$lib/api/lightly_studio_local';
-import type { ImageSortExpr } from '$lib/hooks/useImagesInfinite/types';
-import type { DimensionBounds } from '$lib/services/loadDimensionBounds';
+import type { ConfusionCell, MetadataFilter } from '#lib/api/lightly_studio_local/index.ts';
+import type { ImageSortExpr } from '#lib/hooks/useImagesInfinite/types.d.ts';
+import type { DimensionBounds } from '#lib/services/loadDimensionBounds.ts';
 
 export interface ImagesFilterHashParams {
     annotationLabelIds: string[];

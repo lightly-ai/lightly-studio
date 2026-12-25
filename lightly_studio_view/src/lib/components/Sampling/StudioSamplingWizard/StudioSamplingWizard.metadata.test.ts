@@ -13,13 +13,13 @@ import {
     readAnnotationLabels,
     readImages,
     publishCount
-} from './tests/setupTests';
+} from './tests/StudioSamplingWizard.testHelpers';
 import {
     getMetadataInfoOptions,
     readAnnotationLabelsOptions
-} from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+} from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 
-import { getSamplingViewCountKey } from '$lib/hooks/useInvalidateAnnotationGridQueries';
+import { getSamplingViewCountKey } from '#lib/hooks/useInvalidateAnnotationGridQueries/index.ts';
 
 const balance = () => screen.getByRole('button', { name: /^Balance my subset/ });
 const numeric = () => screen.getByRole('button', { name: /^Select by a numeric value/ });
@@ -43,7 +43,7 @@ async function runPreview() {
     previewSampling.mockResolvedValue({ data: ['a'] });
     await waitFor(() => expect(preview()).toBeEnabled());
     await fireEvent.click(preview());
-    await screen.findByText('Save all 1 previewed image.');
+    await screen.findByRole('status');
     return previewSampling.mock.lastCall![0].body;
 }
 async function save() {
@@ -274,14 +274,14 @@ it.each([0, 1])(
         await waitFor(() => expect(preview()).toBeDisabled());
         expect(saveButton()).toBeDisabled();
         expect(signal.aborted).toBe(false);
-        expect(screen.queryByText('Save all 1 previewed image.')).toBeNull();
+        expect(screen.queryByText('1 image in preview')).toBeNull();
         pending.resolve({ data: { total_count: missing } });
         if (missing) {
             await screen.findByText(/Some images in this view have no value for confidence/);
             expect(saveButton()).toBeDisabled();
             expect(signal.aborted).toBe(true);
         } else {
-            await screen.findByText('Save all 1 previewed image.');
+            await screen.findByText('1 image in preview');
             expect(saveButton()).toBeEnabled();
         }
     }

@@ -1,6 +1,6 @@
 import { page } from '$app/state';
-// Imported by its own path, so tests that mock the $lib/hooks barrel still work.
-import { usePostHog } from '$lib/hooks/usePostHog';
+// Imported by its own path, so tests that mock the #lib/hooks barrel still work.
+import { usePostHog } from '#lib/hooks/usePostHog.ts';
 
 // Tracks how users manage annotation classes. Sends ids and counts, never class names.
 export const trackAnnotationClassEvent = (

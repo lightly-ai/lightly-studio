@@ -1,12 +1,13 @@
 <script lang="ts">
-    import { AnnotationType, type AnnotationView } from '$lib/api/lightly_studio_local';
-    import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-    import { useGlobalStorage, usePendingBoxClass } from '$lib/hooks';
+    import { AnnotationType, type AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+    import { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
+    import { useGlobalStorage, usePendingBoxClass, useSettings } from '#lib/hooks/index.ts';
     import AnnotationCard from '../AnnotationCard.svelte';
     import { PendingBoxCard } from '../PendingBoxCard';
 
     // The cards over the canvas: the class picker of a drawn box, else the card of the selected
     // box, mask or polygon, for class, source and delete. The cards hide themselves while drawing.
+    // The setting hides only the card of the selected annotation: a drawn box still needs a class.
     interface Props {
         /** The collection that owns the annotation classes and sources. */
         collectionId: string;
@@ -29,6 +30,7 @@
     const { isEditingMode } = useGlobalStorage();
     const { context } = useAnnotationLabelContext();
     const { request: pendingBoxRequest } = usePendingBoxClass();
+    const { showAnnotationCardStore } = useSettings();
 
     const CARD_TYPES: string[] = [
         AnnotationType.OBJECT_DETECTION,
@@ -36,7 +38,7 @@
         AnnotationType.POLYGON
     ];
     const selectedAnnotation = $derived(
-        $isEditingMode && !context.isOnAnnotationDetailsView
+        $showAnnotationCardStore && $isEditingMode && !context.isOnAnnotationDetailsView
             ? annotations.find(
                   (annotation) =>
                       annotation.sample_id === selectedAnnotationId &&

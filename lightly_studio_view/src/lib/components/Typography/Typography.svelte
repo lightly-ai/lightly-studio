@@ -1,8 +1,8 @@
 <script lang="ts">
-    import { cn } from '$lib/utils/shadcn.js';
+    import { cn } from '#lib/utils/shadcn.js';
     import type { Snippet } from 'svelte';
     import type { HTMLAttributes } from 'svelte/elements';
-    import type { TypographyVariant, ComponentType } from './constants.js';
+    import type { TypographyVariant, ComponentType } from './types.js';
 
     interface Props {
         variant?: TypographyVariant;

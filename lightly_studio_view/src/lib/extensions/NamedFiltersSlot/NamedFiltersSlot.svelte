@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { useNamedFilters } from '$lib/hooks';
+    import { useNamedFilters } from '#lib/hooks/index.ts';
     import ExtensionSlot from '../ExtensionSlot/ExtensionSlot.svelte';
 
     interface Props {
@@ -9,9 +9,10 @@
 
     const { collectionId, isMcapSequences }: Props = $props();
 
-    const { namedFilters, setNamedFilter } = $derived(
-        useNamedFilters({ collectionId, isMcapSequences })
-    );
+    const { namedFilters, setNamedFilter } = useNamedFilters({
+        collectionId: () => collectionId,
+        isMcapSequences: () => isMcapSequences
+    });
 </script>
 
 <!-- No wrapper element: the panel must get no extra gap when nothing is registered. -->

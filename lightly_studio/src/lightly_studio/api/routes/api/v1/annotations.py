@@ -8,8 +8,10 @@ from uuid import UUID
 from fastapi import APIRouter, Depends
 from sqlmodel import Session
 
-from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies import annotation_listener, authorization
+from lightly_studio.api.dependencies.annotation_listener import AnnotationListenerDep
 from lightly_studio.api.dependencies.authorization import Action
+from lightly_studio.api.dependencies.sample_write_check import SampleWriteGuardDep
 from lightly_studio.api.routes.api.status import HTTP_STATUS_CREATED, HTTP_STATUS_NO_CONTENT
 from lightly_studio.api.routes.api.v1 import collections
 from lightly_studio.database.db_manager import SessionDep
@@ -73,16 +75,22 @@ def v1_batch_get_annotations(
     dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
 )
 def v1_create_annotations(
-    session: SessionDep, collection_id: UUID, request: AnnotationCreateRequest
+    session: SessionDep,
+    collection_id: UUID,
+    request: AnnotationCreateRequest,
+    listener: AnnotationListenerDep,
+    write_guard: SampleWriteGuardDep,
 ) -> AnnotationCreateResponse:
     """Add annotations to samples of a collection. Mark the evaluation runs of the source stale."""
     collection = collections.get_collection(session=session, collection_id=collection_id)
     parent_sample_ids = [annotation.parent_sample_id for annotation in request.annotations]
+    changed_sample_ids = parent_sample_ids + request.covered_sample_ids
     collections.validate_samples_in_collection(
         session=session,
         collection_id=collection_id,
-        sample_ids=parent_sample_ids + request.covered_sample_ids,
+        sample_ids=changed_sample_ids,
     )
+    write_guard.check_samples(action=Action.ANNOTATION_WRITE, sample_ids=changed_sample_ids)
     _validate_labels_in_dataset(
         session=session, dataset_id=collection.dataset_id, annotations=request.annotations
     )
@@ -96,6 +104,7 @@ def v1_create_annotations(
         collection_name=request.collection_name,
         covered_sample_ids=request.covered_sample_ids,
     )
+    annotation_listener.notify(listener=listener, session=session, sample_ids=parent_sample_ids)
     return AnnotationCreateResponse(annotation_ids=annotation_ids)
 
 
@@ -104,9 +113,20 @@ def v1_create_annotations(
     status_code=HTTP_STATUS_NO_CONTENT,
     dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
 )
-def v1_delete_annotations(session: SessionDep, request: AnnotationDeleteRequest) -> None:
+def v1_delete_annotations(
+    session: SessionDep,
+    request: AnnotationDeleteRequest,
+    listener: AnnotationListenerDep,
+    write_guard: SampleWriteGuardDep,
+) -> None:
     """Delete annotations by ID. Delete nothing and give status 404 if an annotation is missing."""
-    annotations_service.delete_annotations(session=session, annotation_ids=request.annotation_ids)
+    write_guard.check_annotations(annotation_ids=request.annotation_ids)
+    with annotation_listener.notify_on_success(
+        listener=listener, session=session, annotation_ids=request.annotation_ids
+    ):
+        annotations_service.delete_annotations(
+            session=session, annotation_ids=request.annotation_ids
+        )
 
 
 @annotations_router.post(
@@ -115,14 +135,22 @@ def v1_delete_annotations(session: SessionDep, request: AnnotationDeleteRequest)
     dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
 )
 def v1_update_bounding_box(
-    session: SessionDep, annotation_id: UUID, request: AnnotationBoundingBoxUpdateRequest
+    session: SessionDep,
+    annotation_id: UUID,
+    request: AnnotationBoundingBoxUpdateRequest,
+    listener: AnnotationListenerDep,
+    write_guard: SampleWriteGuardDep,
 ) -> None:
     """Replace the bounding box of an annotation. Mark the evaluation runs stale."""
-    annotations_service.update_annotation_bounding_box(
-        session=session,
-        annotation_id=annotation_id,
-        bounding_box=BoundingBoxCoordinates(**request.model_dump()),
-    )
+    write_guard.check_annotations(annotation_ids=[annotation_id])
+    with annotation_listener.notify_on_success(
+        listener=listener, session=session, annotation_ids=[annotation_id]
+    ):
+        annotations_service.update_annotation_bounding_box(
+            session=session,
+            annotation_id=annotation_id,
+            bounding_box=BoundingBoxCoordinates(**request.model_dump()),
+        )
 
 
 @annotations_router.post(
@@ -131,12 +159,22 @@ def v1_update_bounding_box(
     dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
 )
 def v1_update_segmentation_mask(
-    session: SessionDep, annotation_id: UUID, request: AnnotationSegmentationMaskUpdateRequest
+    session: SessionDep,
+    annotation_id: UUID,
+    request: AnnotationSegmentationMaskUpdateRequest,
+    listener: AnnotationListenerDep,
+    write_guard: SampleWriteGuardDep,
 ) -> None:
     """Replace the segmentation mask of an annotation. Mark the evaluation runs stale."""
-    annotations_service.update_segmentation_mask(
-        session=session, annotation_id=annotation_id, segmentation_mask=request.segmentation_mask
-    )
+    write_guard.check_annotations(annotation_ids=[annotation_id])
+    with annotation_listener.notify_on_success(
+        listener=listener, session=session, annotation_ids=[annotation_id]
+    ):
+        annotations_service.update_segmentation_mask(
+            session=session,
+            annotation_id=annotation_id,
+            segmentation_mask=request.segmentation_mask,
+        )
 
 
 @annotations_router.post(
@@ -145,12 +183,20 @@ def v1_update_segmentation_mask(
     dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
 )
 def v1_update_polygons(
-    session: SessionDep, annotation_id: UUID, request: AnnotationPolygonsUpdateRequest
+    session: SessionDep,
+    annotation_id: UUID,
+    request: AnnotationPolygonsUpdateRequest,
+    listener: AnnotationListenerDep,
+    write_guard: SampleWriteGuardDep,
 ) -> None:
     """Replace the polygons of an annotation. Mark the evaluation runs stale."""
-    annotations_service.update_annotation_polygons(
-        session=session, annotation_id=annotation_id, polygons=request.polygons
-    )
+    write_guard.check_annotations(annotation_ids=[annotation_id])
+    with annotation_listener.notify_on_success(
+        listener=listener, session=session, annotation_ids=[annotation_id]
+    ):
+        annotations_service.update_annotation_polygons(
+            session=session, annotation_id=annotation_id, polygons=request.polygons
+        )
 
 
 @annotations_router.post(

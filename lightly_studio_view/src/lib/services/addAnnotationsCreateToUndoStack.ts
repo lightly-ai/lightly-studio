@@ -1,12 +1,12 @@
 import type {
     AnnotationCreateInput,
     CreateAnnotationResponse
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 import {
     HISTORY_REQUEST,
     type EditRequestOptions,
     type ReversibleAction
-} from '$lib/hooks/useReversibleActions';
+} from '#lib/hooks/useReversibleActions.ts';
 import { ANNOTATION_CREATE_GROUP_ID } from './addAnnotationCreateToUndoStack';
 import { annotationIds } from './annotationIdMap';
 

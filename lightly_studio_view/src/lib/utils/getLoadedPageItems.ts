@@ -1,4 +1,4 @@
-import { GRID_PAGE_SIZE } from '$lib/constants';
+import { GRID_PAGE_SIZE } from '#lib/constants.ts';
 
 /**
  * Returns the grid items that were loaded in the same page as the item at `index`.

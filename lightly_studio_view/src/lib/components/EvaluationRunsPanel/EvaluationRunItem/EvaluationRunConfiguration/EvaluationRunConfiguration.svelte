@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Button, Typography } from '$lib/components';
+    import { Button, Typography } from '#lib/components/index.ts';
     import Pencil from '@lucide/svelte/icons/pencil';
 
     interface Props {

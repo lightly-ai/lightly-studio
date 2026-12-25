@@ -106,6 +106,7 @@ def generate_preview(video_path: str, output_path: Path) -> None:
         av.FFmpegError: If the video cannot be decoded or the clip cannot be encoded.
         OSError: If the video cannot be read or the clip cannot be written.
     """
+    # `preview_cache` finds a stale temporary file by this name.
     temp_path = output_path.with_name(f".{output_path.name}.{uuid.uuid4().hex}.tmp")
     try:
         with ExitStack() as resources:

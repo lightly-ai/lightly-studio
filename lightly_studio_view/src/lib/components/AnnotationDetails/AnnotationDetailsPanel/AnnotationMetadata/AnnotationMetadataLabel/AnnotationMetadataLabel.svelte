@@ -1,15 +1,15 @@
 <script lang="ts">
-    import { useCanCreateAnnotationClass } from '$lib/hooks';
-    import { trackClassCreatedInPicker } from '$lib/utils';
-    import { useAnnotationLabels } from '$lib/hooks/useAnnotationLabels/useAnnotationLabels';
-    import SelectList from '$lib/components/SelectList/SelectList.svelte';
-    import { useAnnotation } from '$lib/hooks/useAnnotation/useAnnotation';
+    import { useCanCreateAnnotationClass } from '#lib/hooks/index.ts';
+    import { trackClassCreatedInPicker } from '#lib/utils/index.ts';
+    import { useAnnotationLabels } from '#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts';
+    import SelectList from '#lib/components/SelectList/SelectList.svelte';
+    import { useAnnotation } from '#lib/hooks/useAnnotation/useAnnotation.ts';
     import type { Readable } from 'svelte/store';
-    import LabelNotFound from '$lib/components/LabelNotFound/LabelNotFound.svelte';
-    import { getSelectionItems } from '$lib/components/SelectList/getSelectionItems';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-    import { addAnnotationLabelChangeToUndoStack } from '$lib/services/addAnnotationLabelChangeToUndoStack';
-    import { useUpdateAnnotationsMutation } from '$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation';
+    import LabelNotFound from '#lib/components/LabelNotFound/LabelNotFound.svelte';
+    import { getSelectionItems } from '#lib/components/SelectList/getSelectionItems.ts';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+    import { addAnnotationLabelChangeToUndoStack } from '#lib/services/addAnnotationLabelChangeToUndoStack.ts';
+    import { useUpdateAnnotationsMutation } from '#lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation.ts';
 
     const {
         label,

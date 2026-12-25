@@ -3,7 +3,7 @@ import { QueryClient } from '@tanstack/svelte-query';
 import { countOptions } from './samplingViewCounts';
 
 const { getAllVideos } = vi.hoisted(() => ({ getAllVideos: vi.fn() }));
-vi.mock('$lib/api/lightly_studio_local', () => ({ getAllVideos }));
+vi.mock('#lib/api/lightly_studio_local/index.ts', () => ({ getAllVideos }));
 
 const view = {
     mode: 'video' as const,

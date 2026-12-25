@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { client } from '$lib/api/lightly_studio_local/client.gen';
+import { client } from '#lib/api/lightly_studio_local/client.gen.ts';
 import { getCameraFrameUrl } from './getCameraFrameUrl';
 
 // Pin the client's base URL so the assertions don't depend on the value the client reads

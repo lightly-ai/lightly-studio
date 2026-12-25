@@ -1,6 +1,6 @@
 <script lang="ts">
     import { Pane, PaneGroup, PaneResizer } from 'paneforge';
-    import { cn } from '$lib/utils';
+    import { cn } from '#lib/utils/index.ts';
     import CameraProjectionStrip from './CameraProjectionStrip/CameraProjectionStrip.svelte';
     import FrameTimeline from './FrameTimeline/FrameTimeline.svelte';
     import PointCloudWorkspaceScene from './PointCloudWorkspaceScene/PointCloudWorkspaceScene.svelte';
@@ -8,7 +8,7 @@
         usePointCloudWorkspaceLayoutContext,
         useWorkspaceControllerContext
     } from './pointCloudWorkspaceLayoutContext.svelte';
-    import { useTickDetails, useTickCameraFrames } from '$lib/hooks';
+    import { useTickDetails, useTickCameraFrames } from '#lib/hooks/index.ts';
     import { useCameraRgbColors, provideCameraRgbColors } from './useCameraRgbColors';
     import { useSequenceTracks } from './FrameTimeline/useSequenceTracks.svelte';
     import { useSequenceTickTags } from './FrameTimeline/useSequenceTickTags.svelte';
@@ -185,5 +185,13 @@
         showFrameTags={tagTracksPanel.visible}
         onHideFrameTags={tagTracksPanel.toggle}
         frameTags={tickTagsQuery.query.data?.tags ?? []}
+        sequenceWorkspace={{
+            datasetId: layout.datasetId,
+            sequenceId: layout.sequenceId,
+            ticks: layout.workspace.ticks,
+            currentTick: layout.workspace.currentTick,
+            isEditing: layout.isEditingMode,
+            onSelectTick: layout.onSelectTick
+        }}
     />
 </div>

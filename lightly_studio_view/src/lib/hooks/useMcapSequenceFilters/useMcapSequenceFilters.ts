@@ -3,8 +3,8 @@ import type {
     EmbeddingRegion,
     McapSequenceFilter,
     SampleFilter
-} from '$lib/api/lightly_studio_local';
-import { getAnnotationsFilter, withNamedFilter } from '$lib/utils/gridFilter';
+} from '#lib/api/lightly_studio_local/index.ts';
+import { getAnnotationsFilter, withNamedFilter } from '#lib/utils/gridFilter/index.ts';
 
 export type McapSequenceFilterParams = {
     collection_id: string;

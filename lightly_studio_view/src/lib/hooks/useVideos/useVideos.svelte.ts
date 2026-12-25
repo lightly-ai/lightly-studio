@@ -1,9 +1,13 @@
-import { getAllVideosInfiniteOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import { getAllVideosInfiniteOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 
 import { createInfiniteQuery, useQueryClient } from '@tanstack/svelte-query';
 import { writable } from 'svelte/store';
-import type { VideoFilter, VideoSortFieldExpr, VideoView } from '$lib/api/lightly_studio_local';
-import { GRID_PAGE_SIZE } from '$lib/constants';
+import type {
+    VideoFilter,
+    VideoSortFieldExpr,
+    VideoView
+} from '#lib/api/lightly_studio_local/index.ts';
+import { GRID_PAGE_SIZE } from '#lib/constants.ts';
 
 export interface VideoGridParams {
     collection_id: string;

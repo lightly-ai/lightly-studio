@@ -7,7 +7,7 @@ const { mockTrackEvent, mockMarkDownloadClicked } = vi.hoisted(() => ({
     mockMarkDownloadClicked: vi.fn()
 }));
 
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     usePostHog: () => ({ trackEvent: mockTrackEvent }),
     useGlobalStorage: () => ({ filteredSampleCount: writable(42) }),
     useExportDialog: () => ({ markDownloadClicked: mockMarkDownloadClicked })

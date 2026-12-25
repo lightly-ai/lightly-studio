@@ -1,4 +1,4 @@
-import { createStrategyInstance } from '$lib/hooks';
+import { createStrategyInstance } from '#lib/hooks/index.ts';
 import { isMetadataGoal, metadataPreset } from './MetadataGoalSettings/metadataGoals';
 import type { PresetSettings } from './useSamplingRequest.svelte';
 

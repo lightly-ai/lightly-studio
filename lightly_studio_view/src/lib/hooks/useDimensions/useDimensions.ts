@@ -1,7 +1,7 @@
-import type { DimensionBounds } from '$lib/services/loadDimensionBounds';
-import { loadDimensionBounds } from '$lib/services/loadDimensionBounds';
-import { useSessionStorage } from '$lib/hooks/useSessionStorage/useSessionStorage';
-import { isReadableStore } from '$lib/hooks/utils/isReadableStore';
+import type { DimensionBounds } from '#lib/services/loadDimensionBounds.ts';
+import { loadDimensionBounds } from '#lib/services/loadDimensionBounds.ts';
+import { useSessionStorage } from '#lib/hooks/useSessionStorage/useSessionStorage.ts';
+import { isReadableStore } from '#lib/hooks/utils/isReadableStore.ts';
 import { derived, get, writable, type Readable } from 'svelte/store';
 
 const dimensionsBounds = useSessionStorage<DimensionBounds | null>(

@@ -1,13 +1,14 @@
 <script lang="ts">
     import { page } from '$app/state';
-    import { exportCollectionYoutubeVisPrepare } from '$lib/api/lightly_studio_local';
-    import { PUBLIC_LIGHTLY_STUDIO_API_URL } from '$env/static/public';
+    import { exportCollectionYoutubeVisPrepare } from '#lib/api/lightly_studio_local/index.ts';
+    import { PUBLIC_LIGHTLY_STUDIO_API_URL } from '$app/env/public';
     import { useExportDownload, triggerDownload } from '../useExportDownload';
     import ExportDownloadButton from '../ExportDownloadButton/ExportDownloadButton.svelte';
-    import { useVideoFilters } from '$lib/hooks';
+    import { useVideoFilters } from '#lib/hooks/index.ts';
 
     interface Props {
-        onDownloadClick?: () => void;
+        /** Optional callback invoked when the download button is clicked. Returns the callback that reports the result. */
+        onDownloadClick?: () => (success: boolean) => void;
     }
 
     let { onDownloadClick }: Props = $props();
@@ -36,9 +37,10 @@
     <ExportDownloadButton
         isLoading={$isLoading}
         errorMessage={$errorMessage}
-        onclick={() => {
-            onDownloadClick?.();
-            handleDownload();
+        onclick={async () => {
+            const reportResult = onDownloadClick?.();
+            const success = await handleDownload();
+            reportResult?.(success);
         }}
         testId="submit-button-youtube-vis-instance-segmentations"
     />

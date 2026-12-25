@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
 import { buildSampleFilter, toMetadataFilters } from './buildSampleFilter';
 
 const region = {

@@ -1,11 +1,12 @@
 import { derived, get, type Readable } from 'svelte/store';
-import type { SampleFilter } from '$lib/api/lightly_studio_local';
-import { useImageFilters, useMcapSequenceFilters } from '$lib/hooks';
-import type { NamedFilters } from '$lib/utils/gridFilter';
+import type { SampleFilter } from '#lib/api/lightly_studio_local/index.ts';
+import { toParamGetter, toParamStore, type HookParam } from '#lib/hooks/hookParam/index.ts';
+import { useImageFilters, useMcapSequenceFilters } from '#lib/hooks/index.ts';
+import type { NamedFilters } from '#lib/utils/gridFilter/index.ts';
 
 interface UseNamedFiltersParams {
-    collectionId: string;
-    isMcapSequences: boolean;
+    collectionId: HookParam<string>;
+    isMcapSequences: HookParam<boolean>;
 }
 
 interface UseNamedFiltersReturn {
@@ -25,24 +26,31 @@ export function useNamedFilters({
 }: UseNamedFiltersParams): UseNamedFiltersReturn {
     const images = useImageFilters();
     const sequences = useMcapSequenceFilters();
-    const updateNamedFilter = isMcapSequences
-        ? sequences.updateNamedFilter
-        : images.updateNamedFilter;
+    const getIsMcapSequences = toParamGetter(isMcapSequences);
 
     // `null` while the store holds another collection.
-    const gridFilters: Readable<Pick<SampleFilter, 'named_filters'> | null> = isMcapSequences
-        ? derived(sequences.filterParams, ($params) =>
-              $params?.collection_id === collectionId ? $params : null
-          )
-        : derived(images.filterParams, ($params) =>
-              $params.collection_id === collectionId && $params.mode === 'normal'
-                  ? ($params.filters ?? {})
-                  : null
-          );
+    const gridFilters: Readable<Pick<SampleFilter, 'named_filters'> | null> = derived(
+        [
+            toParamStore(collectionId),
+            toParamStore(isMcapSequences),
+            sequences.filterParams,
+            images.filterParams
+        ],
+        ([$collectionId, $isMcapSequences, $sequenceParams, $imageParams]) => {
+            if ($isMcapSequences) {
+                return $sequenceParams?.collection_id === $collectionId ? $sequenceParams : null;
+            }
+            return $imageParams.collection_id === $collectionId && $imageParams.mode === 'normal'
+                ? ($imageParams.filters ?? {})
+                : null;
+        }
+    );
     const namedFilters = derived(gridFilters, ($filters) => $filters?.named_filters ?? {});
 
     const setNamedFilter = (name: string, values: string[]) => {
-        if (get(gridFilters)) updateNamedFilter(name, values);
+        if (!get(gridFilters)) return;
+        const grid = getIsMcapSequences() ? sequences : images;
+        grid.updateNamedFilter(name, values);
     };
 
     return {

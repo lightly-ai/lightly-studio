@@ -1,11 +1,11 @@
 <script lang="ts">
-    import { getImagePreviewOrder } from '$lib/contexts/ImagePreviewOrder';
+    import { getImagePreviewOrder } from '#lib/contexts/ImagePreviewOrder.ts';
     import { untrack } from 'svelte';
-    import { STRATEGY_LABELS } from '$lib/hooks/useStrategyBuilder';
+    import { STRATEGY_LABELS } from '#lib/hooks/useStrategyBuilder/index.ts';
     import AdvancedButton from './WizardAdvanced/AdvancedButton.svelte';
     import X from '@lucide/svelte/icons/x';
-    import { getErrorMessage } from '$lib/api/ApiError';
-    import { Button } from '$lib/components/ui/button';
+    import { getErrorMessage } from '#lib/api/ApiError.ts';
+    import { Button } from '#lib/components/ui/button/index.ts';
     import type { SamplingView } from './samplingScope';
     import SelectionExtension from './SelectionExtension/SelectionExtension.svelte';
     import ExampleTagField from './ExampleTagField/ExampleTagField.svelte';
@@ -173,6 +173,7 @@
         />
         <SamplingCountField
             {sampleType}
+            checkingTag={inputs.extension.availability.status === 'loading'}
             additional={inputs.extension.value !== undefined && !inputs.isMaximum
                 ? (inputs.extension.remaining ?? null)
                 : undefined}
@@ -199,6 +200,11 @@
                     (name) => (tagDraft = { collectionId, name })
                 }
                 direct={inputs.direct}
+                countField={{
+                    count: inputs.field.count,
+                    extending: inputs.extension.value !== undefined,
+                    isMaximum: inputs.isMaximum
+                }}
                 {result}
                 {viewParams}
                 preview={{

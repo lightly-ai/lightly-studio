@@ -12,19 +12,22 @@ from pydantic import BaseModel
 from sqlmodel import col, select
 from sqlmodel.sql.expression import SelectOfScalar
 
-from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies import annotation_listener, authorization
+from lightly_studio.api.dependencies.annotation_listener import AnnotationListenerDep
 from lightly_studio.api.dependencies.authorization import Action
+from lightly_studio.api.dependencies.sample_write_check import SampleWriteGuardDep
 from lightly_studio.api.routes.api.collection import get_and_validate_collection_id
 from lightly_studio.api.routes.api.status import HTTP_STATUS_CREATED
 from lightly_studio.database import db_array
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.models.collection import CollectionTable
 from lightly_studio.models.sample import SampleTable
-from lightly_studio.resolvers import annotation_resolver, grid_filter_sample_ids
+from lightly_studio.resolvers import grid_filter_sample_ids
 from lightly_studio.resolvers.annotation_resolver.bulk_create_classifications import (
     BulkCreateClassificationsResult,
 )
 from lightly_studio.resolvers.grid_filter import GridFilter
+from lightly_studio.services import annotations_service
 
 bulk_create_classifications_router = APIRouter()
 
@@ -59,18 +62,28 @@ def bulk_create_classifications(
     ],
     session: SessionDep,
     body: Annotated[BulkCreateClassificationsInput, Body()],
+    listener: AnnotationListenerDep,
+    write_guard: SampleWriteGuardDep,
 ) -> BulkCreateClassificationsResult:
     """Bulk-create classification annotations for selected samples."""
-    return annotation_resolver.bulk_create_classifications(
+    sample_ids_query = _build_sample_ids_query(
+        collection_id=collection.collection_id,
+        sample_ids=body.sample_ids,
+    )
+    checked_sample_ids_query = write_guard.check_query(
+        action=Action.ANNOTATION_WRITE, sample_ids_query=sample_ids_query
+    )
+    result = annotations_service.bulk_create_classifications(
         session=session,
         parent_collection_id=collection.collection_id,
-        parent_sample_ids_query=_build_sample_ids_query(
-            collection_id=collection.collection_id,
-            sample_ids=body.sample_ids,
-        ),
+        parent_sample_ids_query=checked_sample_ids_query,
         class_name=body.class_name,
         annotation_collection_name=body.annotation_collection_name,
     )
+    annotation_listener.notify_annotations(
+        listener=listener, session=session, annotation_ids=result.created_annotation_ids
+    )
+    return result
 
 
 @bulk_create_classifications_router.post(
@@ -87,19 +100,29 @@ def bulk_create_classifications_by_filter(
     ],
     session: SessionDep,
     body: Annotated[BulkCreateClassificationsByFilterInput, Body()],
+    listener: AnnotationListenerDep,
+    write_guard: SampleWriteGuardDep,
 ) -> BulkCreateClassificationsResult:
     """Bulk-create classification annotations for filtered samples."""
-    return annotation_resolver.bulk_create_classifications(
+    sample_ids_query = grid_filter_sample_ids.build_sample_ids_query(
+        session=session,
+        collection_id=collection.collection_id,
+        grid_filter=body.filter,
+    )
+    checked_sample_ids_query = write_guard.check_query(
+        action=Action.ANNOTATION_WRITE, sample_ids_query=sample_ids_query
+    )
+    result = annotations_service.bulk_create_classifications(
         session=session,
         parent_collection_id=collection.collection_id,
-        parent_sample_ids_query=grid_filter_sample_ids.build_sample_ids_query(
-            session=session,
-            collection_id=collection.collection_id,
-            grid_filter=body.filter,
-        ),
+        parent_sample_ids_query=checked_sample_ids_query,
         class_name=body.class_name,
         annotation_collection_name=body.annotation_collection_name,
     )
+    annotation_listener.notify_annotations(
+        listener=listener, session=session, annotation_ids=result.created_annotation_ids
+    )
+    return result
 
 
 def _build_sample_ids_query(

@@ -1,6 +1,6 @@
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PointBatch } from '$lib/components/PointCloudViewer';
+import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
 import { SPRAY_BRUSH_RADIUS } from '../sprayBrushRadius';
 import { useSprayCuboid, type SprayCuboid } from './useSprayCuboid.svelte';
 

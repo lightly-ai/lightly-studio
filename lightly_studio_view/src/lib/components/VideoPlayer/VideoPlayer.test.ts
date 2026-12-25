@@ -4,7 +4,7 @@ import { render, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import VideoPlayer from './VideoPlayer.svelte';
 import { VideoPlayer as ExportedVideoPlayer } from '.';
-import VideoPlayerPortalHarness from './VideoPlayerPortalHarness.svelte';
+import VideoPlayerPortalHarness from './VideoPlayerPortalHarness.test.svelte';
 
 describe('VideoPlayer', () => {
     it('is exported for use outside this folder', () => {

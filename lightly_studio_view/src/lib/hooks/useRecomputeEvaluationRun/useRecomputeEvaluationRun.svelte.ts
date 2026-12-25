@@ -2,12 +2,12 @@ import {
     getEvaluationRunsQueryKey,
     getEvaluationSampleMetricsInfoQueryKey,
     recomputeEvaluationRunMutation
-} from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import { recomputeEvaluationRun, updateRun } from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import { recomputeEvaluationRun, updateRun } from '#lib/api/lightly_studio_local/index.ts';
 import { createMutation, useQueryClient } from '@tanstack/svelte-query';
-import { ANNOTATIONS_INFINITE_QUERY_KEY_ROOT } from '$lib/hooks/useAnnotationsInfinite';
+import { ANNOTATIONS_INFINITE_QUERY_KEY_ROOT } from '#lib/hooks/useAnnotationsInfinite/index.ts';
 import { toast } from 'svelte-sonner';
-import { getErrorMessage } from '$lib/api/ApiError';
+import { getErrorMessage } from '#lib/api/ApiError.ts';
 
 interface UseRecomputeEvaluationRunParams {
     /** The dataset the evaluation run belongs to. */

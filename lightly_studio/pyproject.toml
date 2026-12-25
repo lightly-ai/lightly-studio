@@ -1,6 +1,6 @@
 [project]
 name = "lightly-studio"
-version = "1.6.0"
+version = "1.7.0"
 description = "LightlyStudio is a lightweight, fast, and easy-to-use data exploration tool for data scientists and engineers."
 readme = "USAGE.md"
 requires-python = ">=3.11,<3.16"
@@ -35,15 +35,16 @@ dependencies = [
     "fastapi>=0.133.0",
     "fsspec>=2023.1.0",
     "sqlalchemy-utils>=0.41.0",
-    # The floor holds the fixes for the form limit and StaticFiles advisories.
-    "starlette>=1.3.1",
+    # The floor holds the fixes for the form limit and StaticFiles advisories, and the Host
+    # check that reads an IPv6 Host header.
+    "starlette>=1.7.0",
     "sqlmodel>=0.0.22",
     "typing-extensions>=4.12.2",
     "uvicorn>=0.32.1",
     # Unreleased and released labelformat versions can be referenced with this syntax:
     # - "labelformat @ git+https://github.com/lightly-ai/labelformat.git@325a20b"
     # - "labelformat>=0.1.9"
-    "labelformat @ git+https://github.com/lightly-ai/labelformat.git@95ba62e",
+    "labelformat>=0.1.19",
     "tqdm>=4.65.0",
     "xxhash>=3.5.0",
     "scikit-learn==1.9.1",

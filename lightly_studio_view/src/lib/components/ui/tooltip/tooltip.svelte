@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { cn } from '$lib/utils/shadcn.js';
+    import { cn } from '#lib/utils/shadcn.js';
     import type { Snippet } from 'svelte';
     import { fly } from 'svelte/transition';
     import { onDestroy } from 'svelte';

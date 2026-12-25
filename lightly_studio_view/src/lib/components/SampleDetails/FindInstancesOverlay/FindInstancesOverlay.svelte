@@ -1,12 +1,12 @@
 <script lang="ts">
     import type { ComponentProps } from 'svelte';
-    import { isOverlayTarget, isTextInputTarget } from '$lib/utils';
-    import SampleAnnotationRect from '$lib/components/SampleDetails/SampleAnnotationRect/SampleAnnotationRect.svelte';
-    import AnnotationPreview from '$lib/components/SampleDetails/AnnotationPreview/AnnotationPreview.svelte';
-    import NormalizedBoxRect from '$lib/components/SampleDetails/NormalizedBoxRect/NormalizedBoxRect.svelte';
+    import { isOverlayTarget, isTextInputTarget } from '#lib/utils/index.ts';
+    import SampleAnnotationRect from '#lib/components/SampleDetails/SampleAnnotationRect/SampleAnnotationRect.svelte';
+    import AnnotationPreview from '#lib/components/SampleDetails/AnnotationPreview/AnnotationPreview.svelte';
+    import NormalizedBoxRect from '#lib/components/SampleDetails/NormalizedBoxRect/NormalizedBoxRect.svelte';
     import ExampleBoxTag from './ExampleBoxTag/ExampleBoxTag.svelte';
-    import { useDragBox } from '$lib/components/SampleDetails/useDragBox/useDragBox.svelte';
-    import { PreviewDeleteButton } from '$lib/components/SampleDetails/PreviewDeleteButton';
+    import { useDragBox } from '#lib/components/SampleDetails/useDragBox/useDragBox.svelte.ts';
+    import { PreviewDeleteButton } from '#lib/components/SampleDetails/PreviewDeleteButton/index.ts';
     import type { useFindInstances } from './useFindInstances.svelte';
 
     type SaveAs = ComponentProps<typeof AnnotationPreview>['saveAs'];
@@ -54,7 +54,7 @@
         } else {
             return;
         }
-        event.stopPropagation();
+        event.stopImmediatePropagation();
     };
 
     const onPointerUp = (event: PointerEvent & { currentTarget: SVGRectElement }) => {

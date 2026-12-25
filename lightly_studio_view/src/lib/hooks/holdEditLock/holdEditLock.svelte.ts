@@ -1,5 +1,5 @@
 import { onDestroy } from 'svelte';
-import { useEditLock, type EditLock } from '$lib/hooks/useEditLock/useEditLock';
+import { useEditLock, type EditLock } from '#lib/hooks/useEditLock/useEditLock.ts';
 
 /**
  * Keeps a lock at `getLock()` while the calling component is mounted, then removes it.

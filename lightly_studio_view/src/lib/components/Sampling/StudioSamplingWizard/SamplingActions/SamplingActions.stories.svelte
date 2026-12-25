@@ -3,8 +3,8 @@
     import { QueryClientProvider } from '@tanstack/svelte-query';
     import type { ComponentProps } from 'svelte';
     import { expect, fn } from 'storybook/test';
-    import { client } from '$lib/api/lightly_studio_local/client.gen';
-    import { useGlobalStorage } from '$lib/hooks';
+    import { client } from '#lib/api/lightly_studio_local/client.gen.ts';
+    import { useGlobalStorage } from '#lib/hooks/index.ts';
     import SamplingActions from './SamplingActions.svelte';
 
     const sampleIds = ['first', 'second'];
@@ -48,7 +48,10 @@
     const { Story } = defineMeta({
         title: 'Components/Sampling/SamplingActions',
         component: SamplingActions,
-        args: { preview: { run: fn(), reset: fn(), disabled: false, busy: false } },
+        args: {
+            countField: { count: sampleIds.length, extending: false, isMaximum: false },
+            preview: { run: fn(), reset: fn(), disabled: false, busy: false }
+        },
         beforeEach: ({ args }) => {
             const collectionId = args.viewParams.collection_id;
             const { setAllSelectedSampleIds } = useGlobalStorage();
@@ -83,7 +86,7 @@
     {template}
     play={async ({ canvas }) => {
         await expect(
-            await canvas.findByText('1 of 2 previewed images match the current view.')
+            await canvas.findByText('1 of 2 previewed images visible. All will be saved.')
         ).toBeVisible();
     }}
 />
@@ -119,7 +122,7 @@
     args={{ result: { ids: sampleIds, view: videoView }, viewParams: videoView }}
     {template}
     play={async ({ canvas, userEvent }) => {
-        await expect(canvas.getByText('Save all 2 previewed videos.')).toBeVisible();
+        await expect(canvas.getByText('Preview ready')).toBeVisible();
         await userEvent.type(canvas.getByLabelText('Result tag'), 'Review');
         await userEvent.click(canvas.getByRole('button', { name: 'Save tag' }));
         await expect(await canvas.findByText('Saved 2 videos to Review.')).toBeVisible();

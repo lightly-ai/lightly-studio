@@ -2,9 +2,13 @@ import { beforeAll, beforeEach, describe, it, expect, vi, afterEach } from 'vite
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import userEvent from '@testing-library/user-event';
-import { toast } from 'svelte-sonner';
 import type { Writable } from 'svelte/store';
+import type { SlotRegistry } from '#lib/extensions/index.ts';
+import { registry } from '#lib/extensions/registry.ts';
+import FakeHeaderActionsItem from '#lib/extensions/ExtensionSlot/FakeHeaderActionsItem.test.svelte';
 import PointCloudLabelingWorkspace from './PointCloudLabelingWorkspace.svelte';
+
+vi.mock('#lib/extensions/registry.ts', () => ({ registry: {} as SlotRegistry }));
 
 const {
     cloudQuery,
@@ -16,7 +20,8 @@ const {
     invalidateQueries,
     classDialog,
     setIsEditingMode,
-    undo
+    undo,
+    redo
 } = vi.hoisted(() => ({
     cloudQuery: {
         data: undefined as unknown,
@@ -45,10 +50,11 @@ const {
     invalidateQueries: vi.fn(),
     classDialog: { isOpen: undefined as Writable<boolean> | undefined },
     setIsEditingMode: vi.fn(),
-    undo: vi.fn()
+    undo: vi.fn(),
+    redo: vi.fn()
 }));
 
-vi.mock('$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation', () => ({
+vi.mock('#lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation.ts', () => ({
     useUpdateAnnotationsMutation: () => ({ updateAnnotations })
 }));
 
@@ -58,12 +64,12 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) => ({
 }));
 
 vi.mock('./SceneViewport/SceneViewport.svelte', async () => ({
-    default: (await import('./SceneViewport/SceneViewportStub.svelte')).default
+    default: (await import('./SceneViewport/SceneViewportStub.test.svelte')).default
 }));
 
 // The workspace mounts the camera projection strip, which reads the tick details
 // query; stub it so the chrome renders without a live TanStack query client.
-vi.mock('$lib/hooks/useTickDetails/useTickDetails', () => ({
+vi.mock('#lib/hooks/useTickDetails/useTickDetails.ts', () => ({
     useTickDetails: () => ({ tickDetails })
 }));
 
@@ -79,6 +85,10 @@ vi.mock('./useExtendSequenceTrack', () => ({
     useExtendSequenceTrack: () => ({ handleExtendTrack: vi.fn() })
 }));
 
+vi.mock('./useApplyTrackDimensions', () => ({
+    useApplyTrackDimensions: () => ({ handleApplyDimensions: vi.fn(), isApplying: () => false })
+}));
+
 vi.mock('./FrameTimeline/useSequenceTracks.svelte', () => ({
     useSequenceTracks: () => ({ query: { data: { tracks: [] } } })
 }));
@@ -91,27 +101,27 @@ vi.mock('./EgoRange/useEgoPosition.svelte', () => ({
     useEgoPosition: () => ({ query: { data: undefined } })
 }));
 
-vi.mock('$lib/hooks/useTickData/useTickCameraFrames.svelte', () => ({
+vi.mock('#lib/hooks/useTickData/useTickCameraFrames.svelte.ts', () => ({
     useTickCameraFrames: () => ({ query: { data: undefined } })
 }));
 
-vi.mock('$lib/hooks/useAnnotationCollections/useAnnotationCollections', () => ({
+vi.mock('#lib/hooks/useAnnotationCollections/useAnnotationCollections.ts', () => ({
     useAnnotationCollections: () => ({ data: [] })
 }));
 
-vi.mock('$lib/hooks/useAnnotationLabels/useAnnotationLabels', () => ({
+vi.mock('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts', () => ({
     useAnnotationLabels: () => ({ data: [] })
 }));
 
-vi.mock('$lib/hooks/useDeleteAnnotation/useDeleteAnnotation', () => ({
+vi.mock('#lib/hooks/useDeleteAnnotation/useDeleteAnnotation.ts', () => ({
     useDeleteAnnotation: () => ({ deleteAnnotation: vi.fn() })
 }));
 
-vi.mock('$lib/hooks/useCreateAnnotation/useCreateAnnotation', () => ({
+vi.mock('#lib/hooks/useCreateAnnotation/useCreateAnnotation.ts', () => ({
     useCreateAnnotation: () => ({ createAnnotation: vi.fn() })
 }));
 
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => ({
         addReversibleAction: vi.fn(),
         lastAnnotationLabel: { subscribe: vi.fn() },
@@ -119,7 +129,7 @@ vi.mock('$lib/hooks/useGlobalStorage', () => ({
     })
 }));
 
-vi.mock('$lib/hooks/useMcapTickDetailsPrefetch/useMcapTickPrefetchScheduler.svelte', () => ({
+vi.mock('#lib/hooks/useMcapTickDetailsPrefetch/useMcapTickPrefetchScheduler.svelte.ts', () => ({
     useMcapTickPrefetchScheduler: (params: typeof schedulerParams.current) => {
         schedulerParams.current = params ?? undefined;
         return prefetchState;
@@ -142,7 +152,7 @@ vi.mock('./useCreateCuboidAnnotation', async () => {
     };
 });
 
-vi.mock('$lib/hooks/useGlobalStorage', async () => {
+vi.mock('#lib/hooks/useGlobalStorage.ts', async () => {
     const { writable } = await import('svelte/store');
     return {
         useGlobalStorage: () => ({
@@ -154,21 +164,23 @@ vi.mock('$lib/hooks/useGlobalStorage', async () => {
             reversibleActions: writable([
                 { id: 'move-cuboid', description: 'Move cuboid', execute: vi.fn() }
             ]),
-            redoableActions: writable([]),
+            redoableActions: writable([
+                { id: 'delete-cuboid', description: 'Delete cuboid', execute: vi.fn() }
+            ]),
             undo,
-            redo: vi.fn()
+            redo
         })
     };
 });
 
 // The right panel shows the sequence tags once the summary loads; stub the tag hooks so they
 // render without a live TanStack query client.
-vi.mock('$lib/hooks/useTags/useTags', async () => {
+vi.mock('#lib/hooks/useTags/useTags.ts', async () => {
     const { writable } = await import('svelte/store');
     return { useTags: () => ({ tags: writable([]), loadTags: vi.fn() }) };
 });
 
-vi.mock('$lib/hooks/useAddTagToSample/useAddTagToSample', async () => {
+vi.mock('#lib/hooks/useAddTagToSample/useAddTagToSample.ts', async () => {
     const { writable } = await import('svelte/store');
     return {
         useAddTagToSample: () => ({
@@ -179,17 +191,17 @@ vi.mock('$lib/hooks/useAddTagToSample/useAddTagToSample', async () => {
     };
 });
 
-vi.mock('$lib/hooks/useRemoveTagFromSample/useRemoveTagFromSample', () => ({
+vi.mock('#lib/hooks/useRemoveTagFromSample/useRemoveTagFromSample.ts', () => ({
     useRemoveTagFromSample: () => ({ removeTagFromSample: vi.fn() })
 }));
 
-vi.mock('$lib/hooks/useCloudPointFrame/useCloudPointFrame.svelte', () => ({
+vi.mock('#lib/hooks/useCloudPointFrame/useCloudPointFrame.svelte.ts', () => ({
     useCloudPointFrame: () => ({
         query: cloudQuery
     })
 }));
 
-vi.mock('$lib/hooks/useMcapSequenceTicks/useMcapSequenceTicks.svelte', () => ({
+vi.mock('#lib/hooks/useMcapSequenceTicks/useMcapSequenceTicks.svelte.ts', () => ({
     useMcapSequenceTicks: () => ({
         ticks: {
             data: {
@@ -203,7 +215,7 @@ vi.mock('$lib/hooks/useMcapSequenceTicks/useMcapSequenceTicks.svelte', () => ({
     })
 }));
 
-vi.mock('$lib/hooks/useMcapSequenceSummary/useMcapSequenceSummary', () => ({
+vi.mock('#lib/hooks/useMcapSequenceSummary/useMcapSequenceSummary.ts', () => ({
     useMcapSequenceSummary: () => ({
         summary: {
             data: {
@@ -264,7 +276,6 @@ describe('PointCloudLabelingWorkspace', () => {
         sessionStorage.removeItem('lightlyStudio_pointCloudAccumulate');
         sessionStorage.removeItem('lightlyStudio_pointCloudAccumulationRadius');
         classDialog.isOpen?.set(false);
-        Reflect.deleteProperty(document, 'fullscreenElement');
     });
     beforeAll(() => {
         Element.prototype.scrollIntoView = vi.fn();
@@ -291,6 +302,23 @@ describe('PointCloudLabelingWorkspace', () => {
             'empty'
         );
         expect(screen.queryByTestId('workspace-scene-viewport')).not.toBeInTheDocument();
+    });
+
+    it('renders a registered header action with the href builder it was given', () => {
+        registry['sample.details.header-actions'] = [FakeHeaderActionsItem];
+        try {
+            render(PointCloudLabelingWorkspace, {
+                props: { ...defaultProps, toSampleHref: (id: string) => `/mcap-sequences/${id}` }
+            });
+
+            const item = within(screen.getByTestId('workspace-header')).getByTestId(
+                'fake-header-actions-item'
+            );
+            expect(item).toHaveTextContent('sequence-1');
+            expect(item).toHaveAttribute('data-href', '/mcap-sequences/x');
+        } finally {
+            delete registry['sample.details.header-actions'];
+        }
     });
 
     it('toggles playback with the window Space shortcut', async () => {
@@ -363,25 +391,24 @@ describe('PointCloudLabelingWorkspace', () => {
         dialog.remove();
     });
 
-    it('shows the class picker, toasts, and the edit controls in fullscreen', async () => {
+    it('shows the class picker when a cuboid needs a class', async () => {
         render(PointCloudLabelingWorkspace, { props: defaultProps });
-        const workspace = screen.getByTestId('point-cloud-labeling-workspace');
-        expect(screen.queryByTestId('workspace-fullscreen-bar')).not.toBeInTheDocument();
 
-        Object.defineProperty(document, 'fullscreenElement', {
-            configurable: true,
-            get: () => workspace
-        });
-        await fireEvent(document, new Event('fullscreenchange'));
         classDialog.isOpen?.set(true);
-        toast.error('Saving the cuboid failed');
 
-        expect(await within(workspace).findByRole('dialog')).toBeInTheDocument();
-        expect(await within(workspace).findByText('Saving the cuboid failed')).toBeInTheDocument();
-        await fireEvent.click(within(workspace).getByRole('button', { name: 'Undo' }));
+        expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    });
+
+    it('acts once per shortcut press', async () => {
+        render(PointCloudLabelingWorkspace, { props: defaultProps });
+
+        await fireEvent.keyDown(window, { key: 'e' });
+        await fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+        await fireEvent.keyDown(window, { key: 'y', ctrlKey: true });
+
+        expect(setIsEditingMode).toHaveBeenCalledExactlyOnceWith(false);
         expect(undo).toHaveBeenCalledOnce();
-        await fireEvent.click(within(workspace).getByRole('button', { name: 'Finish Editing' }));
-        expect(setIsEditingMode).toHaveBeenCalledWith(false);
+        expect(redo).toHaveBeenCalledOnce();
     });
 
     it('shows loading when no cloud frame is available', () => {
