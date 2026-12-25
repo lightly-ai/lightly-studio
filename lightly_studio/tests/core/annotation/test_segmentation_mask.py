@@ -48,6 +48,7 @@ class TestSegmentationMaskAnnotation:
 
         annotation.segmentation_mask = [5, 6]
 
+        assert annotation.segmentation_mask == [5, 6]
         stored = annotation_resolver.get_by_id(
             session=db_session, annotation_id=annotation.annotation_id
         )

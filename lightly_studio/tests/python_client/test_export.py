@@ -7,14 +7,22 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from PIL import Image as PILImage
 from pytest_mock import MockerFixture
+from sqlmodel import Session
 
 from lightly_studio import ImageDataset, VideoDataset
 from lightly_studio.analytics import tracking
+from lightly_studio.core.annotation import (
+    CreateClassification,
+    CreatePolygon,
+    CreateSegmentationMask,
+)
 from lightly_studio.core.dataset_query.image_sample_field import ImageSampleField
 from lightly_studio.core.dataset_query.order_by import OrderByField
 from lightly_studio.core.dataset_query.video_frame_sample_field import VideoFrameSampleField
 from lightly_studio.core.dataset_query.video_sample_field import VideoSampleField
+from lightly_studio.core.image.image_sample import ImageSample
 from lightly_studio.database import db_manager
 from lightly_studio.export.video_dataset_export import VideoDatasetExport
 from lightly_studio.export.video_frame_dataset_export import VideoFrameDatasetExport
@@ -26,6 +34,11 @@ from tests.resolvers.video.helpers import (
     create_video,
     create_video_file,
     create_video_with_frames,
+)
+
+# The mask covers the full image of 4 x 2 pixels.
+_FULL_IMAGE_MASK = CreateSegmentationMask(
+    class_name="cat", x=0, y=0, width=4, height=2, segmentation_mask=[0, 8]
 )
 
 
@@ -67,6 +80,62 @@ def test_export(connect_transport: Callable[[], None], tmp_path: Path) -> None:
     yolo_labels = tmp_path / "yolo" / "labels"
     assert (yolo_labels / "c.txt").read_text() == "0 0.08333333333333333 0.4 0.1 0.4\n"
     assert (yolo_labels / "d.txt").read_text() == ""
+
+
+@pytest.mark.usefixtures("both_transports")
+def test_export__coco_captions(db_session: Session, tmp_path: Path) -> None:
+    dataset, image = _create_image_dataset(session=db_session, folder=tmp_path)
+    image.add_caption(text="A cat.")
+
+    dataset.export().to_coco_captions(output_json=tmp_path / "captions.json")
+
+    captions = json.loads((tmp_path / "captions.json").read_text())
+    assert [annotation["caption"] for annotation in captions["annotations"]] == ["A cat."]
+
+
+@pytest.mark.usefixtures("both_transports")
+def test_export__coco_instance_segmentation(db_session: Session, tmp_path: Path) -> None:
+    dataset, image = _create_image_dataset(session=db_session, folder=tmp_path)
+    image.add_annotation(annotation=_FULL_IMAGE_MASK)
+
+    dataset.export().to_coco_instance_segmentation(output_json=tmp_path / "masks.json")
+
+    masks = json.loads((tmp_path / "masks.json").read_text())
+    assert [annotation["bbox"] for annotation in masks["annotations"]] == [[0, 0, 4, 2]]
+
+
+@pytest.mark.usefixtures("both_transports")
+def test_export__yolo_instance_segmentation(db_session: Session, tmp_path: Path) -> None:
+    dataset, image = _create_image_dataset(session=db_session, folder=tmp_path)
+    # The YOLO export contains only polygons.
+    image.add_annotation(
+        annotation=CreatePolygon(class_name="cat", polygons=[[(0, 0), (4, 0), (4, 2)]])
+    )
+
+    dataset.export().to_yolo_instance_segmentation(output_folder=tmp_path / "yolo")
+
+    assert (tmp_path / "yolo" / "labels" / "a.txt").read_text().startswith("0 ")
+
+
+@pytest.mark.usefixtures("both_transports")
+def test_export__pascalvoc_segmentation_mask(db_session: Session, tmp_path: Path) -> None:
+    dataset, image = _create_image_dataset(session=db_session, folder=tmp_path)
+    image.add_annotation(annotation=_FULL_IMAGE_MASK)
+
+    dataset.export().to_pascalvoc_segmentation_mask(output_folder=tmp_path / "voc")
+
+    voc_mask = PILImage.open(tmp_path / "voc" / "SegmentationClass" / "a.png")
+    assert voc_mask.size == (4, 2)
+
+
+@pytest.mark.usefixtures("both_transports")
+def test_export__csv_classifications(db_session: Session, tmp_path: Path) -> None:
+    dataset, image = _create_image_dataset(session=db_session, folder=tmp_path)
+    image.add_annotation(annotation=CreateClassification(class_name="cat"))
+
+    dataset.export().to_csv_classifications(output_csv=tmp_path / "classes.csv")
+
+    assert "cat" in (tmp_path / "classes.csv").read_text()
 
 
 @pytest.mark.usefixtures("patch_collection")
@@ -203,3 +272,18 @@ def test_export__video_frame_images_remote_output_dir(
     frames = VideoDataset.load(name="my_videos").frames()
     with pytest.raises(ValueError, match=r"the output directory must be a local directory"):
         frames.export().to_image_files(output_dir="s3://bucket/frames")
+
+
+def _create_image_dataset(session: Session, folder: Path) -> tuple[ImageDataset, ImageSample]:
+    """Create a dataset with one image of 4 x 2 pixels."""
+    dataset = ImageDataset.create(name="my_dataset")
+    path = folder / "a.png"
+    PILImage.new(mode="RGB", size=(4, 2)).save(path)
+    image = create_image(
+        session=session,
+        collection_id=dataset.collection_id,
+        file_path_abs=str(path),
+        width=4,
+        height=2,
+    )
+    return dataset, dataset.get_sample(sample_id=image.sample_id)
