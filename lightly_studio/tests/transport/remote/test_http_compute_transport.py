@@ -195,14 +195,14 @@ class TestHttpComputeTransport:
             config=config, request=SampleQueryRequest(offset=2), limit=5
         )
 
-    def test_sampling__video_collection(
+    def test_sampling__annotation_collection(
         self, transport: HttpComputeTransport, db_session: Session
     ) -> None:
         collection_id = create_collection(
-            session=db_session, sample_type=SampleType.VIDEO
+            session=db_session, sample_type=SampleType.ANNOTATION
         ).collection_id
 
-        with pytest.raises(ValueError, match=r"is not an image collection\.$"):
+        with pytest.raises(ValueError, match=r"video frame or group collection\.$"):
             transport.sampling(
                 config=_sampling_config(collection_id=collection_id),
                 request=SampleQueryRequest(),

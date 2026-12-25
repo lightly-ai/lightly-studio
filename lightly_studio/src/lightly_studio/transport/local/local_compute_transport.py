@@ -60,12 +60,13 @@ class LocalComputeTransport:
     def sampling(
         self, config: SamplingConfig, request: SampleQueryRequest, limit: int | None
     ) -> None:
-        """Sample from the matching image samples and tag the result with the tag of `config`.
+        """Sample from the matching samples and tag the result with the tag of `config`.
 
         Raises:
-            ValueError: If the collection is not an image collection.
+            ValueError: If the collection does not exist, or its samples are not images, videos,
+                video frames or groups.
         """
-        sampling_service.sample_matching_images(
+        sampling_service.sample_from_query(
             session=db_manager.persistent_session(), config=config, request=request, limit=limit
         )
 

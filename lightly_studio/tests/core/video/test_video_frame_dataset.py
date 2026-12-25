@@ -82,6 +82,25 @@ class TestVideoFrameDataset:
         assert {frame.parent_video.file_name for frame in in_video_a} == {"a.mp4"}
 
     @pytest.mark.usefixtures("both_transports")
+    def test_frames__sampling(self, db_session: Session) -> None:
+        dataset = VideoDataset.create(name="test_dataset")
+        # The video has 3 frames.
+        create_video_with_frames(
+            session=db_session,
+            collection_id=dataset.collection_id,
+            video=VideoStub(path="/data/a.mp4", duration_s=1.0, fps=3.0),
+        )
+        frames = dataset.frames()
+        for frame, weight in zip(frames, [1.0, 1.0, 0.0]):
+            frame.metadata["weight"] = weight
+
+        frames.match(VideoFrameSampleField.frame_number >= 1).sampling().metadata_weighting(
+            n_samples_to_select=1, sampling_result_tag_name="selected", metadata_key="weight"
+        )
+
+        assert [frame.frame_number for frame in frames if "selected" in frame.tags] == [1]
+
+    @pytest.mark.usefixtures("both_transports")
     def test_frames_empty_without_videos(self) -> None:
         dataset = VideoDataset.create(name="empty_dataset")
         assert list(dataset.frames()) == []
