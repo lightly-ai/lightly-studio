@@ -48,12 +48,12 @@ class SampleTransport(Protocol):
         """
 
     def query(self, collection_id: UUID, request: SampleQueryRequest) -> SamplePage:
-        """Get one page of the image, video frame or group samples that match a request.
+        """Get one page of the image, video, video frame or group samples that match a request.
 
         Raises:
-            ValueError: If the samples of the collection are not images, video frames or groups,
-                the cursor is not valid, or an include value is not supported. The local
-                transport also raises it if the collection does not exist.
+            ValueError: If the samples of the collection are not images, videos, video frames or
+                groups, the cursor is not valid, or an include value is not supported. The
+                local transport also raises it if the collection does not exist.
             httpx.HTTPStatusError: In remote mode, if the collection does not exist.
             QueryExprError: If the query uses an unknown field.
         """

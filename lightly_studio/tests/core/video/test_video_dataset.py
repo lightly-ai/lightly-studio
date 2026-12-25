@@ -15,6 +15,8 @@ from sqlmodel import Session, select
 
 from lightly_studio.analytics import tracking
 from lightly_studio.core.dataset_query import transport_query
+from lightly_studio.core.dataset_query.order_by import OrderByField
+from lightly_studio.core.dataset_query.video_sample_field import VideoSampleField
 from lightly_studio.core.video import add_videos, video_reader
 from lightly_studio.core.video.video_dataset import VideoDataset
 from lightly_studio.database import db_manager
@@ -36,7 +38,7 @@ from lightly_studio.resolvers import (
 )
 from lightly_studio.transport import active_transport
 from tests.helpers_resolvers import count_sample_embeddings
-from tests.resolvers.video.helpers import create_video_file
+from tests.resolvers.video.helpers import VideoStub, create_video, create_video_file
 
 
 def _count_sample_embeddings(session: Session, collection_id: UUID) -> int:
@@ -103,6 +105,32 @@ def test_frame_embeddings_survive_hardware_download_failure(
 
 
 class TestDataset:
+    @pytest.mark.usefixtures("both_transports")
+    def test_query(self, db_session: Session) -> None:
+        dataset = VideoDataset.create(name="test_dataset")
+        for path, width, duration_s in [
+            ("/a.mp4", 10, 2.0),
+            ("/b.mp4", 20, 1.0),
+            ("/c.mp4", 30, 3.0),
+            ("/d.mp4", 40, 4.0),
+        ]:
+            create_video(
+                session=db_session,
+                collection_id=dataset.collection_id,
+                video=VideoStub(path=path, width=width, duration_s=duration_s),
+            )
+
+        dataset.match(VideoSampleField.width < 35).add_tag("narrow")
+        dataset.query().split({"train": 3, "val": 1})
+        narrow = dataset.match(VideoSampleField.tags.contains("narrow")).order_by(
+            OrderByField(VideoSampleField.duration_s)
+        )[1:]
+
+        assert [video.file_name for video in dataset] == ["a.mp4", "b.mp4", "c.mp4", "d.mp4"]
+        assert [video.file_name for video in narrow] == ["a.mp4", "c.mp4"]
+        train = dataset.match(VideoSampleField.tags.contains("train")).to_list()
+        assert len(train) == 3
+
     @pytest.mark.usefixtures("both_transports")
     def test_dataset_add_videos_from_path__valid(
         self,

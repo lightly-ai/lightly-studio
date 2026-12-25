@@ -38,6 +38,7 @@ from lightly_studio.models.sample_query import (
     SampleQueryRequest,
     SortKey,
     VideoFrameSampleRecord,
+    VideoSampleRecord,
 )
 from lightly_studio.models.sort_direction import SortDirection
 from lightly_studio.resolvers import metadata_resolver, tag_resolver
@@ -120,6 +121,97 @@ def test_query_samples__groups(db_session: Session) -> None:
     assert sample_ids == [UUID(int=3), UUID(int=2), UUID(int=1)]
 
 
+def test_query_samples__videos(db_session: Session) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    video = create_video(
+        session=db_session,
+        collection_id=collection_id,
+        video=VideoStub(path="/a.mp4", width=100, height=50, duration_s=0.5, fps=10.0),
+    )
+
+    page = sample_query_service.query_samples(
+        session=db_session,
+        collection_id=collection_id,
+        request=SampleQueryRequest(include=[SampleInclude.TAGS]),
+    )
+
+    assert page.sample_type == SampleType.VIDEO
+    assert len(page.samples) == 1
+    record = page.samples[0]
+    assert isinstance(record, VideoSampleRecord)
+    assert (record.sample_id, record.collection_id) == (video.sample_id, collection_id)
+    assert (record.file_path_abs, record.width, record.height) == ("/a.mp4", 100, 50)
+    assert (record.duration_s, record.fps) == (0.5, 10.0)
+    assert record.tags == []
+
+
+@pytest.mark.parametrize(
+    "sort_field",
+    [None, "file_name", "file_path_abs", "created_at", "width", "height", "duration_s", "fps"],
+)
+@pytest.mark.parametrize("direction", [SortDirection.asc, SortDirection.desc])
+def test_query_samples__videos__pages(
+    db_session: Session, sort_field: str | None, direction: SortDirection
+) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    # Two videos have the same values, and the FPS has no exact binary form.
+    for path, width, duration_s, fps in [
+        ("/c.mp4", 30, 1.0, 29.97),
+        ("/a.mp4", 10, None, 0.1),
+        ("/b.mp4", 10, None, 0.1),
+        ("/d.mp4", 20, 0.3, 23.976),
+    ]:
+        create_video(
+            session=db_session,
+            collection_id=collection_id,
+            video=VideoStub(path=path, width=width, height=width, duration_s=duration_s, fps=fps),
+        )
+    sort: list[SortKey | EvaluationMetricSortKey] = []
+    if sort_field is not None:
+        sort = [SortKey(field=FieldRef(table="video", name=sort_field), direction=direction)]
+    request = SampleQueryRequest(sort=sort, limit=1)
+
+    sample_ids = _all_sample_ids(session=db_session, collection_id=collection_id, request=request)
+
+    assert len(sample_ids) == 4
+    assert sample_ids == sample_query_service.get_sample_ids(
+        session=db_session,
+        collection_id=collection_id,
+        sample_type=SampleType.VIDEO,
+        request=request,
+        limit=None,
+    )
+
+
+@pytest.mark.parametrize("sort_field", ["width", "duration_s", "fps"])
+@pytest.mark.parametrize("direction", [SortDirection.asc, SortDirection.desc])
+def test_query_samples__videos__sample_id_breaks_ties(
+    db_session: Session, sort_field: str, direction: SortDirection
+) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    video_ids = [
+        create_video(
+            session=db_session, collection_id=collection_id, video=VideoStub(path=path)
+        ).sample_id
+        for path in ["/a.mp4", "/b.mp4", "/c.mp4"]
+    ]
+    sort_key = SortKey(field=FieldRef(table="video", name=sort_field), direction=direction)
+
+    sample_ids = _all_sample_ids(
+        session=db_session,
+        collection_id=collection_id,
+        request=SampleQueryRequest(sort=[sort_key], limit=1),
+    )
+
+    assert sample_ids == sorted(video_ids)
+
+
 def test_query_samples__video_frames(db_session: Session) -> None:
     collection_id = create_collection(
         session=db_session, sample_type=SampleType.VIDEO
@@ -175,6 +267,40 @@ def test_query_samples__video_frames__pages_of_two_videos(db_session: Session, l
     assert sample_ids == sample_query_service.get_sample_ids(
         session=db_session,
         collection_id=video_a.video_frames_collection_id,
+        sample_type=SampleType.VIDEO_FRAME,
+        request=request,
+        limit=None,
+    )
+
+
+@pytest.mark.parametrize(
+    "sort_field", ["frame_number", "frame_timestamp_s", "frame_timestamp_pts", "rotation_deg"]
+)
+@pytest.mark.parametrize("direction", [SortDirection.asc, SortDirection.desc])
+def test_query_samples__video_frames__sorted_pages(
+    db_session: Session, sort_field: str, direction: SortDirection
+) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    # Each video has 3 frames. A timestamp of 1/3 second has no exact binary form.
+    for path in ["/a.mp4", "/b.mp4"]:
+        video = create_video_with_frames(
+            session=db_session,
+            collection_id=collection_id,
+            video=VideoStub(path=path, duration_s=1.0, fps=3.0),
+        )
+    sort_key = SortKey(field=FieldRef(table="video_frame", name=sort_field), direction=direction)
+    request = SampleQueryRequest(sort=[sort_key], limit=1)
+
+    sample_ids = _all_sample_ids(
+        session=db_session, collection_id=video.video_frames_collection_id, request=request
+    )
+
+    assert len(sample_ids) == 6
+    assert sample_ids == sample_query_service.get_sample_ids(
+        session=db_session,
+        collection_id=video.video_frames_collection_id,
         sample_type=SampleType.VIDEO_FRAME,
         request=request,
         limit=None,
@@ -460,6 +586,24 @@ def test_query_samples__cursor_values_not_valid__raises(
     request = SampleQueryRequest(sort=[SortKey(field=WIDTH)])
     query_hash = sample_query_cursor.query_hash(collection_id=collection_id, request=request)
     cursor = sample_query_cursor.encode(query_hash=query_hash, after=after)
+
+    with pytest.raises(ValueError, match="not valid"):
+        sample_query_service.query_samples(
+            session=db_session,
+            collection_id=collection_id,
+            request=request.model_copy(update={"cursor": cursor}),
+        )
+
+
+def test_query_samples__cursor_number_too_large__raises(db_session: Session) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    request = SampleQueryRequest(sort=[SortKey(field=FieldRef(table="video", name="fps"))])
+    query_hash = sample_query_cursor.query_hash(collection_id=collection_id, request=request)
+    cursor = sample_query_cursor.encode(
+        query_hash=query_hash, after=[10**309, "00000000-0000-0000-0000-000000000001"]
+    )
 
     with pytest.raises(ValueError, match="not valid"):
         sample_query_service.query_samples(
