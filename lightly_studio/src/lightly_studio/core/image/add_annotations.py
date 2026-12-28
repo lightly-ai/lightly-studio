@@ -189,6 +189,7 @@ def _process_annotation_batch(
                     parent_sample_id=sample_id,
                     annotation_label_id=label_map[obj.category.id],
                     segmentation=obj.segmentation,
+                    confidence=obj.confidence,
                 )
                 for obj in anno_data.objects
             ]
