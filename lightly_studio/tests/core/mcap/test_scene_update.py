@@ -336,6 +336,36 @@ def test_from_decoded_message__attribute_twice(second_key: str) -> None:
         scene_update.from_decoded_message(SimpleNamespace(entities=[entity]))
 
 
+@pytest.mark.parametrize(
+    "metadata",
+    [
+        [{"key": "class", "value": "truck"}, {"key": "attribute.visibility"}],
+        [{"key": "class", "value": "truck"}, {"key": "attribute.visibility", "value": None}],
+        {"class": "truck", "attribute.visibility": None},
+    ],
+)
+def test_from_decoded_message__attribute_without_value(metadata: Any) -> None:
+    entity = _entity("truck_3", {}, cubes=[_cube()])
+    entity.metadata = metadata
+
+    with pytest.raises(McapAccessError, match="the attribute 'visibility' has no value"):
+        scene_update.from_decoded_message(SimpleNamespace(entities=[entity]))
+
+
+def test_from_decoded_message__ignores_other_metadata_without_value() -> None:
+    entity = _entity("truck_3", {}, cubes=[_cube()])
+    entity.metadata = [
+        {"key": "class", "value": "truck"},
+        {"key": "class"},
+        {"key": "score", "value": None},
+    ]
+
+    labels = scene_update.from_decoded_message(SimpleNamespace(entities=[entity]))
+
+    assert labels.cuboids[0].class_name == "truck"
+    assert labels.cuboids[0].attributes == ()
+
+
 def _cuboid_label(
     track_id: int = 7,
     parent_track_id: int | None = 3,

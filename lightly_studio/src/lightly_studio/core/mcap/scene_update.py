@@ -54,8 +54,8 @@ def from_decoded_message(decoded_message: Any) -> SceneUpdateLabels:
 
     Raises:
         McapAccessError: If an entity is missing required fields, or if a cuboid
-            has a non-positive size, a zero quaternion, an attribute without a name,
-            or the same attribute twice.
+            has a non-positive size, a zero quaternion, an attribute without a name
+            or a value, or the same attribute twice.
     """
     entities = message_fields.get_field(decoded_message, _ENTITIES_FIELDS) or ()
     cuboids: list[CuboidLabel] = []
@@ -171,7 +171,7 @@ def _time(timestamp_ns: int) -> dict[str, int]:
 def _cuboid(entity: Any) -> CuboidLabel:
     """Returns the cuboid described by a SceneEntity."""
     entries = _metadata_entries(entity)
-    metadata = dict(entries)
+    metadata = _metadata_with_values(entries=entries)
     cube = _first_cube(entity)
     pose = message_fields.require_field(cube, _POSE_FIELDS)
     position = _xyz(message_fields.require_field(pose, _POSITION_FIELDS))
@@ -197,7 +197,7 @@ def _cuboid(entity: Any) -> CuboidLabel:
 
 def _frame_tags(entity: Any) -> FrameTags:
     """Returns the frame-level tags of the metadata-only `frame` entity."""
-    metadata = dict(_metadata_entries(entity))
+    metadata = _metadata_with_values(entries=_metadata_entries(entity))
     note = metadata.pop(_NOTE_KEY, None)
     tags = tuple(sorted(key for key, value in metadata.items() if _parse_bool(value, key)))
     return FrameTags(
@@ -222,27 +222,38 @@ def _first_cube(entity: Any) -> Any:
     return cubes[0]
 
 
-def _metadata_entries(entity: Any) -> list[tuple[str, str]]:
-    """Returns SceneEntity metadata as (key, value) pairs in file order."""
+def _metadata_entries(entity: Any) -> list[tuple[str, str | None]]:
+    """Returns SceneEntity metadata as (key, value) pairs in file order.
+
+    The value is `None` if the entry has no value. An entry without a key is ignored.
+    """
     entries = message_fields.get_field(entity, _METADATA_FIELDS) or ()
     if isinstance(entries, Mapping):
-        return [(str(key), str(value)) for key, value in entries.items()]
-    result: list[tuple[str, str]] = []
-    for entry in entries:
-        key = message_fields.get_field(entry, _KEY_FIELDS)
-        value = message_fields.get_field(entry, _VALUE_FIELDS)
-        if key is None or value is None:
-            continue
-        result.append((str(key), str(value)))
-    return result
+        pairs = list(entries.items())
+    else:
+        pairs = [
+            (
+                message_fields.get_field(entry, _KEY_FIELDS),
+                message_fields.get_field(entry, _VALUE_FIELDS),
+            )
+            for entry in entries
+        ]
+    return [
+        (str(key), None if value is None else str(value)) for key, value in pairs if key is not None
+    ]
 
 
-def _attributes(entries: Sequence[tuple[str, str]]) -> tuple[tuple[str, str], ...]:
+def _metadata_with_values(entries: Sequence[tuple[str, str | None]]) -> dict[str, str]:
+    """Returns the metadata by key, without the entries that have no value."""
+    return {key: value for key, value in entries if value is not None}
+
+
+def _attributes(entries: Sequence[tuple[str, str | None]]) -> tuple[tuple[str, str], ...]:
     """Returns the (attribute name, value) pairs of the `attribute.<name>` entries.
 
     Raises:
-        McapAccessError: If an entry has no attribute name, or if two entries have the
-            same attribute, ignoring case.
+        McapAccessError: If an entry has no attribute name or no value, or if two entries
+            have the same attribute, ignoring case.
     """
     attributes: list[tuple[str, str]] = []
     seen_names: set[str] = set()
@@ -254,6 +265,8 @@ def _attributes(entries: Sequence[tuple[str, str]]) -> tuple[tuple[str, str], ..
             raise McapAccessError(f"SceneEntity metadata '{key}' has no attribute name.")
         if name.lower() in seen_names:
             raise McapAccessError(f"SceneEntity metadata has the attribute '{name}' twice.")
+        if value is None:
+            raise McapAccessError(f"SceneEntity metadata: the attribute '{name}' has no value.")
         seen_names.add(name.lower())
         attributes.append((name, value.strip()))
     return tuple(attributes)

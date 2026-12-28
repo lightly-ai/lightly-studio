@@ -250,7 +250,8 @@ def test_add_labels_from_folder__attribute_values(
     )
     persistent_session.commit()
     _write_labels(
-        tmp_path / "recording.mcap", metadata=[{"key": "attribute.Visibility", "value": " FAIR "}]
+        source_path=tmp_path / "recording.mcap",
+        metadata=[{"key": "attribute.Visibility", "value": " FAIR "}],
     )
 
     dataset.add_labels_from_folder(path=tmp_path, topic="/scene_update")
@@ -278,6 +279,13 @@ def test_add_labels_from_folder__attribute_values(
             ],
             "has the attribute 'Visibility' twice.",
         ),
+        (
+            [
+                {"key": "attribute.visibility"},
+                {"key": "attribute.Visibility", "value": "fair"},
+            ],
+            "the attribute 'visibility' has no value.",
+        ),
     ],
 )
 def test_add_labels_from_folder__skips_file_with_wrong_attributes(
@@ -295,9 +303,9 @@ def test_add_labels_from_folder__skips_file_with_wrong_attributes(
         AttributeOptionTable(attribute_id=attribute.attribute_id, name="fair", position=0)
     )
     persistent_session.commit()
-    _write_labels(tmp_path / "recording.mcap", px=1.0)
+    _write_labels(source_path=tmp_path / "recording.mcap", px=1.0)
     dataset.add_labels_from_folder(path=tmp_path, topic="/scene_update")
-    _write_labels(tmp_path / "recording.mcap", px=5.0, metadata=metadata)
+    _write_labels(source_path=tmp_path / "recording.mcap", px=5.0, metadata=metadata)
 
     dataset.add_labels_from_folder(path=tmp_path, topic="/scene_update", overwrite=True)
 
@@ -329,9 +337,10 @@ def test_add_labels_from_folder__adds_next_file_after_skipped_file(
         session=persistent_session, sequence_sample_id=second_sequence_id
     )
     _write_labels(
-        tmp_path / "recording.mcap", metadata=[{"key": "attribute.colour", "value": "red"}]
+        source_path=tmp_path / "recording.mcap",
+        metadata=[{"key": "attribute.colour", "value": "red"}],
     )
-    _write_labels(tmp_path / "second.mcap")
+    _write_labels(source_path=tmp_path / "second.mcap")
 
     dataset.add_labels_from_folder(path=tmp_path, topic="/scene_update")
 
