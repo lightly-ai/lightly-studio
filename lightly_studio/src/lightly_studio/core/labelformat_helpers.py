@@ -35,6 +35,7 @@ def get_segmentation_annotation_create(
     parent_sample_id: UUID,
     annotation_label_id: UUID,
     segmentation: MultiPolygon | BinaryMaskSegmentation,
+    confidence: float | None = None,
     object_track_id: UUID | None = None,
 ) -> AnnotationCreate:
     """Get a AnnotationCreate instance for the provided labelformat segmentation mask.
@@ -43,6 +44,7 @@ def get_segmentation_annotation_create(
         parent_sample_id: ID of the parent sample of the annotation.
         annotation_label_id: ID of the label for the annotation.
         segmentation: Instance segmentation in labelformat.
+        confidence: The confidence of the segmentation (indicating that it is a prediction).
         object_track_id: The track ID of the object (indicating that it is part of a track).
 
     Returns:
@@ -67,6 +69,7 @@ def get_segmentation_annotation_create(
         width=int(width),
         height=int(height),
         segmentation_mask=segmentation_rle,
+        confidence=confidence,
         object_track_id=object_track_id,
     )
 
@@ -75,6 +78,7 @@ def get_instance_segmentation_annotation_create(
     parent_sample_id: UUID,
     annotation_label_id: UUID,
     segmentation: MultiPolygon | BinaryMaskSegmentation,
+    confidence: float | None = None,
 ) -> AnnotationCreate | None:
     """Get an AnnotationCreate instance for an instance segmentation of an image.
 
@@ -85,6 +89,7 @@ def get_instance_segmentation_annotation_create(
         parent_sample_id: ID of the parent sample of the annotation.
         annotation_label_id: ID of the label for the annotation.
         segmentation: Instance segmentation in labelformat.
+        confidence: The confidence of the segmentation (indicating that it is a prediction).
 
     Returns:
         The AnnotationCreate instance, or None if a `MultiPolygon` has no valid part.
@@ -94,11 +99,13 @@ def get_instance_segmentation_annotation_create(
             parent_sample_id=parent_sample_id,
             annotation_label_id=annotation_label_id,
             multipolygon=segmentation,
+            confidence=confidence,
         )
     return get_segmentation_annotation_create(
         parent_sample_id=parent_sample_id,
         annotation_label_id=annotation_label_id,
         segmentation=segmentation,
+        confidence=confidence,
     )
 
 
@@ -174,6 +181,7 @@ def _get_polygon_annotation_create(
     parent_sample_id: UUID,
     annotation_label_id: UUID,
     multipolygon: MultiPolygon,
+    confidence: float | None = None,
 ) -> AnnotationCreate | None:
     """Get a polygon AnnotationCreate with the valid parts, or None if no part is valid."""
     polygons = _valid_polygon_parts(multipolygon=multipolygon)
@@ -184,6 +192,7 @@ def _get_polygon_annotation_create(
         annotation_label_id=annotation_label_id,
         annotation_type=AnnotationType.POLYGON,
         polygons=polygons,
+        confidence=confidence,
     )
 
 

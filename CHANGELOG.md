@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MCAP files no longer show the top menu. The breadcrumb row now has the buttons for editing, undo, redo, plugins, export and settings.
 - BREAKING: The response to deleting an annotation or a caption that does not exist now has the message in the key `error` instead of `detail`. Read `error` in API clients that show this message.
 - The response to deleting an annotation class that does not exist now has the ID of the class and says "Annotation class" instead of "Annotation label".
+- BREAKING: Python SDK: Adding YOLO boxes or polygons now fails on a malformed label line, for example one with a confidence above 1. Correct the line that the error names, or pass `annotation_task=ls.AnnotationFileTask.INSTANCE_SEGMENTATION` if the label files contain polygons.
 
 ### Deprecated
 
@@ -38,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Running a classifier now marks the evaluation runs of its annotation source as stale, so you know to recompute them.
 - In the 3D workspace, playback no longer shows the old position of a cuboid for a moment after you edit it.
 - When you edit a caption, you can now clear the input and type a new text. The old text no longer comes back.
+- Python SDK: YOLO boxes with a confidence are no longer skipped, and YOLO boxes and polygons now keep their confidence. For predictions that you added before, add them again to a new annotation source.
 
 ### Security
 

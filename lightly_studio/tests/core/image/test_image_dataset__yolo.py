@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from pathlib import Path
 from random import choice
@@ -7,6 +8,7 @@ from typing import Any
 
 import pytest
 import yaml
+from labelformat.errors import YOLOLabelError
 from PIL import Image
 
 from lightly_studio import ImageDataset
@@ -268,6 +270,42 @@ class TestDataset:
         dataset.add_samples_from_yolo(data_yaml=yaml_path, limit=3)
         assert len(list(dataset)) == 3
 
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_yolo__limit_ignores_later_malformed_label(
+        self, tmp_path: Path
+    ) -> None:
+        data_yaml = _write_yolo_dataset(
+            tmp_path=tmp_path,
+            image_size=(100, 50),
+            label_line="0 0.5 0.5 0.4 0.4",
+            label_names=["image1", "image2"],
+        )
+        (tmp_path / "train" / "labels" / "image2.txt").write_text("7 0.5 0.5 0.4 0.4\n")
+
+        dataset = ImageDataset.create(name="test_dataset")
+        dataset.add_samples_from_yolo(data_yaml=data_yaml, input_split="train", limit=1)
+
+        (sample,) = list(dataset)
+        assert sample.file_name == "image1.jpg"
+        assert len(sample.annotations) == 1
+        assert sample.tags == {"train"}
+
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_yolo__new_image_after_annotated_image(self, tmp_path: Path) -> None:
+        data_yaml = _write_yolo_dataset(
+            tmp_path=tmp_path,
+            image_size=(100, 50),
+            label_line="0 0.5 0.5 0.4 0.4",
+            label_names=["image1", "image2"],
+        )
+        dataset = ImageDataset.create(name="test_dataset")
+        dataset.add_samples_from_yolo(data_yaml=data_yaml, input_split="train", limit=1)
+
+        dataset.add_samples_from_yolo(data_yaml=data_yaml, input_split="train")
+
+        annotation_counts = {sample.file_name: len(sample.annotations) for sample in dataset}
+        assert annotation_counts == {"image1.jpg": 1, "image2.jpg": 1}
+
     @pytest.mark.parametrize("limit", [0, -1])
     def test_add_samples_from_yolo__invalid_limit(
         self,
@@ -316,7 +354,6 @@ class TestDataset:
         dataset.add_samples_from_yolo(data_yaml=yaml_path, input_split="train")
         assert len(list(dataset)) == 1
 
-    # TODO(Jonas 9/25): We might want a warning here --> since annotations don't match categories
     def test_add_samples_from_yolo__anno_not_match_cat(
         self,
         patch_collection: None,  # noqa: ARG002
@@ -331,12 +368,8 @@ class TestDataset:
         _create_labels(labels_path_train, class_sample_pool=[3, 4])
 
         dataset = ImageDataset.create(name="test_dataset")
-        dataset.add_samples_from_yolo(data_yaml=yaml_path, input_split="train")
-        samples = list(dataset)
-        assert len(samples) == 2
-
-        for sample in samples:
-            assert len(sample.annotations) == 0
+        with pytest.raises(YOLOLabelError, match="unknown class ID"):
+            dataset.add_samples_from_yolo(data_yaml=yaml_path, input_split="train")
 
     # TODO(Jonas 9/25): We might want a warning here --> since no dir exists
     def test_add_samples_from_yolo__train_path_invalid(
@@ -507,9 +540,6 @@ class TestDataset:
         [
             # A decodable image with a valid label: added and annotated.
             ("healthy", "healthy", True, 1, 0),
-            # A decodable image whose label content is malformed: added, but the unparsable
-            # entries are dropped, so it carries no annotation.
-            ("healthy", "broken", True, 0, 0),
             # A decodable image with no label file: get_labels() skips it, so it is never
             # offered for sample creation and no sample is added.
             ("healthy", "missing", False, 0, 0),
@@ -536,10 +566,10 @@ class TestDataset:
         probe_annotations: int,
         broken_count: int,
     ) -> None:
-        # End-to-end coverage of every combination of a healthy/broken/missing image with a
-        # healthy/broken/missing annotation. A guaranteed-healthy "anchor" pair is always
-        # present so the run never fails with AllInputFilesFailedError and each probe outcome
-        # is asserted in isolation.
+        # End-to-end coverage of a healthy/broken/missing image with a healthy/broken/missing
+        # annotation. A healthy image with a broken annotation raises an error, so other tests
+        # cover it. A guaranteed-healthy "anchor" pair is always present so the run never fails
+        # with AllInputFilesFailedError and each probe outcome is asserted in isolation.
         annotations_path = tmp_path / "data.yaml"
         annotations_path.write_text(
             yaml.dump({"train": "../train/images", "nc": 1, "names": ["c"]})
@@ -565,7 +595,7 @@ class TestDataset:
         if annotation_state == "healthy":
             (labels_path / "probe.txt").write_text("0 0.5 0.5 0.4 0.4\n")
         elif annotation_state == "broken":
-            # Wrong field count: parsed, warned about, and dropped, leaving no annotation.
+            # The label is never read, because the probe image is broken or missing.
             (labels_path / "probe.txt").write_text("not a valid yolo label line\n")
         # "missing": no probe label file is created.
 
@@ -630,12 +660,74 @@ class TestDataset:
         )
         assert covered == {image1_sample.sample_id, image2_sample.sample_id}
 
+    @pytest.mark.parametrize(
+        ("label_line", "expected_confidence"),
+        [
+            ("0 0.5 0.5 0.4 0.4 0.9", 0.9),
+            ("0 0.5 0.5 0.4 0.4", None),
+        ],
+    )
+    def test_add_samples_from_yolo__box_confidence(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        tmp_path: Path,
+        label_line: str,
+        expected_confidence: float | None,
+    ) -> None:
+        data_yaml = _write_yolo_dataset(
+            tmp_path=tmp_path,
+            image_size=(100, 50),
+            label_line=label_line,
+            label_names=["image1"],
+        )
+
+        dataset = ImageDataset.create(name="test_dataset")
+        dataset.add_samples_from_yolo(data_yaml=data_yaml, input_split="train")
+
+        (sample,) = list(dataset)
+        (annotation,) = sample.annotations
+        assert isinstance(annotation, ObjectDetectionAnnotation)
+        assert annotation.confidence == pytest.approx(expected_confidence)
+
+    @pytest.mark.parametrize(
+        ("annotation_task", "malformed_line"),
+        [
+            (AnnotationFileTask.OBJECT_DETECTION, "0 0.5 abc 0.4 0.4"),
+            (AnnotationFileTask.OBJECT_DETECTION, "0 0.5 0.5 0.4 0.4 1.5"),
+            (AnnotationFileTask.INSTANCE_SEGMENTATION, "0 0.1 abc 0.5 0.1 0.5 0.5"),
+            (AnnotationFileTask.INSTANCE_SEGMENTATION, "0 0.1 0.1 0.5 0.1 0.5 0.5 1.5"),
+        ],
+    )
+    def test_add_samples_from_yolo__malformed_line(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        tmp_path: Path,
+        annotation_task: AnnotationFileTask,
+        malformed_line: str,
+    ) -> None:
+        # Line 1 is blank.
+        data_yaml = _write_yolo_dataset(
+            tmp_path=tmp_path,
+            image_size=(100, 50),
+            label_line=f"\n{malformed_line}",
+            label_names=["image1"],
+        )
+        label_path = tmp_path / "train" / "labels" / "image1.txt"
+
+        dataset = ImageDataset.create(name="test_dataset")
+        with pytest.raises(YOLOLabelError, match=re.escape(f"{label_path}, line 2")):
+            dataset.add_samples_from_yolo(
+                data_yaml=data_yaml, input_split="train", annotation_task=annotation_task
+            )
+
+        assert len(list(dataset)) == 0
+
     def test_add_samples_from_yolo__instance_segmentation(
         self,
         patch_collection: None,  # noqa: ARG002
         tmp_path: Path,
     ) -> None:
-        data_yaml = _write_segmentation_dataset(
+        data_yaml = _write_yolo_dataset(
             tmp_path=tmp_path,
             image_size=(100, 50),
             label_line="0 0.1 0.1 0.5 0.1 0.5 0.5",
@@ -654,12 +746,46 @@ class TestDataset:
         assert isinstance(annotation, PolygonAnnotation)
         assert annotation.polygons == [[(10.0, 5.0), (50.0, 5.0), (50.0, 25.0)]]
 
+    @pytest.mark.parametrize(
+        ("label_line", "expected_confidence"),
+        [
+            ("0 0.1 0.1 0.5 0.1 0.5 0.5 0.9", 0.9),
+            ("0 0.1 0.1 0.5 0.1 0.5 0.5", None),
+        ],
+    )
+    def test_add_samples_from_yolo__polygon_confidence(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        tmp_path: Path,
+        label_line: str,
+        expected_confidence: float | None,
+    ) -> None:
+        data_yaml = _write_yolo_dataset(
+            tmp_path=tmp_path,
+            image_size=(100, 50),
+            label_line=label_line,
+            label_names=["image1"],
+        )
+
+        dataset = ImageDataset.create(name="test_dataset")
+        dataset.add_samples_from_yolo(
+            data_yaml=data_yaml,
+            input_split="train",
+            annotation_task=AnnotationFileTask.INSTANCE_SEGMENTATION,
+        )
+
+        (sample,) = list(dataset)
+        (annotation,) = sample.annotations
+        assert isinstance(annotation, PolygonAnnotation)
+        assert annotation.polygons == [[(10.0, 5.0), (50.0, 5.0), (50.0, 25.0)]]
+        assert annotation.confidence == pytest.approx(expected_confidence)
+
     def test_add_samples_from_yolo__instance_segmentation_blank_line(
         self,
         patch_collection: None,  # noqa: ARG002
         tmp_path: Path,
     ) -> None:
-        data_yaml = _write_segmentation_dataset(
+        data_yaml = _write_yolo_dataset(
             tmp_path=tmp_path,
             image_size=(100, 50),
             label_line="\n0 0.1 0.1 0.5 0.1 0.5 0.5",
@@ -684,7 +810,7 @@ class TestDataset:
         tmp_path: Path,
     ) -> None:
         # image2.jpg has no label file.
-        data_yaml = _write_segmentation_dataset(
+        data_yaml = _write_yolo_dataset(
             tmp_path=tmp_path,
             image_size=(100, 50),
             label_line="0 0.1 0.1 0.5 0.1 0.5 0.5",
@@ -744,7 +870,7 @@ def _create_labels(
     )
 
 
-def _write_segmentation_dataset(
+def _write_yolo_dataset(
     tmp_path: Path,
     image_size: tuple[int, int],
     label_line: str,

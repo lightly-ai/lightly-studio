@@ -2,19 +2,33 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Sequence
+import re
+from argparse import ArgumentParser
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
 import yaml
+from labelformat.errors import YOLOLabelError
+from labelformat.model.binary_mask_segmentation import BinaryMaskSegmentation
+from labelformat.model.bounding_box import BoundingBox
+from labelformat.model.category import Category
+from labelformat.model.image import Image as LabelformatImage
+from labelformat.model.instance_segmentation import (
+    ImageInstanceSegmentation,
+    InstanceSegmentationInput,
+    SingleInstanceSegmentation,
+)
 from numpy.typing import NDArray
 from PIL import Image
 from sqlmodel import Session
 
 from lightly_studio import ImageDataset
+from lightly_studio.core.annotation.object_detection import ObjectDetectionAnnotation
 from lightly_studio.core.annotation.polygon import PolygonAnnotation
+from lightly_studio.core.annotation.segmentation_mask import SegmentationMaskAnnotation
 from lightly_studio.core.annotation_file_task import AnnotationFileTask
 from lightly_studio.database import db_manager
 from lightly_studio.models.collection import SampleType
@@ -68,6 +82,61 @@ def _setup_dataset_with_images(tmp_path: Path, file_names: list[str]) -> tuple[I
     dataset = ImageDataset.create(name="test_dataset")
     dataset.add_images_from_path(path=images_path, embed=False)
     return dataset, images_path
+
+
+def _setup_yolo_dataset(
+    tmp_path: Path, image_size: tuple[int, int], label_text: str
+) -> tuple[ImageDataset, Path]:
+    """Create a dataset with train/images/image1.jpg and write its YOLO labels, not imported."""
+    yaml_path = tmp_path / "data.yaml"
+    yaml_path.write_text(yaml.dump({"train": "../train/images", "nc": 1, "names": ["class_0"]}))
+    images_path = tmp_path / "train" / "images"
+    labels_path = tmp_path / "train" / "labels"
+    images_path.mkdir(parents=True)
+    labels_path.mkdir(parents=True)
+    Image.new("RGB", image_size).save(images_path / "image1.jpg")
+    (labels_path / "image1.txt").write_text(label_text)
+    dataset = ImageDataset.create(name="test_dataset")
+    dataset.add_images_from_path(path=images_path, embed=False)
+    return dataset, yaml_path
+
+
+class _MaskInput(InstanceSegmentationInput):
+    """A custom labelformat input with one image and one mask."""
+
+    def __init__(self, filename: str, confidence: float) -> None:
+        self._image = LabelformatImage(id=0, filename=filename, width=IMAGE_SIZE, height=IMAGE_SIZE)
+        self._category = Category(id=0, name="cat")
+        self._confidence = confidence
+
+    @staticmethod
+    def add_cli_arguments(parser: ArgumentParser) -> None:
+        raise NotImplementedError
+
+    def get_categories(self) -> Iterable[Category]:
+        return [self._category]
+
+    def get_images(self) -> Iterable[LabelformatImage]:
+        return [self._image]
+
+    def get_labels(self) -> Iterable[ImageInstanceSegmentation]:
+        # The first 2 pixels of the first row.
+        segmentation = BinaryMaskSegmentation.from_rle(
+            rle_row_wise=[0, 2, IMAGE_SIZE * IMAGE_SIZE - 2],
+            width=IMAGE_SIZE,
+            height=IMAGE_SIZE,
+            bounding_box=BoundingBox(xmin=0, ymin=0, xmax=2, ymax=1),
+        )
+        yield ImageInstanceSegmentation(
+            image=self._image,
+            objects=[
+                SingleInstanceSegmentation(
+                    category=self._category,
+                    segmentation=segmentation,
+                    confidence=self._confidence,
+                )
+            ],
+        )
 
 
 class TestDataset:
@@ -280,6 +349,63 @@ class TestDataset:
         )
         assert len(result.annotations) == 2
 
+    @pytest.mark.parametrize(
+        ("label_line", "expected_confidence"),
+        [
+            ("0 0.5 0.5 0.4 0.4 0.9", 0.9),
+            ("0 0.5 0.5 0.4 0.4", None),
+        ],
+    )
+    def test_add_annotations_from_yolo__box_confidence(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        tmp_path: Path,
+        label_line: str,
+        expected_confidence: float | None,
+    ) -> None:
+        dataset, yaml_path = _setup_yolo_dataset(
+            tmp_path=tmp_path, image_size=(100, 50), label_text=f"{label_line}\n"
+        )
+
+        dataset.add_annotations_from_yolo(
+            data_yaml=yaml_path, annotation_source="model_A", input_split="train"
+        )
+
+        (sample,) = list(dataset)
+        (annotation,) = sample.annotations
+        assert isinstance(annotation, ObjectDetectionAnnotation)
+        assert annotation.confidence == pytest.approx(expected_confidence)
+
+    @pytest.mark.parametrize(
+        ("annotation_task", "malformed_line"),
+        [
+            (AnnotationFileTask.OBJECT_DETECTION, "0 0.5 abc 0.4 0.4"),
+            (AnnotationFileTask.OBJECT_DETECTION, "0 0.5 0.5 0.4 0.4 1.5"),
+            (AnnotationFileTask.INSTANCE_SEGMENTATION, "0 0.1 abc 0.5 0.1 0.5 0.5"),
+            (AnnotationFileTask.INSTANCE_SEGMENTATION, "0 0.1 0.1 0.5 0.1 0.5 0.5 1.5"),
+        ],
+    )
+    def test_add_annotations_from_yolo__malformed_line(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        tmp_path: Path,
+        annotation_task: AnnotationFileTask,
+        malformed_line: str,
+    ) -> None:
+        # Line 1 is blank.
+        dataset, yaml_path = _setup_yolo_dataset(
+            tmp_path=tmp_path, image_size=(100, 50), label_text=f"\n{malformed_line}\n"
+        )
+        label_path = tmp_path / "train" / "labels" / "image1.txt"
+
+        with pytest.raises(YOLOLabelError, match=re.escape(f"{label_path}, line 2")):
+            dataset.add_annotations_from_yolo(
+                data_yaml=yaml_path,
+                annotation_source="model_A",
+                input_split="train",
+                annotation_task=annotation_task,
+            )
+
     def test_add_annotations_from_yolo__instance_segmentation(
         self,
         patch_collection: None,  # noqa: ARG002
@@ -307,6 +433,62 @@ class TestDataset:
         (annotation,) = sample.annotations
         assert isinstance(annotation, PolygonAnnotation)
         assert annotation.polygons == [[(10.0, 5.0), (50.0, 5.0), (50.0, 25.0)]]
+
+    @pytest.mark.parametrize(
+        ("label_line", "expected_confidence"),
+        [
+            ("0 0.1 0.1 0.5 0.1 0.5 0.5 0.9", 0.9),
+            ("0 0.1 0.1 0.5 0.1 0.5 0.5", None),
+        ],
+    )
+    def test_add_annotations_from_yolo__polygon_confidence(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        tmp_path: Path,
+        label_line: str,
+        expected_confidence: float | None,
+    ) -> None:
+        dataset, yaml_path = _setup_yolo_dataset(
+            tmp_path=tmp_path, image_size=(100, 50), label_text=f"{label_line}\n"
+        )
+
+        dataset.add_annotations_from_yolo(
+            data_yaml=yaml_path,
+            annotation_source="model_A",
+            input_split="train",
+            annotation_task=AnnotationFileTask.INSTANCE_SEGMENTATION,
+        )
+
+        (sample,) = list(dataset)
+        (annotation,) = sample.annotations
+        assert isinstance(annotation, PolygonAnnotation)
+        assert annotation.polygons == [[(10.0, 5.0), (50.0, 5.0), (50.0, 25.0)]]
+        assert annotation.confidence == pytest.approx(expected_confidence)
+
+    def test_add_annotations_from_yolo__skips_polygon_with_two_vertices(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        tmp_path: Path,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        dataset, yaml_path = _setup_yolo_dataset(
+            tmp_path=tmp_path,
+            image_size=(100, 50),
+            label_text="0 0.1 0.1 0.5 0.1 0.5 0.5 0.9\n0 0.1 0.1 0.5 0.5\n",
+        )
+
+        dataset.add_annotations_from_yolo(
+            data_yaml=yaml_path,
+            annotation_source="model_A",
+            input_split="train",
+            annotation_task=AnnotationFileTask.INSTANCE_SEGMENTATION,
+        )
+
+        (sample,) = list(dataset)
+        (annotation,) = sample.annotations
+        assert isinstance(annotation, PolygonAnnotation)
+        assert annotation.polygons == [[(10.0, 5.0), (50.0, 5.0), (50.0, 25.0)]]
+        assert "Skipped 1 polygon annotations" in caplog.text
 
     def test_add_annotations_from_yolo__skips_broken_image(
         self,
@@ -517,6 +699,25 @@ def test_add_annotations_from_yolo__without_embeddings(
         session=persistent_session, collection_name="gt", parent_collection_id=dataset.collection_id
     )
     assert len(result.annotations) == 1
+
+
+def test_add_annotations_from_labelformat__mask_confidence(
+    patch_collection: None,  # noqa: ARG001
+    tmp_path: Path,
+) -> None:
+    dataset, images_path = _setup_dataset_with_images(tmp_path, ["image1.jpg"])
+
+    dataset.add_annotations_from_labelformat(
+        input_labels=_MaskInput(filename="image1.jpg", confidence=0.7),
+        images_root=images_path,
+        annotation_source="model_A",
+        embed_annotations=False,
+    )
+
+    (sample,) = list(dataset)
+    (annotation,) = sample.annotations
+    assert isinstance(annotation, SegmentationMaskAnnotation)
+    assert annotation.confidence == pytest.approx(0.7)
 
 
 @pytest.mark.usefixtures("both_transports")
