@@ -32,9 +32,9 @@ def test_get_all_by_dataset_id(db_session: Session) -> None:
         [parked, visibility, AttributeTable(dataset_id=other_dataset.dataset_id, name="parked")]
     )
     db_session.commit()
-    good = AttributeOptionTable(attribute_id=visibility.attribute_id, name="good", position=1)
-    fair = AttributeOptionTable(attribute_id=visibility.attribute_id, name="fair", position=0)
-    db_session.add_all([good, fair])
+    fair = AttributeOptionTable(attribute_id=visibility.attribute_id, name="fair", position=1)
+    good = AttributeOptionTable(attribute_id=visibility.attribute_id, name="good", position=0)
+    db_session.add_all([fair, good])
     db_session.commit()
 
     assert attribute_resolver.get_all_by_dataset_id(
@@ -44,8 +44,8 @@ def test_get_all_by_dataset_id(db_session: Session) -> None:
             attribute_id=visibility.attribute_id,
             name="visibility",
             options=[
-                AttributeOptionView(attribute_option_id=fair.attribute_option_id, name="fair"),
                 AttributeOptionView(attribute_option_id=good.attribute_option_id, name="good"),
+                AttributeOptionView(attribute_option_id=fair.attribute_option_id, name="fair"),
             ],
         ),
         AttributeWithOptions(attribute_id=parked.attribute_id, name="parked", options=[]),

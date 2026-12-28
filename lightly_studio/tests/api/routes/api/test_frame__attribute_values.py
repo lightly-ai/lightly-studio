@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
+from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.models.attribute import (
     AttributeOptionTable,
@@ -163,19 +164,31 @@ def test_video_frame_details__query_count(
     db_session: Session, test_client: TestClient, mocker: MockerFixture
 ) -> None:
     dataset = create_collection(session=db_session, sample_type=SampleType.VIDEO)
-    label = create_annotation_label(session=db_session, root_collection_id=dataset.collection_id)
-    # The video has 2 frames. The first has 1 annotation, the second has 3.
+    cat = create_annotation_label(
+        session=db_session, root_collection_id=dataset.collection_id, label_name="cat"
+    )
+    dog = create_annotation_label(
+        session=db_session, root_collection_id=dataset.collection_id, label_name="dog"
+    )
+    car = create_annotation_label(
+        session=db_session, root_collection_id=dataset.collection_id, label_name="car"
+    )
+    bus = create_annotation_label(
+        session=db_session, root_collection_id=dataset.collection_id, label_name="bus"
+    )
+    # The video has 2 frames. The first has 1 box and 1 mask, the second has 2 of each.
     video = create_video_with_frames(
         session=db_session,
         collection_id=dataset.collection_id,
         video=VideoStub(duration_s=2.0, fps=1.0),
     )
-    track_1, track_2, track_3 = object_track_resolver.create_many(
+    track_1, track_2, track_3, track_4 = object_track_resolver.create_many(
         session=db_session,
         tracks=[
             ObjectTrackCreate(dataset_id=dataset.dataset_id, object_track_number=1),
             ObjectTrackCreate(dataset_id=dataset.dataset_id, object_track_number=2),
             ObjectTrackCreate(dataset_id=dataset.dataset_id, object_track_number=3),
+            ObjectTrackCreate(dataset_id=dataset.dataset_id, object_track_number=4),
         ],
     )
     first_annotation, *_ = create_annotations(
@@ -184,23 +197,39 @@ def test_video_frame_details__query_count(
         annotations=[
             AnnotationDetails(
                 sample_id=video.frame_sample_ids[0],
-                annotation_label_id=label.annotation_label_id,
+                annotation_label_id=cat.annotation_label_id,
                 object_track_id=track_1,
             ),
             AnnotationDetails(
-                sample_id=video.frame_sample_ids[1],
-                annotation_label_id=label.annotation_label_id,
-                object_track_id=track_1,
-            ),
-            AnnotationDetails(
-                sample_id=video.frame_sample_ids[1],
-                annotation_label_id=label.annotation_label_id,
+                sample_id=video.frame_sample_ids[0],
+                annotation_label_id=dog.annotation_label_id,
+                annotation_type=AnnotationType.SEGMENTATION_MASK,
+                segmentation_mask=[1, 2, 3],
                 object_track_id=track_2,
             ),
             AnnotationDetails(
                 sample_id=video.frame_sample_ids[1],
-                annotation_label_id=label.annotation_label_id,
+                annotation_label_id=cat.annotation_label_id,
+                object_track_id=track_1,
+            ),
+            AnnotationDetails(
+                sample_id=video.frame_sample_ids[1],
+                annotation_label_id=dog.annotation_label_id,
+                annotation_type=AnnotationType.SEGMENTATION_MASK,
+                segmentation_mask=[1, 2, 3],
+                object_track_id=track_2,
+            ),
+            AnnotationDetails(
+                sample_id=video.frame_sample_ids[1],
+                annotation_label_id=car.annotation_label_id,
                 object_track_id=track_3,
+            ),
+            AnnotationDetails(
+                sample_id=video.frame_sample_ids[1],
+                annotation_label_id=bus.annotation_label_id,
+                annotation_type=AnnotationType.SEGMENTATION_MASK,
+                segmentation_mask=[1, 2, 3],
+                object_track_id=track_4,
             ),
         ],
     )
@@ -236,8 +265,8 @@ def test_video_frame_details__query_count(
     finally:
         sqlalchemy.event.remove(engine, "before_cursor_execute", second_listener)
 
-    assert len(first_response.json()["sample"]["annotations"]) == 1
-    assert len(second_response.json()["sample"]["annotations"]) == 3
+    assert len(first_response.json()["sample"]["annotations"]) == 2
+    assert len(second_response.json()["sample"]["annotations"]) == 4
     assert first_listener.call_count == second_listener.call_count
 
 

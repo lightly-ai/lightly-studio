@@ -212,7 +212,7 @@ def test_get_inherited_by_annotation_ids__other_track_and_same_frame(db_session:
             ObjectTrackCreate(dataset_id=dataset.dataset_id, object_track_number=2),
         ],
     )
-    other_track, same_frame, annotation, untracked = create_annotations(
+    other_track, earlier_untracked, same_frame, annotation, untracked = create_annotations(
         session=db_session,
         collection_id=video.video_frames_collection_id,
         annotations=[
@@ -220,6 +220,10 @@ def test_get_inherited_by_annotation_ids__other_track_and_same_frame(db_session:
                 sample_id=video.frame_sample_ids[0],
                 annotation_label_id=label.annotation_label_id,
                 object_track_id=other_track_id,
+            ),
+            AnnotationDetails(
+                sample_id=video.frame_sample_ids[0],
+                annotation_label_id=label.annotation_label_id,
             ),
             AnnotationDetails(
                 sample_id=video.frame_sample_ids[1],
@@ -246,6 +250,13 @@ def test_get_inherited_by_annotation_ids__other_track_and_same_frame(db_session:
     db_session.add(
         AttributeValueTable(
             sample_id=other_track.sample_id,
+            attribute_id=parked.attribute_id,
+            attribute_option_id=yes.attribute_option_id,
+        )
+    )
+    db_session.add(
+        AttributeValueTable(
+            sample_id=earlier_untracked.sample_id,
             attribute_id=parked.attribute_id,
             attribute_option_id=yes.attribute_option_id,
         )
