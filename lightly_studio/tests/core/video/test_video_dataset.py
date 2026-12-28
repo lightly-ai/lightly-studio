@@ -150,6 +150,29 @@ class TestDataset:
         assert [video.file_name for video in dataset if "selected" in video.tags] == ["b.mp4"]
 
     @pytest.mark.usefixtures("both_transports")
+    def test_add_annotations_from_activitynet(self, db_session: Session, tmp_path: Path) -> None:
+        dataset = VideoDataset.create(name="test_dataset")
+        create_video(
+            session=db_session,
+            collection_id=dataset.collection_id,
+            video=VideoStub(path="/run.mp4", duration_s=30.0),
+        )
+        run = {
+            "duration": 30.0,
+            "subset": "training",
+            "annotations": [{"label": "Running", "segment": [1.0, 5.5]}],
+        }
+        annotations_json = tmp_path / "activitynet.json"
+        annotations_json.write_text(json.dumps({"database": {"run": run}}))
+
+        dataset.add_annotations_from_activitynet(annotations_json=annotations_json)
+
+        (video,) = dataset
+        (annotation,) = video.annotations
+        assert annotation.class_name == "Running"
+        assert (annotation.start_time_s, annotation.end_time_s) == (1.0, 5.5)
+
+    @pytest.mark.usefixtures("both_transports")
     def test_dataset_add_videos_from_path__valid(
         self,
         db_session: Session,

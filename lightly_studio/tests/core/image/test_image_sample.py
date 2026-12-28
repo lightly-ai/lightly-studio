@@ -821,15 +821,14 @@ class TestImageSample:
             covered_sample_ids=[],
         )
 
-    @pytest.mark.usefixtures("patch_collection")
-    def test_delete_annotation(self) -> None:
-        session = db_manager.persistent_session()
-        collection = create_collection(session=session)
+    @pytest.mark.usefixtures("both_transports")
+    def test_delete_annotation(self, persistent_session: Session) -> None:
+        collection = create_collection(session=persistent_session)
         image_table = create_image(
-            session=session,
+            session=persistent_session,
             collection_id=collection.collection_id,
         )
-        image = to_image_sample(session=session, image=image_table)
+        image = to_image_sample(session=persistent_session, image=image_table)
 
         # Add an annotation.
         annotation_create = CreateClassification(

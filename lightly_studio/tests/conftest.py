@@ -55,10 +55,15 @@ from tests.helpers_resolvers import (
     create_images,
     create_tag,
 )
+from tests.http_coverage import http_coverage_plugin
 from tests.write_recorder import helpers
 from tests.write_recorder.helpers import FailingRecorder, ListRecorder
 
-pytest_plugins = ["pytester", "tests.write_recorder.write_check_plugin"]
+pytest_plugins = [
+    "pytester",
+    "tests.http_coverage.http_coverage_plugin",
+    "tests.write_recorder.write_check_plugin",
+]
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -571,7 +576,7 @@ def assert_contains_properties(
 
 @pytest.fixture
 def connect_transport(
-    request: pytest.FixtureRequest, mocker: MockerFixture
+    request: pytest.FixtureRequest, mocker: MockerFixture, monkeypatch: pytest.MonkeyPatch
 ) -> Generator[Callable[[], None], None, None]:
     """Get a function that connects the Python API through `LocalTransport` or `HttpTransport`.
 
@@ -590,6 +595,7 @@ def connect_transport(
         # `Job.wait` polls the job state each second.
         mocker.patch.object(time, "sleep")
         active_transport.set_transport(transport=HttpTransport(client=TestClient(app)))
+        http_coverage_plugin.record_members(monkeypatch=monkeypatch)
 
     yield connect
     active_transport.set_transport(transport=None)
@@ -598,7 +604,10 @@ def connect_transport(
 
 @pytest.fixture(params=["local", "remote"])
 def both_transports(
-    request: pytest.FixtureRequest, persistent_session: Session, mocker: MockerFixture
+    request: pytest.FixtureRequest,
+    persistent_session: Session,
+    mocker: MockerFixture,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> Generator[None, None, None]:
     """Run the test in the default local configuration and with `HttpTransport`.
 
@@ -619,6 +628,7 @@ def both_transports(
         # `Job.wait` polls the job state each second.
         mocker.patch.object(time, "sleep")
         active_transport.set_transport(transport=HttpTransport(client=TestClient(app)))
+        http_coverage_plugin.record_members(monkeypatch=monkeypatch)
     yield
     active_transport.set_transport(transport=None)
     app.dependency_overrides.clear()

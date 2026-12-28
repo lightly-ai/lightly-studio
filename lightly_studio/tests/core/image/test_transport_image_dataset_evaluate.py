@@ -14,6 +14,7 @@ from lightly_studio.core.image.transport_image_dataset_evaluate import Transport
 from lightly_studio.database import db_manager
 from lightly_studio.errors import EvaluationNotFoundError
 from lightly_studio.evaluation.image_dataset_evaluate import ImageDatasetEvaluate
+from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.evaluation_run import EvaluationTaskType
 from lightly_studio.models.evaluation_task import (
     ClassificationEvaluationConfig,
@@ -39,6 +40,7 @@ from lightly_studio.resolvers import (
 from lightly_studio.transport import active_transport
 from lightly_studio.transport.local.local_compute_transport import LocalComputeTransport
 from tests.api.routes.api.evaluation import helpers as evaluation_helpers
+from tests.helpers_resolvers import create_annotation, create_annotation_label, create_image
 
 RUN_ID = uuid4()
 
@@ -101,6 +103,51 @@ class TestTransportImageDatasetEvaluate:
         )
         assert run is not None
         assert run.name == "run"
+
+    @pytest.mark.usefixtures("both_transports")
+    @pytest.mark.parametrize(
+        ("annotation_type", "task_type"),
+        [
+            (AnnotationType.CLASSIFICATION, EvaluationTaskType.CLASSIFICATION),
+            (AnnotationType.SEGMENTATION_MASK, EvaluationTaskType.SEMANTIC_SEGMENTATION),
+            (AnnotationType.SEGMENTATION_MASK, EvaluationTaskType.INSTANCE_SEGMENTATION),
+        ],
+    )
+    def test_evaluate__task_types(
+        self, db_session: Session, annotation_type: AnnotationType, task_type: EvaluationTaskType
+    ) -> None:
+        dataset = ImageDataset.create(name="dataset")
+        # The image has 4 x 2 pixels. The mask covers the first row.
+        image = create_image(
+            session=db_session, collection_id=dataset.collection_id, width=4, height=2
+        )
+        label = create_annotation_label(
+            session=db_session, root_collection_id=dataset.collection_id
+        )
+        is_mask = annotation_type == AnnotationType.SEGMENTATION_MASK
+        mask = {"x": 0, "y": 0, "width": 4, "height": 1, "segmentation_mask": [0, 4, 4]}
+        for annotation_source in ("gt", "pred"):
+            create_annotation(
+                session=db_session,
+                collection_id=dataset.collection_id,
+                sample_id=image.sample_id,
+                annotation_label_id=label.annotation_label_id,
+                annotation_type=annotation_type,
+                annotation_data=mask if is_mask else {},
+                annotation_collection_name=annotation_source,
+            )
+        evaluate = dataset.evaluate()
+
+        result = getattr(evaluate, task_type.value)(
+            name="run", gt_annotation_source="gt", pred_annotation_source="pred"
+        )
+
+        assert result.sample_count == 1
+        run = evaluation_run_resolver.get_by_id(
+            session=db_session, evaluation_id=result.evaluation_run_id
+        )
+        assert run is not None
+        assert run.task_type == task_type
 
     def test_object_detection__ordered_and_sliced_query(self, mocker: MockerFixture) -> None:
         session = db_manager.persistent_session()

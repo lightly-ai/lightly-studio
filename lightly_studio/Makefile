@@ -426,18 +426,18 @@ demo-mcap-urls:
 .PHONY: test
 test: mock-webapp-dist
 	@echo "Running tests..."
-	PYTHONPATH=$(PWD) uv run pytest -n auto
+	PYTHONPATH=$(PWD) uv run pytest -n auto --check-http-coverage
 
 .PHONY: test-postgres
 test-postgres: mock-webapp-dist
 	@echo "Running tests against Postgres..."
-	uv run pytest --postgres -n 3
+	uv run pytest --postgres -n 3 --check-http-coverage
 
 # Per-file coverage check run in CI on Postgres. `make test-postgres` stays fast for local use.
 .PHONY: test-postgres-coverage
 test-postgres-coverage: mock-webapp-dist
 	@echo "Running tests against Postgres with coverage..."
-	uv run pytest --postgres -n 3 --cov=src/lightly_studio \
+	uv run pytest --postgres -n 3 --check-http-coverage --cov=src/lightly_studio \
 	  --cov-report=json:coverage.json \
 	  --cov-report=term-missing:skip-covered
 	$(CHECK_COVERAGE) --report coverage.json

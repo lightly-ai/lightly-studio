@@ -26,7 +26,7 @@ from lightly_studio.sampling.sampling_config import (
     SubpartDiversityStrategy,
 )
 from tests import helpers_resolvers
-from tests.helpers_resolvers import AnnotationDetails
+from tests.helpers_resolvers import AnnotationDetails, ImageStub
 from tests.resolvers.video.helpers import VideoStub, create_video_with_frames
 from tests.sampling import helpers_sampling
 
@@ -188,6 +188,33 @@ class TestSampling:
         )
 
     @pytest.mark.usefixtures("both_transports")
+    def test_deduplicate(self, persistent_session: Session) -> None:
+        collection = helpers_resolvers.create_collection(session=persistent_session)
+        embedding_model = helpers_resolvers.create_embedding_model(
+            session=persistent_session, collection_id=collection.collection_id, set_as_default=True
+        )
+        helpers_resolvers.create_samples_with_embeddings(
+            session=persistent_session,
+            collection_id=collection.collection_id,
+            embedding_model_id=embedding_model.embedding_model_id,
+            images_and_embeddings=[
+                (ImageStub(path="a.jpg"), [0.0, 0.0]),
+                (ImageStub(path="a_copy.jpg"), [0.0, 0.0]),
+                (ImageStub(path="b.jpg"), [10.0, 0.0]),
+            ],
+        )
+
+        DatasetQuery(dataset=collection).sampling().deduplicate(
+            n_samples_to_select=3,
+            sampling_result_tag_name="unique",
+            stopping_condition_minimum_distance=1.0,
+        )
+
+        tags = [sample.tags for sample in DatasetQuery(dataset=collection)]
+        assert tags.count({"unique"}) == 2
+        assert tags[2] == {"unique"}
+
+    @pytest.mark.usefixtures("both_transports")
     def test_diverse__preselected_tag_name(self, persistent_session: Session) -> None:
         collection_id = helpers_resolvers.fill_db_with_samples_and_embeddings(
             session=persistent_session, n_samples=10, embedding_model_names=["embedding_model_1"]
@@ -233,6 +260,7 @@ class TestSampling:
         assert set(batches["first_batch"]) < set(batches["second_batch"])
         assert set(batches["second_batch"]) == set(batches["single_batch"])
 
+    @pytest.mark.usefixtures("both_transports")
     def test_annotation_balancing(self, persistent_session: Session, mocker: MockerFixture) -> None:
         collection_id = helpers_resolvers.fill_db_with_samples_and_embeddings(
             session=persistent_session, n_samples=5, embedding_model_names=["embedding_model_1"]
@@ -285,6 +313,7 @@ class TestSampling:
             input_sample_ids=expected_sample_ids,
         )
 
+    @pytest.mark.usefixtures("both_transports")
     def test_metadata_balancing(self, persistent_session: Session, mocker: MockerFixture) -> None:
         collection_id = helpers_sampling.fill_db_with_samples_and_metadata(
             session=persistent_session,
@@ -455,6 +484,7 @@ class TestSampling:
             input_sample_ids=expected_sample_ids,
         )
 
+    @pytest.mark.usefixtures("both_transports")
     def test_subpart_diversity(self, persistent_session: Session, mocker: MockerFixture) -> None:
         collection_id = helpers_resolvers.fill_db_with_samples_and_embeddings(
             session=persistent_session, n_samples=5, embedding_model_names=["crop_model"]

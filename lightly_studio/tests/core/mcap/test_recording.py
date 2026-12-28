@@ -121,6 +121,25 @@ class TestRecording:
         )
 
     @pytest.mark.usefixtures("both_transports")
+    def test_add_dynamic_transforms(self, persistent_session: Session) -> None:
+        recording = _create_recording(session=persistent_session, uri="/data/perception.mcap")
+
+        transform_ids = recording.add_dynamic_transforms(
+            transforms=[
+                StaticTransform(
+                    parent_frame_id="map",
+                    child_frame_id="base_link",
+                    translation=(1.0, 2.0, 3.0),
+                    rotation=(0.0, 0.0, 0.0, 1.0),
+                    timestamp_ns=timestamp_ns,
+                )
+                for timestamp_ns in [100, 200]
+            ]
+        )
+
+        assert len(transform_ids) == 2
+
+    @pytest.mark.usefixtures("both_transports")
     def test_set_reference_frame_ids(self, persistent_session: Session) -> None:
         recording = _create_recording(session=persistent_session, uri="/data/perception.mcap")
 
