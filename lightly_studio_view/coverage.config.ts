@@ -34,7 +34,6 @@ const TEMPORARY_EXCEPTIONS = [
     'src/lib/components/AnnotationsGrid/AnnotationsGrid.svelte',
     'src/lib/components/AnnotationsGrid/SelectedAnnotations/SelectedAnnotations.svelte',
     'src/lib/components/BulkClassificationPanel/BulkClassificationPanelContainer.svelte',
-    'src/lib/components/CaptionField/CaptionField.svelte',
     'src/lib/components/Captions/Captions.svelte',
     'src/lib/components/Captions/CaptionsItem/CaptionsItem.svelte',
     'src/lib/components/CollectionSearch/CollectionSearch.svelte',
