@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -9,6 +10,7 @@ import fsspec
 import pytest
 from fsspec.implementations.memory import MemoryFileSystem
 from mcap.reader import make_reader
+from mcap_ros2.decoder import DecoderFactory
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
@@ -21,7 +23,7 @@ from lightly_studio.export import mcap_scene_update_export
 from lightly_studio.export.frame_marker import FrameMarks
 from lightly_studio.models.collection import SampleType
 from lightly_studio.resolvers import recording_resolver
-from tests.core.mcap import helpers
+from tests.core.mcap import attribute_helpers, helpers
 from tests.export import mcap_helpers
 from tests.export.helpers import FakeFrameMarker
 from tests.helpers_resolvers import create_collection
@@ -361,6 +363,118 @@ def test_write_annotation_files__frame_marker_none_unchanged(
     )
 
     assert with_none[0].read_bytes() == without_argument[0].read_bytes()
+
+
+@pytest.mark.usefixtures("patch_collection")
+def test_write_annotation_files__attribute_values(tmp_path: Path) -> None:
+    dataset, sequence, _ = mcap_helpers.index_recording(
+        tmp_path=tmp_path,
+        base_link_poses=(
+            (1_000_000_000, (10.0, 0.0, 0.0)),
+            (1_300_000_000, (10.0, 0.0, 0.0)),
+        ),
+    )
+    session = db_manager.persistent_session()
+    attribute_helpers.add_attribute(
+        session=session, dataset_id=dataset.dataset_id, name="parked", option_names=["yes", "no"]
+    )
+    attribute_helpers.add_attribute(
+        session=session,
+        dataset_id=dataset.dataset_id,
+        name="visibility",
+        option_names=["fair", "good"],
+    )
+    attribute_helpers.add_attribute(
+        session=session, dataset_id=dataset.dataset_id, name="towed", option_names=["yes", "no"]
+    )
+    first_ns, second_ns = helpers.LIDAR_LOG_TIMES_NS
+    first_cuboid = mcap_helpers.cuboid(
+        timestamp_ns=first_ns, track_id=7, frame_id=helpers.BASE_FRAME_ID
+    )
+    second_cuboid = mcap_helpers.cuboid(
+        timestamp_ns=second_ns, track_id=7, frame_id=helpers.BASE_FRAME_ID, interpolated=True
+    )
+    add_labels.write_sequence_labels(
+        dataset=dataset,
+        sequence=sequence,
+        annotation_mcap_uri="memory://attributes_labeled.mcap",
+        messages=attribute_helpers.messages(
+            replace(first_cuboid, attributes=(("parked", "yes"), ("visibility", "fair"))),
+            replace(second_cuboid, attributes=(("visibility", "good"),)),
+        ),
+    )
+    ground_truth = mcap_helpers.annotation_collection(
+        session=session, dataset=dataset, name=add_labels.DEFAULT_ANNOTATION_SOURCE
+    )
+    local_dir = tmp_path / "out"
+    local_dir.mkdir()
+
+    # The export maps the cuboids from the frame `base_link` to the frame `map`.
+    result = mcap_scene_update_export.write_annotation_files(
+        session=session,
+        sequence_ids=[sequence.sample_id],
+        annotation_collection_id=ground_truth.collection_id,
+        target_frame_id=helpers.WORLD_FRAME_ID,
+        local_dir=local_dir,
+    )
+
+    with result[0].open("rb") as stream:
+        reader = make_reader(stream, decoder_factories=[DecoderFactory()])
+        first_metadata, second_metadata = [
+            [(entry.key, entry.value) for entry in entity.metadata]
+            for _, _, _, message in reader.iter_decoded_messages()
+            for entity in message.entities
+            if entity.cubes
+        ]
+    # The attribute `towed` has no value, so it has no entry.
+    assert first_metadata[-2:] == [("attribute.parked", "yes"), ("attribute.visibility", "fair")]
+    assert second_metadata[-3:] == [
+        ("interpolated", "true"),
+        ("attribute.parked", "yes"),
+        ("attribute.visibility", "good"),
+    ]
+
+
+@pytest.mark.usefixtures("patch_collection")
+def test_write_annotation_files__no_attributes(tmp_path: Path) -> None:
+    dataset, sequence, _ = mcap_helpers.index_recording(tmp_path=tmp_path)
+    session = db_manager.persistent_session()
+    timestamp_ns = helpers.LIDAR_LOG_TIMES_NS[0]
+    add_labels.write_sequence_labels(
+        dataset=dataset,
+        sequence=sequence,
+        annotation_mcap_uri="memory://no_attributes_labeled.mcap",
+        messages=[
+            (
+                timestamp_ns,
+                SceneUpdateLabels(
+                    cuboids=(mcap_helpers.cuboid(timestamp_ns=timestamp_ns, track_id=7),)
+                ),
+            )
+        ],
+    )
+    ground_truth = mcap_helpers.annotation_collection(
+        session=session, dataset=dataset, name=add_labels.DEFAULT_ANNOTATION_SOURCE
+    )
+    local_dir = tmp_path / "out"
+    local_dir.mkdir()
+
+    result = mcap_scene_update_export.write_annotation_files(
+        session=session,
+        sequence_ids=[sequence.sample_id],
+        annotation_collection_id=ground_truth.collection_id,
+        target_frame_id="odom",
+        local_dir=local_dir,
+    )
+
+    with result[0].open("rb") as stream:
+        reader = make_reader(stream, decoder_factories=[DecoderFactory()])
+        assert [
+            [entry.key for entry in entity.metadata]
+            for _, _, _, message in reader.iter_decoded_messages()
+            for entity in message.entities
+            if entity.cubes
+        ] == [["class", "track_id", "parent_track_id", "interpolated"]]
 
 
 def test_write_annotation_files__no_sequences_fails(db_session: Session, tmp_path: Path) -> None:
