@@ -150,6 +150,7 @@ describe('point-cloud domain contracts', () => {
         });
 
         value.option.name = 'poor';
+        value.attribute.name = 'other';
         attributeValues.pop();
 
         expect(annotation.attributeValues).toEqual([
