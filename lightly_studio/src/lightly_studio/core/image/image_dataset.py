@@ -165,9 +165,8 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         annotation_source appends to that source.
 
         If this method raises an error, a part of the annotations can stay saved. Before you
-        try again, delete the annotation source with `delete_annotation_source` if it exists,
-        or use a new name. Deleting also removes the annotations that were in the source before,
-        and their captions.
+        try again, see
+        [Try Again After an Error](../workflows/image_dataset.md#try-again-after-an-error).
 
         Args:
             input_labels: Labelformat input object (e.g. ``COCOObjectDetectionInput``).
@@ -200,9 +199,8 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         """Attach COCO annotations to images already in the dataset.
 
         If this method raises an error, a part of the annotations can stay saved. Before you
-        try again, delete the annotation source with `delete_annotation_source` if it exists,
-        or use a new name. Deleting also removes the annotations that were in the source before,
-        and their captions.
+        try again, see
+        [Try Again After an Error](../workflows/image_dataset.md#try-again-after-an-error).
 
         Args:
             annotations_json: Path to the COCO annotations JSON file.
@@ -237,9 +235,8 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         """Attach YOLO annotations to images already in the dataset.
 
         If this method raises an error, a part of the annotations can stay saved. Before you
-        try again, delete the annotation source with `delete_annotation_source` if it exists,
-        or use a new name. Deleting also removes the annotations that were in the source before,
-        and their captions.
+        try again, see
+        [Try Again After an Error](../workflows/image_dataset.md#try-again-after-an-error).
 
         Args:
             data_yaml: Path to the YOLO ``data.yaml`` file.
@@ -248,6 +245,9 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             embed_annotations: If True, generate embeddings for the annotation crops.
             annotation_task: What to read from the label files. `OBJECT_DETECTION` (default)
                 reads boxes. `INSTANCE_SEGMENTATION` reads polygons, one per line.
+
+        Raises:
+            YOLOLabelError: If a label file cannot be read or has a malformed line.
         """
         task = annotation_file_task.resolve_annotation_task(
             annotation_task=annotation_task, annotation_type=None
@@ -281,9 +281,8 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         """Attach Pascal VOC semantic segmentation masks to images already in the dataset.
 
         If this method raises an error, a part of the annotations can stay saved. Before you
-        try again, delete the annotation source with `delete_annotation_source` if it exists,
-        or use a new name. Deleting also removes the annotations that were in the source before,
-        and their captions.
+        try again, see
+        [Try Again After an Error](../workflows/image_dataset.md#try-again-after-an-error).
 
         Args:
             masks_path: Path to the folder containing the segmentation masks.
@@ -429,6 +428,8 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         Raises:
             ValueError: If tag_depth is negative, or if limit is not None and not greater
                 than 0.
+            YOLOLabelError: If a label file cannot be read or has a malformed line. The splits
+                before it stay saved. Correct the label file and call this method again.
         """
         task = annotation_file_task.resolve_annotation_task(
             annotation_task=annotation_task, annotation_type=None

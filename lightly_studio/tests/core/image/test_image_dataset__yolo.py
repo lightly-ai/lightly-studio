@@ -290,6 +290,22 @@ class TestDataset:
         assert len(sample.annotations) == 1
         assert sample.tags == {"train"}
 
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_yolo__new_image_after_annotated_image(self, tmp_path: Path) -> None:
+        data_yaml = _write_yolo_dataset(
+            tmp_path=tmp_path,
+            image_size=(100, 50),
+            label_line="0 0.5 0.5 0.4 0.4",
+            label_names=["image1", "image2"],
+        )
+        dataset = ImageDataset.create(name="test_dataset")
+        dataset.add_samples_from_yolo(data_yaml=data_yaml, input_split="train", limit=1)
+
+        dataset.add_samples_from_yolo(data_yaml=data_yaml, input_split="train")
+
+        annotation_counts = {sample.file_name: len(sample.annotations) for sample in dataset}
+        assert annotation_counts == {"image1.jpg": 1, "image2.jpg": 1}
+
     @pytest.mark.parametrize("limit", [0, -1])
     def test_add_samples_from_yolo__invalid_limit(
         self,
@@ -338,7 +354,6 @@ class TestDataset:
         dataset.add_samples_from_yolo(data_yaml=yaml_path, input_split="train")
         assert len(list(dataset)) == 1
 
-    # TODO(Jonas 9/25): We might want a warning here --> since annotations don't match categories
     def test_add_samples_from_yolo__anno_not_match_cat(
         self,
         patch_collection: None,  # noqa: ARG002
@@ -551,10 +566,10 @@ class TestDataset:
         probe_annotations: int,
         broken_count: int,
     ) -> None:
-        # End-to-end coverage of every combination of a healthy/broken/missing image with a
-        # healthy/broken/missing annotation. A guaranteed-healthy "anchor" pair is always
-        # present so the run never fails with AllInputFilesFailedError and each probe outcome
-        # is asserted in isolation.
+        # End-to-end coverage of a healthy/broken/missing image with a healthy/broken/missing
+        # annotation. A healthy image with a broken annotation raises an error, so other tests
+        # cover it. A guaranteed-healthy "anchor" pair is always present so the run never fails
+        # with AllInputFilesFailedError and each probe outcome is asserted in isolation.
         annotations_path = tmp_path / "data.yaml"
         annotations_path.write_text(
             yaml.dump({"train": "../train/images", "nc": 1, "names": ["c"]})

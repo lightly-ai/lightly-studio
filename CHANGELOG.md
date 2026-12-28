@@ -20,7 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MCAP files no longer show the top menu. The breadcrumb row now has the buttons for editing, undo, redo, plugins, export and settings.
 - BREAKING: The response to deleting an annotation or a caption that does not exist now has the message in the key `error` instead of `detail`. Read `error` in API clients that show this message.
 - The response to deleting an annotation class that does not exist now has the ID of the class and says "Annotation class" instead of "Annotation label".
-- BREAKING: Python SDK: Adding YOLO boxes now fails on a malformed label line instead of skipping it. Correct the line that the error names.
+- BREAKING: Python SDK: Adding YOLO boxes or polygons now fails on a malformed label line, for example one with a confidence above 1. Correct the line that the error names, or pass `annotation_task=ls.AnnotationFileTask.INSTANCE_SEGMENTATION` if the label files contain polygons.
 
 ### Deprecated
 

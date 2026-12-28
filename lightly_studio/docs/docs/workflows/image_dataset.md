@@ -88,7 +88,8 @@ standard formats. See [API reference](../api/dataset.md#lightly_studio.ImageData
     ```
 
     Where coordinates are normalized between 0 and 1. The confidence is optional and must be
-    between 0 and 1.
+    between 0 and 1. Track IDs are not supported. LightlyStudio reads a value at the end of the
+    line as the confidence.
 
     </details>
 
@@ -111,7 +112,7 @@ standard formats. See [API reference](../api/dataset.md#lightly_studio.ImageData
     <class> <x1> <y1> <x2> <y2> <x3> <y3> ... [<confidence>]
     ```
 
-    The confidence is optional and must be between 0 and 1.
+    The confidence is optional and must be between 0 and 1. Track IDs are not supported.
 
 === "COCO Object Detections"
 
@@ -472,6 +473,17 @@ the `score` field, for boxes only. In YOLO label files, it reads the optional co
 each line, for boxes and polygons.
 
 See the [API reference](../api/dataset.md#lightly_studio.ImageDataset) for `add_annotations_from_coco`, `add_annotations_from_yolo`, and `add_annotations_from_labelformat`.
+
+#### Try Again After an Error
+
+If an `add_annotations_from_*` method raises an error, a part of the annotations can stay saved.
+If you try again with the same `annotation_source`, LightlyStudio adds these annotations a second
+time. To prevent this, use a new `annotation_source`, or delete the annotation source
+first if it exists:
+
+1. Delete the evaluation runs that use the annotation source.
+2. Call `dataset.delete_annotation_source("model_A")`. This also deletes the annotations that were in
+   the annotation source before the error, and their captions.
 
 ## Image Dataset in the GUI
 
