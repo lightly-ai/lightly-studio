@@ -366,14 +366,13 @@ def test_create_annotation__create_new_track_and_object_track_id_raises(
         )
 
 
-def test_create_annotation__create_new_track_collection_not_found(
+def test_create_annotation__collection_not_found(
     db_session: Session,
     samples: list[ImageTable],
     annotation_labels: list[AnnotationLabelTable],
 ) -> None:
-    """create_new_track raises when the collection does not exist."""
     fake_collection_id = UUID("00000000-0000-0000-0000-000000000099")
-    with pytest.raises(ValueError, match="not found"):
+    with pytest.raises(NotFoundError, match=r"^Collection .* does not exist"):
         create_annotation(
             session=db_session,
             annotation=AnnotationCreateParams(
@@ -381,7 +380,6 @@ def test_create_annotation__create_new_track_collection_not_found(
                 annotation_type=AnnotationType.OBJECT_DETECTION,
                 collection_id=fake_collection_id,
                 parent_sample_id=samples[0].sample_id,
-                create_new_track=True,
                 x=0,
                 y=0,
                 width=10,
