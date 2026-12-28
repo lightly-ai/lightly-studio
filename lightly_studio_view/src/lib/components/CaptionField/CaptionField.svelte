@@ -37,7 +37,7 @@
         if (isSaving) return;
         // Typing must not start a sync, or the input changes while the user types.
         const currentText = untrack(() => captionText);
-        const hasUnsavedEdit = currentText !== syncedText && currentText !== savedText;
+        const hasUnsavedEdit = currentText !== syncedText;
         const isSameCaption = sampleId === syncedSampleId;
         syncedText = savedText;
         syncedSampleId = sampleId;
