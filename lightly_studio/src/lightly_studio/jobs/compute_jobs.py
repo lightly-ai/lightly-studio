@@ -67,11 +67,11 @@ def compute_similarity(job_input: JobInput, _report_progress: ProgressCallback) 
 
 
 def sampling(job_input: JobInput, _report_progress: ProgressCallback) -> JsonValue:
-    """Sample from the matching image samples and tag the result. Return None.
+    """Sample from the matching samples and tag the result. Return None.
 
     Raises:
         CollectionMismatchError: If the config is for another collection than the job.
-        ValueError: If the collection is not an image collection.
+        ValueError: If the samples are not images, videos, video frames or groups.
         QueryExprError: If the filter or the sort uses an unknown field.
     """
     body = SamplingJobBody.model_validate(job_input)
@@ -82,7 +82,7 @@ def sampling(job_input: JobInput, _report_progress: ProgressCallback) -> JsonVal
                 session=session, config=body.config, input_sample_ids=body.checked_sample_ids
             )
             return None
-        sampling_service.sample_matching_images(
+        sampling_service.sample_from_query(
             session=session, config=body.config, request=body.request, limit=body.limit
         )
     return None

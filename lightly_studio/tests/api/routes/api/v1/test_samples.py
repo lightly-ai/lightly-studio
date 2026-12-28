@@ -725,6 +725,28 @@ def test_v1_run_sampling__gives_the_checked_samples_to_the_job(
     assert job_input["checked_sample_ids"] == [str(images[1].sample_id)]
 
 
+def test_v1_run_sampling__gives_the_checked_videos_to_the_job(
+    test_client: TestClient, db_session: Session, mocker: MockerFixture
+) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    video = create_video(session=db_session, collection_id=collection_id, video=VideoStub())
+    runner = mocker.MagicMock()
+    runner.submit.return_value = uuid.uuid4()
+    app.dependency_overrides[job_runner.get_job_runner] = lambda: runner
+    app.dependency_overrides[sample_write_check.get_sample_write_check] = AllowAllSamples
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection_id}/samples:runSampling",
+        json={"config": _sampling_config(collection_id=collection_id), "request": {}},
+    )
+
+    assert response.status_code == HTTP_STATUS_ACCEPTED
+    job_input = runner.submit.call_args.kwargs["job_input"]
+    assert job_input["checked_sample_ids"] == [str(video.sample_id)]
+
+
 def test_v1_run_sampling__config_of_other_collection(
     test_client: TestClient, db_session: Session, mocker: MockerFixture
 ) -> None:
@@ -742,11 +764,11 @@ def test_v1_run_sampling__config_of_other_collection(
     runner.submit.assert_not_called()
 
 
-def test_v1_run_sampling__video_collection(
+def test_v1_run_sampling__annotation_collection(
     test_client: TestClient, db_session: Session, mocker: MockerFixture
 ) -> None:
     collection_id = create_collection(
-        session=db_session, sample_type=SampleType.VIDEO
+        session=db_session, sample_type=SampleType.ANNOTATION
     ).collection_id
     runner = mocker.MagicMock()
     app.dependency_overrides[job_runner.get_job_runner] = lambda: runner
@@ -757,7 +779,7 @@ def test_v1_run_sampling__video_collection(
     )
 
     assert response.status_code == HTTP_STATUS_BAD_REQUEST
-    assert response.json() == {"error": f"Collection {collection_id} is not an image collection."}
+    assert "is not an image, video, video frame or group collection" in response.json()["error"]
     runner.submit.assert_not_called()
 
 

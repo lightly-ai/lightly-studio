@@ -1,7 +1,7 @@
 """Services for sampling workflows."""
 
 from lightly_studio.services.sampling_service.preview_sampling import preview_sampling
-from lightly_studio.services.sampling_service.sample_matching_images import sample_matching_images
+from lightly_studio.services.sampling_service.sample_from_query import sample_from_query
 from lightly_studio.services.sampling_service.validate_preselection import (
     resolve_sampling_inputs,
     validate_preselection,
@@ -10,6 +10,6 @@ from lightly_studio.services.sampling_service.validate_preselection import (
 __all__ = [
     "preview_sampling",
     "resolve_sampling_inputs",
-    "sample_matching_images",
+    "sample_from_query",
     "validate_preselection",
 ]

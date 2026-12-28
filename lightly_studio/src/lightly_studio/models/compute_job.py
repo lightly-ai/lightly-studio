@@ -43,7 +43,7 @@ class ComputeSimilarityBody(BaseModel):
 
 
 class SamplingBody(BaseModel):
-    """The body of a request to sample from the matching image samples.
+    """The body of a request to sample from the matching samples.
 
     Attributes:
         config: The sampling config. Its collection is the collection of the route.

@@ -279,7 +279,7 @@ class TestGroupDataset:
         assert reviewed[0].tags == {"reviewed"}
 
     @pytest.mark.usefixtures("patch_collection")
-    @pytest.mark.parametrize("connect_transport", ["local"], indirect=True)
+    @pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
     def test_query_sampling__transport(self, connect_transport: Callable[[], None]) -> None:
         group_ds = GroupDataset.create(components=[("img", SampleType.IMAGE)], name="groups")
         for weight in [0.0, 1.0]:

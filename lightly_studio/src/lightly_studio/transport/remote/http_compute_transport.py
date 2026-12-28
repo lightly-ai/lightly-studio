@@ -86,11 +86,11 @@ class HttpComputeTransport:
     def sampling(
         self, config: SamplingConfig, request: SampleQueryRequest, limit: int | None
     ) -> None:
-        """Sample from the matching image samples and tag the result with the tag of `config`.
+        """Sample from the matching samples and tag the result with the tag of `config`.
 
         Raises:
-            ValueError: If the collection is not an image collection, or the config or the query
-                is not valid.
+            ValueError: If the samples are not images, videos, video frames or groups, or the
+                config or the query is not valid.
             JobFailedError: If the job fails for a different reason.
         """
         http_job.run_job(

@@ -251,6 +251,21 @@ def get_sample_ids(
     return list(session.scalars(sample_ids.offset(request.offset).limit(limit)).all())
 
 
+def get_sample_type(session: Session, collection_id: UUID) -> SampleType:
+    """Get the sample type of a collection that `get_sample_ids` supports.
+
+    Raises:
+        ValueError: If the collection does not exist, or its samples are not images, videos, video
+            frames or groups.
+    """
+    collection = collection_resolver.get_by_id(session=session, collection_id=collection_id)
+    if collection is None or collection.sample_type not in _TABLES:
+        raise ValueError(
+            f"Collection {collection_id} is not an image, video, video frame or group collection."
+        )
+    return collection.sample_type
+
+
 def check_image_collection(session: Session, collection_id: UUID) -> None:
     """Make sure that the collection exists and is an image collection.
 

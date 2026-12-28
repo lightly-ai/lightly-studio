@@ -65,7 +65,7 @@ class ComputeTransport(Protocol):
     ) -> None:
         """Sample from the matching samples and tag the result with the tag of `config`.
 
-        Only image collections are supported.
+        The collection has images, videos, video frames or groups.
 
         Args:
             config: The sampling config. It also sets the collection.
@@ -74,15 +74,14 @@ class ComputeTransport(Protocol):
             limit: The maximum number of samples to sample from. None uses all.
 
         Raises:
-            ValueError: If the collection is not an image collection.
+            ValueError: If the collection has samples of another type.
             JobFailedError: If the background job of a remote transport fails.
         """
 
     def sampling_by_ids(self, config: SamplingConfig, sample_ids: Sequence[UUID]) -> None:
         """Sample from samples by ID and tag the result with the tag of `config`.
 
-        Only the local transport supports it. It is for the samples of a query that `sampling`
-        cannot send, for example a query of video frames.
+        Only the local transport supports it. It is for the samples of a query that uses SQL.
 
         Args:
             config: The sampling config. It also sets the collection.

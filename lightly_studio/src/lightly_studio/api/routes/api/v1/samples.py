@@ -219,13 +219,13 @@ def v1_run_sampling(
     runner: JobRunnerDep,
     write_guard: SampleWriteGuardDep,
 ) -> JobStartedView:
-    """Start a job that samples from the matching image samples and tags the result.
+    """Start a job that samples from the matching samples and tags the result.
 
-    The job result is None. A config of another collection, or a collection that is not an
-    image collection, gives status 400.
+    The collection has images, videos, video frames or groups. The job result is None. A config
+    of another collection, or a collection with samples of another type, gives status 400.
     """
     body.check_collection(collection_id=collection_id)
-    sample_query_service.check_image_collection(session=session, collection_id=collection_id)
+    sample_type = sample_query_service.get_sample_type(session=session, collection_id=collection_id)
     job_body = SamplingJobBody(
         config=body.config,
         request=body.request,
@@ -233,8 +233,8 @@ def v1_run_sampling(
         checked_sample_ids=_get_checked_sample_ids(
             session=session,
             collection_id=collection_id,
-            request=body.request,
-            limit=body.limit,
+            sample_type=sample_type,
+            body=body,
             write_guard=write_guard,
         ),
     )
@@ -246,8 +246,8 @@ def v1_run_sampling(
 def _get_checked_sample_ids(
     session: Session,
     collection_id: UUID,
-    request: SampleQueryRequest,
-    limit: int | None,
+    sample_type: SampleType,
+    body: SamplingBody,
     write_guard: SampleWriteGuard,
 ) -> list[UUID] | None:
     """Check a tag write to the matching samples. The job runs later and has no user to check."""
@@ -256,9 +256,9 @@ def _get_checked_sample_ids(
     sample_ids = sample_query_service.get_sample_ids(
         session=session,
         collection_id=collection_id,
-        sample_type=SampleType.IMAGE,
-        request=request,
-        limit=limit,
+        sample_type=sample_type,
+        request=body.request,
+        limit=body.limit,
     )
     write_guard.check_samples(action=Action.TAG_WRITE, sample_ids=sample_ids)
     return sample_ids
