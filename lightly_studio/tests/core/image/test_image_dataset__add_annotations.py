@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -9,11 +10,13 @@ from typing import Any
 import numpy as np
 import pytest
 import yaml
+from labelformat.errors import YOLOLabelError
 from numpy.typing import NDArray
 from PIL import Image
 from sqlmodel import Session
 
 from lightly_studio import ImageDataset
+from lightly_studio.core.annotation.object_detection import ObjectDetectionAnnotation
 from lightly_studio.core.annotation.polygon import PolygonAnnotation
 from lightly_studio.core.annotation_file_task import AnnotationFileTask
 from lightly_studio.database import db_manager
@@ -68,6 +71,23 @@ def _setup_dataset_with_images(tmp_path: Path, file_names: list[str]) -> tuple[I
     dataset = ImageDataset.create(name="test_dataset")
     dataset.add_images_from_path(path=images_path, embed=False)
     return dataset, images_path
+
+
+def _setup_yolo_dataset(
+    tmp_path: Path, image_size: tuple[int, int], label_text: str
+) -> tuple[ImageDataset, Path]:
+    """Create a dataset with train/images/image1.jpg and write its YOLO labels, not imported."""
+    yaml_path = tmp_path / "data.yaml"
+    yaml_path.write_text(yaml.dump({"train": "../train/images", "nc": 1, "names": ["class_0"]}))
+    images_path = tmp_path / "train" / "images"
+    labels_path = tmp_path / "train" / "labels"
+    images_path.mkdir(parents=True)
+    labels_path.mkdir(parents=True)
+    Image.new("RGB", image_size).save(images_path / "image1.jpg")
+    (labels_path / "image1.txt").write_text(label_text)
+    dataset = ImageDataset.create(name="test_dataset")
+    dataset.add_images_from_path(path=images_path, embed=False)
+    return dataset, yaml_path
 
 
 class TestDataset:
@@ -279,6 +299,63 @@ class TestDataset:
             parent_collection_id=dataset.collection_id,
         )
         assert len(result.annotations) == 2
+
+    @pytest.mark.parametrize(
+        ("label_line", "expected_confidence"),
+        [
+            ("0 0.5 0.5 0.4 0.4 0.9", 0.9),
+            ("0 0.5 0.5 0.4 0.4", None),
+        ],
+    )
+    def test_add_annotations_from_yolo__box_confidence(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        tmp_path: Path,
+        label_line: str,
+        expected_confidence: float | None,
+    ) -> None:
+        dataset, yaml_path = _setup_yolo_dataset(
+            tmp_path=tmp_path, image_size=(100, 50), label_text=f"{label_line}\n"
+        )
+
+        dataset.add_annotations_from_yolo(
+            data_yaml=yaml_path, annotation_source="model_A", input_split="train"
+        )
+
+        (sample,) = list(dataset)
+        (annotation,) = sample.annotations
+        assert isinstance(annotation, ObjectDetectionAnnotation)
+        assert annotation.confidence == pytest.approx(expected_confidence)
+
+    @pytest.mark.parametrize(
+        ("annotation_task", "malformed_line"),
+        [
+            (AnnotationFileTask.OBJECT_DETECTION, "0 0.5 abc 0.4 0.4"),
+            (AnnotationFileTask.OBJECT_DETECTION, "0 0.5 0.5 0.4 0.4 1.5"),
+            (AnnotationFileTask.INSTANCE_SEGMENTATION, "0 0.1 abc 0.5 0.1 0.5 0.5"),
+            (AnnotationFileTask.INSTANCE_SEGMENTATION, "0 0.1 0.1 0.5 0.1 0.5 0.5 1.5"),
+        ],
+    )
+    def test_add_annotations_from_yolo__malformed_line(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        tmp_path: Path,
+        annotation_task: AnnotationFileTask,
+        malformed_line: str,
+    ) -> None:
+        # Line 1 is blank.
+        dataset, yaml_path = _setup_yolo_dataset(
+            tmp_path=tmp_path, image_size=(100, 50), label_text=f"\n{malformed_line}\n"
+        )
+        label_path = tmp_path / "train" / "labels" / "image1.txt"
+
+        with pytest.raises(YOLOLabelError, match=re.escape(f"{label_path}, line 2")):
+            dataset.add_annotations_from_yolo(
+                data_yaml=yaml_path,
+                annotation_source="model_A",
+                input_split="train",
+                annotation_task=annotation_task,
+            )
 
     def test_add_annotations_from_yolo__instance_segmentation(
         self,
