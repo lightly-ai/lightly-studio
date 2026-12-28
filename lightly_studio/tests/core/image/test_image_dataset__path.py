@@ -237,12 +237,14 @@ class TestDataset:
     def test_dataset_add_images_from_path__rerun_embeds_images_without_embedding(
         self,
         db_session: Session,
+        mocker: Mocker,
         tmp_path: Path,
     ) -> None:
         _create_sample_images(image_paths=[tmp_path / "image1.jpg", tmp_path / "image2.jpg"])
         dataset = ImageDataset.create(name="test_dataset")
         # A run with embed=False leaves the images as an ingestion interrupted before embedding
         dataset.add_images_from_path(path=tmp_path, embed=False)
+        embed_images_spy = mocker.spy(RandomEmbedder, "embed_images")
 
         dataset.add_images_from_path(path=tmp_path, embed=True)
         dataset.add_images_from_path(path=tmp_path, embed=True)
@@ -251,6 +253,8 @@ class TestDataset:
             "image1.jpg": 1,
             "image2.jpg": 1,
         }
+        # The second run with embed=True finds no image to embed
+        assert embed_images_spy.call_count == 1
 
     @pytest.mark.usefixtures("both_transports")
     def test_dataset_add_images_from_path__rerun_with_new_image_embeds_all_images(
