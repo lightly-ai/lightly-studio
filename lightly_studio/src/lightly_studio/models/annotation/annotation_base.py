@@ -32,6 +32,7 @@ from lightly_studio.models.annotation.segmentation import (
     SegmentationAnnotationTable,
     SegmentationAnnotationView,
 )
+from lightly_studio.models.attribute import AttributeValueView
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.temporal_span import TemporalSpanTable, TemporalSpanView
@@ -232,6 +233,8 @@ class AnnotationView(BaseModel):
     """Only populated for tick-details responses. ``None`` elsewhere."""
 
     tags: list[AnnotationViewTag] = []
+    attribute_values: list[AttributeValueView] | None = None
+    """Only populated for the details of one sample or one annotation. ``None`` elsewhere."""
 
     @classmethod
     def from_annotation_table(
