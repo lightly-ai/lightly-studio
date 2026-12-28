@@ -348,7 +348,7 @@ def test_add_labels_from_folder__adds_next_file_after_skipped_file(
     assert (
         f"Cannot add annotations from '{skipped_uri}': "
         "The dataset has no attributes named 'colour'. "
-        "Add them with `dataset.add_attributes` before you add the annotations."
+        "Create them in the dataset before you add the annotations."
     ) in caplog.text
     assert _cuboids(session=persistent_session, parent_sample_ids=first_group_ids) == []
     second_group_ids = [link.sample_id for link in second_links]
