@@ -164,6 +164,10 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         under an annotation source identified by ``annotation_source``; reusing the same
         annotation_source appends to that source.
 
+        If this method raises an error, a part of the annotations can stay saved. Before you
+        try again, delete the annotation source with `delete_annotation_source` if it exists,
+        or use a new name. Deleting also removes the annotations that were in the source before.
+
         Args:
             input_labels: Labelformat input object (e.g. ``COCOObjectDetectionInput``).
             images_root: Root path used to construct absolute image paths for matching.
@@ -193,6 +197,10 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         annotation_task: AnnotationFileTask | None = None,
     ) -> None:
         """Attach COCO annotations to images already in the dataset.
+
+        If this method raises an error, a part of the annotations can stay saved. Before you
+        try again, delete the annotation source with `delete_annotation_source` if it exists,
+        or use a new name. Deleting also removes the annotations that were in the source before.
 
         Args:
             annotations_json: Path to the COCO annotations JSON file.
@@ -225,6 +233,10 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         annotation_task: AnnotationFileTask | None = None,
     ) -> None:
         """Attach YOLO annotations to images already in the dataset.
+
+        If this method raises an error, a part of the annotations can stay saved. Before you
+        try again, delete the annotation source with `delete_annotation_source` if it exists,
+        or use a new name. Deleting also removes the annotations that were in the source before.
 
         Args:
             data_yaml: Path to the YOLO ``data.yaml`` file.
@@ -264,6 +276,10 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         annotation_source: str,
     ) -> None:
         """Attach Pascal VOC semantic segmentation masks to images already in the dataset.
+
+        If this method raises an error, a part of the annotations can stay saved. Before you
+        try again, delete the annotation source with `delete_annotation_source` if it exists,
+        or use a new name. Deleting also removes the annotations that were in the source before.
 
         Args:
             masks_path: Path to the folder containing the segmentation masks.

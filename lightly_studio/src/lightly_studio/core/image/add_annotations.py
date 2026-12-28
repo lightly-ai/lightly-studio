@@ -87,6 +87,10 @@ def add_annotations_from_labelformat(
     missing_paths: list[str] = []
     skipped_polygons = 0
 
+    # TODO(Michal, 12/2026): Do not leave partial data after an error, see STU-247.
+    # Batches are saved while the labels are read. An error leaves the earlier batches saved, and
+    # a retry adds them again. We accept this for now: it is expensive to read the labels twice for
+    # cloud data, and it can take gigabytes to read them all into memory.
     for image_data in tqdm(
         input_labels.get_labels(), desc="Processing annotations", unit=" images"
     ):
