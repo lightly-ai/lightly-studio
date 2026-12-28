@@ -89,13 +89,7 @@ def select_changed_values(
     Returns:
         The values to store and the number of missing values.
     """
-    values_by_names = {
-        (attribute.name.lower(), option.name.lower()): AttributeValueCreate(
-            attribute_id=attribute.attribute_id, attribute_option_id=option.attribute_option_id
-        )
-        for attribute in attributes
-        for option in attribute.options
-    }
+    values_by_names = _values_by_names(attributes=attributes)
     values_by_cuboid: list[list[AttributeValueCreate]] = [[] for _ in frame_cuboids]
     missing_count = 0
     inherited_by_track: defaultdict[int | None, _OptionIds] = defaultdict(dict)
@@ -119,6 +113,19 @@ def select_changed_values(
         for track_id, option_ids in stored_by_track.items():
             inherited_by_track[track_id].update(option_ids)
     return ChangedValues(values_by_cuboid=values_by_cuboid, missing_count=missing_count)
+
+
+def _values_by_names(
+    attributes: Sequence[AttributeWithOptions],
+) -> dict[tuple[str, str], AttributeValueCreate]:
+    """Map the lowercase (attribute name, option name) pairs to the values to store."""
+    return {
+        (attribute.name.lower(), option.name.lower()): AttributeValueCreate(
+            attribute_id=attribute.attribute_id, attribute_option_id=option.attribute_option_id
+        )
+        for attribute in attributes
+        for option in attribute.options
+    }
 
 
 def _select_frame_values(
