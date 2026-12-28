@@ -44,13 +44,12 @@ def skip_and_warn_unreadable_image(path: Path, error: Exception) -> None:
     logger.warning(f"Skipping annotation for unreadable image '{path}': {error}")
 
 
-def add_annotations_from_labelformat(  # noqa: PLR0913
+def add_annotations_from_labelformat(
     root_collection_id: UUID,
     input_labels: ObjectDetectionInput | InstanceSegmentationInput,
     images_root: PathLike,
     collection_name: str | None = None,
-    restrict_to_sample_ids: set[UUID] | None = None,
-    stop_after_paths: set[str] | None = None,
+    restrict_to_paths: set[str] | None = None,
 ) -> list[str]:
     """Add annotations from a labelformat input to images already in a collection.
 
@@ -64,11 +63,8 @@ def add_annotations_from_labelformat(  # noqa: PLR0913
         images_root: The root path used to construct file_path_abs values for matching.
         collection_name: Optional name for the annotation collection. If None, a default name
             is used. Reusing the same name will append to existing annotations in that collection.
-        restrict_to_sample_ids: When provided, only annotate images whose resolved sample ID
-            is in this set. Used internally to restrict to newly-created images in the
-            combined image+annotation path.
-        stop_after_paths: When provided, stop reading labels after the images with these
-            file_path_abs values are read. By default, all labels are read.
+        restrict_to_paths: When provided, only annotate images with these file_path_abs values,
+            and stop reading labels after all of them are read. By default, all labels are read.
 
     Returns:
         A list of file_path_abs values from input_labels that had no matching sample in
@@ -95,9 +91,9 @@ def add_annotations_from_labelformat(  # noqa: PLR0913
     # a retry adds them again. We accept this for now: it is expensive to read the labels twice for
     # cloud data, and it can take gigabytes to read them all into memory.
     labels: Iterable[ImageInstanceSegmentation | ImageObjectDetection] = input_labels.get_labels()
-    if stop_after_paths is not None:
-        labels = _read_labels_until_paths_seen(
-            labels=labels, images_root_abs=images_root_abs, paths=stop_after_paths
+    if restrict_to_paths is not None:
+        labels = _read_labels_of_paths(
+            labels=labels, images_root_abs=images_root_abs, paths=restrict_to_paths
         )
     for annotation_data in tqdm(labels, desc="Processing annotations", unit=" images"):
         file_path_abs = posixpath.join(images_root_abs, str(annotation_data.image.filename))
@@ -109,7 +105,6 @@ def add_annotations_from_labelformat(  # noqa: PLR0913
                 path_to_anno_data=path_to_anno_data,
                 label_map=label_map,
                 collection_name=collection_name,
-                restrict_to_sample_ids=restrict_to_sample_ids,
             )
             missing_paths += batch_missing_paths
             skipped_polygons += batch_skipped_polygons
@@ -121,7 +116,6 @@ def add_annotations_from_labelformat(  # noqa: PLR0913
             path_to_anno_data=path_to_anno_data,
             label_map=label_map,
             collection_name=collection_name,
-            restrict_to_sample_ids=restrict_to_sample_ids,
         )
         missing_paths += batch_missing_paths
         skipped_polygons += batch_skipped_polygons
@@ -150,19 +144,22 @@ def resolve_yolo_splits(data_yaml: Path, input_split: str | None) -> list[str]:
     return splits
 
 
-def _read_labels_until_paths_seen(
+def _read_labels_of_paths(
     labels: Iterable[ImageInstanceSegmentation | ImageObjectDetection],
     images_root_abs: str,
     paths: set[str],
 ) -> Iterable[ImageInstanceSegmentation | ImageObjectDetection]:
-    """Yield labels until each of the paths is seen.
+    """Yield the labels of the paths. Stop when each of the paths is seen.
 
     An input can return its labels in a different order each time, so a count is not sufficient.
     """
     unseen_paths = set(paths)
     for label in labels:
+        path = posixpath.join(images_root_abs, str(label.image.filename))
+        if path not in paths:
+            continue
         yield label
-        unseen_paths.discard(posixpath.join(images_root_abs, str(label.image.filename)))
+        unseen_paths.discard(path)
         if not unseen_paths:
             return
 
@@ -172,7 +169,6 @@ def _process_annotation_batch(
     path_to_anno_data: Mapping[str, ImageInstanceSegmentation | ImageObjectDetection],
     label_map: dict[int, UUID],
     collection_name: str | None,
-    restrict_to_sample_ids: set[UUID] | None,
 ) -> tuple[list[str], int]:
     """Process annotations for a batch of images.
 
@@ -181,7 +177,6 @@ def _process_annotation_batch(
         path_to_anno_data: Mapping from file path to annotation data.
         label_map: Mapping from labelformat category ID to annotation label UUID.
         collection_name: Optional name for the annotation collection.
-        restrict_to_sample_ids: If provided, only process samples in this set.
 
     Returns:
         Paths with no matching sample in the collection, and the number of polygon annotations
@@ -203,9 +198,6 @@ def _process_annotation_batch(
         sample_id = path_to_sample_id.get(sample_path)
         if sample_id is None:
             missing_paths.append(sample_path)
-            continue
-
-        if restrict_to_sample_ids is not None and sample_id not in restrict_to_sample_ids:
             continue
 
         matched_sample_ids.add(sample_id)

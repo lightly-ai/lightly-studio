@@ -314,9 +314,7 @@ def load_into_dataset_from_labelformat(  # noqa: PLR0913
             input_labels=input_labels,
             images_root=images_root_abs,
             collection_name=collection_name,
-            restrict_to_sample_ids=sample_ids_to_annotate,
-            # Labels after `limit` must not fail the import.
-            stop_after_paths=None if limit is None else paths_to_annotate,
+            restrict_to_paths=paths_to_annotate,
         )
 
     report.log_summary()

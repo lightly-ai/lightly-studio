@@ -568,11 +568,11 @@ def test_load_into_dataset_from_labelformat__second_run_adds_no_duplicates(
 def test_load_into_dataset_from_labelformat__limit_with_changed_label_order(
     persistent_session: Session,
 ) -> None:
-    collection = helpers_resolvers.create_collection(persistent_session)
+    collection = helpers_resolvers.create_collection(session=persistent_session)
     helpers_resolvers.create_images(
-        persistent_session,
-        collection.collection_id,
-        [ImageStub(path="/images/a.jpg", width=100, height=200)],
+        db_session=persistent_session,
+        collection_id=collection.collection_id,
+        images=[ImageStub(path="/images/a.jpg", width=100, height=200)],
     )
 
     add_images.load_into_dataset_from_labelformat(
