@@ -15,7 +15,8 @@ const mocks = vi.hoisted(() => ({
     exportCollectionPrepare: vi.fn(),
     exportCollectionSceneUpdatePrepare: vi.fn(),
     triggerDownload: vi.fn(),
-    trackExportTriggered: vi.fn()
+    trackExportTriggered: vi.fn(),
+    handleAnnotationDownloadClick: vi.fn()
 }));
 
 vi.mock('#lib/api/lightly_studio_local/index.ts', async (importOriginal) => {
@@ -36,7 +37,8 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) => ({
                 { collection_id: 'gt-id', name: 'ground_truth', frame_ids: ['map'] }
             ],
             topic: '/detections',
-            suffix: '_labeled'
+            suffix: '_labeled',
+            attribute_count: 2
         }
     })
 }));
@@ -71,7 +73,7 @@ vi.mock('#lib/hooks/index.ts', () => ({
 
 vi.mock('./useExportTracking/useExportTracking', () => ({
     useExportTracking: () => ({
-        handleAnnotationDownloadClick: vi.fn(),
+        handleAnnotationDownloadClick: mocks.handleAnnotationDownloadClick,
         trackExportTriggered: mocks.trackExportTriggered,
         trackDialogDefaultFormatSet: vi.fn(),
         trackFormatSelectOpened: vi.fn(),
@@ -136,6 +138,10 @@ describe('ExportSamples', () => {
                     body: expect.objectContaining({ sequence_id: 'sequence-1' })
                 })
             )
+        );
+        expect(mocks.handleAnnotationDownloadClick).toHaveBeenLastCalledWith(
+            'scene_update_mcap',
+            2
         );
     });
 });

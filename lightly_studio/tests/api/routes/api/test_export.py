@@ -52,6 +52,7 @@ from lightly_studio.resolvers import (
     recording_resolver,
 )
 from tests.api.dependencies import helpers as dependency_helpers
+from tests.core.mcap import attribute_helpers
 from tests.core.mcap import helpers as mcap_helpers
 from tests.core.mcap.test_add_mcaps import COMPONENTS, MAX_PAIRING_DIFF_NS, POINT_CLOUD_COMPONENT
 from tests.export import mcap_helpers as mcap_export_helpers
@@ -1163,6 +1164,36 @@ def test_scene_update_options(
     ]
     assert result["topic"] == "/platform/perception/visualization/detections_3d_ground_truth"
     assert result["suffix"] == "_labeled"
+    assert result["attribute_count"] == 0
+
+
+def test_scene_update_options__attribute_count(
+    scene_update_client: TestClient,
+    tmp_path: Path,
+) -> None:
+    dataset = _index_scene_update_recording(tmp_path=tmp_path)
+    session = db_manager.persistent_session()
+    collection = collection_resolver.get_by_id(session=session, collection_id=dataset.collection_id)
+    assert collection is not None
+    attribute_helpers.add_attribute(
+        session=session,
+        dataset_id=collection.dataset_id,
+        name="visibility",
+        option_names=["good", "fair", "poor"],
+    )
+    attribute_helpers.add_attribute(
+        session=session,
+        dataset_id=collection.dataset_id,
+        name="parked",
+        option_names=["yes", "no"],
+    )
+
+    response = scene_update_client.post(
+        f"/api/collections/{dataset.collection_id}/export/scene-update/options", json={}
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    assert response.json()["attribute_count"] == 2
 
 
 def test_scene_update_options__frames_per_annotation_collection(
