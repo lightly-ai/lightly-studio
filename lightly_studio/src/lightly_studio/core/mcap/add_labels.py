@@ -198,8 +198,21 @@ def write_sequence_labels(  # noqa: PLR0913
         )
     attributes = _get_checked_attributes(dataset_id=dataset.dataset_id, messages=messages)
     untracked_ids = _assign_untracked_track_ids(matched=matched)
-    changed_values = _select_changed_values(matched=matched, entries=entries, attributes=attributes)
+    group_cuboids = [
+        (group_id, cuboid)
+        for group_id, cuboids in matched.cuboids_by_group.items()
+        for cuboid in cuboids
+    ]
+    changed_values = _select_changed_values(
+        group_cuboids=group_cuboids, entries=entries, attributes=attributes
+    )
     parent_by_source = _parent_by_source_track(matched=matched)
+    # The tags come before the annotations. If they fail, the existing annotations are kept, and
+    # the next call does not skip the sequence as already labeled.
+    _add_frame_tags(
+        collection_id=dataset.group_dataset.collection_id,
+        tags_by_group=matched.tags_by_group,
+    )
     if overwrite:
         # The delete comes before the track allocation, so new tracks reuse freed numbers.
         _delete_sequence_annotations(
@@ -214,7 +227,7 @@ def write_sequence_labels(  # noqa: PLR0913
     )
     annotations = _annotation_creates(
         dataset_id=dataset.dataset_id,
-        matched=matched,
+        group_cuboids=group_cuboids,
         track_ids=track_ids,
         values_by_cuboid=changed_values.values_by_cuboid,
     )
@@ -225,10 +238,6 @@ def write_sequence_labels(  # noqa: PLR0913
             collection_name=annotation_source,
             covered_sample_ids=[],
         )
-    _add_frame_tags(
-        collection_id=dataset.group_dataset.collection_id,
-        tags_by_group=matched.tags_by_group,
-    )
     stored_count = sum(len(values) for values in changed_values.values_by_cuboid)
     if attributes:
         _log_attribute_values(
@@ -272,18 +281,17 @@ def _get_checked_attributes(
 
 
 def _select_changed_values(
-    matched: MatchResult,
+    group_cuboids: Sequence[tuple[UUID, CuboidLabel]],
     entries: Sequence[McapSequenceEntry],
     attributes: Sequence[AttributeWithOptions],
 ) -> ChangedValues:
-    """Select the attribute values to store, in the order of `_annotation_creates`."""
+    """Select the attribute values to store, in the order of `group_cuboids`."""
     # Inheritance follows the sequence number. Its order can differ from the timestamps.
     seq_numbers = {entry.sample_id: entry.seq_number for entry in entries}
     return cuboid_attributes.select_changed_values(
         frame_cuboids=[
             FrameCuboid(seq_number=seq_numbers[group_id], cuboid=cuboid)
-            for group_id, cuboids in matched.cuboids_by_group.items()
-            for cuboid in cuboids
+            for group_id, cuboid in group_cuboids
         ],
         attributes=attributes,
     )
@@ -544,19 +552,14 @@ def _create_source_tracks(
 
 def _annotation_creates(
     dataset_id: UUID,
-    matched: MatchResult,
+    group_cuboids: Sequence[tuple[UUID, CuboidLabel]],
     track_ids: dict[int, UUID],
     values_by_cuboid: Sequence[list[AttributeValueCreate]],
 ) -> list[AnnotationWithAttributeValuesCreate]:
-    """Build the create rows for matched cuboids. The values are in the order of the cuboids."""
+    """Build the create rows for `group_cuboids`. The values are in the same order."""
     label_ids = _label_ids_for_cuboids(
-        dataset_id=dataset_id, cuboids_by_group=matched.cuboids_by_group
+        dataset_id=dataset_id, cuboids=[cuboid for _, cuboid in group_cuboids]
     )
-    group_cuboids = [
-        (group_id, cuboid)
-        for group_id, cuboids in matched.cuboids_by_group.items()
-        for cuboid in cuboids
-    ]
     return [
         AnnotationWithAttributeValuesCreate(
             annotation_label_id=label_ids[cuboid.class_name],
@@ -601,11 +604,9 @@ def _cuboid_create(cuboid: CuboidLabel) -> Cuboid3DCreate:
     )
 
 
-def _label_ids_for_cuboids(
-    dataset_id: UUID, cuboids_by_group: dict[UUID, list[CuboidLabel]]
-) -> dict[str, UUID]:
+def _label_ids_for_cuboids(dataset_id: UUID, cuboids: Sequence[CuboidLabel]) -> dict[str, UUID]:
     """Get or create annotation classes for the cuboid class names."""
-    class_names = {cuboid.class_name for cuboids in cuboids_by_group.values() for cuboid in cuboids}
+    class_names = {cuboid.class_name for cuboid in cuboids}
     if not class_names:
         return {}
     labels = active_transport.get_transport().annotations.get_or_create_labels(
