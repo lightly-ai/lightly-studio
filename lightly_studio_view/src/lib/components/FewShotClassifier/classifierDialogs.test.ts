@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { render, screen, waitFor } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
 import { writable } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as appState from '$app/state';
@@ -26,8 +27,13 @@ vi.mock('#lib/hooks/useClassifiers/useClassifiers.ts', () => ({
     })
 }));
 
-// A dialog restores the body style in an animation frame after it closes.
-const waitForBodyStyleRestore = () => new Promise((resolve) => setTimeout(resolve, 100));
+const openMenu = () => useClassifiersMenu().openClassifiersMenu();
+const openCreateDialog = () => useCreateClassifiersPanel().openCreateClassifiersPanel();
+const openRefineDialog = () =>
+    useRefineClassifiersPanel().openRefineClassifiersPanel('temp', 'id', 'name', ['positive']);
+
+// bits-ui restores the body style in the animation frame after a dialog closes.
+const waitForBodyStyleRestore = () => new Promise(requestAnimationFrame);
 
 describe('classifier dialogs', () => {
     beforeEach(() => {
@@ -37,35 +43,43 @@ describe('classifier dialogs', () => {
     });
 
     afterEach(() => {
+        useClassifiersMenu().closeClassifiersMenu();
+        useCreateClassifiersPanel().closeCreateClassifiersPanel();
+        useRefineClassifiersPanel().closeRefineClassifiersPanel();
+        document.body.replaceChildren();
         document.body.removeAttribute('style');
     });
 
-    it('keeps the page clickable when the refine dialog replaces the create dialog', async () => {
-        useCreateClassifiersPanel().openCreateClassifiersPanel();
-        const createDialog = render(CreateClassifierDialog);
-        await screen.findByTestId('classifier-dialog-cancel');
-
-        createDialog.unmount();
-        useCreateClassifiersPanel().closeCreateClassifiersPanel();
-        useRefineClassifiersPanel().openRefineClassifiersPanel('temp', 'id', 'name', ['positive']);
-        render(RefineClassifierDialog);
-        await fireEvent.click(await screen.findByTestId('refine-dialog-cancel'));
-        await waitForBodyStyleRestore();
+    it.each([
+        { name: 'classifier menu', open: openMenu, component: ClassifiersMenu },
+        { name: 'create dialog', open: openCreateDialog, component: CreateClassifierDialog },
+        { name: 'refine dialog', open: openRefineDialog, component: RefineClassifierDialog }
+    ])('does not lock the page while the $name is open', async ({ open, component }) => {
+        open();
+        render(component);
+        await screen.findByRole('dialog');
 
         expect(document.body.style.pointerEvents).not.toBe('none');
     });
 
-    it('keeps the page clickable when the create dialog replaces the classifier menu', async () => {
-        useClassifiersMenu().openClassifiersMenu();
-        const menu = render(ClassifiersMenu);
-        await screen.findByRole('dialog');
+    it('keeps the page clickable after the refine dialog replaces the create dialog', async () => {
+        const onPageClick = vi.fn();
+        const pageButton = document.body.appendChild(document.createElement('button'));
+        pageButton.addEventListener('click', onPageClick);
 
-        menu.unmount();
-        useCreateClassifiersPanel().openCreateClassifiersPanel();
-        render(CreateClassifierDialog);
-        await fireEvent.click(await screen.findByTestId('classifier-dialog-cancel'));
+        openCreateDialog();
+        const createDialog = render(CreateClassifierDialog);
+        await screen.findByRole('dialog');
+        createDialog.unmount();
+        openRefineDialog();
+        render(RefineClassifierDialog);
+        await userEvent.click(await screen.findByTestId('refine-dialog-cancel'));
+
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
         await waitForBodyStyleRestore();
 
-        expect(document.body.style.pointerEvents).not.toBe('none');
+        // userEvent.click throws while the page has `pointer-events: none`.
+        await userEvent.click(pageButton);
+        expect(onPageClick).toHaveBeenCalled();
     });
 });
