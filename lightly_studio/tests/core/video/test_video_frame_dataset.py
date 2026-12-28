@@ -6,10 +6,11 @@ from pathlib import Path
 import pytest
 from sqlmodel import Session
 
+from lightly_studio.core.dataset_query.order_by import OrderByField
+from lightly_studio.core.dataset_query.video_frame_sample_field import VideoFrameSampleField
 from lightly_studio.core.video.video_dataset import VideoDataset
 from lightly_studio.core.video.video_frame_dataset import VideoFrameDataset
 from lightly_studio.core.video.video_frame_sample import VideoFrameSample
-from lightly_studio.database import db_manager
 from tests.resolvers.video.helpers import (
     VideoStub,
     create_video_file,
@@ -18,13 +19,11 @@ from tests.resolvers.video.helpers import (
 
 
 class TestVideoFrameDataset:
-    def test_frames_iterates_video_frame_samples(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("both_transports")
+    def test_frames_iterates_video_frame_samples(self, db_session: Session) -> None:
         dataset = VideoDataset.create(name="test_dataset")
         result = create_video_with_frames(
-            session=db_manager.persistent_session(),
+            session=db_session,
             collection_id=dataset.collection_id,
             video=VideoStub(path="/data/a.mp4", duration_s=1.0, fps=3.0),
         )
@@ -58,18 +57,37 @@ class TestVideoFrameDataset:
         with pytest.raises(IndexError, match="No sample found"):
             dataset.frames().get_sample(uuid.uuid4())
 
-    def test_frames_empty_without_videos(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("both_transports")
+    def test_frames__query(self, db_session: Session) -> None:
+        dataset = VideoDataset.create(name="test_dataset")
+        # Each video has 3 frames.
+        for path in ["/data/b.mp4", "/data/a.mp4"]:
+            create_video_with_frames(
+                session=db_session,
+                collection_id=dataset.collection_id,
+                video=VideoStub(path=path, duration_s=1.0, fps=3.0),
+            )
+        frames = dataset.frames()
+
+        frames.match(VideoFrameSampleField.frame_number >= 1).add_tag("late")
+        sorted_frames = frames.match(VideoFrameSampleField.tags.contains("late")).order_by(
+            OrderByField(VideoFrameSampleField.frame_timestamp_s).desc()
+        )[1:4]
+
+        assert [frame.frame_number for frame in sorted_frames] == [2, 1, 1]
+        in_video_a = frames.match(
+            VideoFrameSampleField.parent_video.file_path_abs == "/data/a.mp4"
+        ).to_list()
+        assert [frame.tags for frame in in_video_a] == [set(), {"late"}, {"late"}]
+        assert {frame.parent_video.file_name for frame in in_video_a} == {"a.mp4"}
+
+    @pytest.mark.usefixtures("both_transports")
+    def test_frames_empty_without_videos(self) -> None:
         dataset = VideoDataset.create(name="empty_dataset")
         assert list(dataset.frames()) == []
 
-    def test_frames_end_to_end_from_real_videos(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("both_transports")
+    def test_frames_end_to_end_from_real_videos(self, tmp_path: Path) -> None:
         create_video_file(
             output_path=tmp_path / "vid.mp4",
             width=320,

@@ -15,6 +15,7 @@ from lightly_studio.core.dataset_query.order_by import (
 from lightly_studio.core.dataset_query.video_frame_sample_field import VideoFrameSampleField
 from lightly_studio.core.dataset_query.video_sample_field import VideoSampleField
 from lightly_studio.errors import QueryExprError
+from lightly_studio.models.sample_query import EvaluationMetricSortKey, SortKey
 from lightly_studio.models.sort_direction import SortDirection
 
 _SORT_FIELDS: dict[tuple[str, str], Field] = {
@@ -35,11 +36,23 @@ _SORT_FIELDS: dict[tuple[str, str], Field] = {
     ("video_frame", "frame_timestamp_pts"): VideoFrameSampleField.frame_timestamp_pts,
     ("video_frame", "rotation_deg"): VideoFrameSampleField.rotation_deg,
 }
+_NULLABLE_SORT_FIELDS = frozenset({("video", "duration_s")})
 
 
 def sort_fields() -> Mapping[tuple[str, str], Field]:
     """Return the sample fields that a sort can use, by (table, name)."""
     return _SORT_FIELDS
+
+
+def needs_offset_paging(key: SortKey | EvaluationMetricSortKey) -> bool:
+    """Whether the pages of a sort by the key use offset paging.
+
+    Keyset paging cannot compare values that can be NULL or of mixed types.
+    """
+    if isinstance(key, EvaluationMetricSortKey):
+        return True
+    field = (key.field.table, key.field.name)
+    return key.field.table == "metadata" or field in _NULLABLE_SORT_FIELDS
 
 
 def sort_to_order_by(

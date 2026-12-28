@@ -84,29 +84,37 @@ def test_build_request__empty_and(match: AND) -> None:
 
 
 @pytest.mark.parametrize(
-    ("order_by", "sort_key"),
+    ("sample_type", "order_by", "sort_key"),
     [
         (
+            SampleType.IMAGE,
             OrderByMetadataField(field_name="weather").desc(),
             SortKey(field=FieldRef(table="metadata", name="weather"), direction=SortDirection.desc),
         ),
         (
+            SampleType.IMAGE,
             OrderByEvaluationMetricField(evaluation_run_name="run", metric_name="miou"),
             EvaluationMetricSortKey(
                 run_name="run", metric_name="miou", direction=SortDirection.asc
             ),
+        ),
+        (
+            SampleType.VIDEO,
+            OrderByField(VideoSampleField.duration_s),
+            SortKey(field=FieldRef(table="video", name="duration_s")),
         ),
     ],
 )
 @pytest.mark.usefixtures("_transport_queries")
 def test_build_request__offset_paging_sort(
     mocker: MockerFixture,
+    sample_type: SampleType,
     order_by: OrderByExpression,
     sort_key: SortKey | EvaluationMetricSortKey,
 ) -> None:
     def build() -> SampleQueryRequest | None:
         return transport_query.build_request(
-            sample_type=SampleType.IMAGE,
+            sample_type=sample_type,
             match_expression=None,
             order_by=[order_by],
             filters_sample_ids=False,
@@ -124,7 +132,7 @@ def test_build_request__offset_paging_sort(
 def test_build_request__not_supported(mocker: MockerFixture) -> None:
     def build() -> object:
         return transport_query.build_request(
-            sample_type=SampleType.VIDEO,
+            sample_type=SampleType.ANNOTATION,
             match_expression=None,
             order_by=[],
             filters_sample_ids=False,

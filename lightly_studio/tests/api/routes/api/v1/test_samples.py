@@ -229,7 +229,26 @@ def test_v1_query_samples__video_frame_collection(
 
 
 def test_v1_query_samples__video_collection(test_client: TestClient, db_session: Session) -> None:
-    collection = create_collection(session=db_session, sample_type=SampleType.VIDEO)
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    for path in ["/a.mp4", "/b.mp4"]:
+        create_video(session=db_session, collection_id=collection_id, video=VideoStub(path=path))
+    url = f"/api/v1/collections/{collection_id}/samples:query"
+
+    first = test_client.post(url, json={"limit": 1}).json()
+    second = test_client.post(url, json={"limit": 1, "cursor": first["next_cursor"]}).json()
+
+    assert first["sample_type"] == "video"
+    file_paths = [sample["file_path_abs"] for sample in first["samples"] + second["samples"]]
+    assert file_paths == ["/a.mp4", "/b.mp4"]
+    assert second["next_cursor"] is None
+
+
+def test_v1_query_samples__annotation_collection(
+    test_client: TestClient, db_session: Session
+) -> None:
+    collection = create_collection(session=db_session, sample_type=SampleType.ANNOTATION)
 
     response = test_client.post(
         f"/api/v1/collections/{collection.collection_id}/samples:query", json={}
