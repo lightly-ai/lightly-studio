@@ -247,6 +247,7 @@ class TestDataset:
         embed_images_spy = mocker.spy(RandomEmbedder, "embed_images")
 
         dataset.add_images_from_path(path=tmp_path, embed=True)
+        assert embed_images_spy.call_count == 1
         dataset.add_images_from_path(path=tmp_path, embed=True)
 
         assert _embedding_count_by_file_name(session=db_session, dataset=dataset) == {
