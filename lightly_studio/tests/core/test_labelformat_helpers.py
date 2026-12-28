@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from collections.abc import Iterable
 from uuid import uuid4
 
@@ -120,6 +122,40 @@ def test_get_instance_segmentation_annotation_create__binary_mask() -> None:
     assert result is not None
     assert result.annotation_type == AnnotationType.SEGMENTATION_MASK
     assert result.segmentation_mask == binary_mask.get_rle()
+
+
+@pytest.mark.parametrize(
+    "segmentation",
+    [
+        MultiPolygon(polygons=[[(1.0, 1.0), (5.0, 1.0), (5.0, 5.0)]]),
+        BinaryMaskSegmentation.from_rle(
+            rle_row_wise=[0, 2, 2, 2, 10],
+            width=4,
+            height=4,
+            bounding_box=BoundingBox(xmin=0.0, ymin=0.0, xmax=2.0, ymax=2.0),
+        ),
+    ],
+)
+def test_get_instance_segmentation_annotation_create__confidence(
+    segmentation: MultiPolygon | BinaryMaskSegmentation,
+) -> None:
+    without_confidence = labelformat_helpers.get_instance_segmentation_annotation_create(
+        parent_sample_id=uuid4(),
+        annotation_label_id=uuid4(),
+        segmentation=segmentation,
+    )
+    # A confidence of 0 is a valid value, different from no confidence.
+    zero_confidence = labelformat_helpers.get_instance_segmentation_annotation_create(
+        parent_sample_id=uuid4(),
+        annotation_label_id=uuid4(),
+        segmentation=segmentation,
+        confidence=0.0,
+    )
+
+    assert without_confidence is not None
+    assert without_confidence.confidence is None
+    assert zero_confidence is not None
+    assert zero_confidence.confidence == 0.0
 
 
 def test_warn_skipped_polygons__zero_is_silent(caplog: pytest.LogCaptureFixture) -> None:

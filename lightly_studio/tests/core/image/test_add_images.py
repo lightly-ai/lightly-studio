@@ -66,6 +66,29 @@ class CountingLabelInput(LabelformatObjectDetectionInput):
         return self.labels
 
 
+class ReversingLabelInput(CountingLabelInput):
+    """Input with a.jpg and b.jpg that reverses the order of its labels in each second read."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.images = [
+            Image(id=0, filename="a.jpg", width=100, height=200),
+            Image(id=1, filename="b.jpg", width=100, height=200),
+        ]
+        box = BoundingBox(xmin=10, ymin=20, xmax=30, ymax=40)
+        self.labels = [
+            ImageObjectDetection(
+                image=image,
+                objects=[SingleObjectDetection(category=self.categories[0], box=box)],
+            )
+            for image in self.images
+        ]
+
+    def get_labels(self) -> Iterable[ImageObjectDetection]:
+        labels = list(super().get_labels())
+        return labels if self._calls % 2 == 1 else labels[::-1]
+
+
 class ExplodingLabelInput(ObjectDetectionInput):
     """Folder-scanning input whose scan raises a non-``ImageDimensionError`` via ``on_error``.
 
@@ -539,6 +562,32 @@ def test_load_into_dataset_from_labelformat__second_run_adds_no_duplicates(
         session=persistent_session, collection_id=collection.collection_id
     ).samples
     assert len(samples) == 1
+    assert len(samples[0].sample.annotations) == 1
+
+
+def test_load_into_dataset_from_labelformat__limit_with_changed_label_order(
+    persistent_session: Session,
+) -> None:
+    collection = helpers_resolvers.create_collection(session=persistent_session)
+    helpers_resolvers.create_images(
+        db_session=persistent_session,
+        collection_id=collection.collection_id,
+        images=[ImageStub(path="/images/a.jpg", width=100, height=200)],
+    )
+
+    add_images.load_into_dataset_from_labelformat(
+        ingestion=LocalIngestionTransport(),
+        root_collection_id=collection.collection_id,
+        input_labels=ReversingLabelInput(),
+        images_path="/images",
+        limit=1,
+    )
+
+    samples = image_resolver.get_all_by_collection_id(
+        session=persistent_session, collection_id=collection.collection_id
+    ).samples
+    assert len(samples) == 1
+    assert samples[0].file_name == "a.jpg"
     assert len(samples[0].sample.annotations) == 1
 
 
