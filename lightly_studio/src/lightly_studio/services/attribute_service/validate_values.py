@@ -18,7 +18,8 @@ def validate_values(
     """Check that attribute values can be stored on an annotation of a collection.
 
     The database does not check that an attribute is in the dataset of the annotation. It does check
-    that an option belongs to its attribute, but this check gives a clear error before the insert.
+    that an option belongs to its attribute. This function checks the option first, to give a clear
+    error before the insert.
 
     Args:
         session: The database session.
