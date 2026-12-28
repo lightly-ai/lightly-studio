@@ -22,7 +22,7 @@ from tests.helpers_resolvers import (
 from tests.resolvers.mcap_group_sequence_resolver import helpers as sequence_helpers
 
 
-def test_tick_details(db_session: Session, test_client: TestClient) -> None:
+def test_get_tick_details(db_session: Session, test_client: TestClient) -> None:
     sequence = sequence_helpers.create_mcap_sequence(session=db_session)
     dataset_id = sequence.sequence_collection.dataset_id
     label = create_annotation_label(
@@ -101,7 +101,7 @@ def test_tick_details(db_session: Session, test_client: TestClient) -> None:
     ]
 
 
-def test_tick_details__query_count(
+def test_get_tick_details__query_count(
     db_session: Session, test_client: TestClient, mocker: MockerFixture
 ) -> None:
     sequence = sequence_helpers.create_mcap_sequence(session=db_session)
