@@ -9,6 +9,7 @@ from pytest_mock import MockerFixture
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
+from lightly_studio.errors import CollectionMismatchError, NotFoundError
 from lightly_studio.models.annotation.annotation_base import (
     AnnotationBaseTable,
     AnnotationType,
@@ -17,6 +18,7 @@ from lightly_studio.models.annotation.cuboid_3d import Cuboid3DCreate
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate, ObjectTrackTable
 from lightly_studio.models.annotation_label import AnnotationLabelTable
 from lightly_studio.models.attribute import (
+    AttributeOptionTable,
     AttributeTable,
     AttributeValueCreate,
     AttributeValueTable,
@@ -213,7 +215,7 @@ def test_create_annotation_cuboid_3d__with_object_track(
 
 def test_create_annotation_failure(
     db_session: Session,
-    collection_id: UUID,
+    collection: CollectionTable,
     samples: list[ImageTable],
     annotation_labels: list[AnnotationLabelTable],
     mocker: MockerFixture,
@@ -230,7 +232,7 @@ def test_create_annotation_failure(
             annotation=AnnotationCreateParams(
                 annotation_label_id=annotation_labels[0].annotation_label_id,
                 annotation_type=AnnotationType.CLASSIFICATION,
-                collection_id=collection_id,
+                collection_id=collection.collection_id,
                 parent_sample_id=samples[0].sample_id,
             ),
         )
@@ -442,6 +444,57 @@ def test_create_annotation__object_track_id_wrong_dataset(
                 y=0,
                 width=10,
                 height=10,
+            ),
+        )
+
+
+def test_create_annotation__parent_sample_of_other_dataset(db_session: Session) -> None:
+    collection_a = create_collection(session=db_session, collection_name="a")
+    collection_b = create_collection(session=db_session, collection_name="b")
+    image_a = create_image(session=db_session, collection_id=collection_a.collection_id)
+    label_b = create_annotation_label(
+        session=db_session, root_collection_id=collection_b.collection_id
+    )
+    visibility_b = AttributeTable(dataset_id=collection_b.dataset_id, name="visibility")
+    db_session.add(visibility_b)
+    db_session.commit()
+    good_b = AttributeOptionTable(attribute_id=visibility_b.attribute_id, name="good", position=0)
+    db_session.add(good_b)
+    db_session.commit()
+
+    with pytest.raises(CollectionMismatchError, match="different dataset"):
+        create_annotation(
+            session=db_session,
+            annotation=AnnotationCreateParams(
+                annotation_label_id=label_b.annotation_label_id,
+                annotation_type=AnnotationType.CLASSIFICATION,
+                collection_id=collection_b.collection_id,
+                parent_sample_id=image_a.sample_id,
+                attribute_values=[
+                    AttributeValueCreate(
+                        attribute_id=visibility_b.attribute_id,
+                        attribute_option_id=good_b.attribute_option_id,
+                    )
+                ],
+            ),
+        )
+
+    assert db_session.exec(select(AnnotationBaseTable)).all() == []
+
+
+def test_create_annotation__parent_sample_not_found(
+    db_session: Session,
+    collection: CollectionTable,
+    annotation_labels: list[AnnotationLabelTable],
+) -> None:
+    with pytest.raises(NotFoundError, match="does not exist"):
+        create_annotation(
+            session=db_session,
+            annotation=AnnotationCreateParams(
+                annotation_label_id=annotation_labels[0].annotation_label_id,
+                annotation_type=AnnotationType.CLASSIFICATION,
+                collection_id=collection.collection_id,
+                parent_sample_id=UUID(int=1),
             ),
         )
 

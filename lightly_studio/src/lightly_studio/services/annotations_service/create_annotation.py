@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel
 from sqlmodel import Session
 
+from lightly_studio.errors import CollectionMismatchError, NotFoundError
 from lightly_studio.models.annotation.annotation_base import (
     AnnotationBaseTable,
     AnnotationType,
@@ -20,6 +21,7 @@ from lightly_studio.resolvers import (
     annotation_resolver,
     collection_resolver,
     object_track_resolver,
+    sample_resolver,
 )
 from lightly_studio.services import annotations_service, attribute_service, object_track_service
 from lightly_studio.write_recorder import recorder
@@ -30,6 +32,10 @@ class AnnotationCreateParams(BaseModel):
     """Input model for create annotation service.
 
     If annotation_collection_name is None, a default name is set.
+
+    Attributes:
+        attribute_values: The attribute values to set on the new annotation, at most one for each
+            attribute.
     """
 
     annotation_label_id: UUID
@@ -70,7 +76,17 @@ def create_annotation(session: Session, annotation: AnnotationCreateParams) -> A
 
     Returns:
         The retrieved annotation.
+
+    Raises:
+        NotFoundError: If the parent sample does not exist.
+        CollectionMismatchError: If the parent sample is in a different dataset than the collection.
+        InvalidAttributeValuesError: If the attribute values cannot be stored on the annotation.
     """
+    _validate_parent_sample(
+        session=session,
+        parent_sample_id=annotation.parent_sample_id,
+        collection_id=annotation.collection_id,
+    )
     attribute_service.validate_values(
         session=session,
         collection_id=annotation.collection_id,
@@ -88,6 +104,20 @@ def create_annotation(session: Session, annotation: AnnotationCreateParams) -> A
         raise ValueError(f"Failed to create annotation: {annotation}")
 
     return created_annotation
+
+
+def _validate_parent_sample(session: Session, parent_sample_id: UUID, collection_id: UUID) -> None:
+    collection = collection_resolver.get_by_id(session=session, collection_id=collection_id)
+    if collection is None:
+        raise ValueError(f"Collection {collection_id} not found.")
+    parent_sample = sample_resolver.get_by_id(session=session, sample_id=parent_sample_id)
+    if parent_sample is None:
+        raise NotFoundError(f"Sample {parent_sample_id} does not exist.")
+    if parent_sample.collection.dataset_id != collection.dataset_id:
+        raise CollectionMismatchError(
+            f"Sample {parent_sample_id} belongs to a different dataset"
+            f" than collection {collection_id}."
+        )
 
 
 def _create_and_interpolate(session: Session, annotation: AnnotationCreateParams) -> UUID:

@@ -31,6 +31,10 @@ class AnnotationCreateInput(BaseModel):
     """API interface to create annotation.
 
     If annotation_collection_name is None, a default name is set.
+
+    Attributes:
+        attribute_values: The attribute values to set on the new annotation, at most one for each
+            attribute.
     """
 
     annotation_label_id: UUID

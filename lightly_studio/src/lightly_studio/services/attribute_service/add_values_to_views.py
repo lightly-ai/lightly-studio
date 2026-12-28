@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping, Sequence, Set
 from typing import NamedTuple
 from uuid import UUID
 
 from sqlmodel import Session
 
-from lightly_studio.errors import NotFoundError
 from lightly_studio.models.annotation.annotation_base import AnnotationView
 from lightly_studio.models.attribute import (
     AttributeOptionView,
@@ -42,7 +41,7 @@ def add_values_to_views(
 
     Args:
         session: The database session.
-        annotations: The annotation views. They must be in the same dataset.
+        annotations: The annotation views. They can be in different datasets.
 
     Returns:
         The views in the same order. `attribute_values` has one entry for each attribute with
@@ -51,7 +50,8 @@ def add_values_to_views(
     if not annotations:
         return []
     attributes = _get_attributes(
-        session=session, collection_id=annotations[0].annotation_collection_id
+        session=session,
+        collection_ids={annotation.annotation_collection_id for annotation in annotations},
     )
     values_by_annotation_id = (
         _get_effective_values(
@@ -85,14 +85,21 @@ def add_values_to_views(
     ]
 
 
-def _get_attributes(session: Session, collection_id: UUID) -> list[AttributeWithOptions]:
-    """Get the attributes of the dataset, in the order of their creation."""
-    collection = collection_resolver.get_by_id(session=session, collection_id=collection_id)
-    if collection is None:
-        raise NotFoundError(f"Collection {collection_id} does not exist.")
-    return attribute_resolver.get_all_by_dataset_id(
-        session=session, dataset_id=collection.dataset_id
+def _get_attributes(session: Session, collection_ids: Set[UUID]) -> list[AttributeWithOptions]:
+    """Get the attributes of the datasets of the collections.
+
+    The attributes of one dataset are in the order of their creation.
+    """
+    dataset_ids = collection_resolver.get_dataset_ids_by_ids(
+        session=session, collection_ids=collection_ids
     )
+    return [
+        attribute
+        for dataset_id in dataset_ids
+        for attribute in attribute_resolver.get_all_by_dataset_id(
+            session=session, dataset_id=dataset_id
+        )
+    ]
 
 
 def _get_effective_values(

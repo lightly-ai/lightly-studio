@@ -48,6 +48,9 @@ def create_many(
     Callers must supply parent samples from the specified collection. Annotations with a
     temporal span are checked against their parent samples before insertion.
 
+    Attribute values are stored only for an `AnnotationWithAttributeValuesCreate`. This function
+    does not validate them: callers must first call `attribute_service.validate_values`.
+
     Args:
         session: SQLAlchemy session for database operations.
         parent_collection_id: UUID of the parent collection.
