@@ -102,6 +102,10 @@ def _cuboid_entity(cuboid: CuboidLabel, frame_id: str) -> dict[str, Any]:
             {"key": _TRACK_ID_KEY, "value": _optional_str(cuboid.track_id)},
             {"key": _PARENT_TRACK_ID_KEY, "value": _optional_str(cuboid.parent_track_id)},
             {"key": _INTERPOLATED_KEY, "value": "true" if cuboid.interpolated else "false"},
+            *(
+                {"key": f"{_ATTRIBUTE_KEY_PREFIX}{name}", "value": value}
+                for name, value in cuboid.attributes
+            ),
         ],
         "arrows": [],
         "cubes": [_cube(cuboid=cuboid)],

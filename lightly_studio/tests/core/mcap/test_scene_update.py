@@ -466,3 +466,27 @@ def test_to_message__round_trip() -> None:
     message = scene_update.to_message(labels=labels, frame_id="odom")
 
     assert scene_update.from_decoded_message(decoded_message=message) == labels
+
+
+def test_to_message__round_trip_attributes() -> None:
+    cuboid = CuboidLabel(
+        timestamp_ns=1_789_513_603_950_075_334,
+        frame_id="odom",
+        class_name="truck_bed",
+        track_id=7,
+        parent_track_id=None,
+        interpolated=False,
+        position=(12.41, -3.08, 1.62),
+        rotation=(0.0, 0.0, 0.0, 1.0),
+        size=(5.2, 2.44, 1.15),
+        attributes=(("visibility", "fair"), ("Material", "steel")),
+    )
+    labels = SceneUpdateLabels(cuboids=(cuboid,))
+
+    message = scene_update.to_message(labels=labels, frame_id="odom")
+
+    assert message["entities"][0]["metadata"][-2:] == [
+        {"key": "attribute.visibility", "value": "fair"},
+        {"key": "attribute.Material", "value": "steel"},
+    ]
+    assert scene_update.from_decoded_message(decoded_message=message) == labels
