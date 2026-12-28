@@ -234,6 +234,44 @@ class TestDataset:
         assert count_sample_embeddings(session=db_session, sample_id=samples[0].sample_id) == 0
 
     @pytest.mark.usefixtures("both_transports")
+    def test_dataset_add_images_from_path__rerun_embeds_images_without_embedding(
+        self,
+        db_session: Session,
+        tmp_path: Path,
+    ) -> None:
+        _create_sample_images(image_paths=[tmp_path / "image1.jpg", tmp_path / "image2.jpg"])
+        dataset = ImageDataset.create(name="test_dataset")
+        # A run with embed=False leaves the images as an ingestion interrupted before embedding
+        dataset.add_images_from_path(path=tmp_path, embed=False)
+
+        dataset.add_images_from_path(path=tmp_path, embed=True)
+        dataset.add_images_from_path(path=tmp_path, embed=True)
+
+        assert _embedding_count_by_file_name(session=db_session, dataset=dataset) == {
+            "image1.jpg": 1,
+            "image2.jpg": 1,
+        }
+
+    @pytest.mark.usefixtures("both_transports")
+    def test_dataset_add_images_from_path__rerun_with_new_image_embeds_all_images(
+        self,
+        db_session: Session,
+        tmp_path: Path,
+    ) -> None:
+        _create_sample_images(image_paths=[tmp_path / "image1.jpg"])
+        dataset = ImageDataset.create(name="test_dataset")
+        # A run with embed=False leaves the image as an ingestion interrupted before embedding
+        dataset.add_images_from_path(path=tmp_path, embed=False)
+        _create_sample_images(image_paths=[tmp_path / "image2.jpg"])
+
+        dataset.add_images_from_path(path=tmp_path, embed=True)
+
+        assert _embedding_count_by_file_name(session=db_session, dataset=dataset) == {
+            "image1.jpg": 1,
+            "image2.jpg": 1,
+        }
+
+    @pytest.mark.usefixtures("both_transports")
     def test_dataset_add_images_from_path__embedder_dimension_mismatch(
         self,
         db_session: Session,

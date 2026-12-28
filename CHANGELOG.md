@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Running a classifier now marks the evaluation runs of its annotation source as stale, so you know to recompute them.
 - In the 3D workspace, playback no longer shows the old position of a cuboid for a moment after you edit it.
 - Python SDK: YOLO boxes with a confidence are no longer skipped, and YOLO boxes and polygons now keep their confidence. For predictions that you added before, add them again to a new annotation source.
+- Python SDK: If adding images stops before the embedding step, adding them again now embeds all images of the dataset that have no embedding. Before, some or all of them stayed without one.
 
 ### Security
 
