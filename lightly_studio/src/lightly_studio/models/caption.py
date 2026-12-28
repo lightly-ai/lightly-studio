@@ -50,6 +50,8 @@ class CaptionTable(SQLModel, table=True):
 class CaptionCreate(SQLModel):
     """Input model for creating captions."""
 
+    model_config = {"extra": "forbid"}
+
     parent_sample_id: UUID
     text: str
 
@@ -70,6 +72,8 @@ class CaptionView(SQLModel):
 class CaptionBatchGetRequest(SQLModel):
     """Request body to get the captions of samples."""
 
+    model_config = {"extra": "forbid"}
+
     parent_sample_ids: list[UUID] = Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
 
 
@@ -82,6 +86,8 @@ class CaptionBatchGetResponse(SQLModel):
 class CaptionAddRequest(SQLModel):
     """Request body to add captions to samples of one collection."""
 
+    model_config = {"extra": "forbid"}
+
     captions: list[CaptionCreate] = Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
 
 
@@ -93,5 +99,7 @@ class CaptionAddResponse(SQLModel):
 
 class CaptionDeleteRequest(SQLModel):
     """Request body to delete captions by ID."""
+
+    model_config = {"extra": "forbid"}
 
     caption_ids: list[UUID] = Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)

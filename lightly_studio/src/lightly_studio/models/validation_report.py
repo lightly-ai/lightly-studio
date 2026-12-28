@@ -7,6 +7,7 @@ from uuid import UUID
 import pydantic
 from pydantic import BaseModel
 
+from lightly_studio.models.request_model import RequestModel
 from lightly_studio.models.sample_query import SampleQueryRequest
 
 
@@ -34,7 +35,7 @@ class ValidationReport(BaseModel):
     out_of_bounds_boxes: list[BoxIssue]
 
 
-class ValidateAnnotationsBody(BaseModel):
+class ValidateAnnotationsBody(RequestModel):
     """The body of a request to validate the annotations of the matching image samples.
 
     Attributes:

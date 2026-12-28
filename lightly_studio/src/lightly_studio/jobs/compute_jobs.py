@@ -32,7 +32,7 @@ def compute_typicality(job_input: JobInput, _report_progress: ProgressCallback) 
     Raises:
         ValueError: If the embedding model does not exist.
     """
-    body = ComputeTypicalityBody.model_validate(job_input)
+    body = job_function.parse_body(body_class=ComputeTypicalityBody, job_input=job_input)
     with db_manager.session() as session:
         compute_metadata_service.compute_typicality_metadata(
             session=session,
@@ -52,7 +52,7 @@ def compute_similarity(job_input: JobInput, _report_progress: ProgressCallback) 
     Raises:
         ValueError: If the query tag or the embedding model does not exist.
     """
-    body = ComputeSimilarityBody.model_validate(job_input)
+    body = job_function.parse_body(body_class=ComputeSimilarityBody, job_input=job_input)
     collection_id = job_function.get_collection_id(job_input=job_input)
     with db_manager.session() as session:
         return compute_metadata_service.compute_similarity_metadata(
@@ -74,7 +74,7 @@ def sampling(job_input: JobInput, _report_progress: ProgressCallback) -> JsonVal
         ValueError: If the collection is not an image collection.
         QueryExprError: If the filter or the sort uses an unknown field.
     """
-    body = SamplingJobBody.model_validate(job_input)
+    body = job_function.parse_body(body_class=SamplingJobBody, job_input=job_input)
     body.check_collection(collection_id=job_function.get_collection_id(job_input=job_input))
     with db_manager.session() as session:
         if body.checked_sample_ids is not None:
@@ -99,7 +99,7 @@ def evaluate(job_input: JobInput, _report_progress: ProgressCallback) -> JsonVal
             is not valid for the task.
         QueryExprError: If the filter or the sort uses an unknown field.
     """
-    body = EvaluateBody.model_validate(job_input)
+    body = job_function.parse_body(body_class=EvaluateBody, job_input=job_input)
     with db_manager.session() as session:
         result = evaluation_service.evaluate_matching_images(
             session=session,

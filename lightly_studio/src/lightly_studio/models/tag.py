@@ -53,6 +53,8 @@ class TagRenameBody(SQLModel):
 class TagSamplesBody(SQLModel):
     """Request body to add a tag to samples or to remove it from samples."""
 
+    model_config = {"extra": "forbid"}
+
     tag_name: str
     sample_ids: list[UUID] = Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
 
@@ -66,6 +68,8 @@ class DirectoryTagsAddRequest(SQLModel):
         tag_depth: The number of folder levels below `path` to tag the images by.
     """
 
+    model_config = {"extra": "forbid"}
+
     path: str
     sample_ids: list[UUID] = Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
     tag_depth: int
@@ -77,6 +81,8 @@ class TagNamesBatchGetRequest(SQLModel):
     Attributes:
         sample_ids: The IDs of the samples, at most `MAX_SAMPLE_IDS_PER_REQUEST`.
     """
+
+    model_config = {"extra": "forbid"}
 
     sample_ids: list[UUID] = Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
 
@@ -101,6 +107,8 @@ class TagSplitRequest(SQLModel):
             relative size is a weight, not a number of samples.
         seed: The seed of the random split. The same seed gives the same split.
     """
+
+    model_config = {"extra": "forbid"}
 
     sample_ids: list[UUID]
     tag_sizes: dict[str, int]

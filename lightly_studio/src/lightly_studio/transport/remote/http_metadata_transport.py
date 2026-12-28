@@ -16,7 +16,7 @@ from lightly_studio.models.sample_query import (
     MetadataBatchGetRequest,
     MetadataBatchGetResponse,
     MetadataQueryBody,
-    MetadataRecord,
+    MetadataRecordInput,
     MetadataUpdateRequest,
     SampleMetadataUpdate,
     SampleQueryRequest,
@@ -100,7 +100,7 @@ class HttpMetadataTransport:
             )
 
 
-def _metadata_record(values: Mapping[str, Any]) -> MetadataRecord:
+def _metadata_record(values: Mapping[str, Any]) -> MetadataRecordInput:
     """Get the JSON form of metadata values. The schema keeps the type of a complex value.
 
     Raises:
@@ -108,7 +108,7 @@ def _metadata_record(values: Mapping[str, Any]) -> MetadataRecord:
     """
     if any(isinstance(value, float) and not math.isfinite(value) for value in values.values()):
         raise ValueError("NaN and infinity are not supported over HTTP.")
-    return MetadataRecord(
+    return MetadataRecordInput(
         data={
             key: complex_metadata.serialize_complex_metadata(value=value)
             for key, value in values.items()

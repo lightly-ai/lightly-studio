@@ -37,6 +37,8 @@ class ImageBase(SQLModel):
 class ImageCreate(ImageBase):
     """Image class when inserting."""
 
+    model_config = {"extra": "forbid"}
+
 
 class AddImagesResult(BaseModel):
     """The result of adding a list of images to a collection."""

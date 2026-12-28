@@ -25,6 +25,8 @@ _QUATERNION_UNIT_TOLERANCE = 1e-6
 class Cuboid3DCreate(SQLModel):
     """Pose and size of a cuboid, used when creating an annotation."""
 
+    model_config = {"extra": "forbid"}
+
     frame_id: str
     px: float
     py: float

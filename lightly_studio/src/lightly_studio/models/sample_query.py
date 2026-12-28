@@ -15,6 +15,7 @@ from lightly_studio.models.annotation.annotation_base import AnnotationView
 from lightly_studio.models.caption import CaptionView
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.query_expr import FieldRef, QueryExpr
+from lightly_studio.models.request_model import RequestModel
 from lightly_studio.models.sort_direction import SortDirection
 from lightly_studio.models.tag import MAX_SAMPLE_IDS_PER_REQUEST
 
@@ -31,7 +32,7 @@ class SampleInclude(str, Enum):
     ANNOTATIONS = "annotations"
 
 
-class SortKey(BaseModel):
+class SortKey(RequestModel):
     """One key of the sort order, on a field.
 
     Attributes:
@@ -39,13 +40,11 @@ class SortKey(BaseModel):
         direction: The sort direction.
     """
 
-    model_config = pydantic.ConfigDict(extra="forbid")
-
     field: FieldRef
     direction: SortDirection = SortDirection.asc
 
 
-class EvaluationMetricSortKey(BaseModel):
+class EvaluationMetricSortKey(RequestModel):
     """One key of the sort order, on a sample metric of an evaluation run.
 
     Attributes:
@@ -54,14 +53,12 @@ class EvaluationMetricSortKey(BaseModel):
         direction: The sort direction.
     """
 
-    model_config = pydantic.ConfigDict(extra="forbid")
-
     run_name: str
     metric_name: str
     direction: SortDirection = SortDirection.asc
 
 
-class SampleQueryRequest(BaseModel):
+class SampleQueryRequest(RequestModel):
     """Filter, sort and page of a sample query.
 
     Attributes:
@@ -75,11 +72,11 @@ class SampleQueryRequest(BaseModel):
     """
 
     query_expr: QueryExpr | None = None
-    sort: list[SortKey | EvaluationMetricSortKey] = []
+    sort: list[SortKey | EvaluationMetricSortKey] = pydantic.Field(default=[])
     cursor: str | None = None
     limit: int = pydantic.Field(default=DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE)
     offset: int = pydantic.Field(default=0, ge=0)
-    include: list[SampleInclude] = []
+    include: list[SampleInclude] = pydantic.Field(default=[])
 
     @pydantic.model_validator(mode="after")
     def validate_offset(self) -> Self:  # noqa: N804
@@ -89,7 +86,7 @@ class SampleQueryRequest(BaseModel):
         return self
 
 
-class EmbeddingQueryBody(BaseModel):
+class EmbeddingQueryBody(RequestModel):
     """The body of a request to get the embeddings of the matching samples of a collection.
 
     Attributes:
@@ -104,7 +101,7 @@ class EmbeddingQueryBody(BaseModel):
     embedding_model_name: str | None = None
 
 
-class MetadataQueryBody(BaseModel):
+class MetadataQueryBody(RequestModel):
     """The body of a request to get the metadata of the matching samples of a collection.
 
     Attributes:
@@ -139,7 +136,14 @@ class MetadataRecord(BaseModel):
         }
 
 
-class MetadataBatchGetRequest(BaseModel):
+class MetadataRecordInput(RequestModel, MetadataRecord):
+    """The metadata of a sample in a request.
+
+    `MetadataRecord` is also in responses, where a client ignores unknown fields.
+    """
+
+
+class MetadataBatchGetRequest(RequestModel):
     """The samples to get the metadata of.
 
     Attributes:
@@ -159,7 +163,7 @@ class MetadataBatchGetResponse(BaseModel):
     metadata: dict[UUID, MetadataRecord]
 
 
-class SampleMetadataUpdate(BaseModel):
+class SampleMetadataUpdate(RequestModel):
     """The new metadata of a sample.
 
     Attributes:
@@ -168,10 +172,10 @@ class SampleMetadataUpdate(BaseModel):
     """
 
     sample_id: UUID
-    metadata: MetadataRecord
+    metadata: MetadataRecordInput
 
 
-class MetadataUpdateRequest(BaseModel):
+class MetadataUpdateRequest(RequestModel):
     """The new metadata of samples.
 
     Attributes:
@@ -181,7 +185,7 @@ class MetadataUpdateRequest(BaseModel):
     samples: list[SampleMetadataUpdate] = pydantic.Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
 
 
-class SampleFieldsUpdate(BaseModel):
+class SampleFieldsUpdate(RequestModel):
     """The new field values of a sample.
 
     Attributes:
@@ -193,7 +197,7 @@ class SampleFieldsUpdate(BaseModel):
     fields: dict[str, Any] = pydantic.Field(min_length=1)
 
 
-class SampleFieldsUpdateRequest(BaseModel):
+class SampleFieldsUpdateRequest(RequestModel):
     """The new field values of samples of one sample type.
 
     Attributes:
@@ -333,7 +337,7 @@ class SamplePage(BaseModel):
     next_cursor: str | None = None
 
 
-class SampleBatchGetRequest(BaseModel):
+class SampleBatchGetRequest(RequestModel):
     """The samples of one sample type to get by ID.
 
     Attributes:
@@ -344,7 +348,7 @@ class SampleBatchGetRequest(BaseModel):
 
     sample_type: RecordSampleType
     sample_ids: list[UUID] = pydantic.Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
-    include: list[SampleInclude] = []
+    include: list[SampleInclude] = pydantic.Field(default=[])
 
 
 class SampleBatchGetResponse(BaseModel):
@@ -373,7 +377,7 @@ class GroupComponentResponse(BaseModel):
     sample: AnySampleRecord | None
 
 
-class SampleLookupRequest(BaseModel):
+class SampleLookupRequest(RequestModel):
     """The image file paths to look up in a collection.
 
     Attributes:

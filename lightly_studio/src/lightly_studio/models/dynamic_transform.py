@@ -70,11 +70,15 @@ class DynamicTransformBase(SQLModel):
 class DynamicTransformCreate(DynamicTransformBase):
     """Input model for inserting a dynamic transform row."""
 
+    model_config = {"extra": "forbid"}
+
     recording_id: UUID
 
 
 class DynamicTransformAddRequest(SQLModel):
     """Request body to add dynamic transforms to MCAP recordings."""
+
+    model_config = {"extra": "forbid"}
 
     dynamic_transforms: list[DynamicTransformCreate] = Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
     """The dynamic transforms to add."""

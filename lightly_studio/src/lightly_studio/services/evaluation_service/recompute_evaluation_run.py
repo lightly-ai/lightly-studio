@@ -143,8 +143,9 @@ def _fetch_annotations_for_run(session: Session, run: EvaluationRunTable) -> Eva
 
 def _persist_metrics(session: Session, run: EvaluationRunTable, data: EvaluationData) -> None:
     """Compute and persist fresh metrics for the run's task type."""
+    # A stored config can have fields that this version does not know.
     if run.task_type == EvaluationTaskType.OBJECT_DETECTION:
-        config = ObjectDetectionEvaluationConfig.model_validate(run.config_json)
+        config = ObjectDetectionEvaluationConfig.model_validate(run.config_json, extra="ignore")
         average_precision.create_and_persist_object_detection_metrics(
             session=session,
             data=data,
@@ -153,13 +154,15 @@ def _persist_metrics(session: Session, run: EvaluationRunTable, data: Evaluation
             compute_average_precision=config.compute_average_precision,
         )
     elif run.task_type == EvaluationTaskType.CLASSIFICATION:
-        ClassificationEvaluationConfig.model_validate(run.config_json)
+        ClassificationEvaluationConfig.model_validate(run.config_json, extra="ignore")
         classification_metric.create_and_persist_classification_metrics_per_sample(
             session=session,
             data=data,
         )
     elif run.task_type == EvaluationTaskType.INSTANCE_SEGMENTATION:
-        instance_config = InstanceSegmentationEvaluationConfig.model_validate(run.config_json)
+        instance_config = InstanceSegmentationEvaluationConfig.model_validate(
+            run.config_json, extra="ignore"
+        )
         instance_segmentation_metric.create_and_persist_instance_segmentation_metrics_per_sample(
             session=session,
             data=data,
@@ -167,7 +170,7 @@ def _persist_metrics(session: Session, run: EvaluationRunTable, data: Evaluation
             classwise=instance_config.classwise,
         )
     elif run.task_type == EvaluationTaskType.SEMANTIC_SEGMENTATION:
-        SemanticSegmentationEvaluationConfig.model_validate(run.config_json)
+        SemanticSegmentationEvaluationConfig.model_validate(run.config_json, extra="ignore")
         semantic_segmentation_metric.create_and_persist_semantic_segmentation_metrics_per_sample(
             session=session,
             data=data,

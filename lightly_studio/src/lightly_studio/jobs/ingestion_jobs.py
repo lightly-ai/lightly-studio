@@ -39,7 +39,7 @@ def add_images_from_path(job_input: JobInput, _report_progress: ProgressCallback
             server or in a cloud bucket.
         AllInputFilesFailedError: If every image in the path is missing or broken.
     """
-    body = AddImagesFromPathBody.model_validate(job_input)
+    body = job_function.parse_body(body_class=AddImagesFromPathBody, job_input=job_input)
     _check_path(path=body.path)
     with db_manager.session() as session:
         LocalIngestionTransport(session=session).add_images_from_path(
@@ -60,7 +60,7 @@ def add_videos_from_path(job_input: JobInput, _report_progress: ProgressCallback
         ValueError: If the options are not valid, or the path does not exist or is not on the
             server or in a cloud bucket.
     """
-    body = AddVideosFromPathBody.model_validate(job_input)
+    body = job_function.parse_body(body_class=AddVideosFromPathBody, job_input=job_input)
     _check_path(path=body.path)
     # FFmpeg also decodes some text files, so this check keeps other files out of the media routes.
     for extension in body.allowed_extensions or ():
@@ -89,7 +89,7 @@ def add_mcaps_from_path(job_input: JobInput, _report_progress: ProgressCallback)
             exist or is not on the server or in a cloud bucket.
         AllInputFilesFailedError: If every recording under the path failed.
     """
-    body = AddMcapsFromPathBody.model_validate(job_input)
+    body = job_function.parse_body(body_class=AddMcapsFromPathBody, job_input=job_input)
     _check_path(path=body.path)
     with db_manager.session() as session:
         LocalIngestionTransport(session=session).add_mcaps_from_path(
@@ -111,7 +111,7 @@ def add_images(job_input: JobInput, _report_progress: ProgressCallback) -> JsonV
     Raises:
         ValueError: If a path is not an image file on the server or in a cloud bucket.
     """
-    body = AddImagesBody.model_validate(job_input)
+    body = job_function.parse_body(body_class=AddImagesBody, job_input=job_input)
     # The files are not opened, so this check keeps other files out of the media routes.
     for index, image in enumerate(body.images):
         if not media_path.is_media_file(
@@ -137,7 +137,7 @@ def add_videos(job_input: JobInput, _report_progress: ProgressCallback) -> JsonV
         ValueError: If the options are not valid, or a path is not a video file on the server or
             in a cloud bucket.
     """
-    body = AddVideosBody.model_validate(job_input)
+    body = job_function.parse_body(body_class=AddVideosBody, job_input=job_input)
     # FFmpeg also decodes some text files, so this check keeps other files out of the media routes.
     for index, path in enumerate(body.paths):
         if not media_path.is_media_file(path=path, extensions=media_path.VIDEO_EXTENSIONS):
@@ -160,7 +160,7 @@ def embed_images(job_input: JobInput, _report_progress: ProgressCallback) -> Jso
 
     Return None.
     """
-    body = EmbedSamplesBody.model_validate(job_input)
+    body = job_function.parse_body(body_class=EmbedSamplesBody, job_input=job_input)
     with db_manager.session() as session:
         LocalIngestionTransport(session=session).embed_images(
             collection_id=job_function.get_collection_id(job_input=job_input),
@@ -174,7 +174,7 @@ def embed_videos(job_input: JobInput, _report_progress: ProgressCallback) -> Jso
 
     Return None.
     """
-    body = EmbedSamplesBody.model_validate(job_input)
+    body = job_function.parse_body(body_class=EmbedSamplesBody, job_input=job_input)
     with db_manager.session() as session:
         LocalIngestionTransport(session=session).embed_videos(
             collection_id=job_function.get_collection_id(job_input=job_input),

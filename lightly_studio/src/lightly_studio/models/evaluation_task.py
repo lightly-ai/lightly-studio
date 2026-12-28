@@ -7,9 +7,10 @@ from uuid import UUID
 from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
 from lightly_studio.models.evaluation_run import EvaluationTaskType
+from lightly_studio.models.request_model import RequestModel
 
 
-class ObjectDetectionEvaluationConfig(BaseModel):
+class ObjectDetectionEvaluationConfig(RequestModel):
     """Configuration for object-detection evaluation runs.
 
     Attributes:
@@ -47,21 +48,21 @@ class EvaluationResult(BaseModel):
     pred_annotation_count: int
 
 
-class ClassificationEvaluationConfig(BaseModel):
+class ClassificationEvaluationConfig(RequestModel):
     """Configuration for classification evaluation runs.
 
     Currently has no fields. Placeholder for future task-specific options.
     """
 
 
-class SemanticSegmentationEvaluationConfig(BaseModel):
+class SemanticSegmentationEvaluationConfig(RequestModel):
     """Configuration for semantic-segmentation evaluation runs.
 
     Currently has no fields. Placeholder for future task-specific options.
     """
 
 
-class InstanceSegmentationEvaluationConfig(BaseModel):
+class InstanceSegmentationEvaluationConfig(RequestModel):
     """Configuration for instance-segmentation evaluation runs.
 
     Attributes:
@@ -83,7 +84,7 @@ EvaluationConfig = (
 )
 
 
-class EvaluationTask(BaseModel):
+class EvaluationTask(RequestModel):
     """An evaluation run to create.
 
     Attributes:

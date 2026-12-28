@@ -114,9 +114,6 @@ def test_data(db_session: Session) -> _TestData:
         sample_id=image2.sample_id,
         annotation_label_id=dog_label.annotation_label_id,
         collection_id=collection1_id,
-        annotation_data={
-            "segmentation__binary_mask__rle_row_wise": [1, 2, 3],
-        },
     )
     cat_annotation = create_annotation(
         session=db_session,
@@ -129,9 +126,6 @@ def test_data(db_session: Session) -> _TestData:
         sample_id=image_with_mouse.sample_id,
         annotation_label_id=mouse_label.annotation_label_id,
         collection_id=collection2_id,
-        annotation_data={
-            "segmentation__binary_mask__rle_row_wise": [0, 7, 9],
-        },
     )
 
     return _TestData(

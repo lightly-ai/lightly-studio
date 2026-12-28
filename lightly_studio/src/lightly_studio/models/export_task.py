@@ -8,6 +8,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from lightly_studio.models.export_format import ExportFormat
+from lightly_studio.models.request_model import RequestModel
 from lightly_studio.models.sample_query import SampleQueryRequest
 
 
@@ -27,7 +28,7 @@ class ExportTask(BaseModel):
     image_extension: str = ".png"
 
 
-class ExportSamplesBody(BaseModel):
+class ExportSamplesBody(RequestModel):
     """The body of a request to export the samples of a collection.
 
     Attributes:
@@ -46,7 +47,7 @@ class ExportSamplesBody(BaseModel):
     image_extension: str = ".png"
 
 
-class ExportMcapAnnotationsBody(BaseModel):
+class ExportMcapAnnotationsBody(RequestModel):
     """The arguments of `McapDataset.export_annotations_to_folder` to export cuboids.
 
     Attributes:

@@ -40,12 +40,16 @@ class McapGroupComponentDefinitionBase(SQLModel):
 class McapComponentsCreateRequest(SQLModel):
     """Request body to create the MCAP component collections of a group collection."""
 
+    model_config = {"extra": "forbid"}
+
     components: list[tuple[str, McapDataType]]
     """The name and the MCAP data type of each component, in order."""
 
 
 class McapDefinitionUpdateRequest(SQLModel):
     """Request body to fill the channel and the frame of an MCAP component, first write wins."""
+
+    model_config = {"extra": "forbid"}
 
     channel_id: int | None = None
     """The numeric MCAP channel. `None` leaves the stored value unchanged."""

@@ -30,7 +30,7 @@ def export_mcap_annotations(job_input: JobInput, _report_progress: ProgressCallb
         ValueError: If `output_dir` is not in a cloud bucket, or the annotation source is unknown.
         ExportError: If the files cannot be written or uploaded.
     """
-    body = ExportMcapAnnotationsBody.model_validate(job_input)
+    body = job_function.parse_body(body_class=ExportMcapAnnotationsBody, job_input=job_input)
     collection_id = job_function.get_collection_id(job_input=job_input)
     if body.output_dir is None:
         return _export_for_download(collection_id=collection_id, body=body).model_dump(mode="json")

@@ -85,7 +85,9 @@ def create_annotation(session: Session, annotation: AnnotationCreateParams) -> A
 
 def _create_and_interpolate(session: Session, annotation: AnnotationCreateParams) -> UUID:
     """Creates the annotation and interpolates its track in one write block."""
-    annotation_data = annotation.model_dump(exclude={"create_new_track"})
+    annotation_data = annotation.model_dump(
+        exclude={"annotation_collection_name", "collection_id", "create_new_track"}
+    )
     annotation_data["object_track_id"] = _resolve_object_track_id(
         session=session, annotation=annotation
     )

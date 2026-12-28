@@ -39,6 +39,8 @@ class LabelingModelRegisterRemoteRequest(SQLModel):
         api_key: The bearer token of the server, or None if the server needs none.
     """
 
+    model_config = {"extra": "forbid"}
+
     url: str
     api_key: str | None = Field(default=None, repr=False)
 

@@ -11,6 +11,8 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import JSON, Column
 from sqlmodel import Field, SQLModel
 
+from lightly_studio.models.request_model import RequestModel
+
 
 class RecordingFormat(str, Enum):
     """Supported recording file formats."""
@@ -50,6 +52,8 @@ class RecordingTable(RecordingBase, table=True):
 class RecordingCreateRequest(RecordingBase):
     """Request body to add a recording to a dataset."""
 
+    model_config = {"extra": "forbid"}
+
 
 class RecordingView(BaseModel):
     """API view of a recording.
@@ -71,7 +75,7 @@ class RecordingView(BaseModel):
     reference_frame_ids: list[str]
 
 
-class ReferenceFramesSetRequest(BaseModel):
+class ReferenceFramesSetRequest(RequestModel):
     """Request body to set the reference frames of a recording."""
 
     reference_frame_ids: list[str]
