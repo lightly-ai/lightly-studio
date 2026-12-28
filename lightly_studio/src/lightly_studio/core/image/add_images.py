@@ -310,6 +310,7 @@ def load_into_dataset_from_labelformat(  # noqa: PLR0913
             images_root=images_root_abs,
             collection_name=collection_name,
             restrict_to_sample_ids=sample_ids_to_annotate,
+            limit=limit,
         )
 
     report.log_summary()

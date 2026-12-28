@@ -166,7 +166,8 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
 
         If this method raises an error, a part of the annotations can stay saved. Before you
         try again, delete the annotation source with `delete_annotation_source` if it exists,
-        or use a new name. Deleting also removes the annotations that were in the source before.
+        or use a new name. Deleting also removes the annotations that were in the source before,
+        and their captions.
 
         Args:
             input_labels: Labelformat input object (e.g. ``COCOObjectDetectionInput``).
@@ -200,7 +201,8 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
 
         If this method raises an error, a part of the annotations can stay saved. Before you
         try again, delete the annotation source with `delete_annotation_source` if it exists,
-        or use a new name. Deleting also removes the annotations that were in the source before.
+        or use a new name. Deleting also removes the annotations that were in the source before,
+        and their captions.
 
         Args:
             annotations_json: Path to the COCO annotations JSON file.
@@ -236,7 +238,8 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
 
         If this method raises an error, a part of the annotations can stay saved. Before you
         try again, delete the annotation source with `delete_annotation_source` if it exists,
-        or use a new name. Deleting also removes the annotations that were in the source before.
+        or use a new name. Deleting also removes the annotations that were in the source before,
+        and their captions.
 
         Args:
             data_yaml: Path to the YOLO ``data.yaml`` file.
@@ -279,7 +282,8 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
 
         If this method raises an error, a part of the annotations can stay saved. Before you
         try again, delete the annotation source with `delete_annotation_source` if it exists,
-        or use a new name. Deleting also removes the annotations that were in the source before.
+        or use a new name. Deleting also removes the annotations that were in the source before,
+        and their captions.
 
         Args:
             masks_path: Path to the folder containing the segmentation masks.

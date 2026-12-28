@@ -270,6 +270,26 @@ class TestDataset:
         dataset.add_samples_from_yolo(data_yaml=yaml_path, limit=3)
         assert len(list(dataset)) == 3
 
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_yolo__limit_ignores_later_malformed_label(
+        self, tmp_path: Path
+    ) -> None:
+        data_yaml = _write_yolo_dataset(
+            tmp_path=tmp_path,
+            image_size=(100, 50),
+            label_line="0 0.5 0.5 0.4 0.4",
+            label_names=["image1", "image2"],
+        )
+        (tmp_path / "train" / "labels" / "image2.txt").write_text("7 0.5 0.5 0.4 0.4\n")
+
+        dataset = ImageDataset.create(name="test_dataset")
+        dataset.add_samples_from_yolo(data_yaml=data_yaml, input_split="train", limit=1)
+
+        (sample,) = list(dataset)
+        assert sample.file_name == "image1.jpg"
+        assert len(sample.annotations) == 1
+        assert sample.tags == {"train"}
+
     @pytest.mark.parametrize("limit", [0, -1])
     def test_add_samples_from_yolo__invalid_limit(
         self,

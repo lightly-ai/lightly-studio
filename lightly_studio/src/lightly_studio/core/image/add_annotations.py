@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import logging
 import posixpath
 from collections.abc import Mapping
@@ -44,12 +45,13 @@ def skip_and_warn_unreadable_image(path: Path, error: Exception) -> None:
     logger.warning(f"Skipping annotation for unreadable image '{path}': {error}")
 
 
-def add_annotations_from_labelformat(
+def add_annotations_from_labelformat(  # noqa: PLR0913
     root_collection_id: UUID,
     input_labels: ObjectDetectionInput | InstanceSegmentationInput,
     images_root: PathLike,
     collection_name: str | None = None,
     restrict_to_sample_ids: set[UUID] | None = None,
+    limit: int | None = None,
 ) -> list[str]:
     """Add annotations from a labelformat input to images already in a collection.
 
@@ -66,6 +68,7 @@ def add_annotations_from_labelformat(
         restrict_to_sample_ids: When provided, only annotate images whose resolved sample ID
             is in this set. Used internally to restrict to newly-created images in the
             combined image+annotation path.
+        limit: Maximum number of images to read labels for. By default, all labels are read.
 
     Returns:
         A list of file_path_abs values from input_labels that had no matching sample in
@@ -91,9 +94,8 @@ def add_annotations_from_labelformat(
     # Batches are saved while the labels are read. An error leaves the earlier batches saved, and
     # a retry adds them again. We accept this for now: it is expensive to read the labels twice for
     # cloud data, and it can take gigabytes to read them all into memory.
-    for image_data in tqdm(
-        input_labels.get_labels(), desc="Processing annotations", unit=" images"
-    ):
+    labels = itertools.islice(input_labels.get_labels(), limit)
+    for image_data in tqdm(labels, desc="Processing annotations", unit=" images"):
         annotation_data: ImageInstanceSegmentation | ImageObjectDetection = image_data  # type: ignore[assignment]
         file_path_abs = posixpath.join(images_root_abs, str(annotation_data.image.filename))
         path_to_anno_data[file_path_abs] = annotation_data
