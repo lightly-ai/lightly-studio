@@ -62,18 +62,20 @@ describe('classifier dialogs', () => {
         expect(document.body.style.pointerEvents).not.toBe('none');
     });
 
-    it('keeps the page clickable after the refine dialog replaces the create dialog', async () => {
+    it('keeps the page clickable after the classifier menu replaces the refine dialog', async () => {
         const onPageClick = vi.fn();
         const pageButton = document.body.appendChild(document.createElement('button'));
         pageButton.addEventListener('click', onPageClick);
 
-        openCreateDialog();
-        const createDialog = render(CreateClassifierDialog);
-        await screen.findByRole('dialog');
-        createDialog.unmount();
+        render(ClassifiersMenu);
         openRefineDialog();
-        render(RefineClassifierDialog);
-        await userEvent.click(await screen.findByTestId('refine-dialog-cancel'));
+        const refineDialog = render(RefineClassifierDialog);
+        await screen.findByTestId('refine-dialog-cancel');
+        refineDialog.unmount();
+        useRefineClassifiersPanel().closeRefineClassifiersPanel();
+        openMenu();
+        await screen.findByText('Classifier');
+        await userEvent.keyboard('{Escape}');
 
         await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
         await waitForBodyStyleRestore();
