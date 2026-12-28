@@ -34,6 +34,71 @@ const defaultProps = {
 };
 
 describe('PointCloudAnnotationListItem', () => {
+    it.each([false, true])(
+        'shows the attribute values of an expanded cuboid as text (editable: %s)',
+        (editable) => {
+            render(PointCloudAnnotationListItem, {
+                props: {
+                    ...defaultProps,
+                    isSelected: true,
+                    editable,
+                    cuboid: {
+                        ...cuboid,
+                        attributeValues: [
+                            {
+                                attribute: { attribute_id: 'parked-id', name: 'parked' },
+                                option: { attribute_option_id: 'yes-id', name: 'yes' },
+                                source: 'inherited'
+                            },
+                            {
+                                attribute: { attribute_id: 'visibility-id', name: 'visibility' },
+                                option: { attribute_option_id: 'good-id', name: 'good' },
+                                source: 'set'
+                            }
+                        ]
+                    }
+                }
+            });
+
+            const lines = screen.getAllByTestId('attribute-value');
+            expect(lines).toHaveLength(2);
+            expect(lines[0]).toHaveTextContent('parked: yes from an earlier frame');
+            expect(lines[1]).toHaveTextContent('visibility: good');
+            expect(lines[1]).not.toHaveTextContent('from an earlier frame');
+        }
+    );
+
+    it('shows no attribute values while the cuboid is collapsed', () => {
+        render(PointCloudAnnotationListItem, {
+            props: {
+                ...defaultProps,
+                cuboid: {
+                    ...cuboid,
+                    attributeValues: [
+                        {
+                            attribute: { attribute_id: 'parked-id', name: 'parked' },
+                            option: { attribute_option_id: 'yes-id', name: 'yes' },
+                            source: 'set'
+                        }
+                    ]
+                }
+            }
+        });
+
+        expect(screen.queryByTestId('attribute-value')).not.toBeInTheDocument();
+    });
+
+    it('shows no attribute values for a cuboid without them', () => {
+        render(PointCloudAnnotationListItem, {
+            props: {
+                ...defaultProps,
+                isSelected: true
+            }
+        });
+
+        expect(screen.queryByTestId('attribute-value')).not.toBeInTheDocument();
+    });
+
     it('renders the class name and toggle button', () => {
         render(PointCloudAnnotationListItem, { props: defaultProps });
 

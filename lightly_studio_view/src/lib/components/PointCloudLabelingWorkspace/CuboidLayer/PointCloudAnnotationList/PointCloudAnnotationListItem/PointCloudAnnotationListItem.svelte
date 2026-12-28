@@ -4,6 +4,7 @@
     import type { useUpdateCuboidAnnotation } from '#lib/components/PointCloudLabelingWorkspace/useUpdateCuboidAnnotation/index.ts';
     import PointCloudAnnotationDetails from '#lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationDetails/index.ts';
     import AnnotationEgoDistance from '#lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationDetails/AnnotationEgoDistance/index.ts';
+    import { AttributeValues } from '#lib/components/AttributeValues/index.ts';
     import PointCloudAnnotationHeader from './PointCloudAnnotationHeader';
     import { cn } from '#lib/utils/index.ts';
     import type { ComponentProps } from 'svelte';
@@ -139,6 +140,9 @@
                     : undefined}
                 {isApplyingDimensions}
             />
+            <div class="mt-3 text-sm text-diffuse-foreground empty:hidden">
+                <AttributeValues values={cuboid.attributeValues} />
+            </div>
             {#if distance}
                 <dl class="mt-3 text-diffuse-foreground">
                     <AnnotationEgoDistance
