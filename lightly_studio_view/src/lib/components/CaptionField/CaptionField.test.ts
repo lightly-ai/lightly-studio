@@ -123,6 +123,29 @@ describe('CaptionField', () => {
         }
     );
 
+    it('keeps an edit back to the original text on a second new caption text', async () => {
+        const { showCaption } = renderCaption('a cat');
+        await typeText('a black cat');
+        await showCaption('a dog');
+        await typeText('a cat');
+
+        await showCaption('a bird');
+
+        expect(getInput()).toHaveValue('a cat');
+    });
+
+    it('takes a new caption text after the user types the current one', async () => {
+        const { showCaption } = renderCaption('a cat');
+        await typeText('a black cat');
+        await showCaption('a dog');
+        await typeText('a dog');
+
+        await showCaption('a bird');
+
+        expect(getInput()).toHaveValue('a bird');
+        expect(getSaveButton()).toBeDisabled();
+    });
+
     it.each(['', '   '])('does not save the blank text "%s"', async (blankText) => {
         renderCaption('a cat');
         await typeText(blankText);

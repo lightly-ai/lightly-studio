@@ -29,7 +29,7 @@
 
     let captionText = $state('');
     let isSaving = $state(false);
-    // The caption and the text that the input took last. The user edits on top of this text.
+    // The caption and its saved text at the last sync. Other text in the input is an unsaved edit.
     let syncedSampleId: string | undefined;
     let syncedText = '';
 
@@ -38,10 +38,11 @@
         // Typing must not start a sync, or the input changes while the user types.
         const currentText = untrack(() => captionText);
         const hasUnsavedEdit = currentText !== syncedText && currentText !== savedText;
-        if (sampleId === syncedSampleId && hasUnsavedEdit) return;
-        captionText = savedText;
+        const isSameCaption = sampleId === syncedSampleId;
         syncedText = savedText;
         syncedSampleId = sampleId;
+        if (isSameCaption && hasUnsavedEdit) return;
+        captionText = savedText;
     });
 
     const canSave = $derived(captionText !== savedText && captionText.trim() !== '');
