@@ -170,7 +170,7 @@ def _time(timestamp_ns: int) -> dict[str, int]:
 
 def _cuboid(entity: Any) -> CuboidLabel:
     """Returns the cuboid described by a SceneEntity."""
-    entries = _metadata_entries(entity)
+    entries = _metadata_entries(entity=entity)
     metadata = _metadata_with_values(entries=entries)
     cube = _first_cube(entity)
     pose = message_fields.require_field(cube, _POSE_FIELDS)
@@ -197,7 +197,7 @@ def _cuboid(entity: Any) -> CuboidLabel:
 
 def _frame_tags(entity: Any) -> FrameTags:
     """Returns the frame-level tags of the metadata-only `frame` entity."""
-    metadata = _metadata_with_values(entries=_metadata_entries(entity))
+    metadata = _metadata_with_values(entries=_metadata_entries(entity=entity))
     note = metadata.pop(_NOTE_KEY, None)
     tags = tuple(sorted(key for key, value in metadata.items() if _parse_bool(value, key)))
     return FrameTags(

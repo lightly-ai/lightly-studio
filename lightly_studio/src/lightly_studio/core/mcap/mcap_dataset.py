@@ -286,6 +286,8 @@ class McapDataset:
         the name of an option as the value. The case of the names is ignored. The values are
         checked, but not stored yet. A file with an attribute or option that the dataset does
         not have is skipped, and the reason is logged.
+        After `ls.connect()`, attributes are not supported yet: each file with attribute values
+        is skipped.
 
         Args:
             path: Folder of annotation MCAPs, or an object-storage URI.
