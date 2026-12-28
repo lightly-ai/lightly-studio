@@ -140,7 +140,9 @@
 >
     <Dialog.Portal>
         <Dialog.Overlay />
+        <!-- Without the body lock: when one dialog replaces another, the lock can stay on the page. -->
         <Dialog.Content
+            preventScroll={false}
             class="flex max-h-[85vh] w-[90vw] flex-col overflow-hidden border-border bg-background sm:w-[560px]"
         >
             <Dialog.Header>
