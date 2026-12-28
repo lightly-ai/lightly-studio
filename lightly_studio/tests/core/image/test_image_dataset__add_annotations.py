@@ -30,7 +30,6 @@ from lightly_studio.core.annotation.object_detection import ObjectDetectionAnnot
 from lightly_studio.core.annotation.polygon import PolygonAnnotation
 from lightly_studio.core.annotation.segmentation_mask import SegmentationMaskAnnotation
 from lightly_studio.core.annotation_file_task import AnnotationFileTask
-from lightly_studio.core.image import add_annotations
 from lightly_studio.database import db_manager
 from lightly_studio.models.collection import SampleType
 from lightly_studio.resolvers import (
@@ -708,11 +707,11 @@ def test_add_annotations_from_labelformat__mask_confidence(
 ) -> None:
     dataset, images_path = _setup_dataset_with_images(tmp_path, ["image1.jpg"])
 
-    add_annotations.add_annotations_from_labelformat(
-        root_collection_id=dataset.collection_id,
+    dataset.add_annotations_from_labelformat(
         input_labels=_MaskInput(filename="image1.jpg", confidence=0.7),
         images_root=images_path,
-        collection_name="model_A",
+        annotation_source="model_A",
+        embed_annotations=False,
     )
 
     (sample,) = list(dataset)

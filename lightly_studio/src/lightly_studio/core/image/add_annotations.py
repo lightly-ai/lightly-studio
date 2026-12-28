@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-import itertools
 import logging
 import posixpath
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from uuid import UUID
 
@@ -51,7 +50,7 @@ def add_annotations_from_labelformat(  # noqa: PLR0913
     images_root: PathLike,
     collection_name: str | None = None,
     restrict_to_sample_ids: set[UUID] | None = None,
-    limit: int | None = None,
+    stop_after_paths: set[str] | None = None,
 ) -> list[str]:
     """Add annotations from a labelformat input to images already in a collection.
 
@@ -68,7 +67,8 @@ def add_annotations_from_labelformat(  # noqa: PLR0913
         restrict_to_sample_ids: When provided, only annotate images whose resolved sample ID
             is in this set. Used internally to restrict to newly-created images in the
             combined image+annotation path.
-        limit: Maximum number of images to read labels for. By default, all labels are read.
+        stop_after_paths: When provided, stop reading labels after the images with these
+            file_path_abs values are read. By default, all labels are read.
 
     Returns:
         A list of file_path_abs values from input_labels that had no matching sample in
@@ -94,9 +94,12 @@ def add_annotations_from_labelformat(  # noqa: PLR0913
     # Batches are saved while the labels are read. An error leaves the earlier batches saved, and
     # a retry adds them again. We accept this for now: it is expensive to read the labels twice for
     # cloud data, and it can take gigabytes to read them all into memory.
-    labels = itertools.islice(input_labels.get_labels(), limit)
-    for image_data in tqdm(labels, desc="Processing annotations", unit=" images"):
-        annotation_data: ImageInstanceSegmentation | ImageObjectDetection = image_data  # type: ignore[assignment]
+    labels: Iterable[ImageInstanceSegmentation | ImageObjectDetection] = input_labels.get_labels()
+    if stop_after_paths is not None:
+        labels = _read_labels_until_paths_seen(
+            labels=labels, images_root_abs=images_root_abs, paths=stop_after_paths
+        )
+    for annotation_data in tqdm(labels, desc="Processing annotations", unit=" images"):
         file_path_abs = posixpath.join(images_root_abs, str(annotation_data.image.filename))
         path_to_anno_data[file_path_abs] = annotation_data
 
@@ -145,6 +148,23 @@ def resolve_yolo_splits(data_yaml: Path, input_split: str | None) -> list[str]:
     if not splits:
         raise ValueError(f"No splits found in config file '{data_yaml}'")
     return splits
+
+
+def _read_labels_until_paths_seen(
+    labels: Iterable[ImageInstanceSegmentation | ImageObjectDetection],
+    images_root_abs: str,
+    paths: set[str],
+) -> Iterable[ImageInstanceSegmentation | ImageObjectDetection]:
+    """Yield labels until each of the paths is seen.
+
+    An input can return its labels in a different order each time, so a count is not sufficient.
+    """
+    unseen_paths = set(paths)
+    for label in labels:
+        yield label
+        unseen_paths.discard(posixpath.join(images_root_abs, str(label.image.filename)))
+        if not unseen_paths:
+            return
 
 
 def _process_annotation_batch(
