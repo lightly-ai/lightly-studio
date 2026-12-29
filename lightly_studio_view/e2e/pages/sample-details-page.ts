@@ -109,7 +109,10 @@ export class SampleDetailsPage {
                 response.status() === 200
         );
 
-        await this.page.locator('svg.lucide-trash-2').first().click();
+        await this.page
+            .getByRole('button', { name: /^Delete .+ annotation$/ })
+            .first()
+            .click();
 
         await responsePromise;
     }

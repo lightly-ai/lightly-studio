@@ -19,7 +19,7 @@
     import { addAnnotationLabelChangeToUndoStack } from '#lib/services/addAnnotationLabelChangeToUndoStack.ts';
     import { useUpdateAnnotationsMutation } from '#lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation.ts';
     import AnnotationColorLegend from '#lib/components/AnnotationColorLegend/AnnotationColorLegend.svelte';
-    import { Tooltip } from '#lib/components/ui/tooltip/index.ts';
+    import AnnotationRowAction from './AnnotationRowAction/AnnotationRowAction.svelte';
     import { useAnnotationCollectionsFilter } from '#lib/hooks/index.ts';
     import { isAnnotationLockable } from '#lib/utils/index.ts';
 
@@ -228,44 +228,31 @@
                 >
                     <div class="pointer-events-auto flex shrink-0 items-center gap-3">
                         {#if $isEditingMode && isAnnotationLockable(annotation)}
-                            {#if isLocked}
-                                <Tooltip
-                                    content="Unlock annotation. Allows new brush strokes to paint over this mask again."
-                                >
-                                    <Lock
-                                        class="size-4 text-primary"
-                                        onclick={(e) => {
-                                            e.stopPropagation();
-                                            onToggleLock?.(e);
-                                        }}
-                                    />
-                                </Tooltip>
+                            <AnnotationRowAction
+                                label={`${isLocked ? 'Unlock' : 'Lock'} ${annotationLabelName} annotation`}
+                                tooltip={isLocked
+                                    ? 'Unlock annotation. Allows new brush strokes to paint over this mask again.'
+                                    : "Lock annotation. Locked masks are protected: new brush strokes won't paint over or modify them."}
+                                onclick={(e) => onToggleLock?.(e)}
+                            >
+                                {#if isLocked}
+                                    <Lock class="size-4 text-primary" />
+                                {:else}
+                                    <Unlock class="size-4" />
+                                {/if}
+                            </AnnotationRowAction>
+                        {/if}
+                        <AnnotationRowAction
+                            label={`${isHidden ? 'Show' : 'Hide'} ${annotationLabelName} annotation`}
+                            tooltip={isHidden ? 'Show annotation' : 'Hide annotation'}
+                            onclick={onToggleShowAnnotation}
+                        >
+                            {#if isHidden}
+                                <EyeOff class="size-4 text-muted-foreground" />
                             {:else}
-                                <Tooltip
-                                    content="Lock annotation. Locked masks are protected: new brush strokes won't paint over or modify them."
-                                >
-                                    <Unlock
-                                        class="size-4"
-                                        onclick={(e) => {
-                                            e.stopPropagation();
-                                            onToggleLock?.(e);
-                                        }}
-                                    />
-                                </Tooltip>
+                                <Eye class="size-4" />
                             {/if}
-                        {/if}
-                        {#if isHidden}
-                            <Tooltip content="Show annotation">
-                                <EyeOff
-                                    class="size-4 text-muted-foreground"
-                                    onclick={onToggleShowAnnotation}
-                                />
-                            </Tooltip>
-                        {:else}
-                            <Tooltip content="Hide annotation">
-                                <Eye class="size-4" onclick={onToggleShowAnnotation} />
-                            </Tooltip>
-                        {/if}
+                        </AnnotationRowAction>
 
                         {#if $isEditingMode}
                             <CopyAnnotationToSource
@@ -273,15 +260,13 @@
                                 {annotation}
                                 onCopied={onUpdate}
                             />
-                            <Tooltip content="Delete annotation">
-                                <Trash2
-                                    class="size-4"
-                                    onclick={(e) => {
-                                        e.stopPropagation();
-                                        onDeleteAnnotation(e);
-                                    }}
-                                />
-                            </Tooltip>
+                            <AnnotationRowAction
+                                label={`Delete ${annotationLabelName} annotation`}
+                                tooltip="Delete annotation"
+                                onclick={onDeleteAnnotation}
+                            >
+                                <Trash2 class="size-4" />
+                            </AnnotationRowAction>
                         {/if}
                     </div>
                 </div>

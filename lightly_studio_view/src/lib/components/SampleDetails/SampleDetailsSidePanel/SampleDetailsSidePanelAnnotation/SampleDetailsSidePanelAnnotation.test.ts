@@ -91,14 +91,14 @@ describe('SampleDetailsSidePanelAnnotation', () => {
     it('requests an unlock when the lock icon of a locked segmentation mask is clicked', async () => {
         page.data.globalStorage.isEditingMode.set(true);
         const onToggleLock = vi.fn();
-        const { container } = render(SampleDetailsSidePanelAnnotation, {
+        render(SampleDetailsSidePanelAnnotation, {
             ...defaultProps,
             annotation: { ...annotation, annotation_type: 'segmentation_mask' },
             isLocked: true,
             onToggleLock
         });
 
-        await fireEvent.click(container.querySelector('svg.lucide-lock')!);
+        await fireEvent.click(screen.getByRole('button', { name: 'Unlock hole annotation' }));
 
         expect(onToggleLock).toHaveBeenCalledOnce();
     });

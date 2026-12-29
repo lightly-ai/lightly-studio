@@ -87,18 +87,8 @@ const renderPanel = (
 const getSelectButton = (className: string) =>
     screen.getByRole('button', { name: `Select ${className} annotation` });
 const getRow = (className: string) => getSelectButton(className).parentElement!;
-/** Finds an action by its tooltip, because the icons of a row have no accessible name. */
-const findRowAction = async (className: string, tooltip: RegExp) => {
-    for (const trigger of within(getRow(className)).getAllByRole('button')) {
-        await fireEvent.mouseEnter(trigger);
-        const isMatch = tooltip.test(screen.queryByRole('tooltip')?.textContent.trim() ?? '');
-        await fireEvent.mouseLeave(trigger);
-        await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
-        // The icon handles the click, not the tooltip trigger around it.
-        if (isMatch) return trigger.querySelector('svg')!;
-    }
-    throw new Error(`No action with tooltip ${tooltip} in the ${className} row`);
-};
+const getRowAction = (action: string, className: string) =>
+    screen.getByRole('button', { name: `${action} ${className} annotation` });
 const getClassPicker = (className: string) =>
     within(getRow(className)).getByTestId('select-list-trigger');
 const pickClass = async (from: string, to: string) => {
@@ -207,24 +197,38 @@ describe('SampleDetailsSidePanel', () => {
     it('hides and shows one annotation', async () => {
         await renderLoadedPanel();
 
-        await fireEvent.click(await findRowAction('cat', /^Hide annotation/));
+        await fireEvent.click(getRowAction('Hide', 'cat'));
 
-        expect(await findRowAction('cat', /^Show annotation/)).toBeInTheDocument();
-        expect(await findRowAction('bird', /^Hide annotation/)).toBeInTheDocument();
+        expect(getRowAction('Show', 'cat')).toBeInTheDocument();
+        expect(getRowAction('Hide', 'bird')).toBeInTheDocument();
 
-        await fireEvent.click(await findRowAction('cat', /^Show annotation/));
+        await fireEvent.click(getRowAction('Show', 'cat'));
 
-        expect(await findRowAction('cat', /^Hide annotation/)).toBeInTheDocument();
+        expect(getRowAction('Hide', 'cat')).toBeInTheDocument();
+    });
+
+    it('hides and shows one annotation with Enter and keeps the focus', async () => {
+        const user = userEvent.setup();
+        await renderLoadedPanel();
+        getRowAction('Hide', 'cat').focus();
+
+        await user.keyboard('{Enter}');
+
+        expect(getRowAction('Show', 'cat')).toHaveFocus();
+
+        await user.keyboard('{Enter}');
+
+        expect(getRowAction('Hide', 'cat')).toHaveFocus();
     });
 
     it('locks and unlocks a mask without selecting it', async () => {
         const context = await renderLoadedPanel();
 
-        await fireEvent.click(await findRowAction('bird', /^Lock annotation/));
+        await fireEvent.click(getRowAction('Lock', 'bird'));
 
         expect(context.lockedAnnotationIds).toEqual(new Set(['bird-mask']));
 
-        await fireEvent.click(await findRowAction('bird', /^Unlock annotation/));
+        await fireEvent.click(getRowAction('Unlock', 'bird'));
 
         expect(context.lockedAnnotationIds).toEqual(new Set());
         expect(context.annotationId).toBeUndefined();
@@ -233,7 +237,7 @@ describe('SampleDetailsSidePanel', () => {
     it('deletes the selected annotation and clears the selection', async () => {
         const context = await renderLoadedPanel({}, { annotationId: 'cat-box' });
 
-        await fireEvent.click(await findRowAction('cat', /^Delete annotation/));
+        await fireEvent.click(getRowAction('Delete', 'cat'));
 
         await waitFor(() => expect(onUpdate).toHaveBeenCalledOnce());
         expect(deleteAnnotation).toHaveBeenCalledExactlyOnceWith(
