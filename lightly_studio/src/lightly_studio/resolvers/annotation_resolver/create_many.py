@@ -49,7 +49,8 @@ def create_many(
     temporal span are checked against their parent samples before insertion.
 
     Attribute values are stored only for an `AnnotationWithAttributeValuesCreate`. This function
-    does not validate them: callers must first call `attribute_service.validate_values`.
+    does not validate them: callers must first call `attribute_service.validate_values`. Values
+    that are already stored in the same dataset do not need this validation.
 
     Args:
         session: SQLAlchemy session for database operations.
