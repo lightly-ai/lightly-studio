@@ -1,6 +1,6 @@
 <script lang="ts">
     import { setQueryClientContext, type QueryClient } from '@tanstack/svelte-query';
-    import { untrack } from 'svelte';
+    import { untrack, type ComponentProps } from 'svelte';
     import AssistedLabelingOverlays from '#lib/components/SampleDetails/AssistedLabelingOverlays/AssistedLabelingOverlays.svelte';
     import { createAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
     import {
@@ -14,7 +14,7 @@
         tool: AssistedLabelingStatus;
         queryClient: QueryClient;
         collectionId: string;
-        sample: { sampleId: string; width: number; height: number };
+        sample: ComponentProps<typeof AssistedLabelingOverlays>['sample'];
         refetch: () => void;
     }
 

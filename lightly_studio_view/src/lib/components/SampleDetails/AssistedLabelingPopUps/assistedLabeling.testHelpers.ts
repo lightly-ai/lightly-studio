@@ -13,12 +13,13 @@ import type {
     ModelAnnotationPreview
 } from '#lib/api/lightly_studio_local/index.ts';
 import type { AssistedLabelingStatus } from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
-import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+import { useGlobalStorage } from '#lib/hooks/index.ts';
 import AssistedLabelingHarness from './AssistedLabelingHarness.test.svelte';
 
 export const COLLECTION_ID = 'collection-1';
 export const SAMPLE_ID = 'sample-1';
 const SAMPLE_SIZE = 100;
+const ANNOTATIONS_PATH = `/api/collections/${COLLECTION_ID}/annotations`;
 
 const DETECTOR: LabelingModelView = { id: 'detector', task: 'object_detection', class_names: [] };
 const SEGMENTER: LabelingModelView = {
@@ -35,6 +36,18 @@ export const PREVIEW: AnnotationPreview = {
 };
 const CAT: ModelAnnotationPreview = { ...PREVIEW, class_name: 'cat', score: 0.9 };
 const DOG: ModelAnnotationPreview = { ...PREVIEW, class_name: 'dog', score: 0.6 };
+
+const API_RESPONSES = {
+    '/api/annotate/interactive': { prediction: PREVIEW },
+    '/api/annotate/instances': { predictions: [PREVIEW] },
+    '/api/annotate/models/predict': { predictions: [CAT, DOG] },
+    [ANNOTATIONS_PATH]: {
+        sample_id: 'annotation-1',
+        annotation_type: 'object_detection',
+        annotation_label: { annotation_label_name: 'cat' },
+        created_at: '2026-01-01T00:00:00Z'
+    }
+};
 
 interface ApiRequest {
     path: string;
@@ -91,34 +104,13 @@ interface ImagePoint {
     shiftKey?: boolean;
 }
 
-/** Renders the image and the pop-up of a tool in edit mode. Only the API is a stub. */
-export const renderAssistedLabeling = ({ tool }: { tool: AssistedLabelingStatus }) => {
-    const getRequestBodies = stubApi({
-        '/api/annotate/interactive': { prediction: PREVIEW },
-        '/api/annotate/instances': { predictions: [PREVIEW] },
-        '/api/annotate/models/predict': { predictions: [CAT, DOG] },
-        [`/api/collections/${COLLECTION_ID}/annotations`]: {
-            sample_id: 'annotation-1',
-            annotation_type: 'object_detection',
-            annotation_label: { annotation_label_name: 'cat' },
-            created_at: '2026-01-01T00:00:00Z'
-        }
-    });
+const enableEditMode = () => {
     const { setIsEditingMode } = useGlobalStorage();
     setIsEditingMode(true);
     onTestFinished(() => setIsEditingMode(false));
+};
 
-    const refetch = vi.fn();
-    const { component, container } = render(AssistedLabelingHarness, {
-        props: {
-            tool,
-            queryClient: createLoadedQueryClient(),
-            collectionId: COLLECTION_ID,
-            sample: { sampleId: SAMPLE_ID, width: SAMPLE_SIZE, height: SAMPLE_SIZE },
-            refetch
-        }
-    });
-
+const createImageInteractions = (container: HTMLElement) => {
     const getImage = () => {
         const image = container.querySelector('rect[role="button"]');
         if (!image) throw new Error('Missing interaction rect');
@@ -134,11 +126,6 @@ export const renderAssistedLabeling = ({ tool }: { tool: AssistedLabelingStatus 
         );
 
     return {
-        harness: component,
-        refetch,
-        getRequestBodies,
-        getSavedAnnotations: () =>
-            getRequestBodies(`/api/collections/${COLLECTION_ID}/annotations`),
         getImage,
         clickImage: async (point: ImagePoint) => {
             await firePointerEvent('pointerdown', point);
@@ -149,5 +136,30 @@ export const renderAssistedLabeling = ({ tool }: { tool: AssistedLabelingStatus 
             await firePointerEvent('pointermove', end);
             await firePointerEvent('pointerup', end);
         }
+    };
+};
+
+/** Renders the image and the pop-up of a tool in edit mode. Only the API is a stub. */
+export const renderAssistedLabeling = ({ tool }: { tool: AssistedLabelingStatus }) => {
+    const getRequestBodies = stubApi(API_RESPONSES);
+    enableEditMode();
+
+    const refetch = vi.fn();
+    const { component, container } = render(AssistedLabelingHarness, {
+        props: {
+            tool,
+            queryClient: createLoadedQueryClient(),
+            collectionId: COLLECTION_ID,
+            sample: { sampleId: SAMPLE_ID, width: SAMPLE_SIZE, height: SAMPLE_SIZE },
+            refetch
+        }
+    });
+
+    return {
+        harness: component,
+        refetch,
+        getRequestBodies,
+        getSavedAnnotations: () => getRequestBodies(ANNOTATIONS_PATH),
+        ...createImageInteractions(container)
     };
 };
