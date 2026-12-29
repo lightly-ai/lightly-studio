@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { APP_ROUTES } from '#lib/routes.ts';
@@ -41,7 +41,7 @@ vi.mock('@tanstack/svelte-query', () => ({
 vi.mock('#lib/api/lightly_studio_local/index.ts', async (importOriginal) => ({
     ...(await importOriginal<typeof import('#lib/api/lightly_studio_local/index.ts')>()),
     readTags: vi.fn().mockResolvedValue({ data: [] }),
-    getOperatorParameters: vi.fn().mockResolvedValue({ data: [] }),
+    getOperatorParameters: vi.fn(),
     executeOperator: vi.fn()
 }));
 vi.mock('#lib/hooks/usePostHog.ts', () => ({ usePostHog: () => ({ trackEvent: vi.fn() }) }));
@@ -56,18 +56,26 @@ const setPage = (routeId: string | null, collectionType: string, collectionId: s
         }
     });
 
-const operatorMetadata = { operator_id: 'operator-1', name: 'Test operator' };
+const defaultProps = {
+    operatorMetadata: { operator_id: 'operator-1', name: 'Test operator' },
+    isOpen: true,
+    onOpenChange: vi.fn()
+};
 
 describe('OperatorDialog', () => {
+    beforeEach(() => {
+        vi.mocked(getOperatorParameters).mockResolvedValue({ data: [] } as unknown as Awaited<
+            ReturnType<typeof getOperatorParameters>
+        >);
+    });
+
     it('follows the filters of the current page after navigation', async () => {
         const frames = useVideoFramesBounds();
         frames.updateVideoFramesBounds({ frame_number: { min: 0, max: 100 } });
         frames.updateVideoFramesBoundsValues({ frame_number: { min: 0, max: 100 } });
         setPage(APP_ROUTES.videos, 'video', 'videos-1');
 
-        render(OperatorDialog, {
-            props: { operatorMetadata: null, isOpen: true, onOpenChange: vi.fn() }
-        });
+        render(OperatorDialog, { props: { ...defaultProps, operatorMetadata: null } });
         expect(await screen.findByText('all 0 videos')).toBeInTheDocument();
 
         setPage(APP_ROUTES.frames, 'video_frame', 'frames-1');
@@ -82,9 +90,7 @@ describe('OperatorDialog', () => {
         const executeWith = async (response: Awaited<ReturnType<typeof executeOperator>>) => {
             vi.mocked(executeOperator).mockResolvedValue(response);
             setPage(APP_ROUTES.images, 'image', 'images-1');
-            render(OperatorDialog, {
-                props: { operatorMetadata, isOpen: true, onOpenChange: vi.fn() }
-            });
+            render(OperatorDialog, { props: defaultProps });
             await userEvent.click(await screen.findByRole('button', { name: 'Execute' }));
         };
 
@@ -152,9 +158,7 @@ describe('OperatorDialog', () => {
                 response as Awaited<ReturnType<typeof getOperatorParameters>>
             );
             setPage(APP_ROUTES.images, 'image', 'images-1');
-            return render(OperatorDialog, {
-                props: { operatorMetadata, isOpen: true, onOpenChange: vi.fn() }
-            });
+            return render(OperatorDialog, { props: defaultProps });
         };
 
         it('runs the plugin with the values that the user enters', async () => {
