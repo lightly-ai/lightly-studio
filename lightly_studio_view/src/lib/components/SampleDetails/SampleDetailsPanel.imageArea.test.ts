@@ -9,6 +9,14 @@ import { useGlobalStorage } from '#lib/hooks/index.ts';
 import QueryHarness from '#lib/testing/QueryHarness.test.svelte';
 import { usePixelCanvases } from '#lib/testing/mockPixelCanvas.testHelpers.ts';
 import SampleDetailsPanel from './SampleDetailsPanel.svelte';
+import {
+    IMAGE_SIZE,
+    SAMPLE_ID,
+    box,
+    createAnnotation,
+    createAnnotationsCache,
+    mask
+} from './SampleDetailsPanel.imageArea.testHelpers';
 
 vi.mock('$app/state', () => import('#lib/testing/mockPage.test.svelte'));
 vi.mock('$app/navigation', () => ({ afterNavigate: vi.fn(), onNavigate: vi.fn(), goto: vi.fn() }));
@@ -36,40 +44,29 @@ vi.mock('#lib/utils/slic.ts', () => ({
 // jsdom lacks the SVG matrix operations used to keep labels the same size while zooming.
 vi.mock('#lib/components/ZoomableContainer/unscale.ts', () => ({ unscale: vi.fn() }));
 
-const IMAGE_SIZE = 100;
 const COLLECTION_ID = 'collection-1';
-const SAMPLE_ID = 'sample-1';
 const CANVAS_DATA_URL = 'data:image/png;base64,canvas';
 // The color of a new annotation before the user picks a class.
 const NO_CLASS_COLOR = 'rgb(0, 0, 255)';
-
-const createAnnotation = (sampleId: string, overrides: Partial<AnnotationView> = {}) => ({
-    sample_id: sampleId,
-    parent_sample_id: SAMPLE_ID,
-    annotation_collection_id: 'source-1',
-    annotation_type: 'object_detection' as const,
-    annotation_label: { annotation_label_name: 'car' },
-    object_detection_details: { x: 10, y: 20, width: 30, height: 40 },
-    created_at: new Date('2024-01-01T00:00:00Z'),
-    ...overrides
-});
-const box = createAnnotation('box-1');
-// Only the first pixel of the image is in the mask.
-const backgroundPixelCount = IMAGE_SIZE * IMAGE_SIZE - 1;
-const mask = createAnnotation('mask-1', {
-    annotation_type: 'segmentation_mask',
-    object_detection_details: undefined,
-    segmentation_details: {
-        x: 0,
-        y: 0,
-        width: 1,
-        height: 1,
-        segmentation_mask: [0, 1, backgroundPixelCount]
-    }
-});
+const BUS_LABEL_ID = 'label-bus';
+const POINTER_POSITION = { clientX: 50, clientY: 50 };
+const DRAG_START = 50;
+const DRAG_END = 80;
 
 const RESPONSES: Record<string, unknown> = {
     '/annotation_collections': [{ id: 'source-1', name: 'Labels' }],
+    '/annotation_labels': [
+        {
+            dataset_id: 'dataset-1',
+            annotation_label_id: BUS_LABEL_ID,
+            annotation_label_name: 'Bus'
+        }
+    ],
+    // The answer to the request that creates an annotation.
+    '/annotations': createAnnotation('created-1', {
+        annotation_type: 'segmentation_mask',
+        annotation_label: { annotation_label_name: 'Bus' }
+    }),
     '/annotate/status': { unavailable_reason: null },
     '/annotate/models': { models: [], has_loading_models: false },
     // Keeps the default settings.
@@ -81,6 +78,15 @@ const fetchMock: typeof fetch = async (request) => {
     return Response.json(path ? RESPONSES[path] : []);
 };
 
+const readCreatedAnnotations = () =>
+    Promise.all(
+        vi
+            .mocked(fetch)
+            .mock.calls.map(([request]) => request as Request)
+            .filter(({ method, url }) => method === 'POST' && url.endsWith('/annotations'))
+            .map((request) => request.clone().json())
+    );
+
 const createProps = (
     annotations: AnnotationView[] = [box]
 ): ComponentProps<typeof SampleDetailsPanel> => ({
@@ -88,12 +94,7 @@ const createProps = (
     collectionId: COLLECTION_ID,
     sampleURL: '/image.jpg',
     sample: { width: IMAGE_SIZE, height: IMAGE_SIZE, sample_id: SAMPLE_ID, annotations },
-    annotationsCache: {
-        annotations: () => annotations,
-        reload: vi.fn(),
-        isLoading: () => false,
-        onLoaded: () => () => {}
-    },
+    annotationsCache: createAnnotationsCache(annotations),
     refetch: vi.fn(),
     handleEscape: vi.fn(),
     breadcrumb: createRawSnippet(() => ({ render: () => '<div></div>' })),
@@ -156,6 +157,10 @@ const getDrawRect = () =>
         (rect) => !rect.closest('[data-testid="selectable-svg-group"]')
     )!;
 const getBrushCursor = () => getImageArea().querySelector('circle');
+const waitForSuperpixels = () =>
+    waitFor(() =>
+        expect(getImageArea().querySelector('image')).toHaveAttribute('href', CANVAS_DATA_URL)
+    );
 const isCardOpen = () => screen.queryByTestId('annotation-card') !== null;
 
 // d3-drag reads `event.view`, which jsdom does not fill in for dispatched events.
@@ -166,7 +171,7 @@ const dispatchMouse = (type: string, target: EventTarget, position: number) => {
 };
 
 describe('SampleDetailsPanel image area', () => {
-    const { setIsEditingMode, clearSelectedSamples } = useGlobalStorage();
+    const { setIsEditingMode, clearSelectedSamples, lastAnnotationLabel } = useGlobalStorage();
 
     beforeEach(async () => {
         // d3-drag drops the next click until a timeout after a drag of an earlier test.
@@ -182,6 +187,7 @@ describe('SampleDetailsPanel image area', () => {
     afterEach(() => {
         setIsEditingMode(false);
         clearSelectedSamples(COLLECTION_ID);
+        lastAnnotationLabel.set({});
         Reflect.deleteProperty(SVGElement.prototype, 'getBBox');
         vi.restoreAllMocks();
     });
@@ -190,7 +196,7 @@ describe('SampleDetailsPanel image area', () => {
         it('shows a blue cursor for the brush without a class, and a white one for the eraser', async () => {
             renderPanel();
             await selectTool('Mask brush');
-            await fireEvent.pointerMove(getDrawRect(), { clientX: 50, clientY: 50 });
+            await fireEvent.pointerMove(getDrawRect(), POINTER_POSITION);
 
             expect(screen.getByTestId('brush-tool-popup')).toBeInTheDocument();
             expect(getBrushCursor()).toHaveAttribute('stroke', NO_CLASS_COLOR);
@@ -206,21 +212,35 @@ describe('SampleDetailsPanel image area', () => {
             await selectTool('Superpixel brush');
 
             expect(screen.getByTestId('slic-tool-popup')).toBeInTheDocument();
-            await waitFor(() =>
-                expect(getImageArea().querySelector('image')).toHaveAttribute(
-                    'href',
-                    CANVAS_DATA_URL
-                )
+            await waitForSuperpixels();
+        });
+
+        it('saves a superpixel stroke with the class that the user picks', async () => {
+            renderPanel();
+            await selectTool('Superpixel brush');
+            await waitForSuperpixels();
+
+            await fireEvent.pointerDown(getDrawRect(), POINTER_POSITION);
+            await fireEvent.pointerUp(getDrawRect(), POINTER_POSITION);
+            const search = await screen.findByPlaceholderText('Search or create a class...');
+            await fireEvent.input(search, { target: { value: 'Bus' } });
+            await fireEvent.keyDown(search, { key: 'Enter' });
+
+            await waitFor(async () =>
+                expect(await readCreatedAnnotations()).toMatchObject([
+                    { annotation_type: 'segmentation_mask', annotation_label_id: BUS_LABEL_ID }
+                ])
             );
+            expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
         });
 
         it('asks for the class of a box drawn with the box tool', async () => {
             renderPanel();
             await selectTool('Bounding Box Tool');
 
-            dispatchMouse('mousedown', getDrawRect(), 50);
-            dispatchMouse('mousemove', window, 80);
-            dispatchMouse('mouseup', window, 80);
+            dispatchMouse('mousedown', getDrawRect(), DRAG_START);
+            dispatchMouse('mousemove', window, DRAG_END);
+            dispatchMouse('mouseup', window, DRAG_END);
 
             expect(await screen.findByTestId('pending-box-card')).toBeInTheDocument();
         });
