@@ -64,10 +64,8 @@ def test_database_engine__creates_duckdb_1x_storage(tmp_path: Path, single_threa
         assert int.from_bytes(header[12:20], byteorder="little") == 64
 
 
-def test_get_engine__default(
-    mocker: MockerFixture,
-    patch_engine_singleton: None,  # noqa ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_engine_singleton")
+def test_get_engine__default(mocker: MockerFixture) -> None:
     """Test get_engine and set_engine functions."""
     # Mock the class DatabaseEngine to avoid creating a real database file in the
     # current working directory.
@@ -86,10 +84,8 @@ def test_get_engine__default(
     assert engine2 is mock_engine
 
 
-def test_set_engine__file_db(
-    tmp_path: Path,
-    patch_engine_singleton: None,  # noqa ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_engine_singleton")
+def test_set_engine__file_db(tmp_path: Path) -> None:
     """Test set_engine function."""
     engine_url = f"duckdb:///{tmp_path / 'test.db'}"
     engine = DatabaseEngine(engine_url=engine_url, single_threaded=True)
@@ -100,9 +96,8 @@ def test_set_engine__file_db(
     assert fetched_engine._engine_url == engine_url
 
 
-def test_set_engine__memory_db(
-    patch_engine_singleton: None,  # noqa ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_engine_singleton")
+def test_set_engine__memory_db() -> None:
     """Test set_engine function."""
     engine_url = "duckdb:///:memory:"
     engine = DatabaseEngine(engine_url=engine_url, single_threaded=True)
@@ -113,9 +108,8 @@ def test_set_engine__memory_db(
     assert fetched_engine._engine_url == engine_url
 
 
-def test_set_engine__raises_if_already_set(
-    patch_engine_singleton: None,  # noqa ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_engine_singleton")
+def test_set_engine__raises_if_already_set() -> None:
     """Test set_engine raises if the engine is already set."""
     engine_url = "duckdb:///:memory:"
     db_manager.set_engine(engine=DatabaseEngine(engine_url=engine_url, single_threaded=True))
@@ -127,10 +121,8 @@ def test_set_engine__raises_if_already_set(
         )
 
 
-def test_connect(
-    tmp_path: Path,
-    patch_engine_singleton: None,  # noqa ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_engine_singleton")
+def test_connect(tmp_path: Path) -> None:
     """Test connect function with a file database."""
     db_file = tmp_path / "test.db"
     db_manager.connect(db_file=str(db_file), cleanup_existing=True)
@@ -145,10 +137,8 @@ def test_connect(
         db_manager.connect(db_file=str(db_file), cleanup_existing=True)
 
 
-def test_connect__db_file_none(
-    mocker: MockerFixture,
-    patch_engine_singleton: None,  # noqa ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_engine_singleton")
+def test_connect__db_file_none(mocker: MockerFixture) -> None:
     """Test connect function with db_file=None."""
     # Mock the class DatabaseEngine to avoid creating a real database file in the
     # current working directory.
@@ -303,10 +293,8 @@ def test_get_persistent_session__concurrent_threads_share_one_session(
     assert all(session is sessions[0] for session in sessions)
 
 
-def test_close__removes_wal_and_allows_reconnect(
-    tmp_path: Path,
-    patch_engine_singleton: None,  # noqa ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_engine_singleton")
+def test_close__removes_wal_and_allows_reconnect(tmp_path: Path) -> None:
     """Test close removes WAL file and allows reconnecting to the database."""
     db_file = tmp_path / "test_close.db"
     db_manager.connect(db_file=str(db_file), cleanup_existing=True)
@@ -325,10 +313,9 @@ def test_close__removes_wal_and_allows_reconnect(
     db_manager.close()
 
 
+@pytest.mark.usefixtures("patch_engine_singleton")
 def test_database_engine__duckdb_lock_conflict_raises_clear_error(
-    tmp_path: Path,
-    mocker: MockerFixture,
-    patch_engine_singleton: None,  # noqa: ARG001
+    tmp_path: Path, mocker: MockerFixture
 ) -> None:
     """Test that a DuckDB lock conflict (another process has the file open) fails clearly."""
     lock_error = duckdb.IOException(
@@ -344,10 +331,9 @@ def test_database_engine__duckdb_lock_conflict_raises_clear_error(
         DatabaseEngine(engine_url=f"duckdb:///{tmp_path / 'locked.db'}", single_threaded=True)
 
 
+@pytest.mark.usefixtures("patch_engine_singleton")
 def test_database_engine__duckdb_non_lock_operational_error_propagates(
-    tmp_path: Path,
-    mocker: MockerFixture,
-    patch_engine_singleton: None,  # noqa: ARG001
+    tmp_path: Path, mocker: MockerFixture
 ) -> None:
     """Test that a non-lock OperationalError from DuckDB is not swallowed or rewritten."""
     other_error = duckdb.IOException("Disk full")
@@ -379,11 +365,8 @@ def test_detect_backend_from_url() -> None:
         _detect_backend_from_url("mysql://localhost/db")
 
 
-def test_database_engine__from_env_var(
-    tmp_path: Path,
-    mocker: MockerFixture,
-    patch_engine_singleton: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_engine_singleton")
+def test_database_engine__from_env_var(tmp_path: Path, mocker: MockerFixture) -> None:
     env_url = f"duckdb:///{tmp_path / 'env_test.db'}"
     mocker.patch.object(db_manager, "LIGHTLY_STUDIO_DATABASE_URL", env_url)
 
@@ -391,11 +374,8 @@ def test_database_engine__from_env_var(
     assert engine._engine_url == env_url
 
 
-def test_database_engine__explicit_url_over_env(
-    tmp_path: Path,
-    mocker: MockerFixture,
-    patch_engine_singleton: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_engine_singleton")
+def test_database_engine__explicit_url_over_env(tmp_path: Path, mocker: MockerFixture) -> None:
     env_url = f"duckdb:///{tmp_path / 'env_test.db'}"
     mocker.patch.object(db_manager, "LIGHTLY_STUDIO_DATABASE_URL", env_url)
 
@@ -404,10 +384,8 @@ def test_database_engine__explicit_url_over_env(
     assert engine._engine_url == explicit_url
 
 
-def test_connect__with_engine_url(
-    tmp_path: Path,
-    patch_engine_singleton: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_engine_singleton")
+def test_connect__with_engine_url(tmp_path: Path) -> None:
     engine_url = f"duckdb:///{tmp_path / 'test.db'}"
     db_manager.connect(db_url=engine_url)
 
@@ -416,18 +394,14 @@ def test_connect__with_engine_url(
     db_manager.close()
 
 
-def test_connect__db_file_and_db_url_raises(
-    patch_engine_singleton: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_engine_singleton")
+def test_connect__db_file_and_db_url_raises() -> None:
     with pytest.raises(ValueError, match=r"Cannot specify both db_file and db_url"):
         db_manager.connect(db_file="test.db", db_url="duckdb:///other.db")
 
 
-def test_connect__must_exist(
-    tmp_path: Path,
-    postgres_url: str | None,
-    patch_engine_singleton: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_engine_singleton")
+def test_connect__must_exist(tmp_path: Path, postgres_url: str | None) -> None:
     """Test that must_exist=True rejects a database that does not exist yet."""
     if postgres_url is not None:
         # Testcontainers always create the database for Postgres, change the db name.
@@ -448,11 +422,8 @@ def test_connect__must_exist(
     db_manager.close()
 
 
-def test_connect__cleanup_existing(
-    tmp_path: Path,
-    postgres_url: str | None,
-    patch_engine_singleton: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_engine_singleton")
+def test_connect__cleanup_existing(tmp_path: Path, postgres_url: str | None) -> None:
     db_url = postgres_url or f"duckdb:///{tmp_path / 'test.db'}"
 
     # Create a collection
@@ -476,10 +447,8 @@ def test_connect__cleanup_existing(
     db_manager.close()
 
 
-def test_connect_without_migrations__checks_head(
-    mocker: MockerFixture,
-    patch_engine_singleton: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_engine_singleton")
+def test_connect_without_migrations__checks_head(mocker: MockerFixture) -> None:
     create_engine_mock = mocker.patch.object(db_manager, "create_engine")
     mocker.patch.object(db_manager, "_database_exists", return_value=True)
     initialize_mock = mocker.patch.object(db_manager, "_initialize_postgres_schema")
@@ -492,10 +461,8 @@ def test_connect_without_migrations__checks_head(
     assert db_manager._engine is not None
 
 
-def test_connect_without_migrations__disposes_engine_on_failure(
-    mocker: MockerFixture,
-    patch_engine_singleton: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_engine_singleton")
+def test_connect_without_migrations__disposes_engine_on_failure(mocker: MockerFixture) -> None:
     create_engine_mock = mocker.patch.object(db_manager, "create_engine")
     mocker.patch.object(db_manager, "_database_exists", return_value=True)
     mocker.patch.object(
@@ -509,10 +476,8 @@ def test_connect_without_migrations__disposes_engine_on_failure(
     assert db_manager._engine is None
 
 
-def test_connect_without_migrations__duckdb_url(
-    mocker: MockerFixture,
-    patch_engine_singleton: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_engine_singleton")
+def test_connect_without_migrations__duckdb_url(mocker: MockerFixture) -> None:
     create_engine_mock = mocker.patch.object(db_manager, "create_engine")
 
     with pytest.raises(ValueError, match=r"^Only a PostgreSQL database URL is supported\.$"):
@@ -522,11 +487,9 @@ def test_connect_without_migrations__duckdb_url(
 
 
 @pytest.mark.postgres_only
-@pytest.mark.usefixtures("_postgres_engine")
+@pytest.mark.usefixtures("_postgres_engine", "patch_engine_singleton")
 def test_connect_without_migrations__postgres_at_head(
-    mocker: MockerFixture,
-    postgres_url: str | None,
-    patch_engine_singleton: None,  # noqa: ARG001
+    mocker: MockerFixture, postgres_url: str | None
 ) -> None:
     assert postgres_url is not None
     run_migrations_spy = mocker.spy(db_migrations, "run_migrations")
@@ -542,11 +505,9 @@ def test_connect_without_migrations__postgres_at_head(
 
 
 @pytest.mark.postgres_only
-@pytest.mark.usefixtures("_postgres_engine")
+@pytest.mark.usefixtures("_postgres_engine", "patch_engine_singleton")
 def test_connect_without_migrations__postgres_other_revision(
-    mocker: MockerFixture,
-    postgres_url: str | None,
-    patch_engine_singleton: None,  # noqa: ARG001
+    mocker: MockerFixture, postgres_url: str | None
 ) -> None:
     assert postgres_url is not None
     database_revision = db_migrations.get_head_revision()
@@ -561,10 +522,8 @@ def test_connect_without_migrations__postgres_other_revision(
 
 
 @pytest.mark.postgres_only
-def test_connect_without_migrations__postgres_without_schema(
-    postgres_url: str | None,
-    patch_engine_singleton: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_engine_singleton")
+def test_connect_without_migrations__postgres_without_schema(postgres_url: str | None) -> None:
     assert postgres_url is not None
     empty_db_url = postgres_url + "_without_schema"
     sqlalchemy_utils.create_database(url=empty_db_url)
@@ -623,10 +582,8 @@ def test_database_engine__postgres_pool_options_applied_on_real_engine(
         engine.close()
 
 
-def test_get_backend(
-    tmp_path: Path,
-    patch_engine_singleton: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_engine_singleton")
+def test_get_backend(tmp_path: Path) -> None:
     engine_url = f"duckdb:///{tmp_path / 'test.db'}"
     db_manager.connect(db_url=engine_url)
 

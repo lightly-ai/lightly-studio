@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from sqlmodel import Session
 
 from lightly_studio import AnnotationType
@@ -13,14 +14,12 @@ from lightly_studio.services import (
     annotations_service,
 )
 from lightly_studio.services.annotations_service.update_annotation import AnnotationUpdate
-from tests.conftest import AnnotationsTestData, assert_contains_properties
+from tests.conftest import assert_contains_properties
 from tests.helpers_resolvers import get_annotation_by_type
 
 
-def test_update_annotation_segmentation_mask(
-    db_session: Session,
-    annotations_test_data: AnnotationsTestData,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("annotations_test_data")
+def test_update_annotation_segmentation_mask(db_session: Session) -> None:
     """Test updating annotation segmentation mask."""
     # Get all annotations and pick the first one
     annotations = annotation_resolver.get_all(db_session).annotations

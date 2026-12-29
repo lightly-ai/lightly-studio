@@ -53,11 +53,8 @@ def _create_dataset_with_local_video(tmp_path: Path, *, num_frames: int = 3) -> 
 
 
 class TestVideoFrameDatasetExport:
-    def test_export__forwards_query_and_maps_frame_samples(
-        self,
-        tmp_path: Path,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_export__forwards_query_and_maps_frame_samples(self, tmp_path: Path) -> None:
         """Tests that `VideoFrameDataset.export(query)` forwards the query and maps frames.
 
         The exported frames are filtered by the query and referenced by a file name synthesized
@@ -106,11 +103,8 @@ class TestVideoFrameDatasetExport:
             {"id": 0, "file_name": "/abs/dir/video_001.mp4/000000000.jpg", "width": 3, "height": 2},
         ]
 
-    def test_to_image_files__exports_frames_locally(
-        self,
-        tmp_path: Path,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_to_image_files__exports_frames_locally(self, tmp_path: Path) -> None:
         """Exports all frames as PNGs and creates the output directory if needed."""
         dataset = _create_dataset_with_local_video(tmp_path, num_frames=3)
         output_dir = tmp_path / "new_directory" / "frames"
@@ -133,11 +127,8 @@ class TestVideoFrameDatasetExport:
             with PILImage.open(image_file) as img:
                 assert img.size == (100, 100)
 
-    def test_to_image_files__respects_query_filter(
-        self,
-        tmp_path: Path,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_to_image_files__respects_query_filter(self, tmp_path: Path) -> None:
         """Only exports frames matching the query."""
         dataset = _create_dataset_with_local_video(tmp_path, num_frames=3)
         output_dir = tmp_path / "exported_frames"
@@ -161,9 +152,8 @@ class TestVideoFrameDatasetExport:
             )
 
 
-def test_video_frame_to_image__coco_uses_absolute_video_path(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_video_frame_to_image__coco_uses_absolute_video_path() -> None:
     """COCO exports reference the absolute video path and the frame number."""
     dataset = VideoDataset.create(name="test_video_dataset")
     create_video_with_frames(
@@ -185,9 +175,8 @@ def test_video_frame_to_image__coco_uses_absolute_video_path(
     assert image.height == 480
 
 
-def test_video_frame_to_image__yolo_pascal_use_relative_video_name(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_video_frame_to_image__yolo_pascal_use_relative_video_name() -> None:
     """YOLO and Pascal VOC exports reference the relative video name and the frame number."""
     dataset = VideoDataset.create(name="test_video_dataset")
     create_video_with_frames(
@@ -209,9 +198,8 @@ def test_video_frame_to_image__yolo_pascal_use_relative_video_name(
     assert image.height == 480
 
 
-def test_video_frame_to_image__rotated_frame_uses_display_size(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_video_frame_to_image__rotated_frame_uses_display_size() -> None:
     dataset = VideoDataset.create(name="test_video_dataset")
     create_video_with_frames(
         session=db_manager.persistent_session(),

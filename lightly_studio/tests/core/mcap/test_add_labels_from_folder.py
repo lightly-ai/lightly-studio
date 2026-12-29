@@ -181,10 +181,9 @@ def test_add_labels_from_folder__logs_unknown_topic(
     assert _cuboids(session=persistent_session, parent_sample_ids=group_ids) == []
 
 
+@pytest.mark.usefixtures("patch_collection")
 def test_add_labels_from_folder__warns_when_dataset_has_no_recordings(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-    caplog: pytest.LogCaptureFixture,
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     dataset = McapDataset.create(components=COMPONENTS, name="perception")
 
