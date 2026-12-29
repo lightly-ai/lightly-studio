@@ -3,6 +3,7 @@ import { writable } from 'svelte/store';
 import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import { HISTORY_REQUEST } from '#lib/hooks/useReversibleActions.ts';
 import { annotationIds } from '#lib/services/annotationIdMap.ts';
+import { oneSetAndOneInheritedValue } from '#lib/services/buildAnnotationRestoreInput.testHelpers.ts';
 import type { CardRequest, MaskEditStore } from '#lib/services/maskEditStore/index.ts';
 import { useCopyAnnotationToSource } from './useCopyAnnotationToSource.svelte';
 
@@ -122,6 +123,23 @@ it('copies a polygon with its vertices', async () => {
 
     expect(mocks.create).toHaveBeenLastCalledWith(
         expect.objectContaining({ annotation_type: 'polygon', polygons })
+    );
+});
+
+it('copies the attribute values, also the values from an earlier frame', async () => {
+    const original = { ...annotation, attribute_values: oneSetAndOneInheritedValue };
+    mocks.create.mockResolvedValue({ ...original, sample_id: 'copy' });
+    const action = useCopyAnnotationToSource(() => ({ ...params(), annotation: original }));
+
+    expect(await action.copy('human')).toBe(true);
+
+    expect(mocks.create).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+            attribute_values: [
+                { attribute_id: 'visibility', attribute_option_id: 'good' },
+                { attribute_id: 'parked', attribute_option_id: 'yes' }
+            ]
+        })
     );
 });
 

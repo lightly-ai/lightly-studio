@@ -57,3 +57,15 @@ def test_get_unembedded_sample_ids(db_session: Session) -> None:
 
     # The result is in the order of the image paths
     assert result == [unembedded.sample_id, embedded_by_other_model.sample_id]
+
+
+def test_get_unembedded_sample_ids__no_model(db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image_b = create_image(session=db_session, collection_id=collection_id, file_path_abs="/b.png")
+    image_a = create_image(session=db_session, collection_id=collection_id, file_path_abs="/a.png")
+
+    result = image_resolver.get_unembedded_sample_ids(
+        session=db_session, collection_id=collection_id, embedding_model_id=None
+    )
+
+    assert result == [image_a.sample_id, image_b.sample_id]

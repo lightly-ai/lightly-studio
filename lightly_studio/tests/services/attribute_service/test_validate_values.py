@@ -1,11 +1,9 @@
 from __future__ import annotations
 
-from uuid import UUID
-
 import pytest
 from sqlmodel import Session
 
-from lightly_studio.errors import InvalidAttributeValuesError, NotFoundError
+from lightly_studio.errors import InvalidAttributeValuesError
 from lightly_studio.models.attribute import (
     AttributeOptionTable,
     AttributeTable,
@@ -28,7 +26,7 @@ def test_validate_values(db_session: Session) -> None:
 
     attribute_service.validate_values(
         session=db_session,
-        collection_id=dataset.collection_id,
+        dataset_id=dataset.dataset_id,
         values=[
             AttributeValueCreate(
                 attribute_id=parked.attribute_id, attribute_option_id=yes.attribute_option_id
@@ -53,11 +51,15 @@ def test_validate_values__option_of_other_attribute(db_session: Session) -> None
     with pytest.raises(InvalidAttributeValuesError, match="is not an option of attribute"):
         attribute_service.validate_values(
             session=db_session,
-            collection_id=dataset.collection_id,
+            dataset_id=dataset.dataset_id,
             values=[
                 AttributeValueCreate(
+                    attribute_id=visibility.attribute_id,
+                    attribute_option_id=good.attribute_option_id,
+                ),
+                AttributeValueCreate(
                     attribute_id=parked.attribute_id, attribute_option_id=good.attribute_option_id
-                )
+                ),
             ],
         )
 
@@ -65,21 +67,27 @@ def test_validate_values__option_of_other_attribute(db_session: Session) -> None
 def test_validate_values__attribute_of_other_dataset(db_session: Session) -> None:
     dataset = create_collection(session=db_session, collection_name="first")
     other_dataset = create_collection(session=db_session, collection_name="second")
+    visibility = AttributeTable(dataset_id=dataset.dataset_id, name="visibility")
     parked = AttributeTable(dataset_id=other_dataset.dataset_id, name="parked")
-    db_session.add(parked)
+    db_session.add_all([visibility, parked])
     db_session.commit()
+    good = AttributeOptionTable(attribute_id=visibility.attribute_id, name="good", position=0)
     yes = AttributeOptionTable(attribute_id=parked.attribute_id, name="yes", position=0)
-    db_session.add(yes)
+    db_session.add_all([good, yes])
     db_session.commit()
 
     with pytest.raises(InvalidAttributeValuesError, match="is not in the dataset"):
         attribute_service.validate_values(
             session=db_session,
-            collection_id=dataset.collection_id,
+            dataset_id=dataset.dataset_id,
             values=[
                 AttributeValueCreate(
+                    attribute_id=visibility.attribute_id,
+                    attribute_option_id=good.attribute_option_id,
+                ),
+                AttributeValueCreate(
                     attribute_id=parked.attribute_id, attribute_option_id=yes.attribute_option_id
-                )
+                ),
             ],
         )
 
@@ -97,7 +105,7 @@ def test_validate_values__two_values_for_one_attribute(db_session: Session) -> N
     with pytest.raises(InvalidAttributeValuesError, match="only one value for each attribute"):
         attribute_service.validate_values(
             session=db_session,
-            collection_id=dataset.collection_id,
+            dataset_id=dataset.dataset_id,
             values=[
                 AttributeValueCreate(
                     attribute_id=parked.attribute_id, attribute_option_id=yes.attribute_option_id
@@ -105,16 +113,5 @@ def test_validate_values__two_values_for_one_attribute(db_session: Session) -> N
                 AttributeValueCreate(
                     attribute_id=parked.attribute_id, attribute_option_id=no.attribute_option_id
                 ),
-            ],
-        )
-
-
-def test_validate_values__unknown_collection(db_session: Session) -> None:
-    with pytest.raises(NotFoundError, match="does not exist"):
-        attribute_service.validate_values(
-            session=db_session,
-            collection_id=UUID(int=1),
-            values=[
-                AttributeValueCreate(attribute_id=UUID(int=2), attribute_option_id=UUID(int=3))
             ],
         )

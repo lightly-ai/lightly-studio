@@ -6,6 +6,7 @@ from sqlmodel import Session
 
 from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_BAD_REQUEST,
+    HTTP_STATUS_NOT_FOUND,
     HTTP_STATUS_OK,
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
@@ -393,6 +394,12 @@ def test_get_video_by_id__attribute_values(test_client: TestClient, db_session: 
             "source": "set",
         }
     ]
+
+
+def test_get_video_by_id__not_found(test_client: TestClient) -> None:
+    response = test_client.get(f"/api/videos/{UUID(int=1)}")
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
 
 
 def test_get_fields_bounds(test_client: TestClient, db_session: Session) -> None:
