@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The page no longer stops reacting to clicks after you create, refine or cancel a few-shot classifier.
 - If you may not tag the selected samples, a new tag no longer stays in the tag list without samples.
 - Segmentation mask edits no longer lose pixels when you draw quickly or switch between the brush, the eraser and SLIC.
 - When a page fails because of an error in the GUI, the error page no longer says that the API is not reachable.
