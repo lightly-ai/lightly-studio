@@ -71,6 +71,21 @@ Object.defineProperty(Element.prototype, 'scrollIntoView', {
     value: vi.fn()
 });
 
+// jsdom does not implement pointer capture, which bits-ui Select calls on pointer events.
+// Use plain functions, so that mock resets in a test cannot change them.
+Object.defineProperty(Element.prototype, 'hasPointerCapture', {
+    writable: true,
+    value: () => false
+});
+Object.defineProperty(Element.prototype, 'setPointerCapture', {
+    writable: true,
+    value: () => {}
+});
+Object.defineProperty(Element.prototype, 'releasePointerCapture', {
+    writable: true,
+    value: () => {}
+});
+
 Object.defineProperty(Element.prototype, 'animate', {
     writable: true,
     // Use a plain function (not vi.fn()) so vi.restoreAllMocks() cannot clear the

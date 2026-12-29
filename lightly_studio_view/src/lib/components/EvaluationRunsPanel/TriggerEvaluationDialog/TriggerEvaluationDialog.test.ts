@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import TriggerEvaluationDialog from './TriggerEvaluationDialog.svelte';
 
 let annotationCollectionsData: {
@@ -44,13 +44,6 @@ const pickOption = async (
 };
 
 describe('TriggerEvaluationDialog', () => {
-    beforeAll(() => {
-        Element.prototype.scrollIntoView = vi.fn();
-        Element.prototype.hasPointerCapture = vi.fn(() => false);
-        Element.prototype.setPointerCapture = vi.fn();
-        Element.prototype.releasePointerCapture = vi.fn();
-    });
-
     beforeEach(() => {
         annotationCollectionsData = [
             { collection_id: 'a', name: 'gt', annotation_types: ['object_detection'] },

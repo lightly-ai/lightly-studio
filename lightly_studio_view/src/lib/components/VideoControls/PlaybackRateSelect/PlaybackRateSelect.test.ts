@@ -1,16 +1,9 @@
 import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import PlaybackRateSelect from './PlaybackRateSelect.svelte';
 
 describe('PlaybackRateSelect', () => {
-    beforeAll(() => {
-        // bits-ui Select uses pointer-capture APIs that jsdom does not implement.
-        Element.prototype.hasPointerCapture = vi.fn(() => false);
-        Element.prototype.setPointerCapture = vi.fn();
-        Element.prototype.releasePointerCapture = vi.fn();
-    });
-
     it('shows the current rate and reports the chosen rate as a number', async () => {
         const onPlaybackRateChange = vi.fn();
         const user = userEvent.setup();
