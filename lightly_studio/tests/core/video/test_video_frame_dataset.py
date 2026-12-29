@@ -18,10 +18,8 @@ from tests.resolvers.video.helpers import (
 
 
 class TestVideoFrameDataset:
-    def test_frames_iterates_video_frame_samples(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_frames_iterates_video_frame_samples(self) -> None:
         dataset = VideoDataset.create(name="test_dataset")
         result = create_video_with_frames(
             session=db_manager.persistent_session(),
@@ -58,18 +56,13 @@ class TestVideoFrameDataset:
         with pytest.raises(IndexError, match="No sample found"):
             dataset.frames().get_sample(uuid.uuid4())
 
-    def test_frames_empty_without_videos(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_frames_empty_without_videos(self) -> None:
         dataset = VideoDataset.create(name="empty_dataset")
         assert list(dataset.frames()) == []
 
-    def test_frames_end_to_end_from_real_videos(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_frames_end_to_end_from_real_videos(self, tmp_path: Path) -> None:
         create_video_file(
             output_path=tmp_path / "vid.mp4",
             width=320,

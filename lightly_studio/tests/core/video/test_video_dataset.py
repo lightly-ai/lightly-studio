@@ -734,11 +734,8 @@ class TestDataset:
             d.x for a in all_annotations if (d := a.object_detection_details) is not None
         ) == [1, 2]
 
-    def test_add_videos_from_youtube_vis__multiple_videos_same_stem(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_videos_from_youtube_vis__multiple_videos_same_stem(self, tmp_path: Path) -> None:
         # Create two video files with the same stem but different extensions,
         # plus one additional video with a different stem.
         create_video_file(
@@ -896,11 +893,8 @@ class TestDataset:
         ).samples
         assert count_sample_embeddings(session=db_session, sample_id=video.sample_id) == 1
 
-    def test_add_videos_from_youtube_vis__invalid_file(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_videos_from_youtube_vis__invalid_file(self, tmp_path: Path) -> None:
         dataset = VideoDataset.create(name="test_dataset")
 
         # Test with non-existent file.
@@ -919,11 +913,8 @@ class TestDataset:
                 videos_path=tmp_path,
             )
 
-    def test_add_videos_from_youtube_vis__invalid_annotation_type(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_videos_from_youtube_vis__invalid_annotation_type(self, tmp_path: Path) -> None:
         # Create a minimal JSON file.
         annotations_path = tmp_path / "annotations.json"
         annotations_path.write_text(

@@ -20,11 +20,8 @@ from tests.helpers_resolvers import ImageStub, create_annotation_label, create_i
 
 
 class TestDatasetExport:
-    def test_to_coco_instance_segmentation(
-        self,
-        tmp_path: Path,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_to_coco_instance_segmentation(self, tmp_path: Path) -> None:
         """Tests exporting instance segmentation to COCO format."""
         dataset = ImageDataset.create(name="test_dataset")
         create_images(
@@ -68,11 +65,8 @@ class TestDatasetExport:
             ],
         }
 
-    def test_to_coco_instance_segmentation__skips_missing_mask(
-        self,
-        tmp_path: Path,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_to_coco_instance_segmentation__skips_missing_mask(self, tmp_path: Path) -> None:
         """Tests that annotations without a mask are skipped."""
         dataset = ImageDataset.create(name="test_dataset")
         images = create_images(
@@ -123,11 +117,8 @@ class TestDatasetExport:
             "annotations": [],
         }
 
-    def test_to_coco_instance_segmentation__polygons_and_masks(
-        self,
-        tmp_path: Path,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_to_coco_instance_segmentation__polygons_and_masks(self, tmp_path: Path) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         create_images(
             db_session=db_manager.persistent_session(),
@@ -168,11 +159,8 @@ class TestDatasetExport:
         assert annotations[1]["iscrowd"] == 0
         assert "counts" in annotations[1]["segmentation"]
 
-    def test_to_coco_segmentation_masks__deprecated(
-        self,
-        tmp_path: Path,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_to_coco_segmentation_masks__deprecated(self, tmp_path: Path) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         create_images(
             db_session=db_manager.persistent_session(),

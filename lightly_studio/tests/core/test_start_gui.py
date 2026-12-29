@@ -66,11 +66,8 @@ def patch_gui_background_state(
         start_gui_module._GUI_BACKGROUND_STATE = None
 
 
-def test_start_gui__with_samples(
-    mocker: MockerFixture,
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_start_gui__with_samples(mocker: MockerFixture, tmp_path: Path) -> None:
     """Test that start_gui works normally when samples exist."""
     image_path = tmp_path / "sample.jpg"
     Image.new("RGB", (10, 10)).save(image_path)
@@ -92,11 +89,8 @@ def test_start_gui__with_samples(
     mock_server_instance.create_uvicorn_server.assert_called_once_with()
 
 
-def test_start_gui__with_explicit_host_port(
-    mocker: MockerFixture,
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_start_gui__with_explicit_host_port(mocker: MockerFixture, tmp_path: Path) -> None:
     """Test that start_gui forwards explicit host and port to the Server."""
     image_path = tmp_path / "sample.jpg"
     Image.new("RGB", (10, 10)).save(image_path)
@@ -111,11 +105,8 @@ def test_start_gui__with_explicit_host_port(
     mock_server.assert_called_once_with(host="0.0.0.0", port=9999)
 
 
-def test_start_gui__returns_on_keyboard_interrupt(
-    mocker: MockerFixture,
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_start_gui__returns_on_keyboard_interrupt(mocker: MockerFixture, tmp_path: Path) -> None:
     """Test that start_gui returns normally when uvicorn raises SIGINT after shutdown."""
     image_path = tmp_path / "sample.jpg"
     Image.new("RGB", (10, 10)).save(image_path)
@@ -133,11 +124,8 @@ def test_start_gui__returns_on_keyboard_interrupt(
     assert server is mock_server.return_value
 
 
-def test_start_gui__opens_browser_by_default(
-    mocker: MockerFixture,
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_start_gui__opens_browser_by_default(mocker: MockerFixture, tmp_path: Path) -> None:
     """Test that the browser opens when start_gui is called without arguments."""
     image_path = tmp_path / "sample.jpg"
     Image.new("RGB", (10, 10)).save(image_path)
@@ -158,10 +146,9 @@ def test_start_gui__opens_browser_by_default(
     mock_open.assert_called_once_with("http://127.0.0.1:8001")
 
 
+@pytest.mark.usefixtures("patch_collection")
 def test_start_gui__stops_polling_when_startup_aborts(
-    mocker: MockerFixture,
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
+    mocker: MockerFixture, tmp_path: Path
 ) -> None:
     """Test that the browser-opener thread exits without opening a browser.
 
@@ -185,10 +172,9 @@ def test_start_gui__stops_polling_when_startup_aborts(
     mock_open.assert_not_called()
 
 
+@pytest.mark.usefixtures("patch_collection")
 def test_start_gui__does_not_open_browser_when_disabled(
-    mocker: MockerFixture,
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
+    mocker: MockerFixture, tmp_path: Path
 ) -> None:
     """Test that start_gui does not open the browser when open_browser is False."""
     image_path = tmp_path / "sample.jpg"
@@ -209,17 +195,15 @@ def test_start_gui__does_not_open_browser_when_disabled(
     mock_open.assert_not_called()
 
 
-def test_start_gui__no_datasets(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_start_gui__no_datasets() -> None:
     """Test that start_gui raises an error when no datasets exist."""
     with pytest.raises(ValueError, match="No datasets found"):
         start_gui(open_browser=False)
 
 
-def test_start_gui__empty_datasets(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_start_gui__empty_datasets() -> None:
     """Test that start_gui raises an error when datasets exist but contain no images."""
     # We can't easily create a dataset with no samples using the Dataset class
     # because it validates the path, so we'll create one through the resolver
@@ -253,10 +237,8 @@ def test_serve_app(mocker: MockerFixture) -> None:
     mock_server.assert_called_once_with(host=None, port=None, app=custom_app)
 
 
-def test_start_gui_background(
-    mocker: MockerFixture,
-    patch_gui_background_state: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_gui_background_state")
+def test_start_gui_background(mocker: MockerFixture) -> None:
     """Ensure a background start sets the background state."""
     # Arrange: Mock server to use our FakeUvicornServer
     mocker.patch.object(
@@ -293,9 +275,8 @@ def test_start_gui_background__remote(mocker: MockerFixture) -> None:
     assert start_gui_module._GUI_BACKGROUND_STATE is None
 
 
-def test_stop_gui_background(
-    patch_gui_background_state: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_gui_background_state")
+def test_stop_gui_background() -> None:
     # Ensure the background server shuts down cleanly on request.
     stop_event = threading.Event()
     fake_server = FakeUvicornServer(stop_event=stop_event, respect_should_exit=True)
