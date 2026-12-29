@@ -1,6 +1,6 @@
 import { createSampling } from '#lib/api/lightly_studio_local/sdk.gen.ts';
 import { get, writable } from 'svelte/store';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSubmitCombinationSelection } from './useSubmitCombinationSelection';
 import { ApiError } from '#lib/api/ApiError.ts';
 
@@ -51,6 +51,10 @@ describe('useSubmitCombinationSelection', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         vi.mocked(createSampling).mockResolvedValue(samplingSuccess());
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
     });
 
     it.each(['image', 'video'] as const)(
@@ -162,6 +166,38 @@ describe('useSubmitCombinationSelection', () => {
         expect(toast.error).toHaveBeenCalledWith('Server error');
         expect(loadTags).not.toHaveBeenCalled();
         expect(closeSelectionDialog).not.toHaveBeenCalled();
+    });
+
+    it('reports an unexpected error and allows another submit', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        vi.mocked(createSampling).mockRejectedValueOnce(new Error('Network down'));
+        const closeSelectionDialog = vi.fn();
+        const { isSubmitting, submit } = useSubmitCombinationSelection({
+            ...defaultHookParams,
+            closeSelectionDialog
+        });
+
+        expect(await submit(defaultSubmitParams)).toBe(false);
+
+        expect(toast.error).toHaveBeenCalledWith('Failed to create selection: Network down');
+        expect(mockTrackEvent).toHaveBeenCalledWith(
+            'sampling_triggered',
+            expect.objectContaining({ success: false, error_message: 'Network down' })
+        );
+        expect(closeSelectionDialog).not.toHaveBeenCalled();
+        expect(get(isSubmitting)).toBe(false);
+        expect(await submit(defaultSubmitParams)).toBe(true);
+    });
+
+    it('still succeeds when the tags fail to reload', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const loadTags = vi.fn().mockRejectedValue(new Error('Tags failed'));
+        const { submit } = useSubmitCombinationSelection({ ...defaultHookParams, loadTags });
+
+        expect(await submit(defaultSubmitParams)).toBe(true);
+
+        expect(toast.success).toHaveBeenCalledWith('Sampling created successfully');
+        expect(toast.error).not.toHaveBeenCalled();
     });
 
     it('on success: reloads tags, selects matching new tag, closes dialog, shows toast', async () => {
