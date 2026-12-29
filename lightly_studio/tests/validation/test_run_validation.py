@@ -18,9 +18,8 @@ from tests.helpers_resolvers import (
 )
 
 
-def test_validate_annotations__flags_degenerate_and_out_of_bounds_boxes(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_validate_annotations__flags_degenerate_and_out_of_bounds_boxes() -> None:
     """Flags boxes with a bad size or outside the image, and leaves valid boxes alone."""
     dataset = ImageDataset.create(name="test_dataset")
     session = db_manager.persistent_session()
@@ -58,9 +57,8 @@ def test_validate_annotations__flags_degenerate_and_out_of_bounds_boxes(
     assert all(issue.sample_id == image.sample_id for issue in flagged)
 
 
-def test_validate_annotations__clean_dataset_has_no_issues(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_validate_annotations__clean_dataset_has_no_issues() -> None:
     """A dataset with only valid boxes produces an empty report."""
     dataset = ImageDataset.create(name="test_dataset")
     session = db_manager.persistent_session()
@@ -120,9 +118,8 @@ def test_validate_object_detection__raises_on_polygon_source() -> None:
         dataset.validate_annotations(annotation_source="predictions")
 
 
-def test_validate_annotations__unknown_source_raises(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_validate_annotations__unknown_source_raises() -> None:
     """Raises ValueError when the annotation source does not exist."""
     dataset = ImageDataset.create(name="test_dataset")
 
@@ -130,9 +127,8 @@ def test_validate_annotations__unknown_source_raises(
         dataset.validate_annotations(annotation_source="missing")
 
 
-def test_validate_annotations__query_from_other_dataset_raises(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_validate_annotations__query_from_other_dataset_raises() -> None:
     """Raises ValueError when the query belongs to another dataset."""
     dataset = ImageDataset.create(name="test_dataset")
     other_dataset = ImageDataset.create(name="other_dataset")

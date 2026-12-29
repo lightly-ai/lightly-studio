@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from sqlmodel import Session
 
 from lightly_studio.models.annotation.annotation_base import AnnotationType
@@ -19,7 +20,7 @@ from lightly_studio.services import (
 from lightly_studio.services.annotations_service.update_annotation import AnnotationUpdate
 from lightly_studio.write_recorder.action_type import ActionType
 from lightly_studio.write_recorder.entity_type import EntityType
-from tests.conftest import AnnotationsTestData, assert_contains_properties
+from tests.conftest import assert_contains_properties
 from tests.helpers_resolvers import (
     create_annotation,
     create_annotation_label,
@@ -29,10 +30,8 @@ from tests.helpers_resolvers import (
 from tests.write_recorder.helpers import ListRecorder
 
 
-def test_update_annotation_object_detection(
-    db_session: Session,
-    annotations_test_data: AnnotationsTestData,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("annotations_test_data")
+def test_update_annotation_object_detection(db_session: Session) -> None:
     """Test updating annotation object detection bounding box."""
     # Get all annotations and pick the first one
     annotations = annotation_resolver.get_all(db_session)

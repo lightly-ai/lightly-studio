@@ -10,6 +10,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from lightly_studio.core.dataset_query import ImageSampleField
 from lightly_studio.core.image.image_dataset import ImageDataset
 from lightly_studio.database import db_manager
@@ -18,11 +20,8 @@ from tests.helpers_resolvers import ImageStub, create_images
 
 
 class TestImageDatasetExport:
-    def test_export__forwards_query_and_maps_image_samples(
-        self,
-        tmp_path: Path,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_export__forwards_query_and_maps_image_samples(self, tmp_path: Path) -> None:
         """Tests that `ImageDataset.export(query)` forwards the query and maps image samples.
 
         The exported images are filtered by the query and referenced by their absolute path.
@@ -49,9 +48,8 @@ class TestImageDatasetExport:
         ]
 
 
-def test_image_sample_to_image__coco_uses_absolute_path(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_image_sample_to_image__coco_uses_absolute_path() -> None:
     """COCO exports reference the absolute image path."""
     dataset = ImageDataset.create(name="test_dataset")
     create_images(
@@ -71,9 +69,8 @@ def test_image_sample_to_image__coco_uses_absolute_path(
     assert image.height == 200
 
 
-def test_image_sample_to_image__yolo_pascal_use_relative_name(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_image_sample_to_image__yolo_pascal_use_relative_name() -> None:
     """YOLO and Pascal VOC exports reference the relative file name."""
     dataset = ImageDataset.create(name="test_dataset")
     create_images(

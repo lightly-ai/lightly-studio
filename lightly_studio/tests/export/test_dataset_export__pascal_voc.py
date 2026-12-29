@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
 from PIL import Image as PILImage
 from sqlalchemy import event
 
@@ -17,10 +18,9 @@ from tests.helpers_resolvers import ImageStub, create_annotation_label, create_i
 
 
 class TestDatasetExport:
+    @pytest.mark.usefixtures("patch_collection")
     def test_to_pascalvoc_segmentation_mask__does_not_query_polygon_details(
-        self,
-        tmp_path: Path,
-        patch_collection: None,  # noqa: ARG002
+        self, tmp_path: Path
     ) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         create_images(
@@ -54,11 +54,8 @@ class TestDatasetExport:
         polygon_statements = [s for s in statements if "polygon_annotation" in s]
         assert polygon_statements == []
 
-    def test_to_pascalvoc_segmentation_mask(
-        self,
-        tmp_path: Path,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_to_pascalvoc_segmentation_mask(self, tmp_path: Path) -> None:
         """Tests exporting a single-class segmentation mask to Pascal VOC format."""
         dataset = ImageDataset.create(name="test_dataset")
         create_images(
@@ -93,10 +90,9 @@ class TestDatasetExport:
             mask_values = list(mask.getdata())
         assert mask_values == [0, 1, 0, 0, 0, 0]
 
+    @pytest.mark.usefixtures("patch_collection")
     def test_to_pascalvoc_segmentation_mask__background_and_dog_labels_partial_image(
-        self,
-        tmp_path: Path,
-        patch_collection: None,  # noqa: ARG002
+        self, tmp_path: Path
     ) -> None:
         """Tests Pascal VOC export with a user-defined background class."""
         dataset = ImageDataset.create(name="test_dataset")
@@ -151,10 +147,9 @@ class TestDatasetExport:
             mask_values = list(mask.getdata())
         assert mask_values == [0, 2, 0, 0, 1, 0]
 
+    @pytest.mark.usefixtures("patch_collection")
     def test_to_pascalvoc_segmentation_mask__overlapping_foreground_classes(
-        self,
-        tmp_path: Path,
-        patch_collection: None,  # noqa: ARG002
+        self, tmp_path: Path
     ) -> None:
         """Later annotations determine the class of overlapping pixels."""
         dataset = ImageDataset.create(name="test_dataset")
@@ -198,10 +193,9 @@ class TestDatasetExport:
 
         assert mask_values == [0, 2, 1, 0, 2, 0]
 
+    @pytest.mark.usefixtures("patch_collection")
     def test_to_pascalvoc_segmentation_mask__two_parts_with_same_class_on_one_image(
-        self,
-        tmp_path: Path,
-        patch_collection: None,  # noqa: ARG002
+        self, tmp_path: Path
     ) -> None:
         """Tests Pascal VOC export with two disjoint parts of the same class."""
         dataset = ImageDataset.create(name="test_dataset")
@@ -244,10 +238,9 @@ class TestDatasetExport:
             mask_values = list(mask.getdata())
         assert mask_values == [0, 1, 0, 0, 1, 0]
 
+    @pytest.mark.usefixtures("patch_collection")
     def test_to_pascalvoc_segmentation_mask__two_images_with_parts_of_same_class(
-        self,
-        tmp_path: Path,
-        patch_collection: None,  # noqa: ARG002
+        self, tmp_path: Path
     ) -> None:
         """Tests Pascal VOC export with the same class spread across two images."""
         dataset = ImageDataset.create(name="test_dataset")
@@ -300,11 +293,8 @@ class TestDatasetExport:
             mask_values_1 = list(mask_1.getdata())
         assert mask_values_1 == [0, 0, 0, 0, 1, 0]
 
-    def test_to_pascalvoc_segmentation_mask__ignores_polygons(
-        self,
-        tmp_path: Path,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_to_pascalvoc_segmentation_mask__ignores_polygons(self, tmp_path: Path) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         create_images(
             db_session=db_manager.persistent_session(),

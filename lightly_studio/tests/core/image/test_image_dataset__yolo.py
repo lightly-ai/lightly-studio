@@ -39,11 +39,8 @@ def get_yolo_yaml_dict_valid() -> dict[str, Any]:
 
 
 class TestDataset:
-    def test_add_samples_from_yolo_details_valid(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_yolo_details_valid(self, tmp_path: Path) -> None:
         annotations_path = tmp_path / "data.yaml"
         annotations_path.write_text(yaml.dump(get_yolo_yaml_dict_valid()))
 
@@ -97,11 +94,8 @@ class TestDataset:
         assert annotation.y == 3
         assert annotation.class_name in ("class_0", "class_1", "class_2")
 
-    def test_add_samples_from_yolo__valid(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_yolo__valid(self, tmp_path: Path) -> None:
         yaml_path = tmp_path / "data.yaml"
         yaml_path.write_text(yaml.dump(get_yolo_yaml_dict_valid()))
 
@@ -119,11 +113,8 @@ class TestDataset:
         dataset.add_samples_from_yolo(data_yaml=yaml_path, input_split="train")
         assert len(list(dataset)) == 2
 
-    def test_add_samples_from_yolo__valid_test_split(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_yolo__valid_test_split(self, tmp_path: Path) -> None:
         yaml_path = tmp_path / "data.yaml"
         yaml_path.write_text(yaml.dump(get_yolo_yaml_dict_valid()))
 
@@ -136,11 +127,8 @@ class TestDataset:
         dataset.add_samples_from_yolo(data_yaml=yaml_path, input_split="test")
         assert len(list(dataset)) == 0
 
-    def test_add_samples_from_yolo__tags_created_for_split(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_yolo__tags_created_for_split(self, tmp_path: Path) -> None:
         yaml_path = tmp_path / "data.yaml"
         yaml_path.write_text(yaml.dump(get_yolo_yaml_dict_valid()))
 
@@ -161,11 +149,8 @@ class TestDataset:
         assert len(samples) == 2
         assert all("train" in sample.tags for sample in samples)
 
-    def test_add_samples_from_yolo__tags_created_for_tag_depth(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_yolo__tags_created_for_tag_depth(self, tmp_path: Path) -> None:
         yaml_path = tmp_path / "data.yaml"
         yaml_path.write_text(yaml.dump(get_yolo_yaml_dict_valid()))
 
@@ -200,12 +185,8 @@ class TestDataset:
         assert name_to_tags["image3.jpg"] == {"train"}
 
     @pytest.mark.parametrize("tag_depth", [-1, -5])
-    def test_add_samples_from_yolo__invalid_tag_depth(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-        tag_depth: int,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_yolo__invalid_tag_depth(self, tmp_path: Path, tag_depth: int) -> None:
         yaml_path = tmp_path / "data.yaml"
         yaml_path.write_text(yaml.dump(get_yolo_yaml_dict_valid()))
 
@@ -215,11 +196,8 @@ class TestDataset:
                 data_yaml=yaml_path, input_split="train", tag_depth=tag_depth
             )
 
-    def test_add_samples_from_yolo__all_splits_loaded(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_yolo__all_splits_loaded(self, tmp_path: Path) -> None:
         yaml_path = tmp_path / "data.yaml"
         yaml_path.write_text(yaml.dump(get_yolo_yaml_dict_valid()))
 
@@ -246,11 +224,8 @@ class TestDataset:
         assert samples[2].tags == {"val"}
         assert samples[3].tags == {"val"}
 
-    def test_add_samples_from_yolo__limit_across_splits(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_yolo__limit_across_splits(self, tmp_path: Path) -> None:
         """``limit`` caps the total number of samples across all processed splits."""
         yaml_path = tmp_path / "data.yaml"
         yaml_path.write_text(yaml.dump(get_yolo_yaml_dict_valid()))
@@ -307,12 +282,8 @@ class TestDataset:
         assert annotation_counts == {"image1.jpg": 1, "image2.jpg": 1}
 
     @pytest.mark.parametrize("limit", [0, -1])
-    def test_add_samples_from_yolo__invalid_limit(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-        limit: int,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_yolo__invalid_limit(self, tmp_path: Path, limit: int) -> None:
         yaml_path = tmp_path / "data.yaml"
         yaml_path.write_text(yaml.dump(get_yolo_yaml_dict_valid()))
 
@@ -321,11 +292,8 @@ class TestDataset:
             dataset.add_samples_from_yolo(data_yaml=yaml_path, input_split="train", limit=limit)
 
     # TODO(Jonas 9/25): We might want a warning here --> since folder does not exist
-    def test_add_samples_from_yolo__labels_folder_non_exist(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_yolo__labels_folder_non_exist(self, tmp_path: Path) -> None:
         yaml_path = tmp_path / "data.yaml"
         yaml_path.write_text(yaml.dump(get_yolo_yaml_dict_valid()))
 
@@ -337,11 +305,8 @@ class TestDataset:
         assert len(list(dataset)) == 0
 
     # TODO(Jonas 9/25): We might want a warning here --> since label files don't match images
-    def test_add_samples_from_yolo__labels_not_match_images(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_yolo__labels_not_match_images(self, tmp_path: Path) -> None:
         yaml_path = tmp_path / "data.yaml"
         yaml_path.write_text(yaml.dump(get_yolo_yaml_dict_valid()))
 
@@ -354,11 +319,8 @@ class TestDataset:
         dataset.add_samples_from_yolo(data_yaml=yaml_path, input_split="train")
         assert len(list(dataset)) == 1
 
-    def test_add_samples_from_yolo__anno_not_match_cat(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_yolo__anno_not_match_cat(self, tmp_path: Path) -> None:
         yaml_path = tmp_path / "data.yaml"
         yaml_path.write_text(yaml.dump(get_yolo_yaml_dict_valid()))
 
@@ -372,11 +334,8 @@ class TestDataset:
             dataset.add_samples_from_yolo(data_yaml=yaml_path, input_split="train")
 
     # TODO(Jonas 9/25): We might want a warning here --> since no dir exists
-    def test_add_samples_from_yolo__train_path_invalid(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_yolo__train_path_invalid(self, tmp_path: Path) -> None:
         yolo_yaml_dict_path_broken = get_yolo_yaml_dict_valid()
         yolo_yaml_dict_path_broken["train"] = "../invalid_path/images"
 
@@ -387,11 +346,8 @@ class TestDataset:
         dataset.add_samples_from_yolo(data_yaml=yaml_path, input_split="train")
         assert len(list(dataset)) == 0
 
-    def test_add_samples_from_yolo__categories_missing_yaml(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_yolo__categories_missing_yaml(self, tmp_path: Path) -> None:
         yolo_yaml_dict_categories_missing = get_yolo_yaml_dict_valid()
         yolo_yaml_dict_categories_missing.pop("names")
         yolo_yaml_dict_categories_missing.pop("nc")
@@ -403,11 +359,8 @@ class TestDataset:
         with pytest.raises(KeyError):
             dataset.add_samples_from_yolo(data_yaml=yaml_path, input_split="train")
 
-    def test_add_samples_from_yolo__yaml_corrupt(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_yolo__yaml_corrupt(self, tmp_path: Path) -> None:
         yaml_path = tmp_path / "data.yaml"
         yaml_path.write_text("corrupted yaml content")
 
@@ -417,11 +370,8 @@ class TestDataset:
         ):
             dataset.add_samples_from_yolo(data_yaml=yaml_path, input_split="train")
 
-    def test_add_samples_from_yolo__unknown_split(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_yolo__unknown_split(self, tmp_path: Path) -> None:
         yaml_path = tmp_path / "data.yaml"
         yaml_path.write_text(yaml.dump(get_yolo_yaml_dict_valid()))
 
@@ -431,11 +381,8 @@ class TestDataset:
         ):
             dataset.add_samples_from_yolo(data_yaml=yaml_path, input_split="training")
 
-    def test_add_samples_from_yolo__splits_missing_yaml(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_yolo__splits_missing_yaml(self, tmp_path: Path) -> None:
         yaml_path = tmp_path / "data.yaml"
         yaml_path.write_text(yaml.dump({"nc": 1, "names": ["class_0"]}))
 
@@ -443,11 +390,8 @@ class TestDataset:
         with pytest.raises(ValueError, match=f"No splits found in config file '{yaml_path}'"):
             dataset.add_samples_from_yolo(data_yaml=yaml_path)
 
-    def test_add_samples_from_yolo__yaml_not_a_file(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_yolo__yaml_not_a_file(self, tmp_path: Path) -> None:
         yaml_path = tmp_path / "data.yaml"
 
         dataset = ImageDataset.create(name="test_dataset")
@@ -456,11 +400,8 @@ class TestDataset:
         ):
             dataset.add_samples_from_yolo(data_yaml=yaml_path, input_split="train")
 
-    def test_add_samples_from_yolo__yaml_wrong_suffix(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_yolo__yaml_wrong_suffix(self, tmp_path: Path) -> None:
         yaml_path = tmp_path / "data.invalid_suffix"
         yaml_path.write_text(yaml.dump(get_yolo_yaml_dict_valid()))
 
@@ -470,11 +411,8 @@ class TestDataset:
         ):
             dataset.add_samples_from_yolo(data_yaml=yaml_path, input_split="train")
 
-    def test_add_samples_from_yolo__dont_embed(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_yolo__dont_embed(self, tmp_path: Path) -> None:
         annotations_path = tmp_path / "data.yaml"
         annotations_path.write_text(yaml.dump(get_yolo_yaml_dict_valid()))
 
@@ -500,11 +438,9 @@ class TestDataset:
             == 0
         )
 
+    @pytest.mark.usefixtures("patch_collection")
     def test_add_samples_from_yolo__records_broken_image(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-        caplog: pytest.LogCaptureFixture,
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
         # YOLO opens every image to read its dimensions during the get_images()/get_labels()
         # folder scans, so a broken image must be recorded as BROKEN and skipped instead of
@@ -555,9 +491,9 @@ class TestDataset:
             ("missing", "missing", False, 0, 0),
         ],
     )
+    @pytest.mark.usefixtures("patch_collection")
     def test_add_samples_from_yolo__image_x_annotation_matrix(  # noqa: PLR0913
         self,
-        patch_collection: None,  # noqa: ARG002
         tmp_path: Path,
         caplog: pytest.LogCaptureFixture,
         image_state: str,
@@ -619,10 +555,9 @@ class TestDataset:
         # A broken probe image is recorded BROKEN exactly once; other states record none.
         assert f"broken={broken_count}" in caplog.text
 
+    @pytest.mark.usefixtures("patch_collection")
     def test_add_samples_from_yolo__coverage_includes_empty_label_file(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
+        self, tmp_path: Path
     ) -> None:
         """Coverage must include images with empty label files (zero-detection case)."""
         (tmp_path / "data.yaml").write_text(yaml.dump(get_yolo_yaml_dict_valid()))
@@ -667,12 +602,9 @@ class TestDataset:
             ("0 0.5 0.5 0.4 0.4", None),
         ],
     )
+    @pytest.mark.usefixtures("patch_collection")
     def test_add_samples_from_yolo__box_confidence(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-        label_line: str,
-        expected_confidence: float | None,
+        self, tmp_path: Path, label_line: str, expected_confidence: float | None
     ) -> None:
         data_yaml = _write_yolo_dataset(
             tmp_path=tmp_path,
@@ -698,12 +630,9 @@ class TestDataset:
             (AnnotationFileTask.INSTANCE_SEGMENTATION, "0 0.1 0.1 0.5 0.1 0.5 0.5 1.5"),
         ],
     )
+    @pytest.mark.usefixtures("patch_collection")
     def test_add_samples_from_yolo__malformed_line(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-        annotation_task: AnnotationFileTask,
-        malformed_line: str,
+        self, tmp_path: Path, annotation_task: AnnotationFileTask, malformed_line: str
     ) -> None:
         # Line 1 is blank.
         data_yaml = _write_yolo_dataset(
@@ -722,11 +651,8 @@ class TestDataset:
 
         assert len(list(dataset)) == 0
 
-    def test_add_samples_from_yolo__instance_segmentation(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_yolo__instance_segmentation(self, tmp_path: Path) -> None:
         data_yaml = _write_yolo_dataset(
             tmp_path=tmp_path,
             image_size=(100, 50),
@@ -753,12 +679,9 @@ class TestDataset:
             ("0 0.1 0.1 0.5 0.1 0.5 0.5", None),
         ],
     )
+    @pytest.mark.usefixtures("patch_collection")
     def test_add_samples_from_yolo__polygon_confidence(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-        label_line: str,
-        expected_confidence: float | None,
+        self, tmp_path: Path, label_line: str, expected_confidence: float | None
     ) -> None:
         data_yaml = _write_yolo_dataset(
             tmp_path=tmp_path,
@@ -780,11 +703,8 @@ class TestDataset:
         assert annotation.polygons == [[(10.0, 5.0), (50.0, 5.0), (50.0, 25.0)]]
         assert annotation.confidence == pytest.approx(expected_confidence)
 
-    def test_add_samples_from_yolo__instance_segmentation_blank_line(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_yolo__instance_segmentation_blank_line(self, tmp_path: Path) -> None:
         data_yaml = _write_yolo_dataset(
             tmp_path=tmp_path,
             image_size=(100, 50),
@@ -804,10 +724,9 @@ class TestDataset:
         assert isinstance(annotation, PolygonAnnotation)
         assert annotation.polygons == [[(10.0, 5.0), (50.0, 5.0), (50.0, 25.0)]]
 
+    @pytest.mark.usefixtures("patch_collection")
     def test_add_samples_from_yolo__instance_segmentation_missing_label_file(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
+        self, tmp_path: Path
     ) -> None:
         # image2.jpg has no label file.
         data_yaml = _write_yolo_dataset(

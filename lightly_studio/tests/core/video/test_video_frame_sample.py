@@ -16,10 +16,8 @@ from tests.resolvers.video.helpers import VideoStub, create_video_with_frames
 
 
 class TestVideoFrameSample:
-    def test_field_reads(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_field_reads(self) -> None:
         dataset = VideoDataset.create(name="test_dataset")
         result = create_video_with_frames(
             session=db_manager.persistent_session(),
@@ -34,10 +32,8 @@ class TestVideoFrameSample:
         assert frame.frame_timestamp_pts == 1
         assert frame.rotation_deg == 0
 
-    def test_parent_video(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_parent_video(self) -> None:
         dataset = VideoDataset.create(name="test_dataset")
         result = create_video_with_frames(
             session=db_manager.persistent_session(),
@@ -53,10 +49,8 @@ class TestVideoFrameSample:
         assert parent.width == 640
         assert parent.height == 480
 
-    def test_parent_video__set_field_changes_only_its_own_copy(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_parent_video__set_field_changes_only_its_own_copy(self) -> None:
         dataset = VideoDataset.create(name="test_dataset")
         result = create_video_with_frames(
             session=db_manager.persistent_session(),
@@ -78,10 +72,8 @@ class TestVideoFrameSample:
         assert video_in_db is not None
         assert video_in_db.width == 800
 
-    def test_parent_video__frames_of_one_page_do_not_share_the_parent(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_parent_video__frames_of_one_page_do_not_share_the_parent(self) -> None:
         dataset = VideoDataset.create(name="test_dataset")
         create_video_with_frames(
             session=db_manager.persistent_session(),
