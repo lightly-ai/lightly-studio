@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import bisect
+from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 from uuid import UUID
@@ -14,13 +15,16 @@ from lightly_studio.models.annotation.annotation_base import (
     AnnotationBaseTable,
     AnnotationCreate,
     AnnotationType,
+    AnnotationWithAttributeValuesCreate,
 )
 from lightly_studio.models.annotation.cuboid_3d import Cuboid3DAnnotationTable, Cuboid3DCreate
 from lightly_studio.models.annotation.cuboid_interpolation import CuboidInterpolationRange
 from lightly_studio.models.annotation.object_track import ObjectTrackTable
+from lightly_studio.models.attribute import AttributeValueCreate
 from lightly_studio.models.sequence import SampleSequenceLinkTable
 from lightly_studio.resolvers import (
     annotation_resolver,
+    attribute_value_resolver,
     collection_resolver,
     evaluation_run_resolver,
     sequence_resolver,
@@ -81,9 +85,10 @@ def interpolate_cuboids(
     """Interpolate the ticks of a range between consecutive manual cuboids of a track.
 
     Only the cuboids of the range's sequence and annotation source are used. Interpolated
-    cuboids on the range's ticks are replaced. With stored transforms, a pair is
-    interpolated in the world frame, so cuboids in a moving frame follow that frame.
-    Pairs with different classes, or frames that cannot be mapped, are skipped.
+    cuboids on the range's ticks are replaced, and the new cuboids keep the attribute values
+    that were set on them. With stored transforms, a pair is interpolated in the world frame,
+    so cuboids in a moving frame follow that frame. Pairs with different classes, or frames
+    that cannot be mapped, are skipped.
 
     Raises:
         ValueError: If the range starts after it ends.
@@ -114,7 +119,9 @@ def interpolate_cuboids(
         _create(
             session=session,
             annotation_source_id=interpolation_range.annotation_source_id,
-            creates=creates,
+            creates=_with_replaced_values(
+                session=session, creates=creates, cuboids=cuboids, replaced_ids=replaced_ids
+            ),
         )
     if replaced_ids:
         annotation_resolver.delete_annotations_by_ids(session=session, annotation_ids=replaced_ids)
@@ -344,6 +351,36 @@ def _pose(details: Cuboid3DAnnotationTable) -> CuboidPose:
         size=(details.sx, details.sy, details.sz),
         rotation=(details.qx, details.qy, details.qz, details.qw),
     )
+
+
+def _with_replaced_values(
+    session: Session,
+    creates: list[AnnotationCreate],
+    cuboids: Sequence[_TrackCuboid],
+    replaced_ids: Sequence[UUID],
+) -> list[AnnotationCreate]:
+    """Return the cuboids to create with the values set on the cuboids they replace.
+
+    The values are not validated, because they are already stored in the same dataset.
+    """
+    tick_id_by_cuboid_id = {
+        cuboid.annotation.sample_id: cuboid.annotation.parent_sample_id for cuboid in cuboids
+    }
+    values_by_tick_id: defaultdict[UUID, list[AttributeValueCreate]] = defaultdict(list)
+    for value in attribute_value_resolver.get_by_sample_ids(
+        session=session, sample_ids=replaced_ids
+    ):
+        values_by_tick_id[tick_id_by_cuboid_id[value.sample_id]].append(
+            AttributeValueCreate.model_validate(value, from_attributes=True)
+        )
+    return [
+        AnnotationWithAttributeValuesCreate(
+            **create.model_dump(), attribute_values=values_by_tick_id[create.parent_sample_id]
+        )
+        if create.parent_sample_id in values_by_tick_id
+        else create
+        for create in creates
+    ]
 
 
 def _create(session: Session, annotation_source_id: UUID, creates: list[AnnotationCreate]) -> None:

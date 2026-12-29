@@ -28,11 +28,12 @@ from lightly_studio.models.evaluation_run import EvaluationRunCreate, Evaluation
 from lightly_studio.models.image import ImageTable
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.resolvers import (
+    attribute_value_resolver,
     collection_resolver,
     evaluation_run_resolver,
     object_track_resolver,
 )
-from lightly_studio.services import attribute_service
+from lightly_studio.services import annotations_service, attribute_service
 from lightly_studio.services.annotations_service.create_annotation import (
     AnnotationCreateParams,
     create_annotation,
@@ -640,6 +641,61 @@ def test_create_annotation__cuboid_on_track_interpolates_track(db_session: Sessi
 
     by_tick = track_helpers.cuboids_by_tick(session=db_session, track=track)
     assert track_helpers.px_of(by_tick[ticks[1]][0]) == pytest.approx(5.0)
+
+
+def test_create_annotation__undone_delete_keeps_values_of_interpolated_cuboids(
+    db_session: Session,
+) -> None:
+    scene = track_helpers.create_scene(session=db_session)
+    ticks = track_helpers.add_sequence(
+        session=db_session, scene=scene, timestamps=[0, 10, 20, 30, 40]
+    )
+    track = track_helpers.create_track(session=db_session, scene=scene, number=1)
+    first_id = track_helpers.add_cuboid(
+        session=db_session, scene=scene, tick_id=ticks[0], track=track
+    )
+    manual_id = track_helpers.add_cuboid(
+        session=db_session, scene=scene, tick_id=ticks[2], track=track
+    )
+    interpolated_id = track_helpers.add_cuboid(
+        session=db_session, scene=scene, tick_id=ticks[3], track=track, interpolated=True
+    )
+    track_helpers.add_cuboid(session=db_session, scene=scene, tick_id=ticks[4], track=track)
+    visibility = AttributeTable(dataset_id=scene.dataset_id, name="visibility")
+    db_session.add(visibility)
+    db_session.flush()
+    fair = AttributeOptionTable(attribute_id=visibility.attribute_id, name="fair", position=0)
+    good = AttributeOptionTable(attribute_id=visibility.attribute_id, name="good", position=1)
+    db_session.add_all([fair, good])
+    db_session.flush()
+    db_session.add_all(
+        [
+            AttributeValueTable(
+                sample_id=first_id,
+                attribute_id=visibility.attribute_id,
+                attribute_option_id=fair.attribute_option_id,
+            ),
+            AttributeValueTable(
+                sample_id=interpolated_id,
+                attribute_id=visibility.attribute_id,
+                attribute_option_id=good.attribute_option_id,
+            ),
+        ]
+    )
+    db_session.commit()
+
+    annotations_service.delete_annotation(session=db_session, annotation_id=manual_id)
+    create_annotation(
+        session=db_session,
+        annotation=_cuboid_on_track(scene=scene, tick_id=ticks[2], track=track, px=0.0),
+    )
+
+    [recreated] = track_helpers.cuboids_by_tick(session=db_session, track=track)[ticks[3]]
+    assert recreated.sample_id != interpolated_id
+    [value] = attribute_value_resolver.get_by_sample_ids(
+        session=db_session, sample_ids=[recreated.sample_id]
+    )
+    assert value.attribute_option_id == good.attribute_option_id
 
 
 @pytest.mark.usefixtures("failing_recorder")
