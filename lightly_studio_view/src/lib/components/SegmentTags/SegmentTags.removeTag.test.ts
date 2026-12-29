@@ -2,8 +2,8 @@ import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'svelte-sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { removeTagFromSample } from '#lib/api/lightly_studio_local/sdk.gen.ts';
-import { useEditLock } from '#lib/hooks/useEditLock/useEditLock.ts';
+import { removeTagFromSample } from '#lib/api/lightly_studio_local/index.ts';
+import { useEditLock } from '#lib/hooks/index.ts';
 import { TEST_EDIT_LOCK_HOLDER } from '#lib/hooks/useEditLock/editLockHolder.testHelpers.ts';
 import SegmentTagsHarness from './SegmentTagsHarness.test.svelte';
 
@@ -28,7 +28,9 @@ describe('SegmentTags remove tag', () => {
     });
 
     it('removes the tag from the sample and reloads the tags', async () => {
-        vi.mocked(removeTagFromSample).mockResolvedValue({ data: true } as never);
+        vi.mocked(removeTagFromSample).mockResolvedValue({ data: true } as Awaited<
+            ReturnType<typeof removeTagFromSample>
+        >);
         render(SegmentTagsHarness, { props: defaultProps });
 
         await userEvent.click(screen.getByRole('button', { name: 'Remove tag Vehicle' }));

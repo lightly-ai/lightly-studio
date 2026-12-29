@@ -614,15 +614,15 @@ describe('TagsMenu', () => {
         });
     });
 
-    async function openRenameInput() {
+    async function renderRenameInput() {
+        render(TagsMenu, { collection_id: 'collection-1', gridType: 'images' });
         await fireEvent.click(screen.getByTestId('tag-actions-trigger-tag-1'));
         await fireEvent.click(await screen.findByTestId('rename-tag-tag-1'));
         return screen.findByTestId('rename-tag-input-tag-1');
     }
 
     it('saves the new tag name with Enter', async () => {
-        render(TagsMenu, { collection_id: 'collection-1', gridType: 'images' });
-        const input = await openRenameInput();
+        const input = await renderRenameInput();
 
         await fireEvent.input(input, { target: { value: 'Renamed Vehicle' } });
         await fireEvent.keyDown(input, { key: 'Enter' });
@@ -635,8 +635,7 @@ describe('TagsMenu', () => {
     });
 
     it('does not save an unchanged tag name with Enter', async () => {
-        render(TagsMenu, { collection_id: 'collection-1', gridType: 'images' });
-        const input = await openRenameInput();
+        const input = await renderRenameInput();
 
         await fireEvent.keyDown(input, { key: 'Enter' });
 
@@ -645,8 +644,7 @@ describe('TagsMenu', () => {
     });
 
     it('cancels the rename with Escape', async () => {
-        render(TagsMenu, { collection_id: 'collection-1', gridType: 'images' });
-        const input = await openRenameInput();
+        const input = await renderRenameInput();
 
         await fireEvent.input(input, { target: { value: 'Renamed Vehicle' } });
         await fireEvent.keyDown(input, { key: 'Escape' });
