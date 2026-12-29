@@ -23,6 +23,12 @@ description: Python API reference for LightlyStudio's Dataset, ImageDataset, and
     options:
         members: [VideoDataset]
 
+## SingleChoiceAttribute
+
+::: lightly_studio
+    options:
+        members: [SingleChoiceAttribute]
+
 ## AnnotationFileTask
 
 ::: lightly_studio

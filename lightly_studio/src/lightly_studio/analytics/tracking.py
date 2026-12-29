@@ -23,6 +23,7 @@ from lightly_studio.dataset.env import (
 logger = logging.getLogger(__name__)
 
 APP_LAUNCHED = "app_launched"
+ATTRIBUTE_CREATED = "attribute_created"
 EMBEDDINGS_ADDED = "embeddings_added"
 EXPORT_TRIGGERED = "export_triggered"
 LABELING_MODEL_REGISTERED = "labeling_model_registered"

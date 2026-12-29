@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Servers with several users can limit which samples a user may annotate, caption, tag or sample from: replace `get_sample_write_check` in `create_app`.
 - See the attribute values of each annotation, such as `visibility: fair`, in the annotation list of the image, video frame and 3D frame details, with a note on values that come from an earlier frame. The values are read-only.
 - Python SDK: `McapDataset.add_labels_from_folder` now also adds the attribute values of the cuboids, from metadata such as `attribute.visibility: fair`. It skips a file with an attribute or option that the dataset does not have, and logs the reason. After `ls.connect()`, it skips each file with attribute values.
+- Python SDK: Define the attributes of annotations, such as `visibility` with the options `poor`, `fair` and `good`, with `dataset.add_attributes` and `ls.SingleChoiceAttribute`. The call adds only what is missing, so a setup script can run again. It does not work after `ls.connect()` yet.
 
 ### Changed
 

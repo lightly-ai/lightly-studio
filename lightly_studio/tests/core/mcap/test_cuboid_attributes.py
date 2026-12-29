@@ -40,7 +40,7 @@ def test_check_values__unknown_attributes() -> None:
     # The message has each unknown attribute once, also if an option is unknown too.
     message = (
         "The dataset has no attributes named 'colour', 'Material'. "
-        "Create them in the dataset before you add the annotations."
+        "Create them with `add_attributes` before you add the annotations."
     )
     with pytest.raises(ValueError, match=f"^{re.escape(message)}$"):
         cuboid_attributes.check_values(

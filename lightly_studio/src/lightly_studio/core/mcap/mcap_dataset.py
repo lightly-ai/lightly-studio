@@ -8,7 +8,8 @@ from uuid import UUID
 
 from lightly_studio.analytics import ingest_tracking
 from lightly_studio.analytics.ingest_tracking import IngestFormat
-from lightly_studio.core import dataset, path_utils
+from lightly_studio.core import annotation_attributes, dataset, path_utils
+from lightly_studio.core.annotation_attributes import SingleChoiceAttribute
 from lightly_studio.core.dataset import DEFAULT_DATASET_NAME
 from lightly_studio.core.mcap import (
     add_labels,
@@ -191,6 +192,40 @@ class McapDataset:
             self._group_dataset = McapGroupDataset(collection=self._group_collection())
         return self._group_dataset
 
+    def add_attributes(self, attributes: Sequence[SingleChoiceAttribute]) -> None:
+        """Add attributes that the annotations of the dataset can have a value for.
+
+        The method adds only what is missing, so a script can call it again. If the dataset
+        already has an attribute with the name, new options go after its existing options. Nothing
+        is deleted or reordered. Names match ignoring case, and spaces around them are removed.
+        After `ls.connect()`, attributes are not supported yet.
+
+        Args:
+            attributes: The attributes that the dataset must have.
+
+        Raises:
+            ValueError: If a name is empty, an attribute or one of its options is listed more than
+                once, or an attribute has no options or more than 1000. Nothing is added then.
+            NotImplementedError: If the Python client is connected to a remote server.
+
+        Example:
+            ```python
+            dataset.add_attributes(attributes=[
+                ls.SingleChoiceAttribute(name="parked", options=["yes", "no"]),
+                ls.SingleChoiceAttribute(name="visibility", options=["poor", "fair", "good"]),
+            ])
+            ```
+        """
+        created = active_transport.get_transport().attributes.add(
+            dataset_id=self.dataset_id,
+            definitions=annotation_attributes.to_definitions(attributes=attributes),
+        )
+        annotation_attributes.track_created(
+            dataset_id=self.dataset_id,
+            created_count=len(created),
+            remote=active_transport.is_remote(),
+        )
+
     def add_mcaps_from_path(  # noqa: PLR0913
         self,
         path: PathLike,
@@ -287,8 +322,8 @@ class McapDataset:
         a track but without a value gets the value of the nearest earlier frame of its track. A
         file with an attribute or option that the dataset does not have is skipped, and the
         reason is logged.
-        After `ls.connect()`, attributes are not supported yet: each file with attribute values
-        is skipped.
+        Create the attributes with `add_attributes` first. After `ls.connect()`, attributes are
+        not supported yet: each file with attribute values is skipped.
 
         Args:
             path: Folder of annotation MCAPs, or an object-storage URI.
