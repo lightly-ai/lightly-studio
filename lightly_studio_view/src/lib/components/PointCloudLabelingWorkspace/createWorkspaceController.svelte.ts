@@ -16,6 +16,7 @@ import { useSprayCuboidShortcuts } from './useSprayCuboidShortcuts';
 import { useOpenCameraState } from './useOpenCameraState';
 import { useSessionStorage } from '#lib/hooks/useSessionStorage/useSessionStorage.ts';
 import { isSelectedCuboidHidden, useAnnotationVisibility } from './useAnnotationVisibility';
+import { useCuboidLocks } from './useCuboidLocks';
 import { useEgoRange } from './EgoRange';
 
 /** Composes focused workspace controllers and projects their state for scene consumers. */
@@ -79,10 +80,20 @@ export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
         () => presentation.isEditingMode,
         () => targetSource
     );
+    const locks = useCuboidLocks({
+        getResetKey: () => getOptions().sequenceId,
+        getCollectionId: () => getOptions().annotationSourceCollectionId
+    });
     useDeleteSelectedCuboidShortcut({
         getSelectedCuboidId: () => editing.selectedCuboidId,
         getIsTickStale: () => data.tick?.isStale ?? false,
         getIsEditingMode: () => presentation.isEditingMode,
+        // The same annotations as the delete uses: the scene shows them later, or not at all.
+        getIsLocked: (cuboidId) =>
+            (workspace.tickDetails.data?.annotations ?? []).some(
+                (annotation) =>
+                    annotation.sample_id === cuboidId && locks.isTickAnnotationLocked(annotation)
+            ),
         deleteCuboid: editing.handleDeleteCuboid
     });
     useSprayCuboidShortcuts({
@@ -123,6 +134,7 @@ export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
         transforms: editing.transforms,
         isCuboidHidden: visibility.isCuboidHidden,
         isTickAnnotationHidden: visibility.isTickAnnotationHidden,
+        isCuboidLocked: locks.isCuboidLocked,
         activeTool: editing.activeTool,
         effectiveTool: editing.effectiveTool,
         isEditingMode: presentation.isEditingMode,
@@ -212,6 +224,7 @@ export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
         targetSource,
         editing,
         visibility,
+        locks,
         accumulation,
         egoRange,
         lidarSelection,
