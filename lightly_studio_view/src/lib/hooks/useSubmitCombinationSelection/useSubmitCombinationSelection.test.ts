@@ -196,6 +196,7 @@ describe('useSubmitCombinationSelection', () => {
 
         expect(await submit(defaultSubmitParams)).toBe(true);
 
+        expect(loadTags).toHaveBeenCalledOnce();
         expect(toast.success).toHaveBeenCalledWith('Sampling created successfully');
         expect(toast.error).not.toHaveBeenCalled();
     });
