@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
@@ -15,26 +15,6 @@ const defaultTrackProps = {
     showTrackSelect: true,
     tracks: [{ object_track_id: 'track-1', object_track_number: 1, annotation_class_name: 'cat' }]
 };
-
-// bits-ui Select uses pointer-capture and scrollIntoView APIs that jsdom doesn't implement.
-const originalHasPointerCapture = Element.prototype.hasPointerCapture;
-const originalSetPointerCapture = Element.prototype.setPointerCapture;
-const originalReleasePointerCapture = Element.prototype.releasePointerCapture;
-const originalScrollIntoView = Element.prototype.scrollIntoView;
-
-beforeAll(() => {
-    Element.prototype.hasPointerCapture = vi.fn(() => false);
-    Element.prototype.setPointerCapture = vi.fn();
-    Element.prototype.releasePointerCapture = vi.fn();
-    Element.prototype.scrollIntoView = vi.fn();
-});
-
-afterAll(() => {
-    Element.prototype.hasPointerCapture = originalHasPointerCapture;
-    Element.prototype.setPointerCapture = originalSetPointerCapture;
-    Element.prototype.releasePointerCapture = originalReleasePointerCapture;
-    Element.prototype.scrollIntoView = originalScrollIntoView;
-});
 
 describe('SelectClassDialog', () => {
     const renderDialog = (

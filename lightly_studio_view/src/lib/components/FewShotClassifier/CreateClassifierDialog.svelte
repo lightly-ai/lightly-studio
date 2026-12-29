@@ -56,7 +56,9 @@
 >
     <Dialog.Portal>
         <Dialog.Overlay />
+        <!-- bits-ui 1.8 can leave its page lock on when one dialog replaces another. -->
         <Dialog.Content
+            preventScroll={false}
             class="h-[90vh] overflow-y-auto border-border bg-background dark:[color-scheme:dark] sm:max-h-[90vh] sm:max-w-[800px]"
         >
             <Dialog.Header>
