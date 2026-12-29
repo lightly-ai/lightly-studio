@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { expect, it, vi } from 'vitest';
 import type { PointCloudWorkspaceLayoutState } from '../pointCloudWorkspaceLayoutContext.svelte';
 import WorkspaceSceneProviderHarness from '../WorkspaceSceneProviderHarness.test.svelte';
+import { createAnnotationFixture } from '#lib/components/PointCloudLabelingWorkspace/domain/domain.testHelpers.ts';
 import { createCuboidTransformState } from '../CuboidLayer/cuboidTransformState';
 
 vi.mock('../SceneViewport/SceneViewport.svelte', async () => ({
@@ -43,6 +44,7 @@ const defaultProps: Props = {
     transforms: createCuboidTransformState({ onTransform: async () => true }),
     isCuboidHidden: () => false,
     isTickAnnotationHidden: () => false,
+    isCuboidLocked: () => false,
     activeTool: 'select',
     effectiveTool: 'select',
     isEditingMode: true,
@@ -157,6 +159,21 @@ it('moves the orthographic views to the right from their panel header', async ()
     expect(
         screen.getByRole('button', { name: 'Show orthographic views at the bottom' })
     ).toBeInTheDocument();
+});
+
+it('passes the lock state to every viewport', () => {
+    const locked = createAnnotationFixture();
+    const transforms = createCuboidTransformState({ onTransform: async () => true });
+    transforms.reconcile([locked, { ...locked, id: 'unlocked' }]);
+    render(WorkspaceSceneProviderHarness, {
+        props: {
+            state: { ...defaultProps, transforms, isCuboidLocked: ({ id }) => id === locked.id }
+        }
+    });
+
+    for (const mode of ['perspective', 'top', 'side', 'front']) {
+        expect(screen.getByLabelText(`${mode} locked cuboids`)).toHaveTextContent('1');
+    }
 });
 
 it('hides the orthographic views from their close button', async () => {
