@@ -1,5 +1,5 @@
 import { createRawSnippet } from 'svelte';
-import { describe, it, expect, onTestFinished, vi } from 'vitest';
+import { describe, it, expect, onTestFinished } from 'vitest';
 import { render, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import VideoPlayer from './VideoPlayer.svelte';
@@ -137,10 +137,6 @@ describe('VideoPlayer', () => {
     });
 
     it('renders the speed menu in the parent portal target outside full screen', async () => {
-        // bits-ui Select uses pointer-capture APIs that jsdom does not implement.
-        Element.prototype.hasPointerCapture = vi.fn(() => false);
-        Element.prototype.setPointerCapture = vi.fn();
-        Element.prototype.releasePointerCapture = vi.fn();
         const portalTarget = document.createElement('div');
         document.body.appendChild(portalTarget);
         const user = userEvent.setup();

@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, it, expect, vi, afterEach } from 'vitest';
+import { beforeEach, describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import userEvent from '@testing-library/user-event';
@@ -277,13 +277,6 @@ describe('PointCloudLabelingWorkspace', () => {
         sessionStorage.removeItem('lightlyStudio_pointCloudAccumulationRadius');
         classDialog.isOpen?.set(false);
     });
-    beforeAll(() => {
-        Element.prototype.scrollIntoView = vi.fn();
-        Element.prototype.hasPointerCapture = vi.fn(() => false);
-        Element.prototype.setPointerCapture = vi.fn();
-        Element.prototype.releasePointerCapture = vi.fn();
-    });
-
     it('renders the chrome and the empty state by default', () => {
         render(PointCloudLabelingWorkspace, {
             props: defaultProps
