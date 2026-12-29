@@ -116,17 +116,18 @@ def interpolate_cuboids(
     )
     if creates:
         replaced_id_set = set(replaced_ids)
+        tick_id_by_replaced_id = {
+            cuboid.annotation.sample_id: cuboid.annotation.parent_sample_id
+            for cuboid in cuboids
+            if cuboid.annotation.sample_id in replaced_id_set
+        }
         _create(
             session=session,
             annotation_source_id=interpolation_range.annotation_source_id,
             creates=replaced_attribute_values.with_replaced_values(
                 session=session,
                 creates=creates,
-                tick_id_by_replaced_id={
-                    cuboid.annotation.sample_id: cuboid.annotation.parent_sample_id
-                    for cuboid in cuboids
-                    if cuboid.annotation.sample_id in replaced_id_set
-                },
+                tick_id_by_replaced_id=tick_id_by_replaced_id,
             ),
         )
     if replaced_ids:
