@@ -54,10 +54,18 @@ const createAnnotation = (sampleId: string, overrides: Partial<AnnotationView> =
     ...overrides
 });
 const box = createAnnotation('box-1');
+// Only the first pixel of the image is in the mask.
+const backgroundPixelCount = IMAGE_SIZE * IMAGE_SIZE - 1;
 const mask = createAnnotation('mask-1', {
     annotation_type: 'segmentation_mask',
     object_detection_details: undefined,
-    segmentation_details: { x: 0, y: 0, width: 1, height: 1, segmentation_mask: [0, 1, 9999] }
+    segmentation_details: {
+        x: 0,
+        y: 0,
+        width: 1,
+        height: 1,
+        segmentation_mask: [0, 1, backgroundPixelCount]
+    }
 });
 
 const RESPONSES: Record<string, unknown> = {
@@ -137,14 +145,17 @@ const selectTool = async (label: string) => {
     await waitFor(() => expect(button).toBeEnabled());
     await fireEvent.click(button);
 };
-// A direct child, because the boxes of the annotations have rects of their own.
-const getDrawRect = (container: Element) =>
-    container.querySelector('svg.z-10 > g > rect[role="button"]')!;
-const getBrushCursor = (container: Element) => container.querySelector('svg.z-10 circle');
 const getAnnotation = (annotationId: string) =>
     screen
         .getAllByTestId('selectable-svg-group')
         .find((group) => group.dataset.groupId === annotationId)!;
+const getImageArea = () => getAnnotation('box-1').closest('svg')!;
+// The boxes of the annotations have rects of their own.
+const getDrawRect = () =>
+    [...getImageArea().querySelectorAll('rect[role="button"]')].find(
+        (rect) => !rect.closest('[data-testid="selectable-svg-group"]')
+    )!;
+const getBrushCursor = () => getImageArea().querySelector('circle');
 const isCardOpen = () => screen.queryByTestId('annotation-card') !== null;
 
 // d3-drag reads `event.view`, which jsdom does not fill in for dispatched events.
@@ -177,26 +188,26 @@ describe('SampleDetailsPanel image area', () => {
 
     describe('tools', () => {
         it('shows a blue cursor for the brush without a class, and a white one for the eraser', async () => {
-            const { container } = renderPanel();
+            renderPanel();
             await selectTool('Mask brush');
-            await fireEvent.pointerMove(getDrawRect(container), { clientX: 50, clientY: 50 });
+            await fireEvent.pointerMove(getDrawRect(), { clientX: 50, clientY: 50 });
 
             expect(screen.getByTestId('brush-tool-popup')).toBeInTheDocument();
-            expect(getBrushCursor(container)).toHaveAttribute('stroke', NO_CLASS_COLOR);
+            expect(getBrushCursor()).toHaveAttribute('stroke', NO_CLASS_COLOR);
 
             await fireEvent.click(screen.getByLabelText('Eraser mode'));
 
             expect(screen.getByTestId('brush-tool-popup')).toBeInTheDocument();
-            expect(getBrushCursor(container)).toHaveAttribute('stroke', 'white');
+            expect(getBrushCursor()).toHaveAttribute('stroke', 'white');
         });
 
         it('outlines the superpixels with the superpixel brush', async () => {
-            const { container } = renderPanel();
+            renderPanel();
             await selectTool('Superpixel brush');
 
             expect(screen.getByTestId('slic-tool-popup')).toBeInTheDocument();
             await waitFor(() =>
-                expect(container.querySelector('svg.z-10 image')).toHaveAttribute(
+                expect(getImageArea().querySelector('image')).toHaveAttribute(
                     'href',
                     CANVAS_DATA_URL
                 )
@@ -204,10 +215,10 @@ describe('SampleDetailsPanel image area', () => {
         });
 
         it('asks for the class of a box drawn with the box tool', async () => {
-            const { container } = renderPanel();
+            renderPanel();
             await selectTool('Bounding Box Tool');
 
-            dispatchMouse('mousedown', getDrawRect(container), 50);
+            dispatchMouse('mousedown', getDrawRect(), 50);
             dispatchMouse('mousemove', window, 80);
             dispatchMouse('mouseup', window, 80);
 
@@ -313,9 +324,9 @@ describe('SampleDetailsPanel image area', () => {
         });
 
         it('resets the zoom and the selection after a navigation', async () => {
-            const { container } = renderPanel();
+            renderPanel();
             await fireEvent.click(getAnnotation('box-1'));
-            await fireEvent.wheel(container.querySelector('svg.z-10')!, { deltaY: -100 });
+            await fireEvent.wheel(getImageArea(), { deltaY: -100 });
             expect(screen.getByTestId('zoom-scale')).not.toHaveTextContent('100%');
 
             navigate();

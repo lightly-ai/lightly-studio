@@ -62,7 +62,7 @@ vi.mock('$app/state', () => ({
 
 vi.mock('#lib/components/SampleAnnotation/utils.ts', () => ({
     getImageCoordsFromMouse: getImageCoordsFromMouseMock,
-    maskToDataUrl: () => 'data:image/png;base64,mock'
+    maskToDataUrl: (mask: Uint8Array) => `data:mask,${mask.join('')}`
 }));
 
 vi.mock(
@@ -265,14 +265,15 @@ describe('SampleSlicRect', () => {
 
     it('highlights the superpixel under the pointer until the pointer leaves', async () => {
         const { container, rect } = await renderReady();
-        const getOverlays = () => container.querySelectorAll('image');
-        await waitFor(() => expect(getOverlays()).toHaveLength(1));
+        // The pointer is on the second of the three superpixels.
+        const getHighlight = () => container.querySelector('image[href="data:mask,010"]');
+        expect(getHighlight()).not.toBeInTheDocument();
 
         await fireEvent.pointerMove(rect);
-        expect(getOverlays()).toHaveLength(2);
+        expect(getHighlight()).toBeInTheDocument();
 
         await fireEvent.pointerLeave(rect);
-        expect(getOverlays()).toHaveLength(1);
+        expect(getHighlight()).not.toBeInTheDocument();
     });
 
     it('gives the class that the user picks in the dialog to the stroke', async () => {
