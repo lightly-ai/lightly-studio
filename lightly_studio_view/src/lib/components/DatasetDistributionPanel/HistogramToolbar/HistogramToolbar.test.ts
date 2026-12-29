@@ -26,7 +26,6 @@ const defaultProps = {
 describe('HistogramToolbar', () => {
     afterEach(() => {
         document.body.innerHTML = '';
-        document.body.style.pointerEvents = '';
     });
 
     it('renders the summary with total count, bin count, and range', () => {

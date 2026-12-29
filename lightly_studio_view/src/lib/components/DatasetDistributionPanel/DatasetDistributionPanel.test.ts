@@ -75,9 +75,8 @@ const comparisonData = [
 
 describe('DatasetDistributionPanel', () => {
     afterEach(() => {
-        // bits-ui dialogs portal into the body and can leave styles behind.
+        // bits-ui dialogs portal into the body.
         document.body.innerHTML = '';
-        document.body.style.pointerEvents = '';
     });
 
     it('renders the title and the class/annotation summary', () => {

@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { configure } from '@testing-library/dom';
-import { vi } from 'vitest';
+import { beforeEach, vi } from 'vitest';
 import { registerApiErrorInterceptor } from '#lib/api/registerApiErrorInterceptor.ts';
 
 // `waitFor`/`findBy*` default to a 1s timeout, independent of vitest's testTimeout.
@@ -129,3 +129,8 @@ Object.defineProperty(Element.prototype, 'animate', {
 
 // Make API errors the same as in the app, which registers this in hooks.client.ts.
 registerApiErrorInterceptor();
+
+// bits-ui unlocks the body one frame after a dialog closes. A test can end before that.
+beforeEach(() => {
+    document.body.style.pointerEvents = '';
+});

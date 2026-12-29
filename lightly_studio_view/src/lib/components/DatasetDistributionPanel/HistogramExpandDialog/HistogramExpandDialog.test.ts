@@ -55,7 +55,6 @@ const renderDialog = (overrides = {}) => {
 describe('HistogramExpandDialog', () => {
     afterEach(() => {
         document.body.innerHTML = '';
-        document.body.style.pointerEvents = '';
     });
 
     it('shows the shared spinner while keeping histogram controls available', () => {

@@ -26,9 +26,8 @@ const renderDialog = (overrides: Partial<Parameters<typeof render>[1]> = {}) => 
 
 describe('DistributionConfigDialog', () => {
     afterEach(() => {
-        // bits-ui dialogs portal into the body and can leave styles behind.
+        // bits-ui dialogs portal into the body.
         document.body.innerHTML = '';
-        document.body.style.pointerEvents = '';
     });
 
     it('renders the title and seeds the input from the applied config', () => {
