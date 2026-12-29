@@ -55,24 +55,27 @@ interface ApiRequest {
 }
 
 /** Answers the API requests with the response of their path and records them. */
-const stubApi = (responses: Record<string, unknown>) => {
+const createApiStub = (responses: Record<string, unknown>) => {
     const requests: ApiRequest[] = [];
-    const originalConfig = client.getConfig();
-    client.setConfig({
-        baseUrl: 'http://localhost',
-        fetch: async (input) => {
+    return {
+        fetch: async (input: RequestInfo | URL) => {
             const request = input as Request;
             const path = new URL(request.url).pathname;
             if (!(path in responses)) return Response.json({}, { status: 404 });
             requests.push({ path, body: await request.json() });
             return Response.json(responses[path]);
-        }
-    });
+        },
+        getRequestBodies: (path: string) =>
+            requests.filter((request) => request.path === path).map(({ body }) => body)
+    };
+};
+
+const installApiFetch = (fetch: typeof globalThis.fetch) => {
+    const originalConfig = client.getConfig();
+    client.setConfig({ baseUrl: 'http://localhost', fetch });
     onTestFinished(() => {
         client.setConfig({ ...originalConfig, fetch: originalConfig.fetch });
     });
-    return (path: string) =>
-        requests.filter((request) => request.path === path).map(({ body }) => body);
 };
 
 // Loaded queries, so the tool is available from the start.
@@ -139,9 +142,14 @@ const createImageInteractions = (container: HTMLElement) => {
     };
 };
 
+interface RenderAssistedLabelingParams {
+    tool: AssistedLabelingStatus;
+}
+
 /** Renders the image and the pop-up of a tool in edit mode. Only the API is a stub. */
-export const renderAssistedLabeling = ({ tool }: { tool: AssistedLabelingStatus }) => {
-    const getRequestBodies = stubApi(API_RESPONSES);
+export const renderAssistedLabeling = ({ tool }: RenderAssistedLabelingParams) => {
+    const { fetch, getRequestBodies } = createApiStub(API_RESPONSES);
+    installApiFetch(fetch);
     enableEditMode();
 
     const refetch = vi.fn();

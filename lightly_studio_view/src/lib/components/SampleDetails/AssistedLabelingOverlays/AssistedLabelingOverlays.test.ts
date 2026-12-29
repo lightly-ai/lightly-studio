@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ComponentProps } from 'svelte';
 import {
     COLLECTION_ID,
+    PREVIEW,
     renderAssistedLabeling,
     SAMPLE_ID
 } from '#lib/components/SampleDetails/AssistedLabelingPopUps/assistedLabeling.testHelpers.ts';
@@ -64,7 +65,13 @@ describe('AssistedLabelingOverlays', () => {
 
         await vi.waitFor(() =>
             expect(getSavedAnnotations()).toEqual([
-                expect.objectContaining({ annotation_type: 'segmentation_mask' })
+                {
+                    parent_sample_id: SAMPLE_ID,
+                    annotation_label_id: 'label-object',
+                    annotation_type: 'segmentation_mask',
+                    segmentation_mask: PREVIEW.segmentation_mask,
+                    ...PREVIEW.bbox
+                }
             ])
         );
     });
