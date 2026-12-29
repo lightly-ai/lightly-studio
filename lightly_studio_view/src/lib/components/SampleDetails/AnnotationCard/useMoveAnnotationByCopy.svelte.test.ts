@@ -424,7 +424,7 @@ describe('useMoveAnnotationByCopy', () => {
         expect(refetch).toHaveBeenCalled();
     });
 
-    it('adds an undo that restores the set attribute values of the original', async () => {
+    it('adds an undo that restores the set attribute values, and a redo that copies all values', async () => {
         mocks.create.mockResolvedValue({ sample_id: 'copy', annotation_type: 'object_detection' });
         await moveByCopy(
             {
@@ -440,6 +440,19 @@ describe('useMoveAnnotationByCopy', () => {
         expect(mocks.create).toHaveBeenCalledExactlyOnceWith(
             expect.objectContaining({
                 attribute_values: [{ attribute_id: 'visibility', attribute_option_id: 'good' }]
+            }),
+            { ...HISTORY_REQUEST, collectionId: 'images' }
+        );
+
+        await mocks.undoActions[0].redo?.();
+
+        expect(mocks.create).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                annotation_collection_name: 'gt',
+                attribute_values: [
+                    { attribute_id: 'visibility', attribute_option_id: 'good' },
+                    { attribute_id: 'parked', attribute_option_id: 'yes' }
+                ]
             }),
             { ...HISTORY_REQUEST, collectionId: 'images' }
         );

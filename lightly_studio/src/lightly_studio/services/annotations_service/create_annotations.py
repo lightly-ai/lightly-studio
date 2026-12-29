@@ -35,6 +35,9 @@ def create_annotations(
 
     The create is one write block, and the function commits it.
 
+    This function does not validate attribute values: callers must first call
+    `attribute_service.validate_values`.
+
     Args:
         session: Database session for executing the operation.
         parent_collection_id: The ID of the collection of the annotated samples.

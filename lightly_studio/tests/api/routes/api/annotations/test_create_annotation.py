@@ -22,6 +22,7 @@ from lightly_studio.models.image import ImageTable
 from lightly_studio.resolvers import annotation_resolver, object_track_resolver
 from lightly_studio.services import annotations_service
 from lightly_studio.services.annotations_service.create_annotation import AnnotationCreateParams
+from tests.helpers_resolvers import create_collection
 
 
 def test_create_annotation_object_detection(
@@ -484,19 +485,19 @@ def test_create_annotation__attribute_values(
     ]
 
 
-def test_create_annotation__option_of_other_attribute(
+def test_create_annotation__attribute_of_other_dataset(
     db_session: Session,
     collection: CollectionTable,
     test_client: TestClient,
     samples: list[ImageTable],
     annotation_labels: list[AnnotationLabelTable],
 ) -> None:
-    visibility = AttributeTable(dataset_id=collection.dataset_id, name="visibility")
-    parked = AttributeTable(dataset_id=collection.dataset_id, name="parked")
-    db_session.add_all([visibility, parked])
+    other_dataset = create_collection(session=db_session, collection_name="other")
+    parked = AttributeTable(dataset_id=other_dataset.dataset_id, name="parked")
+    db_session.add(parked)
     db_session.commit()
-    good = AttributeOptionTable(attribute_id=visibility.attribute_id, name="good", position=0)
-    db_session.add(good)
+    yes = AttributeOptionTable(attribute_id=parked.attribute_id, name="yes", position=0)
+    db_session.add(yes)
     db_session.commit()
 
     response = test_client.post(
@@ -512,7 +513,7 @@ def test_create_annotation__option_of_other_attribute(
             "attribute_values": [
                 {
                     "attribute_id": str(parked.attribute_id),
-                    "attribute_option_id": str(good.attribute_option_id),
+                    "attribute_option_id": str(yes.attribute_option_id),
                 }
             ],
         },
