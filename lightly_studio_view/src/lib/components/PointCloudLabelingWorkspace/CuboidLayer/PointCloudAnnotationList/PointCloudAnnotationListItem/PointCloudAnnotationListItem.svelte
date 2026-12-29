@@ -52,6 +52,10 @@
         isVisibilityLocked?: boolean;
         /** Hides or shows the track of this cuboid. */
         onToggleVisibility?: (cuboid: CuboidAnnotation) => void;
+        /** Whether the cuboid is locked: the row stays selectable, but is read-only. */
+        isLocked?: boolean;
+        /** Locks or unlocks the track of this cuboid. */
+        onToggleLock?: (cuboid: CuboidAnnotation) => void;
         /** Flat distance from the ego; omitted while the ego range is off. */
         distance?: ComponentProps<typeof AnnotationEgoDistance>;
         /** Point cloud of the tick; the details show how many points lie inside the cuboid. */
@@ -76,9 +80,13 @@
         isHidden = false,
         isVisibilityLocked = false,
         onToggleVisibility,
+        isLocked = false,
+        onToggleLock,
         distance,
         pointBatch
     }: Props = $props();
+
+    const canEdit = $derived(editable && !isLocked);
 
     // Only the expanded row counts, because the count visits every point.
     const pointCount = $derived(
@@ -111,21 +119,23 @@
         {className}
         trackNumber={cuboid.trackNumber}
         {isSelected}
-        {editable}
+        editable={canEdit}
         onToggle={() => onToggle(cuboid.id)}
         onLabelChange={(className) =>
             onLabelChange?.(cuboid.id, className, cuboid.annotationSourceId)}
-        onDelete={onDelete ? () => onDelete(cuboid.id) : undefined}
+        onDelete={onDelete && !isLocked ? () => onDelete(cuboid.id) : undefined}
         {isHidden}
         {isVisibilityLocked}
         onToggleVisibility={onToggleVisibility ? () => onToggleVisibility(cuboid) : undefined}
+        {isLocked}
+        onToggleLock={editable && onToggleLock ? () => onToggleLock(cuboid) : undefined}
     />
     {#if isSelected}
         <div class="px-2 pb-3 pt-1">
             <PointCloudAnnotationDetails
                 {annotationSourceName}
                 annotation={{ ...cuboid, annotationClassName: className }}
-                {editable}
+                editable={canEdit}
                 {pointCount}
                 {occupiedTrackIds}
                 onAnnotationChange={handleAnnotationChange}
