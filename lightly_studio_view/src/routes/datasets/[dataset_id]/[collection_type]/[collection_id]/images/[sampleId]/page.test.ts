@@ -159,9 +159,8 @@ describe('image details page', () => {
 
     it('reloads the image after an annotation is deleted', async () => {
         vi.mocked(deleteAnnotation).mockImplementation((async () => {
-            vi.mocked(readImage).mockClear();
             vi.mocked(readImage).mockImplementation((async () => ({
-                data: { ...image, annotations: [] }
+                data: { ...image, annotations: [], metadata_dict: { data: { weather: 'snow' } } }
             })) as never);
             return { data: { status: 'deleted' } };
         }) as never);
@@ -177,8 +176,10 @@ describe('image details page', () => {
             ).not.toBeInTheDocument()
         );
         expect(deleteAnnotation).toHaveBeenCalledOnce();
-        // The row disappears before the request ends, so check the reload itself.
-        await waitFor(() => expect(readImage).toHaveBeenCalled());
+        // The row disappears without a reload, so check a value that only the reload returns.
+        await waitFor(() =>
+            expect(screen.getByTestId('sample-metadata-metadata_weather')).toHaveTextContent('snow')
+        );
     });
 
     it.each([
