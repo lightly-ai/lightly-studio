@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { client } from '#lib/api/lightly_studio_local/client.gen.ts';
 import type {
     AnnotationsFilter,
@@ -59,20 +59,22 @@ const testCases = [
 ];
 
 const originalConfig = client.getConfig();
-
-const stubServerResponse = (response: Response) => {
-    const fetchStub = vi.fn<(request: Request) => Promise<Response>>().mockResolvedValue(response);
-    client.setConfig({ baseUrl: 'http://localhost', fetch: fetchStub as typeof fetch });
-    return fetchStub;
-};
+const fetchStub = vi.fn<(request: Request) => Promise<Response>>();
 
 describe.each(testCases)('fetch sample ids for $name', ({ fetchSampleIds, path, body }) => {
+    beforeEach(() => {
+        fetchStub.mockReset();
+        vi.stubGlobal('fetch', fetchStub);
+        client.setConfig({ baseUrl: 'http://localhost' });
+    });
+
     afterEach(() => {
+        vi.unstubAllGlobals();
         client.setConfig(originalConfig);
     });
 
     it('requests the sample ids of the collection with the filter', async () => {
-        const fetchStub = stubServerResponse(Response.json(['s1', 's2']));
+        fetchStub.mockResolvedValue(Response.json(['s1', 's2']));
 
         expect(await fetchSampleIds()).toEqual(['s1', 's2']);
 
@@ -82,7 +84,7 @@ describe.each(testCases)('fetch sample ids for $name', ({ fetchSampleIds, path, 
     });
 
     it('rejects when the server refuses the request', async () => {
-        stubServerResponse(Response.json({ error: 'Refused.' }, { status: 400 }));
+        fetchStub.mockResolvedValue(Response.json({ error: 'Refused.' }, { status: 400 }));
 
         await expect(fetchSampleIds()).rejects.toThrow('Refused.');
     });
