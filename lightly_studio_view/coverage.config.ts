@@ -37,7 +37,6 @@ const TEMPORARY_EXCEPTIONS = [
     'src/lib/components/CollectionSearch/CollectionSearch.svelte',
     'src/lib/components/CombinedMetadataDimensionsFilters/MetadataFieldRow.svelte',
     'src/lib/components/ConfusionMatrix/ConfusionMatrixPanel/ConfusionMatrixPanel.svelte',
-    'src/lib/components/ExportSamples/ExportSamples.svelte',
     'src/lib/components/FewShotClassifier/ClassifierSamplesGrid.svelte',
     'src/lib/components/FewShotClassifier/ClassifiersMenu.svelte',
     'src/lib/components/FewShotClassifier/CreateClassifierDialog.svelte',
