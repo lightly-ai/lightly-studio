@@ -43,6 +43,7 @@ from lightly_studio.resolvers.annotation_resolver.update_bounding_box import Bou
 from lightly_studio.services import (
     annotation_source_service,
     annotations_service,
+    attribute_service,
     validation_service,
 )
 
@@ -81,7 +82,7 @@ def v1_create_annotations(
     listener: AnnotationListenerDep,
     write_guard: SampleWriteGuardDep,
 ) -> AnnotationCreateResponse:
-    """Add annotations to samples of a collection. Mark the evaluation runs of the source stale."""
+    """Add annotations with their attribute values. Mark the evaluation runs of the source stale."""
     collection = collections.get_collection(session=session, collection_id=collection_id)
     parent_sample_ids = [annotation.parent_sample_id for annotation in request.annotations]
     changed_sample_ids = parent_sample_ids + request.covered_sample_ids
@@ -96,6 +97,11 @@ def v1_create_annotations(
     )
     _validate_object_tracks_in_dataset(
         session=session, dataset_id=collection.dataset_id, annotations=request.annotations
+    )
+    attribute_service.validate_values_of_annotations(
+        session=session,
+        dataset_id=collection.dataset_id,
+        values_by_annotation=[annotation.attribute_values for annotation in request.annotations],
     )
     annotation_ids = annotations_service.create_annotations(
         session=session,

@@ -10,7 +10,11 @@ from uuid import UUID
 import httpx
 
 from lightly_studio.errors import AnnotationSourceInUseError, NotFoundError
-from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationView
+from lightly_studio.models.annotation.annotation_base import (
+    AnnotationCreate,
+    AnnotationView,
+    AnnotationWithAttributeValuesCreate,
+)
 from lightly_studio.models.annotation.annotation_requests import (
     MAX_ANNOTATIONS_PER_REQUEST,
     AnnotationBatchGetRequest,
@@ -108,7 +112,8 @@ class HttpAnnotationTransport:
     ) -> list[UUID]:
         """Add annotations to samples. Mark the evaluation runs of their source stale.
 
-        A failed batch keeps the annotations of the earlier batches.
+        A failed batch keeps the annotations of the earlier batches. A server with an API version
+        before 20 ignores attribute values.
         """
         annotation_batches = batching.batched(
             items=annotations, batch_size=MAX_ANNOTATIONS_PER_REQUEST
@@ -123,7 +128,12 @@ class HttpAnnotationTransport:
         # One request without annotations still creates the annotation collection.
         for annotation_batch, covered_batch in batch_pairs or [([], [])]:
             request = AnnotationCreateRequest(
-                annotations=annotation_batch,
+                annotations=[
+                    AnnotationWithAttributeValuesCreate.model_validate(
+                        annotation, from_attributes=True
+                    )
+                    for annotation in annotation_batch
+                ],
                 collection_name=collection_name,
                 covered_sample_ids=covered_batch,
             )

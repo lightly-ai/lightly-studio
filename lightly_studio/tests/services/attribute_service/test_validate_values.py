@@ -115,3 +115,27 @@ def test_validate_values__two_values_for_one_attribute(db_session: Session) -> N
                 ),
             ],
         )
+
+
+def test_validate_values_of_annotations__same_attribute(db_session: Session) -> None:
+    dataset = create_collection(session=db_session)
+    parked = AttributeTable(dataset_id=dataset.dataset_id, name="parked")
+    db_session.add(parked)
+    db_session.commit()
+    yes = AttributeOptionTable(attribute_id=parked.attribute_id, name="yes", position=0)
+    db_session.add(yes)
+    db_session.commit()
+    value = AttributeValueCreate(
+        attribute_id=parked.attribute_id, attribute_option_id=yes.attribute_option_id
+    )
+
+    # Two annotations can have a value for the same attribute, one annotation cannot have two.
+    attribute_service.validate_values_of_annotations(
+        session=db_session, dataset_id=dataset.dataset_id, values_by_annotation=[[value], [value]]
+    )
+    with pytest.raises(InvalidAttributeValuesError, match="only one value for each attribute"):
+        attribute_service.validate_values_of_annotations(
+            session=db_session,
+            dataset_id=dataset.dataset_id,
+            values_by_annotation=[[value], [value, value]],
+        )
