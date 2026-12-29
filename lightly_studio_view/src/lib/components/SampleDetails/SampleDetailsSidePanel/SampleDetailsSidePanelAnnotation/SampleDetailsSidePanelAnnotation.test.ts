@@ -98,7 +98,10 @@ describe('SampleDetailsSidePanelAnnotation', () => {
             onToggleLock
         });
 
-        await fireEvent.click(screen.getByRole('button', { name: 'Unlock hole annotation' }));
+        const unlockButton = screen.getByRole('button', { name: 'Unlock hole annotation' });
+        expect(unlockButton).toHaveAccessibleDescription(/^Unlock annotation\. Allows new brush/);
+
+        await fireEvent.click(unlockButton);
 
         expect(onToggleLock).toHaveBeenCalledOnce();
     });
