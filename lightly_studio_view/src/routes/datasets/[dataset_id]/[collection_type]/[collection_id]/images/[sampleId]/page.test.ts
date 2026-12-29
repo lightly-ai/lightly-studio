@@ -76,17 +76,23 @@ const annotation: AnnotationView = {
     object_detection_details: { x: 0, y: 0, width: 10, height: 10 },
     created_at: new Date('2026-01-01')
 };
-const image = {
+const image: ImageView = {
     sample_id: 'image-1',
     file_name: 'street.png',
     file_path_abs: '/data/street.png',
     width: 1920,
     height: 80,
     annotations: [annotation],
-    sample: { sample_id: 'image-1', tags: [], captions: [] },
+    sample: {
+        sample_id: 'image-1',
+        created_at: new Date('2026-01-01'),
+        updated_at: new Date('2026-01-01'),
+        tags: [],
+        captions: []
+    },
     tags: [],
     metadata_dict: { data: { weather: 'rain' } }
-} as unknown as ImageView;
+};
 
 const openPage = async (collectionType = 'image', search = '') => {
     page.params = {
@@ -153,6 +159,7 @@ describe('image details page', () => {
 
     it('reloads the image after an annotation is deleted', async () => {
         vi.mocked(deleteAnnotation).mockImplementation((async () => {
+            vi.mocked(readImage).mockClear();
             vi.mocked(readImage).mockImplementation((async () => ({
                 data: { ...image, annotations: [] }
             })) as never);
@@ -170,6 +177,8 @@ describe('image details page', () => {
             ).not.toBeInTheDocument()
         );
         expect(deleteAnnotation).toHaveBeenCalledOnce();
+        // The row disappears before the request ends, so check the reload itself.
+        await waitFor(() => expect(readImage).toHaveBeenCalled());
     });
 
     it.each([

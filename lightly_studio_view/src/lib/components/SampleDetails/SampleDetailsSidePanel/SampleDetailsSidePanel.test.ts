@@ -4,7 +4,7 @@ import { createRawSnippet, type ComponentProps } from 'svelte';
 import { get } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from '$app/state';
-import type { AnnotationView, CaptionView, TagTable } from '#lib/api/lightly_studio_local/index.ts';
+import type { AnnotationView, TagTable } from '#lib/api/lightly_studio_local/index.ts';
 import {
     deleteAnnotation,
     removeTagFromSample,
@@ -130,7 +130,13 @@ describe('SampleDetailsSidePanel', () => {
             sample: {
                 sample_id: 'sample-1',
                 tags,
-                captions: [{ sample_id: 'caption-1', text: 'A cat at night' }] as CaptionView[]
+                captions: [
+                    {
+                        sample_id: 'caption-1',
+                        parent_sample_id: 'sample-1',
+                        text: 'A cat at night'
+                    }
+                ]
             },
             header: createTextSnippet('Panel header'),
             metadataItem: createTextSnippet('Panel metadata')
@@ -273,7 +279,8 @@ describe('SampleDetailsSidePanel', () => {
         });
 
         it('keeps a mask selected, so the mask tool continues on it', async () => {
-            const context = await renderLoadedPanel();
+            // Opening the class picker deselects a selected mask, so the change must restore it.
+            const context = await renderLoadedPanel({}, { annotationId: 'bird-mask' });
 
             await pickClass('bird', 'dog');
 
