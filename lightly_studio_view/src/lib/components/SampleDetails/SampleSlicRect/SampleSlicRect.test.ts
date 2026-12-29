@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import type { ComponentProps } from 'svelte';
@@ -261,5 +261,29 @@ describe('SampleSlicRect', () => {
         unmount();
 
         expect(await picking).toBeNull();
+    });
+
+    it('highlights the superpixel under the pointer until the pointer leaves', async () => {
+        const { container, rect } = await renderReady();
+        const getOverlays = () => container.querySelectorAll('image');
+        await waitFor(() => expect(getOverlays()).toHaveLength(1));
+
+        await fireEvent.pointerMove(rect);
+        expect(getOverlays()).toHaveLength(2);
+
+        await fireEvent.pointerLeave(rect);
+        expect(getOverlays()).toHaveLength(1);
+    });
+
+    it('gives the class that the user picks in the dialog to the stroke', async () => {
+        await renderReady();
+        const picking = useCommitMaskStrokeMock.mock.calls[0][0].requestLabel();
+
+        const search = await screen.findByPlaceholderText('Search or create a class...');
+        await fireEvent.input(search, { target: { value: 'Bus' } });
+        await fireEvent.keyDown(search, { key: 'Enter' });
+
+        expect(await picking).toMatchObject({ label: 'Bus' });
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     });
 });
