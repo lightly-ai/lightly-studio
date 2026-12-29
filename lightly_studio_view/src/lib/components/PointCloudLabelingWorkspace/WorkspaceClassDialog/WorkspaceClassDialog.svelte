@@ -1,5 +1,6 @@
 <script lang="ts">
     import { untrack } from 'svelte';
+    import { toast } from 'svelte-sonner';
     import { SelectClassDialog } from '#lib/components/index.ts';
     import { useWorkspaceControllerContext } from '../pointCloudWorkspaceLayoutContext.svelte';
     import { CuboidSourceSection } from './CuboidSourceSection';
@@ -30,15 +31,38 @@
         return isValid ? draftSource : null;
     });
 
+    // A new cuboid in a track changes the interpolated cuboids of the track.
+    const lockedTrackIds = $derived.by(() => {
+        const source = data.annotationSources.find(({ name }) => name === validDraftSource?.name);
+        if (!source) return [];
+        return (editing.tracks.data ?? [])
+            .filter(({ object_track_number }) =>
+                controller.locks.isTrackLocked({
+                    object_track_number,
+                    annotation_source_id: source.id
+                })
+            )
+            .map(({ object_track_id }) => object_track_id);
+    });
+    const unavailableTrackIds = $derived(new Set([...editing.occupiedTrackIds, ...lockedTrackIds]));
+
+    /** The source can change after the track is chosen, to a source that has the track locked. */
+    function dropLockedTrack(track?: TrackSelection): TrackSelection {
+        if (!track?.objectTrackId || !lockedTrackIds.includes(track.objectTrackId)) return track;
+        toast.info('The chosen track is locked, so the cuboid has no track.');
+        return { objectTrackId: null, isNewTrack: false };
+    }
+
     function confirm(label: string, track?: TrackSelection) {
         if (getCollectionId() !== openedForCollectionId) {
             editing.handleClassDialogCancel();
             return;
         }
+        const unlockedTrack = dropLockedTrack(track);
         if (validDraftSource) {
             targetSource.setTarget(validDraftSource.name, { isNew: validDraftSource.isNew });
         }
-        editing.handleClassSelected(label, track);
+        editing.handleClassSelected(label, unlockedTrack);
     }
 </script>
 
@@ -53,7 +77,7 @@
     initialLabel={$showSelectClassDialog ? editing.getRememberedLabel() : undefined}
     showTrackSelect
     tracks={editing.tracks.data ?? []}
-    occupiedTrackIds={editing.occupiedTrackIds}
+    occupiedTrackIds={unavailableTrackIds}
 >
     {#snippet extra()}
         <CuboidSourceSection

@@ -135,6 +135,8 @@ export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
         isCuboidHidden: visibility.isCuboidHidden,
         isTickAnnotationHidden: visibility.isTickAnnotationHidden,
         isCuboidLocked: locks.isCuboidLocked,
+        isTickAnnotationLocked: locks.isTickAnnotationLocked,
+        isTrackLocked: locks.isTrackLocked,
         activeTool: editing.activeTool,
         effectiveTool: editing.effectiveTool,
         isEditingMode: presentation.isEditingMode,

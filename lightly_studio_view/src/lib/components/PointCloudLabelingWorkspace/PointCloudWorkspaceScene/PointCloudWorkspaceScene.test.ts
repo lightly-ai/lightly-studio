@@ -45,6 +45,8 @@ const defaultProps: Props = {
     isCuboidHidden: () => false,
     isTickAnnotationHidden: () => false,
     isCuboidLocked: () => false,
+    isTickAnnotationLocked: () => false,
+    isTrackLocked: () => false,
     activeTool: 'select',
     effectiveTool: 'select',
     isEditingMode: true,

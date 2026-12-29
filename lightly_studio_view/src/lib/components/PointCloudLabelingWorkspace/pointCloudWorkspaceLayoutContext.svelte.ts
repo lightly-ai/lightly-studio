@@ -55,6 +55,10 @@ export interface PointCloudWorkspaceLayoutState {
     isTickAnnotationHidden: (annotation: TickDetailView['annotations'][number]) => boolean;
     /** True when the user locked the track of the cuboid against edits. */
     isCuboidLocked: ReturnType<typeof useCuboidLocks>['isCuboidLocked'];
+    /** True when the user locked the track of the tick annotation against edits. */
+    isTickAnnotationLocked: ReturnType<typeof useCuboidLocks>['isTickAnnotationLocked'];
+    /** True when the user locked the track against edits. */
+    isTrackLocked: ReturnType<typeof useCuboidLocks>['isTrackLocked'];
     /** Tool selected in the main scene toolbar. */
     activeTool: WorkspaceTool;
     /** Selected tool constrained by current editing permissions. */
