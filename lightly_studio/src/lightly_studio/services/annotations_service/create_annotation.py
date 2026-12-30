@@ -7,20 +7,23 @@ from uuid import UUID
 from pydantic import BaseModel
 from sqlmodel import Session
 
+from lightly_studio.errors import CollectionMismatchError, NotFoundError
 from lightly_studio.models.annotation.annotation_base import (
     AnnotationBaseTable,
-    AnnotationCreate,
     AnnotationType,
+    AnnotationWithAttributeValuesCreate,
 )
 from lightly_studio.models.annotation.cuboid_3d import Cuboid3DCreate
 from lightly_studio.models.annotation.polygon import Polygons
+from lightly_studio.models.attribute import AttributeValueCreate
 from lightly_studio.models.collection import SampleType
 from lightly_studio.resolvers import (
     annotation_resolver,
     collection_resolver,
     object_track_resolver,
+    sample_resolver,
 )
-from lightly_studio.services import annotations_service, object_track_service
+from lightly_studio.services import annotations_service, attribute_service, object_track_service
 from lightly_studio.write_recorder import recorder
 from lightly_studio.write_recorder.action_type import ActionType
 
@@ -29,6 +32,10 @@ class AnnotationCreateParams(BaseModel):
     """Input model for create annotation service.
 
     If annotation_collection_name is None, a default name is set.
+
+    Attributes:
+        attribute_values: The attribute values to set on the new annotation, at most one for each
+            attribute.
     """
 
     annotation_label_id: UUID
@@ -51,6 +58,7 @@ class AnnotationCreateParams(BaseModel):
     start_time_s: float | None = None
     end_time_s: float | None = None
     cuboid_3d: Cuboid3DCreate | None = None
+    attribute_values: list[AttributeValueCreate] = []
 
 
 def create_annotation(session: Session, annotation: AnnotationCreateParams) -> AnnotationBaseTable:
@@ -68,9 +76,28 @@ def create_annotation(session: Session, annotation: AnnotationCreateParams) -> A
 
     Returns:
         The retrieved annotation.
+
+    Raises:
+        NotFoundError: If the collection or the parent sample does not exist.
+        CollectionMismatchError: If the parent sample is in a different dataset than the collection.
+        InvalidAttributeValuesError: If the attribute values cannot be stored on the annotation.
     """
+    collection = collection_resolver.get_by_id(
+        session=session, collection_id=annotation.collection_id
+    )
+    if collection is None:
+        raise NotFoundError(f"Collection {annotation.collection_id} does not exist.")
+    dataset_id = collection.dataset_id
+    _validate_parent_sample(
+        session=session, parent_sample_id=annotation.parent_sample_id, dataset_id=dataset_id
+    )
+    attribute_service.validate_values(
+        session=session, dataset_id=dataset_id, values=annotation.attribute_values
+    )
     try:
-        annotation_id = _create_and_interpolate(session=session, annotation=annotation)
+        annotation_id = _create_and_interpolate(
+            session=session, annotation=annotation, dataset_id=dataset_id
+        )
     except Exception:
         session.rollback()
         raise
@@ -83,17 +110,29 @@ def create_annotation(session: Session, annotation: AnnotationCreateParams) -> A
     return created_annotation
 
 
-def _create_and_interpolate(session: Session, annotation: AnnotationCreateParams) -> UUID:
-    """Creates the annotation and interpolates its track in one write block."""
+def _validate_parent_sample(session: Session, parent_sample_id: UUID, dataset_id: UUID) -> None:
+    parent_sample = sample_resolver.get_by_id(session=session, sample_id=parent_sample_id)
+    if parent_sample is None:
+        raise NotFoundError(f"Sample {parent_sample_id} does not exist.")
+    if parent_sample.collection.dataset_id != dataset_id:
+        raise CollectionMismatchError(
+            f"Sample {parent_sample_id} belongs to a different dataset than the collection."
+        )
+
+
+def _create_and_interpolate(
+    session: Session, annotation: AnnotationCreateParams, dataset_id: UUID
+) -> UUID:
+    """Creates the annotation with its values and interpolates its track in one write block."""
     annotation_data = annotation.model_dump(exclude={"create_new_track"})
     annotation_data["object_track_id"] = _resolve_object_track_id(
-        session=session, annotation=annotation
+        session=session, annotation=annotation, dataset_id=dataset_id
     )
     with recorder.record_writes(session=session, action_type=ActionType.ANNOTATION_CREATE):
         new_annotation_ids = annotations_service.create_annotations(
             session=session,
             parent_collection_id=annotation.collection_id,
-            annotations=[AnnotationCreate(**annotation_data)],
+            annotations=[AnnotationWithAttributeValuesCreate(**annotation_data)],
             collection_name=annotation.annotation_collection_name,
         )
         if not new_annotation_ids:
@@ -105,7 +144,9 @@ def _create_and_interpolate(session: Session, annotation: AnnotationCreateParams
     return new_annotation_ids[0]
 
 
-def _resolve_object_track_id(session: Session, annotation: AnnotationCreateParams) -> UUID | None:
+def _resolve_object_track_id(
+    session: Session, annotation: AnnotationCreateParams, dataset_id: UUID
+) -> UUID | None:
     if annotation.create_new_track and annotation.object_track_id is not None:
         raise ValueError("Cannot set both create_new_track and object_track_id.")
     if not annotation.create_new_track:
@@ -113,7 +154,7 @@ def _resolve_object_track_id(session: Session, annotation: AnnotationCreateParam
             _validate_object_track(
                 session=session,
                 object_track_id=annotation.object_track_id,
-                collection_id=annotation.collection_id,
+                dataset_id=dataset_id,
             )
             _validate_track_has_no_cuboid(
                 session=session,
@@ -123,11 +164,6 @@ def _resolve_object_track_id(session: Session, annotation: AnnotationCreateParam
             )
         return annotation.object_track_id
 
-    collection = collection_resolver.get_by_id(
-        session=session, collection_id=annotation.collection_id
-    )
-    if collection is None:
-        raise ValueError(f"Collection {annotation.collection_id} not found.")
     # Source creation commits, so prepare it before inserting the uncommitted track.
     collection_resolver.get_or_create_child_collection(
         session=session,
@@ -136,22 +172,18 @@ def _resolve_object_track_id(session: Session, annotation: AnnotationCreateParam
         name=annotation.annotation_collection_name,
     )
     track = object_track_resolver.create_with_next_number(
-        session=session, dataset_id=collection.dataset_id, commit=False
+        session=session, dataset_id=dataset_id, commit=False
     )
     return track.object_track_id
 
 
-def _validate_object_track(session: Session, object_track_id: UUID, collection_id: UUID) -> None:
+def _validate_object_track(session: Session, object_track_id: UUID, dataset_id: UUID) -> None:
     track = object_track_resolver.get_by_id(session=session, object_track_id=object_track_id)
     if track is None:
         raise ValueError(f"Object track {object_track_id} not found.")
-    collection = collection_resolver.get_by_id(session=session, collection_id=collection_id)
-    if collection is None:
-        raise ValueError(f"Collection {collection_id} not found.")
-    if track.dataset_id != collection.dataset_id:
+    if track.dataset_id != dataset_id:
         raise ValueError(
-            f"Object track {object_track_id} belongs to a different dataset"
-            f" than collection {collection_id}."
+            f"Object track {object_track_id} belongs to a different dataset than the collection."
         )
 
 

@@ -57,6 +57,8 @@ export interface SceneViewportProps {
     activeTool?: WorkspaceTool;
     /** Whether annotation editing is enabled. */
     isEditingMode?: boolean;
+    /** Whether a cuboid is locked against edits. */
+    isCuboidLocked?: (cuboid: CuboidAnnotation) => boolean;
     /** Projection orientation used for rendering and editing. */
     cameraMode?: CameraMode;
     /** Publishes the initial shared camera scale before other views synchronize. */

@@ -23,10 +23,8 @@ from tests.export import mcap_helpers
 from tests.export.helpers import FakeFrameMarker, WrongLengthFrameMarker
 
 
-def test_build_sequence_messages__round_trip(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_build_sequence_messages__round_trip(tmp_path: Path) -> None:
     dataset, sequence, _ = mcap_helpers.index_recording(tmp_path=tmp_path)
     first_ns, second_ns = helpers.LIDAR_LOG_TIMES_NS
     cuboids = (
@@ -83,10 +81,8 @@ def test_build_sequence_messages__round_trip(
     assert log_time_1 == second_ns
 
 
-def test_build_sequence_messages__cuboids_ordered_by_track_id(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_build_sequence_messages__cuboids_ordered_by_track_id(tmp_path: Path) -> None:
     dataset, sequence, _ = mcap_helpers.index_recording(tmp_path=tmp_path)
     first_ns = helpers.LIDAR_LOG_TIMES_NS[0]
     # The cuboids are stored in an order that differs from the track id order.
@@ -129,10 +125,8 @@ def test_build_sequence_messages__cuboids_ordered_by_track_id(
     assert track_ids == sorted(track_ids)
 
 
-def test_build_sequence_messages__other_annotation_set_is_ignored(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_build_sequence_messages__other_annotation_set_is_ignored(tmp_path: Path) -> None:
     dataset, sequence, _ = mcap_helpers.index_recording(tmp_path=tmp_path)
     first_ns, second_ns = helpers.LIDAR_LOG_TIMES_NS
     add_labels.write_sequence_labels(
@@ -180,10 +174,8 @@ def test_build_sequence_messages__other_annotation_set_is_ignored(
     assert messages[1][1].cuboids == ()
 
 
-def test_build_sequence_messages__transforms_to_target_frame(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_build_sequence_messages__transforms_to_target_frame(tmp_path: Path) -> None:
     dataset, sequence, _ = mcap_helpers.index_recording(
         tmp_path=tmp_path,
         base_link_poses=(
@@ -234,10 +226,8 @@ def test_build_sequence_messages__transforms_to_target_frame(
     assert cuboid.position == pytest.approx((14.0, 0.0, 0.5))
 
 
-def test_build_sequence_messages__holds_the_first_pose(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_build_sequence_messages__holds_the_first_pose(tmp_path: Path) -> None:
     first_ns = helpers.LIDAR_LOG_TIMES_NS[0]
     # The first pose is captured 250 ms after the first tick, outside the 100 ms window.
     dataset, sequence, _ = mcap_helpers.index_recording(
@@ -290,10 +280,8 @@ def test_build_sequence_messages__holds_the_first_pose(
     assert cuboid.position == pytest.approx((14.0, 0.0, 0.5))
 
 
-def test_build_sequence_messages__untransformed_cuboid_fails(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_build_sequence_messages__untransformed_cuboid_fails(tmp_path: Path) -> None:
     # The recording has no /tf topic, so "odom" is not connected to any known frame.
     dataset, sequence, _ = mcap_helpers.index_recording(tmp_path=tmp_path)
     first_ns = helpers.LIDAR_LOG_TIMES_NS[0]
@@ -327,10 +315,8 @@ def test_build_sequence_messages__untransformed_cuboid_fails(
         )
 
 
-def test_build_sequence_messages__untracked_cuboid_fails(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_build_sequence_messages__untracked_cuboid_fails(tmp_path: Path) -> None:
     dataset, sequence, group_ids = mcap_helpers.index_recording(tmp_path=tmp_path)
     session = db_manager.persistent_session()
     annotation_id = mcap_helpers.create_cuboid_annotation(
@@ -352,10 +338,8 @@ def test_build_sequence_messages__untracked_cuboid_fails(
         )
 
 
-def test_build_sequence_messages__track_ids_are_object_track_numbers(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_build_sequence_messages__track_ids_are_object_track_numbers(tmp_path: Path) -> None:
     dataset, sequence, group_ids = mcap_helpers.index_recording(tmp_path=tmp_path)
     session = db_manager.persistent_session()
     parent_track_id = object_track_resolver.create_many(
@@ -398,10 +382,8 @@ def test_build_sequence_messages__track_ids_are_object_track_numbers(
     assert cuboid.parent_track_id == 41
 
 
-def test_build_sequence_messages__log_time_falls_back_to_sweep_timestamp(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_build_sequence_messages__log_time_falls_back_to_sweep_timestamp(tmp_path: Path) -> None:
     # Sync on the camera instead of the lidar, and shift the lidar capture timestamp so
     # it never equals the (camera-derived) sweep timestamp of any tick.
     mcap_path = helpers.write_mcap(tmp_path / "recording.mcap", lidar_stamp_offset_ns=-20_000_000)

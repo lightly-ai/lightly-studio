@@ -19,6 +19,8 @@ export interface CuboidLayerProps {
     activeTool?: Domain.WorkspaceTool;
     /** Whether annotation editing is enabled. */
     isEditingMode?: boolean;
+    /** Whether a cuboid is locked against edits. */
+    isCuboidLocked?: (cuboid: Domain.CuboidAnnotation) => boolean;
     /** Projection orientation used for rendering and editing. */
     cameraMode?: Domain.CameraMode;
     /** Whether this viewport receives the keyboard shortcuts. */

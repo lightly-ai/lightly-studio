@@ -105,16 +105,13 @@ const classifiers = writable<ClassifierInfo[]>([]);
 // Cache collection versions for more efficient image cache busting
 const collectionVersions = writable<Record<string, string>>({});
 
-const { editLock, isEditLocked } = useEditLock();
+const { isEditLocked } = useEditLock();
 const isEditingRequested = writable<boolean>(false);
 // Each edit tool reads this store, so the lock turns all of them off.
 const isEditingMode = derived(
     [isEditingRequested, isEditLocked],
     ([isRequested, isLocked]) => isRequested && !isLocked
 );
-editLock.subscribe((lock) => {
-    if (lock === 'locked') isEditingRequested.set(false);
-});
 const setIsEditingMode = (isEditing: boolean) => {
     isEditingRequested.set(isEditing && !get(isEditLocked));
 };

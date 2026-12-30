@@ -69,3 +69,6 @@ export const getTickDetailsOptions = ({
         }
     };
 };
+
+/** Query key of the details of one tick. */
+export type TickDetailsQueryKey = ReturnType<typeof getTickDetailsOptions>['queryKey'];

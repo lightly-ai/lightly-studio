@@ -10,7 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - In the 3D workspace, set the dimensions of a cuboid once and copy them to its whole track with **Apply dimensions to track**.
+- In the 3D workspace, lock a cuboid in the annotation list to prevent accidental edits. The lock covers its whole track in the same annotation source, until you unlock it or leave the sequence.
 - Servers with several users can limit which samples a user may annotate, caption, tag or sample from: replace `get_sample_write_check` in `create_app`.
+- See the attribute values of each annotation, such as `visibility: fair`, in the annotation list of the image, video frame and 3D frame details, with a note on values that come from an earlier frame. The values are read-only.
+- Python SDK: `McapDataset.add_labels_from_folder` now also adds the attribute values of the cuboids, from metadata such as `attribute.visibility: fair`. It skips a file with an attribute or option that the dataset does not have, and logs the reason. After `ls.connect()`, it skips each file with attribute values.
 
 ### Changed
 
@@ -20,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MCAP files no longer show the top menu. The breadcrumb row now has the buttons for editing, undo, redo, plugins, export and settings.
 - BREAKING: The response to deleting an annotation or a caption that does not exist now has the message in the key `error` instead of `detail`. Read `error` in API clients that show this message.
 - The response to deleting an annotation class that does not exist now has the ID of the class and says "Annotation class" instead of "Annotation label".
+- BREAKING: Python SDK: Adding YOLO boxes or polygons now fails on a malformed label line, for example one with a confidence above 1. Correct the line that the error names, or pass `annotation_task=ls.AnnotationFileTask.INSTANCE_SEGMENTATION` if the label files contain polygons.
 
 ### Deprecated
 
@@ -29,12 +33,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The page no longer stops reacting to clicks after you create, refine or cancel a few-shot classifier.
 - If you may not tag the selected samples, a new tag no longer stays in the tag list without samples.
 - Segmentation mask edits no longer lose pixels when you draw quickly or switch between the brush, the eraser and SLIC.
 - When a page fails because of an error in the GUI, the error page no longer says that the API is not reachable.
 - Delete or Backspace now deletes the selected segmentation mask and a box that you just drew.
 - Undo works again after LightlyStudio could not delete a caption.
 - Running a classifier now marks the evaluation runs of its annotation source as stale, so you know to recompute them.
+- In the 3D workspace, playback no longer shows the old position of a cuboid for a moment after you edit it.
+- When you edit a caption, you can now clear the input and type a new text. The old text no longer comes back.
+- Python SDK: YOLO boxes with a confidence are no longer skipped, and YOLO boxes and polygons now keep their confidence. For predictions that you added before, add them again to a new annotation source.
+- Python SDK: If adding images stops before the embedding step, adding them again now embeds all images of the dataset that have no embedding. Before, some or all of them stayed without one.
 
 ### Security
 

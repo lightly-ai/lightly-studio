@@ -287,6 +287,85 @@ def test_from_decoded_message__non_finite_cuboid(
         scene_update.from_decoded_message(SimpleNamespace(entities=[entity]))
 
 
+def test_from_decoded_message__attributes() -> None:
+    entity = _entity(
+        "truck_3",
+        {
+            "class": "truck",
+            "track_id": "3",
+            "attribute.visibility": "fair",
+            "score": "0.453",
+            "attribute. Parked ": " yes ",
+        },
+        cubes=[_cube()],
+    )
+
+    labels = scene_update.from_decoded_message(SimpleNamespace(entities=[entity]))
+
+    assert labels.cuboids[0].attributes == (("visibility", "fair"), ("Parked", "yes"))
+    assert labels.cuboids[0].class_name == "truck"
+    assert labels.cuboids[0].track_id == 3
+
+
+def test_from_decoded_message__no_attributes() -> None:
+    entity = _entity("truck_3", {"class": "truck", "attributes": "fair"}, cubes=[_cube()])
+
+    labels = scene_update.from_decoded_message(SimpleNamespace(entities=[entity]))
+
+    assert labels.cuboids[0].attributes == ()
+
+
+@pytest.mark.parametrize("key", ["attribute.", "attribute.  "])
+def test_from_decoded_message__attribute_without_name(key: str) -> None:
+    entity = _entity("truck_3", {"class": "truck", key: "fair"}, cubes=[_cube()])
+
+    with pytest.raises(McapAccessError, match="has no attribute name"):
+        scene_update.from_decoded_message(SimpleNamespace(entities=[entity]))
+
+
+@pytest.mark.parametrize("second_key", ["attribute.visibility", "attribute.Visibility"])
+def test_from_decoded_message__attribute_twice(second_key: str) -> None:
+    entity = _entity("truck_3", {}, cubes=[_cube()])
+    entity.metadata = [
+        SimpleNamespace(key="class", value="truck"),
+        SimpleNamespace(key="attribute.visibility", value="fair"),
+        SimpleNamespace(key=second_key, value="fair"),
+    ]
+
+    with pytest.raises(McapAccessError, match=r"has the attribute '[vV]isibility' twice"):
+        scene_update.from_decoded_message(SimpleNamespace(entities=[entity]))
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [
+        [{"key": "class", "value": "truck"}, {"key": "attribute.visibility"}],
+        [{"key": "class", "value": "truck"}, {"key": "attribute.visibility", "value": None}],
+        {"class": "truck", "attribute.visibility": None},
+    ],
+)
+def test_from_decoded_message__attribute_without_value(metadata: Any) -> None:
+    entity = _entity("truck_3", {}, cubes=[_cube()])
+    entity.metadata = metadata
+
+    with pytest.raises(McapAccessError, match="the attribute 'visibility' has no value"):
+        scene_update.from_decoded_message(SimpleNamespace(entities=[entity]))
+
+
+def test_from_decoded_message__ignores_other_metadata_without_value() -> None:
+    entity = _entity("truck_3", {}, cubes=[_cube()])
+    entity.metadata = [
+        {"key": "class", "value": "truck"},
+        {"key": "class"},
+        {"key": "score", "value": None},
+    ]
+
+    labels = scene_update.from_decoded_message(SimpleNamespace(entities=[entity]))
+
+    assert labels.cuboids[0].class_name == "truck"
+    assert labels.cuboids[0].attributes == ()
+
+
 def _cuboid_label(
     track_id: int = 7,
     parent_track_id: int | None = 3,
@@ -386,4 +465,28 @@ def test_to_message__round_trip() -> None:
 
     message = scene_update.to_message(labels=labels, frame_id="odom")
 
+    assert scene_update.from_decoded_message(decoded_message=message) == labels
+
+
+def test_to_message__round_trip_attributes() -> None:
+    cuboid = CuboidLabel(
+        timestamp_ns=1_789_513_603_950_075_334,
+        frame_id="odom",
+        class_name="truck_bed",
+        track_id=7,
+        parent_track_id=None,
+        interpolated=False,
+        position=(12.41, -3.08, 1.62),
+        rotation=(0.0, 0.0, 0.0, 1.0),
+        size=(5.2, 2.44, 1.15),
+        attributes=(("visibility", "fair"), ("Material", "steel")),
+    )
+    labels = SceneUpdateLabels(cuboids=(cuboid,))
+
+    message = scene_update.to_message(labels=labels, frame_id="odom")
+
+    assert message["entities"][0]["metadata"][-2:] == [
+        {"key": "attribute.visibility", "value": "fair"},
+        {"key": "attribute.Material", "value": "steel"},
+    ]
     assert scene_update.from_decoded_message(decoded_message=message) == labels

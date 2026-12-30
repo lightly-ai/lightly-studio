@@ -180,10 +180,8 @@ def test_filter_by_tag(
     assert filtered_annotations[0].sample_id == annotation1.sample_id
 
 
-def test_pagination(
-    db_session: Session,
-    filter_test_data: tuple[AnnotationBaseTable, AnnotationBaseTable],  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("filter_test_data")
+def test_pagination(db_session: Session) -> None:
     """Test pagination of annotations."""
     # Test pagination
     pagination = Paginated(offset=0, limit=1)

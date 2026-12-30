@@ -41,6 +41,9 @@ from lightly_studio.resolvers.collection_resolver.get_collection_details import 
 from lightly_studio.resolvers.collection_resolver.get_collections_overview import (
     get_collections_overview,
 )
+from lightly_studio.resolvers.collection_resolver.get_dataset_ids_by_ids import (
+    get_dataset_ids_by_ids,
+)
 from lightly_studio.resolvers.collection_resolver.get_group_components import (
     get_group_components,
 )
@@ -78,6 +81,7 @@ __all__ = [
     "get_by_name",
     "get_collection_details",
     "get_collections_overview",
+    "get_dataset_ids_by_ids",
     "get_filtered_samples_count",
     "get_group_components",
     "get_names_by_ids",

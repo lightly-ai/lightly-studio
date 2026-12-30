@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import PreviewDeleteButton from './PreviewDeleteButton.svelte';
 
 const defaultProps = {
@@ -28,6 +28,22 @@ describe('PreviewDeleteButton', () => {
         await fireEvent.keyDown(screen.getByRole('button'), { key: 'Enter' });
 
         expect(onDelete).toHaveBeenCalledOnce();
+    });
+
+    it('keeps a press from starting a box or a pan on the image below', async () => {
+        const onImagePress = vi.fn();
+        window.addEventListener('pointerdown', onImagePress);
+        window.addEventListener('mousedown', onImagePress);
+        onTestFinished(() => {
+            window.removeEventListener('pointerdown', onImagePress);
+            window.removeEventListener('mousedown', onImagePress);
+        });
+        render(PreviewDeleteButton, { props: defaultProps });
+
+        await fireEvent.pointerDown(screen.getByRole('button'));
+        await fireEvent.mouseDown(screen.getByRole('button'));
+
+        expect(onImagePress).not.toHaveBeenCalled();
     });
 
     it('does not delete while the instances are saved', async () => {

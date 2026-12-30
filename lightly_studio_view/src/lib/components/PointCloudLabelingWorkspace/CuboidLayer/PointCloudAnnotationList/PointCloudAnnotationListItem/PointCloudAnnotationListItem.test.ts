@@ -10,7 +10,10 @@ vi.mock('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts', () => ({
 vi.mock(
     '#lib/components/PointCloudLabelingWorkspace/pointCloudWorkspaceLayoutContext.svelte.ts',
     () => ({
-        usePointCloudWorkspaceLayoutContext: () => () => ({ datasetId: 'dataset-1' })
+        usePointCloudWorkspaceLayoutContext: () => () => ({
+            datasetId: 'dataset-1',
+            isTrackLocked: () => false
+        })
     })
 );
 vi.mock('#lib/hooks/useTracks/useTracks.svelte.ts', () => ({
@@ -34,6 +37,71 @@ const defaultProps = {
 };
 
 describe('PointCloudAnnotationListItem', () => {
+    it.each([false, true])(
+        'shows the attribute values of an expanded cuboid as text (editable: %s)',
+        (editable) => {
+            render(PointCloudAnnotationListItem, {
+                props: {
+                    ...defaultProps,
+                    isSelected: true,
+                    editable,
+                    cuboid: {
+                        ...cuboid,
+                        attributeValues: [
+                            {
+                                attribute: { attribute_id: 'parked-id', name: 'parked' },
+                                option: { attribute_option_id: 'yes-id', name: 'yes' },
+                                source: 'inherited'
+                            },
+                            {
+                                attribute: { attribute_id: 'visibility-id', name: 'visibility' },
+                                option: { attribute_option_id: 'good-id', name: 'good' },
+                                source: 'set'
+                            }
+                        ]
+                    }
+                }
+            });
+
+            const lines = screen.getAllByTestId('attribute-value');
+            expect(lines).toHaveLength(2);
+            expect(lines[0]).toHaveTextContent('parked: yes from an earlier frame');
+            expect(lines[1]).toHaveTextContent('visibility: good');
+            expect(lines[1]).not.toHaveTextContent('from an earlier frame');
+        }
+    );
+
+    it('shows no attribute values while the cuboid is collapsed', () => {
+        render(PointCloudAnnotationListItem, {
+            props: {
+                ...defaultProps,
+                cuboid: {
+                    ...cuboid,
+                    attributeValues: [
+                        {
+                            attribute: { attribute_id: 'parked-id', name: 'parked' },
+                            option: { attribute_option_id: 'yes-id', name: 'yes' },
+                            source: 'set'
+                        }
+                    ]
+                }
+            }
+        });
+
+        expect(screen.queryByTestId('attribute-value')).not.toBeInTheDocument();
+    });
+
+    it('shows no attribute values for a cuboid without them', () => {
+        render(PointCloudAnnotationListItem, {
+            props: {
+                ...defaultProps,
+                isSelected: true
+            }
+        });
+
+        expect(screen.queryByTestId('attribute-value')).not.toBeInTheDocument();
+    });
+
     it('renders the class name and toggle button', () => {
         render(PointCloudAnnotationListItem, { props: defaultProps });
 
@@ -177,5 +245,75 @@ describe('PointCloudAnnotationListItem', () => {
                 size: [12, cuboid.size[1], cuboid.size[2]]
             })
         );
+    });
+
+    describe('lock', () => {
+        // Three each for location, dimensions and rotation.
+        const GEOMETRY_FIELD_COUNT = 9;
+        const lockProps = {
+            ...defaultProps,
+            cuboid: { ...cuboid, trackId: 'track-1' },
+            isSelected: true,
+            editable: true,
+            onDelete: vi.fn(),
+            onApplyDimensions: vi.fn(),
+            onToggleLock: vi.fn()
+        };
+        const queryEditControls = () => [
+            ...screen.queryAllByRole('spinbutton'),
+            ...screen.queryAllByRole('textbox'),
+            ...screen.queryAllByRole('combobox'),
+            ...screen.queryAllByRole('button', {
+                name: /Delete annotation|Apply dimensions to track/
+            })
+        ];
+
+        it('toggles the lock of the cuboid', async () => {
+            const onToggleLock = vi.fn();
+            render(PointCloudAnnotationListItem, { props: { ...lockProps, onToggleLock } });
+
+            await fireEvent.click(
+                screen.getByRole('button', { name: 'Lock annotation on all frames' })
+            );
+
+            expect(onToggleLock).toHaveBeenCalledExactlyOnceWith(lockProps.cuboid);
+        });
+
+        it('is read-only while locked', async () => {
+            const { rerender } = render(PointCloudAnnotationListItem, { props: lockProps });
+            expect(screen.getAllByRole('spinbutton')).toHaveLength(GEOMETRY_FIELD_COUNT);
+            expect(screen.getAllByRole('combobox').length).toBeGreaterThan(0);
+            expect(
+                screen.getByRole('button', { name: 'Apply dimensions to track' })
+            ).toBeInTheDocument();
+
+            await rerender({ ...lockProps, isLocked: true });
+
+            expect(queryEditControls()).toEqual([]);
+            expect(screen.getByText('Vehicle')).toBeInTheDocument();
+            expect(screen.getByText('Location:')).toBeInTheDocument();
+            expect(
+                screen.getByRole('button', { name: 'Unlock annotation on all frames' })
+            ).toBeInTheDocument();
+        });
+
+        it('can be selected while locked', async () => {
+            const onToggle = vi.fn();
+            render(PointCloudAnnotationListItem, {
+                props: { ...lockProps, isLocked: true, onToggle }
+            });
+
+            await fireEvent.click(screen.getByTestId('point-cloud-annotation-list-row'));
+
+            expect(onToggle).toHaveBeenCalledWith(cuboid.id);
+        });
+
+        it('has no lock button outside edit mode', () => {
+            render(PointCloudAnnotationListItem, {
+                props: { ...lockProps, editable: false, isLocked: true }
+            });
+
+            expect(screen.queryByRole('button', { name: /lock annotation/i })).toBeNull();
+        });
     });
 });

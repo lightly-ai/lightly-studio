@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import Image from '@lucide/svelte/icons/image';
@@ -11,26 +11,6 @@ const goto = vi.fn();
 vi.mock('$app/navigation', () => ({
     goto: (...args: unknown[]) => goto(...args)
 }));
-
-// bits-ui Select uses pointer-capture and scrollIntoView APIs that jsdom doesn't implement.
-const originalHasPointerCapture = Element.prototype.hasPointerCapture;
-const originalSetPointerCapture = Element.prototype.setPointerCapture;
-const originalReleasePointerCapture = Element.prototype.releasePointerCapture;
-const originalScrollIntoView = Element.prototype.scrollIntoView;
-
-beforeAll(() => {
-    Element.prototype.hasPointerCapture = vi.fn(() => false);
-    Element.prototype.setPointerCapture = vi.fn();
-    Element.prototype.releasePointerCapture = vi.fn();
-    Element.prototype.scrollIntoView = vi.fn();
-});
-
-afterAll(() => {
-    Element.prototype.hasPointerCapture = originalHasPointerCapture;
-    Element.prototype.setPointerCapture = originalSetPointerCapture;
-    Element.prototype.releasePointerCapture = originalReleasePointerCapture;
-    Element.prototype.scrollIntoView = originalScrollIntoView;
-});
 
 beforeEach(() => {
     goto.mockClear();

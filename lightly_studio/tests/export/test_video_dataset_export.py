@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from lightly_studio.core.video.video_dataset import VideoDataset
 from lightly_studio.database import db_manager
 from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationType
@@ -13,11 +15,8 @@ from tests.resolvers.video.helpers import VideoStub, create_video_with_frames
 
 
 class TestVideoDatasetExport:
-    def test_to_youtube_vis_segmentation_mask(
-        self,
-        tmp_path: Path,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_to_youtube_vis_segmentation_mask(self, tmp_path: Path) -> None:
         dataset = VideoDataset.create(name="test_video_dataset")
         video_with_frames = create_video_with_frames(
             session=db_manager.persistent_session(),

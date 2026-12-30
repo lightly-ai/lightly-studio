@@ -34,10 +34,8 @@ from tests.resolvers.evaluation_sample_metric_resolver.helpers import (
 )
 
 
-def test_delete_annotation__success(
-    db_session: Session,
-    annotations_test_data: AnnotationsTestData,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("annotations_test_data")
+def test_delete_annotation__success(db_session: Session) -> None:
     """Test deleting an annotation."""
     annotations = annotation_resolver.get_all(db_session).annotations
 

@@ -44,7 +44,9 @@ dependencies = [
     # Unreleased and released labelformat versions can be referenced with this syntax:
     # - "labelformat @ git+https://github.com/lightly-ai/labelformat.git@325a20b"
     # - "labelformat>=0.1.9"
-    "labelformat>=0.1.19",
+    # TODO(Michal, 12/2026): Replace the pin with the first release that contains labelformat #122.
+    # ">=0.1.19" is not sufficient, because 0.1.19 does not contain it.
+    "labelformat @ git+https://github.com/lightly-ai/labelformat.git@cd3f26d",
     "tqdm>=4.65.0",
     "xxhash>=3.5.0",
     "scikit-learn==1.9.1",

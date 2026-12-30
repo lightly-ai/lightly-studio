@@ -20,6 +20,10 @@ beforeEach(() => {
     delete registry['sequence.side-panel.section'];
 });
 
+vi.mock('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts', () => ({
+    useAnnotationLabels: () => ({ data: [] })
+}));
+
 vi.mock('#lib/hooks/useAuth/useAuth.ts', () => ({
     default: vi.fn(() => ({ user: undefined }))
 }));
@@ -62,6 +66,30 @@ describe('PointCloudRightSidePanel', () => {
         render(PointCloudRightSidePanel, { props: { ...defaultProps, cuboids: [cuboid] } });
 
         expect(screen.getAllByTestId('point-cloud-annotation-list-row')).toHaveLength(1);
+    });
+
+    it('shows the lock of each cuboid', async () => {
+        const locked = createAnnotationFixture();
+        const unlocked = { ...locked, id: 'unlocked' };
+        const onToggleLock = vi.fn();
+        render(PointCloudRightSidePanel, {
+            props: {
+                ...defaultProps,
+                cuboids: [locked, unlocked],
+                editable: true,
+                isCuboidLocked: ({ id }: { id: string }) => id === locked.id,
+                onToggleLock
+            }
+        });
+
+        await fireEvent.click(
+            screen.getByRole('button', { name: 'Unlock annotation on all frames' })
+        );
+        await fireEvent.click(
+            screen.getByRole('button', { name: 'Lock annotation on all frames' })
+        );
+
+        expect(onToggleLock.mock.calls).toEqual([[locked], [unlocked]]);
     });
 
     it('hides the tags segments until the sequence and the tick load', () => {

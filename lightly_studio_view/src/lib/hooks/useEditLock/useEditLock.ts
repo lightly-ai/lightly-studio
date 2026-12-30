@@ -1,8 +1,8 @@
 import { derived, readonly, writable, type Readable } from 'svelte/store';
 
 /**
- * Whether the open sample can be edited. `pending` suspends edit mode until the answer is known.
- * `locked` ends it.
+ * Whether the open sample can be edited. `pending` is for the time until the answer is known. Both
+ * `pending` and `locked` suspend edit mode, and it resumes when the lock opens.
  */
 export type EditLock = 'open' | 'pending' | 'locked';
 

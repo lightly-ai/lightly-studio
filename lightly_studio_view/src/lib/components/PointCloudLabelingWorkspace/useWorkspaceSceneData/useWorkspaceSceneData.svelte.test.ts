@@ -141,6 +141,62 @@ describe('scene snapshot consistency', () => {
     });
 });
 
+describe('attribute values', () => {
+    it('shows the values of the new frame, not those of the previous frame', () => {
+        const { workspace, data } = setup();
+        workspace.tickDetails.data = {
+            ...workspace.tickDetails.data,
+            annotations: [
+                {
+                    ...annotation('box-0'),
+                    attribute_values: [
+                        {
+                            attribute: { attribute_id: 'parked', name: 'parked' },
+                            option: { attribute_option_id: 'yes', name: 'yes' },
+                            source: 'set'
+                        }
+                    ]
+                }
+            ]
+        };
+        flushSync();
+        expect(data.cuboids[0].attributeValues).toEqual([
+            {
+                attribute: { attribute_id: 'parked', name: 'parked' },
+                option: { attribute_option_id: 'yes', name: 'yes' },
+                source: 'set'
+            }
+        ]);
+
+        // A buffered frame has its data at once, without placeholder data.
+        workspace.currentTick = 1;
+        workspace.tickDetails.data = {
+            ...workspace.tickDetails.data,
+            annotations: [
+                {
+                    ...annotation('box-1'),
+                    attribute_values: [
+                        {
+                            attribute: { attribute_id: 'parked', name: 'parked' },
+                            option: { attribute_option_id: 'yes', name: 'yes' },
+                            source: 'inherited'
+                        }
+                    ]
+                }
+            ]
+        };
+        flushSync();
+
+        expect(data.cuboids[0].attributeValues).toEqual([
+            {
+                attribute: { attribute_id: 'parked', name: 'parked' },
+                option: { attribute_option_id: 'yes', name: 'yes' },
+                source: 'inherited'
+            }
+        ]);
+    });
+});
+
 describe('current tick points', () => {
     it('keeps the same batch when annotations reload on the same accumulated frame', () => {
         const { workspace, data } = setup();

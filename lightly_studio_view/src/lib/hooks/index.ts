@@ -5,6 +5,7 @@ export { useVideoFrameAnnotations } from '#lib/hooks/useVideoFrameAnnotations/us
 export { useSamplesInfinite } from '#lib/hooks/useSamplesInfinite/useSamplesInfinite.svelte.ts';
 export { holdEditLock } from '#lib/hooks/holdEditLock/holdEditLock.svelte.ts';
 export { useEditLock, type EditLock } from '#lib/hooks/useEditLock/useEditLock.ts';
+export { useEndEditModeWhenLeavingUneditableSample } from '#lib/hooks/useEndEditModeWhenLeavingUneditableSample/useEndEditModeWhenLeavingUneditableSample.ts';
 export { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
 export { useHasEmbeddings } from '#lib/hooks/useHasEmbeddings/useHasEmbeddings.ts';
 export {
@@ -154,7 +155,10 @@ export { useRecomputeEvaluationRun } from '#lib/hooks/useRecomputeEvaluationRun/
 export { useMcapSequenceSummary } from '#lib/hooks/useMcapSequenceSummary/useMcapSequenceSummary.ts';
 export { useMcapSequenceTicks } from '#lib/hooks/useMcapSequenceTicks/useMcapSequenceTicks.svelte.ts';
 export { useTickDetails } from '#lib/hooks/useTickDetails/useTickDetails.ts';
-export { getTickDetailsSequenceQueryKey } from '#lib/hooks/useTickDetails/getTickDetailsOptions.ts';
+export {
+    getTickDetailsSequenceQueryKey,
+    type TickDetailsQueryKey
+} from '#lib/hooks/useTickDetails/getTickDetailsOptions.ts';
 export { useCloudPointFrame } from '#lib/hooks/useCloudPointFrame/useCloudPointFrame.svelte.ts';
 export { useTickCameraFrames } from '#lib/hooks/useTickData/useTickCameraFrames.svelte.ts';
 export { useMcapTickDetailsPrefetch } from '#lib/hooks/useMcapTickDetailsPrefetch/index.ts';

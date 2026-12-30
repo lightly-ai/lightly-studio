@@ -965,6 +965,53 @@ describe('SampleDetailsAnnotationSegment', () => {
         });
     });
 
+    it('updates the attribute values when the annotations of another frame arrive', async () => {
+        mocks.collections = [groundTruthSource];
+        const annotation = createAnnotation('a1', groundTruthSource.collection_id, 'cat');
+        const { rerender } = render(SampleDetailsAnnotationSegment, {
+            ...defaultProps,
+            annotations: [
+                {
+                    ...annotation,
+                    attribute_values: [
+                        {
+                            attribute: { attribute_id: 'parked-id', name: 'parked' },
+                            option: { attribute_option_id: 'yes-id', name: 'yes' },
+                            source: 'set'
+                        }
+                    ]
+                }
+            ]
+        });
+        expect(screen.getByTestId('attribute-value')).toHaveTextContent(/^parked: yes$/);
+
+        await rerender({
+            sampleId: 'sample-2',
+            annotations: [
+                {
+                    ...annotation,
+                    sample_id: 'a2',
+                    attribute_values: [
+                        {
+                            attribute: { attribute_id: 'parked-id', name: 'parked' },
+                            option: { attribute_option_id: 'yes-id', name: 'yes' },
+                            source: 'inherited'
+                        }
+                    ]
+                }
+            ]
+        });
+        expect(screen.getByTestId('attribute-value')).toHaveTextContent(
+            /^parked: yes from an earlier frame$/
+        );
+
+        await rerender({
+            sampleId: 'sample-3',
+            annotations: [{ ...annotation, sample_id: 'a3', attribute_values: [] }]
+        });
+        expect(screen.queryByTestId('attribute-value')).not.toBeInTheDocument();
+    });
+
     it('uses the class of a side-panel relabel for the next new annotation', async () => {
         mocks.collections = [groundTruthSource];
         const user = userEvent.setup();

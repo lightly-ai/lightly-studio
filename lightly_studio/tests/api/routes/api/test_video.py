@@ -6,8 +6,15 @@ from sqlmodel import Session
 
 from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_BAD_REQUEST,
+    HTTP_STATUS_NOT_FOUND,
     HTTP_STATUS_OK,
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
+)
+from lightly_studio.models.annotation.annotation_base import AnnotationType
+from lightly_studio.models.attribute import (
+    AttributeOptionTable,
+    AttributeTable,
+    AttributeValueTable,
 )
 from lightly_studio.models.collection import SampleType
 from lightly_studio.resolvers import metadata_resolver, video_resolver
@@ -337,6 +344,62 @@ def test_get_video_by_id(test_client: TestClient, db_session: Session) -> None:
     result = response.json()
     assert UUID(result["sample_id"]) == sample_id
     assert result["file_path_abs"].endswith("sample1.mp4")
+
+
+def test_get_video_by_id__attribute_values(test_client: TestClient, db_session: Session) -> None:
+    collection = create_collection(session=db_session, sample_type=SampleType.VIDEO)
+    [video_id] = create_videos(
+        session=db_session,
+        collection_id=collection.collection_id,
+        videos=[VideoStub(path="/path/to/sample1.mp4")],
+    )
+    label = create_annotation_label(
+        session=db_session, root_collection_id=collection.collection_id, label_name="highway"
+    )
+    [classification] = create_annotations(
+        session=db_session,
+        collection_id=collection.collection_id,
+        annotations=[
+            AnnotationDetails(
+                sample_id=video_id,
+                annotation_label_id=label.annotation_label_id,
+                annotation_type=AnnotationType.CLASSIFICATION,
+            )
+        ],
+    )
+    visibility = AttributeTable(dataset_id=collection.dataset_id, name="visibility")
+    db_session.add(visibility)
+    db_session.commit()
+    good = AttributeOptionTable(attribute_id=visibility.attribute_id, name="good", position=0)
+    db_session.add(good)
+    db_session.commit()
+    db_session.add(
+        AttributeValueTable(
+            sample_id=classification.sample_id,
+            attribute_id=visibility.attribute_id,
+            attribute_option_id=good.attribute_option_id,
+        )
+    )
+    db_session.commit()
+
+    response = test_client.get(f"/api/videos/{video_id}")
+
+    assert response.status_code == HTTP_STATUS_OK
+    [annotation] = response.json()["sample"]["annotations"]
+    assert annotation["sample_id"] == str(classification.sample_id)
+    assert annotation["attribute_values"] == [
+        {
+            "attribute": {"attribute_id": str(visibility.attribute_id), "name": "visibility"},
+            "option": {"attribute_option_id": str(good.attribute_option_id), "name": "good"},
+            "source": "set",
+        }
+    ]
+
+
+def test_get_video_by_id__not_found(test_client: TestClient) -> None:
+    response = test_client.get(f"/api/videos/{UUID(int=1)}")
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
 
 
 def test_get_fields_bounds(test_client: TestClient, db_session: Session) -> None:

@@ -1,6 +1,7 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
     import type { SceneViewState } from '#lib/components/PointCloudViewer/index.ts';
+    import type { CuboidAnnotation } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
 
     /** Inputs and callbacks for scene viewport content harness. */
     interface Props {
@@ -11,6 +12,8 @@
         /** Projection orientation used for rendering and editing. */
         cameraMode?: string;
         fitKey?: string;
+        cuboids?: readonly CuboidAnnotation[];
+        isCuboidLocked?: (cuboid: CuboidAnnotation) => boolean;
         /** Shared camera state received through the workspace context. */
         viewState?: SceneViewState | null;
         /** Simulates camera navigation without creating a WebGL renderer. */
@@ -23,6 +26,8 @@
         cameraMode = 'perspective',
         viewState,
         fitKey,
+        cuboids = [],
+        isCuboidLocked = () => false,
         onViewStateChange
     }: Props = $props();
     let localViewState = $state<SceneViewState | null>(null);
@@ -44,6 +49,9 @@
     {@render tools?.()}
     <output aria-label={`${cameraMode} scale`}>
         {(viewState ?? localViewState)?.worldUnitsPerPixel ?? 'unset'}
+    </output>
+    <output aria-label={`${cameraMode} locked cuboids`}>
+        {cuboids.filter(isCuboidLocked).length}
     </output>
     <button onclick={navigate}>Navigate {cameraMode}</button>
 </section>

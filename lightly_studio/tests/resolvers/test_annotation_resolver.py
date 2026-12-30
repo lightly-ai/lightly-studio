@@ -259,11 +259,8 @@ def test_get_all_with_mulpiple_labels(db_session: Session, test_data: _TestData)
     )
 
 
-def test_get_all_returns_paginated_results(
-    db_session: Session,
-    # We need the fixture to create test data.
-    test_data: _TestData,  # noqa ARG001
-) -> None:
+@pytest.mark.usefixtures("test_data")
+def test_get_all_returns_paginated_results(db_session: Session) -> None:
     # Test pagination
     annotations = annotation_resolver.get_all(
         session=db_session, pagination=Paginated(offset=0, limit=3)
@@ -277,11 +274,8 @@ def test_get_all_returns_paginated_results(
     assert len(annotations) == 1
 
 
-def test_get_all_returns_total_count(
-    db_session: Session,
-    # We need the fixture to create test data.
-    test_data: _TestData,  # noqa ARG001
-) -> None:
+@pytest.mark.usefixtures("test_data")
+def test_get_all_returns_total_count(db_session: Session) -> None:
     # Test total count without pagination
     annotations_result = annotation_resolver.get_all(
         session=db_session, pagination=Paginated(offset=0, limit=90)

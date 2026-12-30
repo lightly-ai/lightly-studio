@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { readable } from 'svelte/store';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
     AnnotationEvaluationMetricSortExpr,
     EvaluationRunAnnotationMetricsInfoView,
@@ -78,13 +78,6 @@ const IOU_SORT: AnnotationEvaluationMetricSortExpr = {
 const defaultProps = { collectionId: COLLECTION_ID, datasetId: DATASET_ID };
 
 describe('AnnotationOrderBy', () => {
-    beforeAll(() => {
-        Element.prototype.hasPointerCapture = vi.fn(() => false);
-        Element.prototype.setPointerCapture = vi.fn();
-        Element.prototype.releasePointerCapture = vi.fn();
-        Element.prototype.scrollIntoView = vi.fn();
-    });
-
     beforeEach(() => {
         vi.clearAllMocks();
         mocks.metricsProxy.data = [RUN];

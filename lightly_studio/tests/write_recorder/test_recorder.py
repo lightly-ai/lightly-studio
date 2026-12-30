@@ -7,6 +7,7 @@ from uuid import UUID
 
 import pytest
 from pytest_mock import MockerFixture
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session
 
 from lightly_studio.models.collection import CollectionTable
@@ -115,6 +116,29 @@ def test_record_writes__block_raises(
     assert [action.action_type for action in list_recorder.actions] == [
         ActionType.ANNOTATION_CREATE
     ]
+
+
+def test_record_writes__pending_write_that_fails_raises(
+    db_session: Session, list_recorder: ListRecorder, caplog: pytest.LogCaptureFixture
+) -> None:
+    collection = create_collection(session=db_session)
+    duplicate = CollectionTable(
+        collection_id=collection.collection_id,
+        dataset_id=collection.dataset_id,
+        name="duplicate",
+        sample_type=collection.sample_type,
+    )
+
+    with (
+        pytest.raises(IntegrityError),
+        recorder.record_writes(session=db_session, action_type=ActionType.ANNOTATION_CREATE),
+    ):
+        # The session sends the row, which has a taken ID, only after the block.
+        db_session.add(duplicate)
+
+    db_session.rollback()
+    assert list_recorder.actions == []
+    assert caplog.records == []
 
 
 @pytest.mark.usefixtures("failing_recorder")

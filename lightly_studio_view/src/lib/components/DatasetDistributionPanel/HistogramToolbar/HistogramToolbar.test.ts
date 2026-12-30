@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import HistogramToolbar from './HistogramToolbar.svelte';
 import type { HistogramData } from '#lib/components/Histogram/index.ts';
 import { HISTOGRAM_BIN_COUNT_ITEMS } from '../types';
@@ -24,16 +24,8 @@ const defaultProps = {
 };
 
 describe('HistogramToolbar', () => {
-    beforeAll(() => {
-        Element.prototype.scrollIntoView = vi.fn();
-        Element.prototype.hasPointerCapture = vi.fn(() => false);
-        Element.prototype.setPointerCapture = vi.fn();
-        Element.prototype.releasePointerCapture = vi.fn();
-    });
-
     afterEach(() => {
         document.body.innerHTML = '';
-        document.body.style.pointerEvents = '';
     });
 
     it('renders the summary with total count, bin count, and range', () => {

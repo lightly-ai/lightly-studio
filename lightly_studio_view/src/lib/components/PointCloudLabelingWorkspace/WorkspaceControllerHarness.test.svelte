@@ -5,14 +5,16 @@
 
     interface Props {
         client: QueryClient;
+        onCreate?: (controller: ReturnType<typeof createWorkspaceController>) => void;
     }
 
-    const { client }: Props = $props();
+    const { client, onCreate }: Props = $props();
     setQueryClientContext(untrack(() => client));
     const controller = createWorkspaceController(() => ({
         datasetId: 'dataset-1',
         sequenceId: 'sequence-1'
     }));
+    untrack(() => onCreate?.(controller));
 </script>
 
 <p>Ticks: {controller.workspace.ticks.length}</p>

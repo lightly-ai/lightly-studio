@@ -13,27 +13,20 @@ describe('useEditLock', () => {
         setIsEditingMode(false);
     });
 
-    it('suspends edit mode while pending and resumes it when the lock opens', () => {
-        setIsEditingMode(true);
+    it.each(['pending', 'locked'] as const)(
+        'suspends edit mode while %s and resumes it when the lock opens',
+        (lock) => {
+            setIsEditingMode(true);
 
-        setEditLock('pending', TEST_EDIT_LOCK_HOLDER);
-        expect(get(isEditLocked)).toBe(true);
-        expect(get(isEditingMode)).toBe(false);
+            setEditLock(lock, TEST_EDIT_LOCK_HOLDER);
+            expect(get(isEditLocked)).toBe(true);
+            expect(get(isEditingMode)).toBe(false);
 
-        setEditLock('open', TEST_EDIT_LOCK_HOLDER);
-        expect(get(isEditLocked)).toBe(false);
-        expect(get(isEditingMode)).toBe(true);
-    });
-
-    it('ends edit mode when locked', () => {
-        setIsEditingMode(true);
-
-        setEditLock('locked', TEST_EDIT_LOCK_HOLDER);
-        expect(get(isEditingMode)).toBe(false);
-
-        setEditLock('open', TEST_EDIT_LOCK_HOLDER);
-        expect(get(isEditingMode)).toBe(false);
-    });
+            setEditLock('open', TEST_EDIT_LOCK_HOLDER);
+            expect(get(isEditLocked)).toBe(false);
+            expect(get(isEditingMode)).toBe(true);
+        }
+    );
 
     it.each(['pending', 'locked'] as const)('does not start edit mode while %s', (lock) => {
         setEditLock(lock, TEST_EDIT_LOCK_HOLDER);

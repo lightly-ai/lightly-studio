@@ -11,6 +11,7 @@ import type { HistoryMode } from './workspaceOptions';
 import type { PanelDock } from './PanelDockToggle';
 import type { SprayCuboid } from '#lib/components/PointCloudLabelingWorkspace/SprayCuboid/index.ts';
 import type { SourceStylesById } from './useSourceStyles';
+import type { useCuboidLocks } from './useCuboidLocks';
 
 /** Inclusive range of timeline ticks already available for playback. */
 interface BufferRange {
@@ -52,6 +53,12 @@ export interface PointCloudWorkspaceLayoutState {
     isCuboidHidden: (cuboid: CuboidAnnotation) => boolean;
     /** True when the user hid the source or the track of the tick annotation. */
     isTickAnnotationHidden: (annotation: TickDetailView['annotations'][number]) => boolean;
+    /** True when the user locked the track of the cuboid against edits. */
+    isCuboidLocked: ReturnType<typeof useCuboidLocks>['isCuboidLocked'];
+    /** True when the user locked the track of the tick annotation against edits. */
+    isTickAnnotationLocked: ReturnType<typeof useCuboidLocks>['isTickAnnotationLocked'];
+    /** True when the user locked the track against edits. */
+    isTrackLocked: ReturnType<typeof useCuboidLocks>['isTrackLocked'];
     /** Tool selected in the main scene toolbar. */
     activeTool: WorkspaceTool;
     /** Selected tool constrained by current editing permissions. */

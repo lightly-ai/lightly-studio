@@ -1,9 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render } from '@testing-library/svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import ZoomableContainerTestWrapper from './ZoomableContainerTestWrapper.test.svelte';
 
+let notifyResize = () => {};
 class MockResizeObserver {
+    constructor(callback: () => void) {
+        notifyResize = callback;
+    }
     observe() {}
     unobserve() {}
     disconnect() {}
@@ -34,6 +38,7 @@ describe('ZoomableContainer', () => {
 
     afterEach(() => {
         vi.useRealTimers();
+        vi.restoreAllMocks();
         vi.unstubAllGlobals();
     });
 
@@ -184,6 +189,19 @@ describe('ZoomableContainer', () => {
         await fireEvent.keyUp(window, { key: ' ', code: 'Space' });
     });
 
+    it('updates the zoom level when the container is resized', async () => {
+        mockSvgSize(1000, 800);
+        render(ZoomableContainerTestWrapper);
+        await tick();
+        expect(screen.getByTestId('zoom-scale')).toHaveTextContent('100%');
+
+        mockSvgSize(500, 400);
+        notifyResize();
+        await tick();
+
+        expect(screen.getByTestId('zoom-scale')).toHaveTextContent('50%');
+    });
+
     it('zooms on wheel when pan is disabled', async () => {
         const { container } = render(ZoomableContainerTestWrapper, {
             props: { panEnabled: false }
@@ -235,6 +253,12 @@ describe('ZoomableContainer', () => {
         expect(onCanvasClick).toHaveBeenCalledOnce();
     });
 });
+
+// jsdom has no layout, so each SVG has a size of 0.
+function mockSvgSize(width: number, height: number) {
+    vi.spyOn(SVGSVGElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
+    vi.spyOn(SVGSVGElement.prototype, 'clientHeight', 'get').mockReturnValue(height);
+}
 
 // d3-zoom reads `event.view`, which jsdom rejects in the MouseEvent constructor.
 function dispatchMouseEvent(target: EventTarget, type: string, position: number) {

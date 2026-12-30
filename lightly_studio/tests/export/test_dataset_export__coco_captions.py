@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
 from pytest_mock import MockerFixture
 
 from lightly_studio.core.image.image_dataset import ImageDataset
@@ -14,11 +15,8 @@ from tests.helpers_resolvers import ImageStub, create_caption, create_images
 
 
 class TestDatasetExport:
-    def test_to_coco_captions(
-        self,
-        tmp_path: Path,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_to_coco_captions(self, tmp_path: Path) -> None:
         """Tests exporting captions to COCO format."""
         dataset = ImageDataset.create(name="test_dataset")
         image = create_images(
@@ -52,11 +50,8 @@ class TestDatasetExport:
             ],
         }
 
-    def test_to_coco_captions__str_path(
-        self,
-        tmp_path: Path,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_to_coco_captions__str_path(self, tmp_path: Path) -> None:
         """Tests that a string output path is accepted for captions."""
         dataset = ImageDataset.create(name="test_dataset")
 
@@ -69,11 +64,8 @@ class TestDatasetExport:
 
         assert output_json.exists()
 
-    def test_to_coco_captions__default_path(
-        self,
-        mocker: MockerFixture,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_to_coco_captions__default_path(self, mocker: MockerFixture) -> None:
         """Tests that the default output path is used for captions when none is provided."""
         dataset = ImageDataset.create(name="test_dataset")
 

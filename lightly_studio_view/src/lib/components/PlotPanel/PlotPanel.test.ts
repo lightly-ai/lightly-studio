@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient } from '@tanstack/svelte-query';
 import { transferableAbortController } from 'node:util';
 import { client } from '#lib/api/lightly_studio_local/client.gen.ts';
@@ -57,10 +57,6 @@ class ResizeObserverMock {
     disconnect() {}
 }
 
-const originalHasPointerCapture = Element.prototype.hasPointerCapture;
-const originalSetPointerCapture = Element.prototype.setPointerCapture;
-const originalReleasePointerCapture = Element.prototype.releasePointerCapture;
-const originalScrollIntoView = Element.prototype.scrollIntoView;
 const originalResizeObserver = globalThis.ResizeObserver;
 
 vi.stubGlobal('ResizeObserver', ResizeObserverMock);
@@ -277,18 +273,7 @@ describe('PlotPanel.svelte', () => {
         vi.restoreAllMocks();
     });
 
-    beforeAll(() => {
-        Element.prototype.hasPointerCapture = vi.fn(() => false);
-        Element.prototype.setPointerCapture = vi.fn();
-        Element.prototype.releasePointerCapture = vi.fn();
-        Element.prototype.scrollIntoView = vi.fn();
-    });
-
     afterAll(() => {
-        Element.prototype.hasPointerCapture = originalHasPointerCapture;
-        Element.prototype.setPointerCapture = originalSetPointerCapture;
-        Element.prototype.releasePointerCapture = originalReleasePointerCapture;
-        Element.prototype.scrollIntoView = originalScrollIntoView;
         vi.stubGlobal('ResizeObserver', originalResizeObserver);
     });
 

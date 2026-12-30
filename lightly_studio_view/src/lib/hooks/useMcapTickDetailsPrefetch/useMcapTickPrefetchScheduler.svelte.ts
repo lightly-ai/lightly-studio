@@ -40,6 +40,7 @@ export const useMcapTickPrefetchScheduler = ({
     // The same request ID means “continue filling the same buffer”.
     // A new request ID means “start a different buffer”, such as after a jump.
     let currentRequestId: string | undefined;
+    let currentEvictionCount = executor.evictionCount;
     let isRetrying = $state(false);
 
     const retryFailed = async () => {
@@ -66,6 +67,10 @@ export const useMcapTickPrefetchScheduler = ({
             sessionVersion += 1;
         }
         currentRequestId = requestId;
+        const evictionCount = executor.evictionCount;
+        // The old plan can be past the evicted ticks, so start again from the first range.
+        if (currentEvictionCount !== evictionCount) sessionVersion += 1;
+        currentEvictionCount = evictionCount;
         const currentSessionVersion = sessionVersion;
 
         // Convert ranges like [{ startIndex: 2, endIndex: 5 }] into [2, 3, 4, 5].
@@ -100,6 +105,9 @@ export const useMcapTickPrefetchScheduler = ({
         },
         get errors() {
             return executor.errors;
+        },
+        get evictionCount() {
+            return executor.evictionCount;
         }
     };
 };

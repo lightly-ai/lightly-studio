@@ -1,9 +1,14 @@
 from __future__ import annotations
 
 import pytest
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from lightly_studio.errors import AnnotationSourceInUseError, NotFoundError
+from lightly_studio.models.attribute import (
+    AttributeOptionTable,
+    AttributeTable,
+    AttributeValueTable,
+)
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.evaluation_run import EvaluationRunCreate, EvaluationTaskType
 from lightly_studio.resolvers import (
@@ -67,6 +72,47 @@ def test_delete_annotation_source(db_session: Session) -> None:
         session=db_session, parent_sample_ids=[image.sample_id]
     )
     assert [annotation.sample_id for annotation in remaining] == [gt.sample_id]
+
+
+def test_delete_annotation_source__with_attribute_values(db_session: Session) -> None:
+    collection = create_collection(session=db_session)
+    image = create_image(session=db_session, collection_id=collection.collection_id)
+    (gt,) = create_source_annotations(
+        session=db_session, image=image, source_name="ground_truth", count=1
+    )
+    (pred,) = create_source_annotations(
+        session=db_session, image=image, source_name="predictions", count=1
+    )
+    gt_id = gt.sample_id
+    parked = AttributeTable(dataset_id=collection.dataset_id, name="parked")
+    db_session.add(parked)
+    db_session.commit()
+    yes = AttributeOptionTable(attribute_id=parked.attribute_id, name="yes", position=0)
+    db_session.add(yes)
+    db_session.commit()
+    db_session.add(
+        AttributeValueTable(
+            sample_id=gt_id,
+            attribute_id=parked.attribute_id,
+            attribute_option_id=yes.attribute_option_id,
+        )
+    )
+    db_session.add(
+        AttributeValueTable(
+            sample_id=pred.sample_id,
+            attribute_id=parked.attribute_id,
+            attribute_option_id=yes.attribute_option_id,
+        )
+    )
+    db_session.commit()
+
+    annotation_source_service.delete_annotation_source(
+        session=db_session,
+        dataset_collection_id=collection.collection_id,
+        annotation_source_id=pred.annotation_collection_id,
+    )
+
+    assert db_session.exec(select(AttributeValueTable.sample_id)).all() == [gt_id]
 
 
 def test_delete_annotation_source__records_the_annotations_and_all_captions(

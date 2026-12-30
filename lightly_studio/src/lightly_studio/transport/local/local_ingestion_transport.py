@@ -120,18 +120,16 @@ class LocalIngestionTransport:
         """Compute embeddings for images with the default embedding model of the collection.
 
         The images of the collection without an embedding of the default model get one too,
-        so a rerun completes an embedding that failed before.
+        so a rerun completes an embedding that failed or did not run before.
         """
         session = self._get_session()
-        ids_to_embed = list(dict.fromkeys(sample_ids))
         default_model_id = collection_embedding_model_resolver.get_default_by_collection_id(
             session=session, collection_id=collection_id
         )
-        if default_model_id is not None:
-            unembedded_sample_ids = image_resolver.get_unembedded_sample_ids(
-                session=session, collection_id=collection_id, embedding_model_id=default_model_id
-            )
-            ids_to_embed = list(dict.fromkeys([*ids_to_embed, *unembedded_sample_ids]))
+        unembedded_sample_ids = image_resolver.get_unembedded_sample_ids(
+            session=session, collection_id=collection_id, embedding_model_id=default_model_id
+        )
+        ids_to_embed = list(dict.fromkeys([*sample_ids, *unembedded_sample_ids]))
         if not ids_to_embed:
             return
         embed_samples.embed_image_samples(

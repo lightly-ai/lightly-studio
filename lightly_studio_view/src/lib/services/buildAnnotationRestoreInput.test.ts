@@ -4,6 +4,7 @@ import type {
     AnnotationView
 } from '#lib/api/lightly_studio_local/index.ts';
 import { buildAnnotationRestoreInput } from './buildAnnotationRestoreInput';
+import { oneSetAndOneInheritedValue } from './buildAnnotationRestoreInput.testHelpers';
 
 const annotation: AnnotationView = {
     sample_id: 'annotation-123',
@@ -135,6 +136,21 @@ describe('buildAnnotationRestoreInput', () => {
                 expect.objectContaining({ cuboid_3d: cuboidDetails, object_track_id: null })
             );
         });
+    });
+
+    it('restores the set attribute values, but not the values from an earlier frame', () => {
+        const input = buildAnnotationRestoreInput(
+            {
+                ...annotation,
+                attribute_values: oneSetAndOneInheritedValue
+            },
+            'label-id-car',
+            sources
+        );
+
+        expect(input.attribute_values).toEqual([
+            { attribute_id: 'visibility', attribute_option_id: 'good' }
+        ]);
     });
 
     it('leaves the source unset for an unknown source', () => {

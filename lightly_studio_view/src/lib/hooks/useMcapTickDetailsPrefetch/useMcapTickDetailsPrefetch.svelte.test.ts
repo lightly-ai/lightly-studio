@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@tanstack/svelte-query', () => ({
     useQueryClient: () => ({})
 }));
+vi.mock('./evictInvalidatedTicks', () => ({ evictInvalidatedTicks: () => () => undefined }));
 vi.mock('./createMcapTickPrefetchExecutor', () => ({
     createMcapTickPrefetchExecutor: mocks.createExecutor
 }));

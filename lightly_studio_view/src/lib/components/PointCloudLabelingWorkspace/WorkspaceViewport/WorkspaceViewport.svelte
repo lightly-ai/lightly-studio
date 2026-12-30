@@ -50,6 +50,7 @@
     hoveredAnnotationId={layout.hoveredCuboidId}
     activeTool={layout.effectiveTool}
     isEditingMode={layout.isEditingMode}
+    isCuboidLocked={layout.isCuboidLocked}
     {cameraMode}
     isScaleSource={cameraMode === 'perspective' || scene.expandedProjection === cameraMode}
     onselect={layout.onSelect}

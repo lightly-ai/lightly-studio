@@ -149,5 +149,12 @@ getRanges: () => [
 Changing `requestId` resets `bufferedRanges` and `errors`. Changing ranges with the same request ID
 keeps completed ticks and adds only the new work.
 
+### Changed annotations
+
+Call `queryClient.invalidateQueries` with `getTickDetailsSequenceQueryKey` after a change of the
+annotations. `evictInvalidatedTicks` then removes the cached details of each hidden tick, and the
+scheduler loads the ticks of its current ranges again. The tick on the screen keeps its data until
+its refetch completes. The sensor data stays in the cache.
+
 Annotations do not need a separate local cache. They are part of the tick-details query and are
 available from the same TanStack Query cache when the visible tick is opened.

@@ -59,10 +59,9 @@ class TestSampling:
             input_sample_ids=expected_sample_ids,
         )
 
+    @pytest.mark.usefixtures("patch_collection")
     def test_diverse__embedding_model_name_unspecified__video_frames(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        mocker: MockerFixture,
+        self, mocker: MockerFixture
     ) -> None:
         dataset = VideoDataset.create(name="video_dataset")
         create_video_with_frames(
@@ -109,11 +108,8 @@ class TestSampling:
             input_sample_ids=expected_sample_ids,
         )
 
-    def test_diverse__selected_sequence_length(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        mocker: MockerFixture,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_diverse__selected_sequence_length(self, mocker: MockerFixture) -> None:
         dataset = VideoDataset.create(name="video_dataset_sequences")
         create_video_with_frames(
             session=db_manager.persistent_session(),
@@ -367,11 +363,8 @@ class TestSampling:
                 sampling_result_tag_name="weight_sampling",
             )
 
-    def test_metadata_weighting__video_frames(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        mocker: MockerFixture,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_metadata_weighting__video_frames(self, mocker: MockerFixture) -> None:
         dataset = VideoDataset.create(name="video_dataset")
         create_video_with_frames(
             session=db_manager.persistent_session(),

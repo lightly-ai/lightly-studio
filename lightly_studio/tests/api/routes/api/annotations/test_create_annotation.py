@@ -16,11 +16,13 @@ from lightly_studio.models.annotation.segmentation import (
     SegmentationAnnotationView,
 )
 from lightly_studio.models.annotation_label import AnnotationLabelTable
+from lightly_studio.models.attribute import AttributeOptionTable, AttributeTable
 from lightly_studio.models.collection import CollectionTable
 from lightly_studio.models.image import ImageTable
-from lightly_studio.resolvers import object_track_resolver
+from lightly_studio.resolvers import annotation_resolver, object_track_resolver
 from lightly_studio.services import annotations_service
 from lightly_studio.services.annotations_service.create_annotation import AnnotationCreateParams
+from tests.helpers_resolvers import create_collection
 
 
 def test_create_annotation_object_detection(
@@ -435,3 +437,88 @@ def test_create_annotation_cuboid_3d__with_object_track(
     assert result.object_track_id == track_id
     assert result.cuboid_3d_details is not None
     assert result.cuboid_3d_details.interpolated is True
+
+
+def test_create_annotation__attribute_values(
+    db_session: Session,
+    collection: CollectionTable,
+    test_client: TestClient,
+    samples: list[ImageTable],
+    annotation_labels: list[AnnotationLabelTable],
+) -> None:
+    visibility = AttributeTable(dataset_id=collection.dataset_id, name="visibility")
+    db_session.add(visibility)
+    db_session.commit()
+    good = AttributeOptionTable(attribute_id=visibility.attribute_id, name="good", position=0)
+    db_session.add(good)
+    db_session.commit()
+
+    response = test_client.post(
+        f"/api/collections/{collection.collection_id}/annotations",
+        json={
+            "annotation_label_id": str(annotation_labels[0].annotation_label_id),
+            "annotation_type": "object_detection",
+            "parent_sample_id": str(samples[0].sample_id),
+            "x": 10,
+            "y": 20,
+            "width": 30,
+            "height": 40,
+            "attribute_values": [
+                {
+                    "attribute_id": str(visibility.attribute_id),
+                    "attribute_option_id": str(good.attribute_option_id),
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    annotation = test_client.get(
+        f"/api/collections/{collection.collection_id}/annotations/{response.json()['sample_id']}"
+    )
+    assert annotation.json()["attribute_values"] == [
+        {
+            "attribute": {"attribute_id": str(visibility.attribute_id), "name": "visibility"},
+            "option": {"attribute_option_id": str(good.attribute_option_id), "name": "good"},
+            "source": "set",
+        }
+    ]
+
+
+def test_create_annotation__attribute_of_other_dataset(
+    db_session: Session,
+    collection: CollectionTable,
+    test_client: TestClient,
+    samples: list[ImageTable],
+    annotation_labels: list[AnnotationLabelTable],
+) -> None:
+    other_dataset = create_collection(session=db_session, collection_name="other")
+    parked = AttributeTable(dataset_id=other_dataset.dataset_id, name="parked")
+    db_session.add(parked)
+    db_session.commit()
+    yes = AttributeOptionTable(attribute_id=parked.attribute_id, name="yes", position=0)
+    db_session.add(yes)
+    db_session.commit()
+
+    response = test_client.post(
+        f"/api/collections/{collection.collection_id}/annotations",
+        json={
+            "annotation_label_id": str(annotation_labels[0].annotation_label_id),
+            "annotation_type": "object_detection",
+            "parent_sample_id": str(samples[0].sample_id),
+            "x": 10,
+            "y": 20,
+            "width": 30,
+            "height": 40,
+            "attribute_values": [
+                {
+                    "attribute_id": str(parked.attribute_id),
+                    "attribute_option_id": str(yes.attribute_option_id),
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    # The rejected request leaves no annotation behind.
+    assert annotation_resolver.get_all(session=db_session).annotations == []
