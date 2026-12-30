@@ -22,6 +22,7 @@ from lightly_studio.models.attribute import (
 )
 from lightly_studio.resolvers import attribute_resolver, dataset_resolver
 from lightly_studio.services import attribute_service
+from lightly_studio.services.attribute_service.add_attributes import _ADD_LOCK
 from tests.helpers_resolvers import create_collection
 
 
@@ -320,3 +321,39 @@ def test_add_attributes__dataset_locked_by_other_process(
                 definitions=[AttributeDefinition(name="parked", option_names=["no"])],
             )
     engine.close()
+
+
+@pytest.mark.postgres_only
+def test_add_attributes__caller_holds_dataset_lock(
+    postgres_url: str | None, db_session: Session
+) -> None:
+    # The engine of `db_session` has one connection, and this test needs two.
+    db_session.close()
+    engine = DatabaseEngine(engine_url=postgres_url)
+    with engine.session() as session:
+        dataset_id = create_collection(session=session).dataset_id
+
+    def _add_with_dataset_lock() -> list[AttributeDefinition]:
+        with engine.session() as session:
+            dataset_resolver.lock_for_update(session=session, dataset_id=dataset_id)
+            caller_has_lock.set()
+            return attribute_service.add_attributes(
+                session=session,
+                dataset_id=dataset_id,
+                definitions=[AttributeDefinition(name="parked", option_names=["yes"])],
+            )
+
+    caller_has_lock = threading.Event()
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        # This block does the steps of another call, which has the process lock.
+        with _ADD_LOCK, engine.session() as other_session:
+            future = executor.submit(_add_with_dataset_lock)
+            assert caller_has_lock.wait(timeout=10)
+            # The caller must release the row while it waits for the process lock. If not, the
+            # timeout ends the deadlock.
+            other_session.execute(text("SET lock_timeout = '3s'"))
+            dataset_resolver.lock_for_update(session=other_session, dataset_id=dataset_id)
+        created = future.result(timeout=10)
+    engine.close()
+
+    assert created == [AttributeDefinition(name="parked", option_names=["yes"])]

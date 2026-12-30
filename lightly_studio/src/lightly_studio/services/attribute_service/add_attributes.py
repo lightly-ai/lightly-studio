@@ -46,9 +46,10 @@ def add_attributes(
     """
     definitions = [_strip_names(definition=definition) for definition in definitions]
     _check_definitions(definitions=definitions)
+    # A transaction that is already open can miss the attributes of an earlier call. It can also
+    # lock the dataset row, so a commit after the wait for `_ADD_LOCK` can cause a deadlock.
+    session.commit()
     with _ADD_LOCK:
-        # A transaction that is already open can miss the attributes of an earlier call.
-        session.commit()
         try:
             new_definitions = _write_missing(
                 session=session, dataset_id=dataset_id, definitions=definitions
