@@ -4,6 +4,10 @@ from uuid import UUID
 
 from sqlmodel import Session
 
+from lightly_studio.models.annotation.annotation_base import (
+    AnnotationBaseTable,
+    AnnotationType,
+)
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.models.attribute import (
     AttributeOptionTable,
@@ -11,6 +15,7 @@ from lightly_studio.models.attribute import (
     AttributeValueTable,
 )
 from lightly_studio.models.collection import SampleType
+from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.sequence import SampleSequenceLinkCreate, SequenceTable
 from lightly_studio.resolvers import (
     attribute_value_resolver,
@@ -43,20 +48,10 @@ def test_get_inherited_by_annotation_ids__all_frames_track_twice_on_frame(
         session=db_session,
         tracks=[ObjectTrackCreate(dataset_id=dataset.dataset_id, object_track_number=1)],
     )
-    twin_a, twin_b, annotation = create_annotations(
+    [annotation] = create_annotations(
         session=db_session,
         collection_id=video.video_frames_collection_id,
         annotations=[
-            AnnotationDetails(
-                sample_id=video.frame_sample_ids[0],
-                annotation_label_id=label.annotation_label_id,
-                object_track_id=track_id,
-            ),
-            AnnotationDetails(
-                sample_id=video.frame_sample_ids[0],
-                annotation_label_id=label.annotation_label_id,
-                object_track_id=track_id,
-            ),
             AnnotationDetails(
                 sample_id=video.frame_sample_ids[1],
                 annotation_label_id=label.annotation_label_id,
@@ -64,6 +59,37 @@ def test_get_inherited_by_annotation_ids__all_frames_track_twice_on_frame(
             ),
         ],
     )
+    # Two annotations of the track are on the first frame. Their IDs are fixed, because the lower
+    # ID decides which value the later frame inherits.
+    low_id = UUID(int=1)
+    high_id = UUID(int=2)
+    annotation_collection_id = annotation.sample.collection_id
+    db_session.add_all(
+        [
+            SampleTable(sample_id=low_id, collection_id=annotation_collection_id),
+            SampleTable(sample_id=high_id, collection_id=annotation_collection_id),
+        ]
+    )
+    db_session.commit()
+    db_session.add_all(
+        [
+            AnnotationBaseTable(
+                sample_id=low_id,
+                annotation_type=AnnotationType.OBJECT_DETECTION,
+                annotation_label_id=label.annotation_label_id,
+                parent_sample_id=video.frame_sample_ids[0],
+                object_track_id=track_id,
+            ),
+            AnnotationBaseTable(
+                sample_id=high_id,
+                annotation_type=AnnotationType.OBJECT_DETECTION,
+                annotation_label_id=label.annotation_label_id,
+                parent_sample_id=video.frame_sample_ids[0],
+                object_track_id=track_id,
+            ),
+        ]
+    )
+    db_session.commit()
     visibility = AttributeTable(dataset_id=dataset.dataset_id, name="visibility")
     db_session.add(visibility)
     db_session.commit()
@@ -73,14 +99,14 @@ def test_get_inherited_by_annotation_ids__all_frames_track_twice_on_frame(
     db_session.commit()
     db_session.add(
         AttributeValueTable(
-            sample_id=twin_a.sample_id,
+            sample_id=low_id,
             attribute_id=visibility.attribute_id,
             attribute_option_id=fair.attribute_option_id,
         )
     )
     db_session.add(
         AttributeValueTable(
-            sample_id=twin_b.sample_id,
+            sample_id=high_id,
             attribute_id=visibility.attribute_id,
             attribute_option_id=good.attribute_option_id,
         )
@@ -90,23 +116,18 @@ def test_get_inherited_by_annotation_ids__all_frames_track_twice_on_frame(
     values = attribute_value_resolver.get_inherited_by_annotation_ids(
         session=db_session,
         annotation_ids=[
-            twin_a.sample_id,
-            twin_b.sample_id,
+            low_id,
+            high_id,
             annotation.sample_id,
         ],
     )
 
-    # The twins are on the same frame, so they inherit nothing from each other. The value of the
-    # twin with the lower ID wins on the later frame.
-    option_id_by_twin_id: dict[UUID, UUID] = {
-        twin_a.sample_id: fair.attribute_option_id,
-        twin_b.sample_id: good.attribute_option_id,
-    }
+    # The annotations on the first frame inherit nothing from each other.
     assert values == [
         InheritedAttributeValue(
             annotation_id=annotation.sample_id,
             attribute_id=visibility.attribute_id,
-            attribute_option_id=option_id_by_twin_id[min(twin_a.sample_id, twin_b.sample_id)],
+            attribute_option_id=fair.attribute_option_id,
         ),
     ]
 

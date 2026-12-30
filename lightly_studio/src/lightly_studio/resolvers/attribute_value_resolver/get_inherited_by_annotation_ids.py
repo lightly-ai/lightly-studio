@@ -180,7 +180,8 @@ def _get_annotation_positions(
     ).all()
     annotations_by_track: defaultdict[_TrackKey, list[_AnnotationPosition]] = defaultdict(list)
     for object_track_id, parent_id, position, annotation_id in rows:
-        annotations_by_track[_TrackKey(object_track_id, parent_id)].append(
+        track = _TrackKey(object_track_id=object_track_id, parent_id=parent_id)
+        annotations_by_track[track].append(
             _AnnotationPosition(position=position, annotation_id=annotation_id)
         )
     return annotations_by_track
@@ -265,7 +266,8 @@ def _get_stored_values(
     ).all()
     values_by_track: defaultdict[_TrackKey, list[_StoredValue]] = defaultdict(list)
     for object_track_id, parent_id, position, attribute_id, attribute_option_id in rows:
-        values_by_track[_TrackKey(object_track_id, parent_id)].append(
+        track = _TrackKey(object_track_id=object_track_id, parent_id=parent_id)
+        values_by_track[track].append(
             _StoredValue(
                 position=position,
                 attribute_id=attribute_id,
