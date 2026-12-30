@@ -14,7 +14,12 @@ vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', async (importOriginal) => ({
 }));
 vi.mock(
     '#lib/components/PointCloudLabelingWorkspace/pointCloudWorkspaceLayoutContext.svelte.ts',
-    () => ({ usePointCloudWorkspaceLayoutContext: () => () => ({ datasetId: 'ds-1' }) })
+    () => ({
+        usePointCloudWorkspaceLayoutContext: () => () => ({
+            datasetId: 'ds-1',
+            isTrackLocked: () => false
+        })
+    })
 );
 
 const BUTTON_NAME = 'Apply dimensions to track';

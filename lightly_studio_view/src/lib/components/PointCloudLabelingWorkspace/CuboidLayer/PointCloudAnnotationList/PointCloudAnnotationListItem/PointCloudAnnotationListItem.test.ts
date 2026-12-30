@@ -10,7 +10,10 @@ vi.mock('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts', () => ({
 vi.mock(
     '#lib/components/PointCloudLabelingWorkspace/pointCloudWorkspaceLayoutContext.svelte.ts',
     () => ({
-        usePointCloudWorkspaceLayoutContext: () => () => ({ datasetId: 'dataset-1' })
+        usePointCloudWorkspaceLayoutContext: () => () => ({
+            datasetId: 'dataset-1',
+            isTrackLocked: () => false
+        })
     })
 );
 vi.mock('#lib/hooks/useTracks/useTracks.svelte.ts', () => ({
