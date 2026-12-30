@@ -8,10 +8,12 @@ from uuid import UUID
 
 import pytest
 from pytest_mock import MockerFixture
+from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 from sqlmodel import Session
 
 from lightly_studio.database.db_manager import DatabaseEngine
+from lightly_studio.errors import InvalidAttributeDefinitionError
 from lightly_studio.models.attribute import (
     AttributeDefinition,
     AttributeOptionTable,
@@ -120,6 +122,10 @@ def test_add_attributes__spaces_around_names(db_session: Session) -> None:
     )
 
     assert created == [AttributeDefinition(name="parked", option_names=["yes", "not sure"])]
+    attributes = attribute_resolver.get_all_by_dataset_id(session=db_session, dataset_id=dataset_id)
+    assert [
+        (attribute.name, [option.name for option in attribute.options]) for attribute in attributes
+    ] == [("parked", ["yes", "not sure"])]
 
 
 @pytest.mark.parametrize(
@@ -162,7 +168,7 @@ def test_add_attributes__invalid_definition(
 ) -> None:
     dataset_id = create_collection(session=db_session).dataset_id
 
-    with pytest.raises(ValueError, match=message):
+    with pytest.raises(InvalidAttributeDefinitionError, match=message):
         attribute_service.add_attributes(
             session=db_session,
             dataset_id=dataset_id,
@@ -190,7 +196,9 @@ def test_add_attributes__max_options(db_session: Session) -> None:
         dataset_id=dataset_id,
         definitions=[AttributeDefinition(name="lane", option_names=["0", "last"])],
     )
-    with pytest.raises(ValueError, match="'lane' can have at most 1000 options"):
+    with pytest.raises(
+        InvalidAttributeDefinitionError, match="'lane' can have at most 1000 options"
+    ):
         attribute_service.add_attributes(
             session=db_session,
             dataset_id=dataset_id,
@@ -284,3 +292,31 @@ def test_add_attributes__concurrent_calls(
     assert len(created) == 1
     assert len(attributes) == 1
     assert {option.name for option in attributes[0].options} == {"yes", "no"}
+
+
+@pytest.mark.postgres_only
+def test_add_attributes__dataset_locked_by_other_process(
+    postgres_url: str | None, db_session: Session
+) -> None:
+    # The engine of `db_session` has one connection, and this test needs two.
+    db_session.close()
+    engine = DatabaseEngine(engine_url=postgres_url)
+    with engine.session() as session:
+        dataset_id = create_collection(session=session).dataset_id
+        attribute_service.add_attributes(
+            session=session,
+            dataset_id=dataset_id,
+            definitions=[AttributeDefinition(name="parked", option_names=["yes"])],
+        )
+
+    with engine.session() as other_process_session, engine.session() as session:
+        dataset_resolver.lock_for_update(session=other_process_session, dataset_id=dataset_id)
+        session.execute(text("SET lock_timeout = '100ms'"))
+        # The attribute exists, because an insert of an attribute also waits for the dataset row.
+        with pytest.raises(OperationalError, match="lock timeout"):
+            attribute_service.add_attributes(
+                session=session,
+                dataset_id=dataset_id,
+                definitions=[AttributeDefinition(name="parked", option_names=["no"])],
+            )
+    engine.close()

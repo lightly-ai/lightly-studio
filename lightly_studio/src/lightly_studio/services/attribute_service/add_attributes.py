@@ -8,6 +8,7 @@ from uuid import UUID
 
 from sqlmodel import Session
 
+from lightly_studio.errors import InvalidAttributeDefinitionError
 from lightly_studio.models.attribute import AttributeDefinition, AttributeWithOptions
 from lightly_studio.resolvers import attribute_resolver, dataset_resolver
 
@@ -24,8 +25,11 @@ def add_attributes(
     """Add the attributes that a dataset does not have, and the options that its attributes miss.
 
     Names match ignoring case, and spaces around them are removed. New options go after the
-    existing options. Nothing is deleted. All changes are in one transaction, so an error changes
-    nothing. Calls at the same time wait for each other.
+    existing options. Nothing is deleted. Calls at the same time wait for each other.
+
+    The function adds everything in one transaction, so an error adds nothing. It commits the
+    session before that transaction, so changes that the caller did not commit are saved, also if
+    an error follows.
 
     Args:
         session: The database session.
@@ -36,9 +40,9 @@ def add_attributes(
         The definitions of the attributes that were created.
 
     Raises:
-        ValueError: If a name or an option name is empty, if an attribute or one of its options is
-            listed more than once, if an attribute has no options, or if an attribute gets more
-            than `MAX_ATTRIBUTE_OPTIONS` options.
+        InvalidAttributeDefinitionError: If a name or an option name is empty, if an attribute or
+            one of its options is listed more than once, if an attribute has no options, or if an
+            attribute gets more than `MAX_ATTRIBUTE_OPTIONS` options.
     """
     definitions = [_strip_names(definition=definition) for definition in definitions]
     _check_definitions(definitions=definitions)
@@ -95,9 +99,9 @@ def _check_definitions(definitions: Sequence[AttributeDefinition]) -> None:
     seen_names: set[str] = set()
     for definition in definitions:
         if not definition.name:
-            raise ValueError("An attribute name must not be empty.")
+            raise InvalidAttributeDefinitionError("An attribute name must not be empty.")
         if definition.name.lower() in seen_names:
-            raise ValueError(
+            raise InvalidAttributeDefinitionError(
                 f"The attribute '{definition.name}' is in the list more than once, ignoring case."
             )
         seen_names.add(definition.name.lower())
@@ -106,13 +110,17 @@ def _check_definitions(definitions: Sequence[AttributeDefinition]) -> None:
 
 def _check_options(definition: AttributeDefinition) -> None:
     if not definition.option_names:
-        raise ValueError(f"The attribute '{definition.name}' must have at least one option.")
+        raise InvalidAttributeDefinitionError(
+            f"The attribute '{definition.name}' must have at least one option."
+        )
     seen_names: set[str] = set()
     for name in definition.option_names:
         if not name:
-            raise ValueError(f"The attribute '{definition.name}' has an empty option name.")
+            raise InvalidAttributeDefinitionError(
+                f"The attribute '{definition.name}' has an empty option name."
+            )
         if name.lower() in seen_names:
-            raise ValueError(
+            raise InvalidAttributeDefinitionError(
                 f"The attribute '{definition.name}' has the option '{name}' more than once, "
                 "ignoring case."
             )
@@ -122,7 +130,7 @@ def _check_options(definition: AttributeDefinition) -> None:
 
 def _check_option_count(name: str, count: int) -> None:
     if count > MAX_ATTRIBUTE_OPTIONS:
-        raise ValueError(
+        raise InvalidAttributeDefinitionError(
             f"The attribute '{name}' can have at most {MAX_ATTRIBUTE_OPTIONS} options, "
             f"but it would have {count}."
         )

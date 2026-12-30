@@ -42,6 +42,13 @@ class InvalidAttributeValuesError(ValueError):
     """
 
 
+class InvalidAttributeDefinitionError(ValueError):
+    """Exception signaling that an attribute cannot be created or extended as defined.
+
+    It is a ValueError, so the ValueError handler of the routes gives status 400.
+    """
+
+
 class EvaluationNotFoundError(NotFoundError, ValueError):
     """Exception signaling that a collection or an evaluation run of an evaluation does not exist.
 
