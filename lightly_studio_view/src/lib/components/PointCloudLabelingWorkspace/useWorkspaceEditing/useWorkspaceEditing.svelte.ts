@@ -27,7 +27,8 @@ export function useWorkspaceEditing(
     getOptions: () => WorkspaceOptions,
     getData: () => ReturnType<typeof useWorkspaceSceneData>,
     getIsEditingMode: () => boolean,
-    getTarget: () => CuboidTarget
+    getTarget: () => CuboidTarget,
+    isTrackLocked: Parameters<typeof useCreateCuboidAnnotation>[0]['isTrackLocked']
 ) {
     const queryClient = useQueryClient();
     // Track bars show which ticks have annotations, so refresh them when that changes.
@@ -70,6 +71,7 @@ export function useWorkspaceEditing(
         tracks
     } = useCreateCuboidAnnotation({
         getTarget,
+        isTrackLocked,
         getCollectionId: () => getOptions().annotationSourceCollectionId,
         getDatasetId: () => getOptions().datasetId,
         getTickSampleId: () => {

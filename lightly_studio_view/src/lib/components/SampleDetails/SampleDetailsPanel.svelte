@@ -16,7 +16,6 @@
 
     import { cn } from '#lib/utils/shadcn.ts';
     import { getAnnotations } from '../SampleAnnotation/utils';
-    import Spinner from '../Spinner/Spinner.svelte';
     import {
         AnnotationType,
         type AnnotationView,
@@ -149,7 +148,7 @@
     // Always mounted, also without the Annotations panel, so drawing is always guarded.
     useAnnotationTarget({
         getCollectionId: () => collectionId,
-        getAnnotations: () => sample?.annotations ?? [],
+        getAnnotations: () => sample.annotations ?? [],
         getHiddenIds: () => annotationsIdsToHide
     });
     let previousAnnotationType: AnnotationType | null | undefined;
@@ -343,95 +342,86 @@
     });
 </script>
 
-{#if sample}
-    <div class="flex h-full w-full flex-col space-y-4" data-testid={dataTestId}>
-        <div class="flex w-full items-center justify-between">
-            {#if datasetCollection}
-                {@render breadcrumb({ collection: datasetCollection })}
-            {/if}
-            <div class="flex items-center gap-1">
-                {@render headerActions?.()}
-                <BreadcrumbHeaderActions {collectionId} />
-                <SidePanelToggleButton />
-            </div>
-        </div>
-        <Separator class="bg-border-hard" />
-        {#if notice}
-            <!-- Hidden when the slot renders nothing, so it adds no gap. -->
-            <div class="empty:hidden" data-ignore-shortcuts>
-                {@render notice()}
-            </div>
+<div class="flex h-full w-full flex-col space-y-4" data-testid={dataTestId}>
+    <div class="flex w-full items-center justify-between">
+        {#if datasetCollection}
+            {@render breadcrumb({ collection: datasetCollection })}
         {/if}
-
-        <div class="flex min-h-0 flex-1 gap-4">
-            <div class="flex-1">
-                <Card className="h-full">
-                    <CardContent className="h-full">
-                        <div class="h-full w-full overflow-hidden">
-                            <div class="sample relative h-full w-full">
-                                {#if selectableBox}
-                                    {@render selectableBox()}
-                                {:else}
-                                    <SampleDetailsSelectableBox {sampleId} {collectionId} />
-                                {/if}
-
-                                {#if children}
-                                    {@render children()}
-                                {/if}
-                                <SampleDetailsImageContainer
-                                    sample={{
-                                        ...sample,
-                                        sampleId,
-                                        annotations: annotationsToShow
-                                    }}
-                                    {collectionId}
-                                    imageUrl={sampleURL}
-                                    hideAnnotationsIds={annotationsIdsToHide}
-                                    {isResizable}
-                                    {isEraser}
-                                    selectedAnnotationId={annotationLabelContext?.annotationId}
-                                    annotationLabel={annotationLabelContext.annotationLabel}
-                                    brushSize={sampleDetailsToolbarContext.brush.size}
-                                    {refetch}
-                                    {annotationType}
-                                    {toggleAnnotationSelection}
-                                />
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
-            </div>
-            <div
-                class={cn(
-                    'relative w-[375px]',
-                    $isSampleDetailsSidePanelCollapsed ? 'hidden' : 'flex'
-                )}
-            >
-                {#if sidePanelItem}
-                    {@render sidePanelItem()}
-                {:else}
-                    <SampleDetailsSidePanel
-                        bind:annotationsIdsToHide
-                        sample={{ ...sample, annotations: editedAnnotations }}
-                        onUpdate={refetch}
-                        {collectionId}
-                        {isPanModeEnabled}
-                        header={sidePanelHeader}
-                    >
-                        {#snippet metadataItem()}
-                            {#if metadataValue}
-                                {@render metadataValue()}
-                            {/if}
-                        {/snippet}
-                    </SampleDetailsSidePanel>
-                {/if}
-            </div>
+        <div class="flex items-center gap-1">
+            {@render headerActions?.()}
+            <BreadcrumbHeaderActions {collectionId} />
+            <SidePanelToggleButton />
         </div>
     </div>
-{:else}
-    <div data-testid="sample-details-loading">
-        <Spinner />
+    <Separator class="bg-border-hard" />
+    {#if notice}
+        <!-- Hidden when the slot renders nothing, so it adds no gap. -->
+        <div class="empty:hidden" data-ignore-shortcuts>
+            {@render notice()}
+        </div>
+    {/if}
+
+    <div class="flex min-h-0 flex-1 gap-4">
+        <div class="flex-1">
+            <Card className="h-full">
+                <CardContent className="h-full">
+                    <div class="h-full w-full overflow-hidden">
+                        <div class="sample relative h-full w-full">
+                            {#if selectableBox}
+                                {@render selectableBox()}
+                            {:else}
+                                <SampleDetailsSelectableBox {sampleId} {collectionId} />
+                            {/if}
+
+                            {#if children}
+                                {@render children()}
+                            {/if}
+                            <SampleDetailsImageContainer
+                                sample={{
+                                    ...sample,
+                                    sampleId,
+                                    annotations: annotationsToShow
+                                }}
+                                {collectionId}
+                                imageUrl={sampleURL}
+                                hideAnnotationsIds={annotationsIdsToHide}
+                                {isResizable}
+                                {isEraser}
+                                selectedAnnotationId={annotationLabelContext?.annotationId}
+                                annotationLabel={annotationLabelContext.annotationLabel}
+                                brushSize={sampleDetailsToolbarContext.brush.size}
+                                {refetch}
+                                {annotationType}
+                                {toggleAnnotationSelection}
+                            />
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
+        </div>
+        <div
+            class={cn('relative w-[375px]', $isSampleDetailsSidePanelCollapsed ? 'hidden' : 'flex')}
+        >
+            {#if sidePanelItem}
+                {@render sidePanelItem()}
+            {:else}
+                <SampleDetailsSidePanel
+                    bind:annotationsIdsToHide
+                    sample={{ ...sample, annotations: editedAnnotations }}
+                    onUpdate={refetch}
+                    {collectionId}
+                    {isPanModeEnabled}
+                    header={sidePanelHeader}
+                >
+                    {#snippet metadataItem()}
+                        {#if metadataValue}
+                            {@render metadataValue()}
+                        {/if}
+                    {/snippet}
+                </SampleDetailsSidePanel>
+            {/if}
+        </div>
     </div>
-{/if}
+</div>
 
 <svelte:window onkeydown={handleKeyDownEvent} onkeyup={handleKeyUpEvent} />

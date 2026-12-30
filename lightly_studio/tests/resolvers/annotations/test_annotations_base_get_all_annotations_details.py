@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from sqlmodel import Session
 
 from lightly_studio.models.annotation.annotation_base import AnnotationType
@@ -18,10 +19,8 @@ from tests.helpers_resolvers import (
 )
 
 
-def test_object_detection_details(
-    db_session: Session,
-    annotations_test_data: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("annotations_test_data")
+def test_object_detection_details(db_session: Session) -> None:
     """Test that object detection details are correctly loaded."""
     annotations = annotation_resolver.get_all(
         db_session,
@@ -36,10 +35,8 @@ def test_object_detection_details(
         assert annotation.object_detection_details.height == 200.0
 
 
-def test_segmentation_details(
-    db_session: Session,
-    annotations_test_data: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("annotations_test_data")
+def test_segmentation_details(db_session: Session) -> None:
     """Test that segmentation details are correctly loaded."""
     annotations = annotation_resolver.get_all(
         db_session,

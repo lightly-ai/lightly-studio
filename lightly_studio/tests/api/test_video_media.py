@@ -516,10 +516,9 @@ def test_serve_video_by_sample_id__s3_bad_range(
     assert response.status_code == expected_status
 
 
+@pytest.mark.usefixtures("s3_client")
 def test_serve_video_by_sample_id__s3_missing_file(
-    media_test_client: TestClient,
-    db_session: Session,
-    s3_client: Any,  # noqa: ARG001
+    media_test_client: TestClient, db_session: Session
 ) -> None:
     sample_id = _create_video(session=db_session, path=f"s3://{S3_BUCKET}/missing.mp4")
 
@@ -530,11 +529,9 @@ def test_serve_video_by_sample_id__s3_missing_file(
 
 
 @pytest.mark.parametrize("path", [S3_URI, f"s3a://{S3_BUCKET}/{S3_KEY}"])
+@pytest.mark.usefixtures("media_test_client")
 def test_serve_video_by_sample_id__paused_s3_videos(
-    media_test_client: TestClient,  # noqa: ARG001
-    db_session: Session,
-    s3_client: Any,
-    path: str,
+    db_session: Session, s3_client: Any, path: str
 ) -> None:
     # Larger than the read buffer of the S3 client, so a paused video keeps its connection.
     content = bytes(1024 * 1024)
@@ -574,11 +571,9 @@ def test_serve_video_by_sample_id__paused_s3_videos(
         (10, 2, 2),
     ],
 )
+@pytest.mark.usefixtures("media_test_client")
 def test_serve_video_by_sample_id__client_leaves(
-    media_test_client: TestClient,  # noqa: ARG001
-    db_session: Session,
-    gcs_server: FakeGcsServer,
-    case: tuple[int | None, int, int],
+    db_session: Session, gcs_server: FakeGcsServer, case: tuple[int | None, int, int]
 ) -> None:
     dropped_after, sent_messages, bucket_requests = case
     # Larger than the socket buffers, so the download is not complete when the client leaves.

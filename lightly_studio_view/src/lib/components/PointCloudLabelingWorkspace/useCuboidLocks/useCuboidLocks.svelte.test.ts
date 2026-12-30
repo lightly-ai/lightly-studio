@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCuboidLocks } from './useCuboidLocks.svelte';
 
 const { trackEvent } = vi.hoisted(() => ({ trackEvent: vi.fn() }));
-vi.mock('#lib/hooks/index.ts', () => ({ usePostHog: () => ({ trackEvent }) }));
+vi.mock('#lib/hooks/index.ts', async (importOriginal) => ({
+    ...((await importOriginal()) as object),
+    usePostHog: () => ({ trackEvent })
+}));
 
 const cuboid = { id: 'cuboid-1', annotationSourceId: 'ground-truth', trackNumber: 1 };
 const track = { annotation_source_id: 'ground-truth', object_track_number: 1 };

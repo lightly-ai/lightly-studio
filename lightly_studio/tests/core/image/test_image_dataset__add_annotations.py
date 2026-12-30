@@ -140,11 +140,8 @@ class _MaskInput(InstanceSegmentationInput):
 
 
 class TestDataset:
-    def test_add_annotations_from_coco__appends_to_existing_images(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_annotations_from_coco__appends_to_existing_images(self, tmp_path: Path) -> None:
         dataset, images_path = _setup_dataset_with_images(tmp_path, ["image1.jpg", "image2.jpg"])
         annotations_path = tmp_path / "annotations.json"
         annotations_path.write_text(json.dumps(_coco_dict_with(["image1.jpg", "image2.jpg"])))
@@ -180,10 +177,9 @@ class TestDataset:
         )
         assert covered == {s.sample_id for s in dataset}
 
+    @pytest.mark.usefixtures("patch_collection")
     def test_add_annotations_from_coco__same_annotation_source_appends(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
+        self, tmp_path: Path
     ) -> None:
         dataset, images_path = _setup_dataset_with_images(tmp_path, ["image1.jpg", "image2.jpg"])
         first_path = tmp_path / "first.json"
@@ -205,10 +201,9 @@ class TestDataset:
         )
         assert len(result.annotations) == 2
 
+    @pytest.mark.usefixtures("patch_collection")
     def test_add_annotations_from_coco__different_annotation_sources_separate_collections(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
+        self, tmp_path: Path
     ) -> None:
         dataset, images_path = _setup_dataset_with_images(tmp_path, ["image1.jpg"])
         annotations_path = tmp_path / "annotations.json"
@@ -237,11 +232,9 @@ class TestDataset:
         model_ids = {a.sample_id for a in model_result.annotations}
         assert gt_ids.isdisjoint(model_ids)
 
+    @pytest.mark.usefixtures("patch_collection")
     def test_add_annotations_from_coco__warns_on_missing_images(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-        caplog: pytest.LogCaptureFixture,
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
         dataset, images_path = _setup_dataset_with_images(tmp_path, ["image1.jpg"])
         annotations_path = tmp_path / "annotations.json"
@@ -265,10 +258,9 @@ class TestDataset:
         )
         assert len(result.annotations) == 1
 
+    @pytest.mark.usefixtures("patch_collection")
     def test_add_annotations_from_coco__no_matching_images_creates_no_annotation_source(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
+        self, tmp_path: Path
     ) -> None:
         # With embed_annotations defaulting to True, adding annotations that match no images
         # (e.g. a wrong images_root) must not leave behind an empty annotation source via the
@@ -292,11 +284,8 @@ class TestDataset:
             is None
         )
 
-    def test_add_annotations_from_coco__instance_segmentation(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_annotations_from_coco__instance_segmentation(self, tmp_path: Path) -> None:
         dataset, images_path = _setup_dataset_with_images(tmp_path, ["image1.jpg"])
         coco_dict = _coco_dict_with(["image1.jpg"])
         coco_dict["annotations"][0]["segmentation"] = [[1, 1, 5, 1, 5, 5], [6, 6, 9, 6, 9, 9]]
@@ -318,11 +307,8 @@ class TestDataset:
             [(6.0, 6.0), (9.0, 6.0), (9.0, 9.0)],
         ]
 
-    def test_add_annotations_from_yolo__loads_split_annotations(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_annotations_from_yolo__loads_split_annotations(self, tmp_path: Path) -> None:
         yaml_path = tmp_path / "data.yaml"
         yaml_path.write_text(
             yaml.dump(
@@ -356,12 +342,9 @@ class TestDataset:
             ("0 0.5 0.5 0.4 0.4", None),
         ],
     )
+    @pytest.mark.usefixtures("patch_collection")
     def test_add_annotations_from_yolo__box_confidence(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-        label_line: str,
-        expected_confidence: float | None,
+        self, tmp_path: Path, label_line: str, expected_confidence: float | None
     ) -> None:
         dataset, yaml_path = _setup_yolo_dataset(
             tmp_path=tmp_path, image_size=(100, 50), label_text=f"{label_line}\n"
@@ -385,12 +368,9 @@ class TestDataset:
             (AnnotationFileTask.INSTANCE_SEGMENTATION, "0 0.1 0.1 0.5 0.1 0.5 0.5 1.5"),
         ],
     )
+    @pytest.mark.usefixtures("patch_collection")
     def test_add_annotations_from_yolo__malformed_line(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-        annotation_task: AnnotationFileTask,
-        malformed_line: str,
+        self, tmp_path: Path, annotation_task: AnnotationFileTask, malformed_line: str
     ) -> None:
         # Line 1 is blank.
         dataset, yaml_path = _setup_yolo_dataset(
@@ -406,11 +386,8 @@ class TestDataset:
                 annotation_task=annotation_task,
             )
 
-    def test_add_annotations_from_yolo__instance_segmentation(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_annotations_from_yolo__instance_segmentation(self, tmp_path: Path) -> None:
         yaml_path = tmp_path / "data.yaml"
         yaml_path.write_text(yaml.dump({"train": "../train/images", "nc": 1, "names": ["class_0"]}))
         images_path = tmp_path / "train" / "images"
@@ -441,12 +418,9 @@ class TestDataset:
             ("0 0.1 0.1 0.5 0.1 0.5 0.5", None),
         ],
     )
+    @pytest.mark.usefixtures("patch_collection")
     def test_add_annotations_from_yolo__polygon_confidence(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-        label_line: str,
-        expected_confidence: float | None,
+        self, tmp_path: Path, label_line: str, expected_confidence: float | None
     ) -> None:
         dataset, yaml_path = _setup_yolo_dataset(
             tmp_path=tmp_path, image_size=(100, 50), label_text=f"{label_line}\n"
@@ -465,11 +439,9 @@ class TestDataset:
         assert annotation.polygons == [[(10.0, 5.0), (50.0, 5.0), (50.0, 25.0)]]
         assert annotation.confidence == pytest.approx(expected_confidence)
 
+    @pytest.mark.usefixtures("patch_collection")
     def test_add_annotations_from_yolo__skips_polygon_with_two_vertices(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-        caplog: pytest.LogCaptureFixture,
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
         dataset, yaml_path = _setup_yolo_dataset(
             tmp_path=tmp_path,
@@ -490,11 +462,9 @@ class TestDataset:
         assert annotation.polygons == [[(10.0, 5.0), (50.0, 5.0), (50.0, 25.0)]]
         assert "Skipped 1 polygon annotations" in caplog.text
 
+    @pytest.mark.usefixtures("patch_collection")
     def test_add_annotations_from_yolo__skips_broken_image(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-        caplog: pytest.LogCaptureFixture,
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
         # YOLO opens every image during the get_labels() folder scan. A broken image must be
         # skipped (it was already recorded BROKEN at its own ingest) instead of aborting the
@@ -532,10 +502,9 @@ class TestDataset:
         )
         assert len(result.annotations) == 1
 
+    @pytest.mark.usefixtures("patch_collection")
     def test_add_annotations_from_pascal_voc_segmentations__appends_to_existing_images(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
+        self, tmp_path: Path
     ) -> None:
         dataset, images_path = _setup_dataset_with_images(tmp_path, ["image1.jpg", "image2.jpg"])
         masks_path = tmp_path / "masks"
@@ -573,11 +542,9 @@ class TestDataset:
         )
         assert covered == {s.sample_id for s in dataset}
 
+    @pytest.mark.usefixtures("patch_collection")
     def test_add_annotations_from_pascal_voc_segmentations__warns_on_missing_images(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-        caplog: pytest.LogCaptureFixture,
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
         # Only image1 is added to the dataset.
         images_path = tmp_path / "images"
@@ -613,11 +580,9 @@ class TestDataset:
         )
         assert len(result.annotations) == 1
 
+    @pytest.mark.usefixtures("patch_collection")
     def test_add_annotations_from_pascal_voc_segmentations__skips_broken_image(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-        caplog: pytest.LogCaptureFixture,
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
         # Pascal VOC opens every image during the from_dirs folder scan. A broken image must be
         # skipped (it was already recorded BROKEN at its own ingest) instead of aborting the
@@ -701,10 +666,8 @@ def test_add_annotations_from_yolo__without_embeddings(
     assert len(result.annotations) == 1
 
 
-def test_add_annotations_from_labelformat__mask_confidence(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_add_annotations_from_labelformat__mask_confidence(tmp_path: Path) -> None:
     dataset, images_path = _setup_dataset_with_images(tmp_path, ["image1.jpg"])
 
     dataset.add_annotations_from_labelformat(

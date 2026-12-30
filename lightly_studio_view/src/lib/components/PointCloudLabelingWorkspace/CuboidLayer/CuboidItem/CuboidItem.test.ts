@@ -1,12 +1,11 @@
-import { render } from '@testing-library/svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
 import type { Snippet } from 'svelte';
 import { get } from 'svelte/store';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createAnnotationFixture } from '#lib/components/PointCloudLabelingWorkspace/domain/domain.testHelpers.ts';
 import CuboidLayer from '../CuboidLayer.svelte';
 import { createCuboidTransformState } from '../cuboidTransformState';
 
-const { handles } = vi.hoisted(() => ({ handles: [] as string[] }));
 vi.mock('@threlte/core', () => ({
     T: {
         Group: (anchor: unknown, { children }: { children: (anchor: unknown) => Snippet }) =>
@@ -17,43 +16,54 @@ vi.mock('@threlte/core', () => ({
 vi.mock('@threlte/extras', () => ({ interactivity: () => {} }));
 vi.mock('../CuboidDraft', () => ({ CuboidDraftTarget: () => {} }));
 vi.mock('../CuboidVisual.svelte', () => ({ default: () => {} }));
-vi.mock('../CuboidGizmo.svelte', () => ({
-    default: (_anchor: unknown, { mode }: { mode: string }) => handles.push(mode)
+vi.mock('../CuboidGizmo.svelte', () => import('./CuboidHandleMock.test.svelte'));
+vi.mock('../CuboidFaceResize', async () => ({
+    CuboidFaceResize: (await import('./CuboidHandleMock.test.svelte')).default
 }));
-vi.mock('../CuboidFaceResize', () => ({ CuboidFaceResize: () => handles.push('resize') }));
 
 const annotation = createAnnotationFixture();
 
-function renderSelectedCuboid(isCuboidLocked?: () => boolean) {
-    const transforms = createCuboidTransformState({ onTransform: async () => true });
+function renderSelectedCuboid() {
+    const onTransform = vi.fn(async () => true);
+    const transforms = createCuboidTransformState({ onTransform });
     transforms.reconcile([annotation]);
-    render(CuboidLayer, {
-        props: {
-            annotationClasses: [],
-            groundPlaneBounds: { min: [0, 0, 0], max: [1, 1, 1] },
-            transforms,
-            cuboids: get(transforms.annotations),
-            selectedAnnotationId: annotation.id,
-            isEditingMode: true,
-            isCuboidLocked
-        }
-    });
+    const props = {
+        annotationClasses: [],
+        groundPlaneBounds: { min: [0, 0, 0], max: [1, 1, 1] },
+        transforms,
+        cuboids: get(transforms.annotations),
+        selectedAnnotationId: annotation.id,
+        isEditingMode: true
+    } satisfies Parameters<typeof render<typeof CuboidLayer>>[1];
+    const { rerender } = render(CuboidLayer, { props });
+    return {
+        onTransform,
+        setLocked: (isLocked: boolean) => rerender({ ...props, isCuboidLocked: () => isLocked })
+    };
 }
 
-beforeEach(() => {
-    handles.length = 0;
-});
-
 describe('CuboidItem', () => {
-    it('shows the edit handles of the selected cuboid', () => {
-        renderSelectedCuboid();
+    it.each(['translate', 'rotate', 'resize'])(
+        'saves a %s edit of the selected cuboid',
+        async (handle) => {
+            const { onTransform } = renderSelectedCuboid();
 
-        expect(handles).toEqual(['translate', 'rotate', 'resize']);
-    });
+            await fireEvent.click(screen.getByRole('button', { name: handle }));
 
-    it('shows no edit handles while the selected cuboid is locked', () => {
-        renderSelectedCuboid(() => true);
+            expect(onTransform).toHaveBeenCalledExactlyOnceWith(
+                expect.objectContaining({ annotationId: annotation.id })
+            );
+        }
+    );
 
-        expect(handles).toEqual([]);
+    it('cannot be edited while it is locked, and can be edited again after', async () => {
+        const { onTransform, setLocked } = renderSelectedCuboid();
+
+        await setLocked(true);
+        expect(screen.queryAllByRole('button')).toEqual([]);
+
+        await setLocked(false);
+        await fireEvent.click(screen.getByRole('button', { name: 'translate' }));
+        expect(onTransform).toHaveBeenCalledOnce();
     });
 });

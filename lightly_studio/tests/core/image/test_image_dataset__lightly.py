@@ -14,11 +14,8 @@ from tests.helpers_resolvers import count_sample_embeddings
 
 
 class TestDataset:
-    def test_add_samples_from_lightly(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_lightly(self, tmp_path: Path) -> None:
         # Create the images
         images_path = tmp_path / "images"
         preds_path = tmp_path / "predictions"
@@ -86,11 +83,8 @@ class TestDataset:
         assert annotation.y == 20
         assert pytest.approx(annotation.confidence) == 0.99
 
-    def test_add_samples_from_lightly__limit(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_lightly__limit(self, tmp_path: Path) -> None:
         images_path = tmp_path / "images"
         preds_path = tmp_path / "predictions"
         _create_sample_images(

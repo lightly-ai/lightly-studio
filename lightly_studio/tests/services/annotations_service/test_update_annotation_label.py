@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from sqlmodel import Session
 
 from lightly_studio.models.collection import CollectionCreate, SampleType
@@ -53,10 +54,8 @@ def test_update_annotation_label_with_existing_label(
     assert persisted_annotation.annotation_label_id == target_label.annotation_label_id
 
 
-def test_update_annotation_label_creates_new_label(
-    db_session: Session,
-    annotations_test_data: AnnotationsTestData,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("annotations_test_data")
+def test_update_annotation_label_creates_new_label(db_session: Session) -> None:
     """Test updating annotation label with a new label."""
     # Get all annotations and pick the first one
     annotations = annotation_resolver.get_all(db_session)

@@ -73,17 +73,28 @@ export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
         getSourceNames: () => data.annotationSourceNames,
         getIsError: () => data.annotationSourcesError
     });
+    const locks = useCuboidLocks({
+        getResetKey: () => getOptions().sequenceId,
+        getCollectionId: () => getOptions().annotationSourceCollectionId
+    });
+    const isTrackLockedInSource = (trackNumber: number, sourceName: string) => {
+        const source = data.annotationSources.find(({ name }) => name === sourceName);
+        return (
+            source !== undefined &&
+            locks.isTrackLocked({
+                object_track_number: trackNumber,
+                annotation_source_id: source.id
+            })
+        );
+    };
     const editing = useWorkspaceEditing(
         () => workspace,
         getOptions,
         () => data,
         () => presentation.isEditingMode,
-        () => targetSource
+        () => targetSource,
+        isTrackLockedInSource
     );
-    const locks = useCuboidLocks({
-        getResetKey: () => getOptions().sequenceId,
-        getCollectionId: () => getOptions().annotationSourceCollectionId
-    });
     useDeleteSelectedCuboidShortcut({
         getSelectedCuboidId: () => editing.selectedCuboidId,
         getIsTickStale: () => data.tick?.isStale ?? false,
@@ -227,6 +238,7 @@ export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
         editing,
         visibility,
         locks,
+        isTrackLockedInSource,
         accumulation,
         egoRange,
         lidarSelection,

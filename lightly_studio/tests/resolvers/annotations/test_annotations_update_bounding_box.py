@@ -8,7 +8,6 @@ from lightly_studio.resolvers import annotation_resolver
 from lightly_studio.resolvers.annotation_resolver.update_bounding_box import (
     BoundingBoxCoordinates,
 )
-from tests.conftest import AnnotationsTestData
 from tests.helpers_resolvers import (
     create_annotation,
     create_annotation_label,
@@ -18,10 +17,8 @@ from tests.helpers_resolvers import (
 )
 
 
-def test_update_bounding_box__object_detection(
-    db_session: Session,
-    annotations_test_data: AnnotationsTestData,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("annotations_test_data")
+def test_update_bounding_box__object_detection(db_session: Session) -> None:
     """Test updating bounding box coordinates for object detection annotation."""
     annotations = annotation_resolver.get_all(db_session).annotations
     obj_det_annotation = get_annotation_by_type(
@@ -56,10 +53,8 @@ def test_update_bounding_box__object_detection(
     assert updated_obj_det_annotation.object_detection_details.height == 222
 
 
-def test_update_bounding_box__segmentation_mask(
-    db_session: Session,
-    annotations_test_data: AnnotationsTestData,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("annotations_test_data")
+def test_update_bounding_box__segmentation_mask(db_session: Session) -> None:
     """Test updating bounding box coordinates for segmentation mask annotation."""
     annotations = annotation_resolver.get_all(db_session).annotations
     inst_segm_annotation = get_annotation_by_type(
@@ -94,10 +89,8 @@ def test_update_bounding_box__segmentation_mask(
     assert updated_inst_segm_annotation.segmentation_details.height == 222
 
 
-def test_update_bounding_box__classification(
-    db_session: Session,
-    annotations_test_data: AnnotationsTestData,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("annotations_test_data")
+def test_update_bounding_box__classification(db_session: Session) -> None:
     """Test updating bounding box coordinates for classification annotation."""
     annotations = annotation_resolver.get_all(db_session).annotations
     classification_annotation = annotations[0]

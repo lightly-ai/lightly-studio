@@ -234,7 +234,6 @@ export class SamplesPage {
 
     async doubleClickNthSample(index: number): Promise<void> {
         await this.getSampleByIndex(index).dblclick();
-        await this.page.getByTestId('sample-details-loading').waitFor({ state: 'hidden' });
     }
 
     getBulkClassificationPicker(field: string) {
