@@ -8,9 +8,10 @@ from dataclasses import dataclass, field
 from typing import Literal
 from uuid import UUID
 
-from sqlmodel import Session
+from sqlmodel import Session, col, select
 from typing_extensions import override
 
+from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable
 from lightly_studio.write_recorder import recorder
 from lightly_studio.write_recorder.action_type import ActionType
 from lightly_studio.write_recorder.entity_type import EntityType
@@ -92,6 +93,35 @@ class ListRecorder(WriteRecorder):
         action = ListedAction(session=session, action_type=action_type)
         yield action
         self.actions.append(action)
+
+
+class _LockingAction(ListedAction):
+    """Locks the annotations that the block changes or deletes. PostgreSQL only."""
+
+    @override
+    def will_change(self, entity_type: EntityType, entity_ids: Collection[UUID] | IdLookup) -> None:
+        self._lock(entity_ids=recorder.resolve_ids(entity_ids=entity_ids))
+
+    @override
+    def will_delete(self, entity_type: EntityType, entity_ids: Collection[UUID] | IdLookup) -> None:
+        self._lock(entity_ids=recorder.resolve_ids(entity_ids=entity_ids))
+
+    def _lock(self, entity_ids: Collection[UUID]) -> None:
+        self.session.exec(
+            select(AnnotationBaseTable.sample_id)
+            .where(col(AnnotationBaseTable.sample_id).in_(entity_ids))
+            .order_by(col(AnnotationBaseTable.sample_id))
+            .with_for_update(key_share=True)
+        ).all()
+
+
+class LockingRecorder(WriteRecorder):
+    """Locks the named annotations until the transaction ends, as a recorder may."""
+
+    @override
+    @contextlib.contextmanager
+    def record(self, session: Session, action_type: ActionType) -> Iterator[RecordedWrites]:
+        yield _LockingAction(session=session, action_type=action_type)
 
 
 class FailingRecorder(WriteRecorder):
