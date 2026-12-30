@@ -417,8 +417,18 @@ def test_write_annotation_files__attribute_values(tmp_path: Path) -> None:
             if entity.cubes
         ]
     # The attribute `towed` has no value, so it has no entry.
-    assert first_metadata[-2:] == [("attribute.parked", "yes"), ("attribute.visibility", "fair")]
-    assert second_metadata[-3:] == [
+    assert first_metadata == [
+        ("class", "truck"),
+        ("track_id", "1"),
+        ("parent_track_id", ""),
+        ("interpolated", "false"),
+        ("attribute.parked", "yes"),
+        ("attribute.visibility", "fair"),
+    ]
+    assert second_metadata == [
+        ("class", "truck"),
+        ("track_id", "1"),
+        ("parent_track_id", ""),
         ("interpolated", "true"),
         ("attribute.parked", "yes"),
         ("attribute.visibility", "good"),
