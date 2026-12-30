@@ -82,8 +82,12 @@ describe('PointCloudRightSidePanel', () => {
             }
         });
 
-        await fireEvent.click(screen.getByRole('button', { name: 'Unlock annotation' }));
-        await fireEvent.click(screen.getByRole('button', { name: 'Lock annotation' }));
+        await fireEvent.click(
+            screen.getByRole('button', { name: 'Unlock annotation on all frames' })
+        );
+        await fireEvent.click(
+            screen.getByRole('button', { name: 'Lock annotation on all frames' })
+        );
 
         expect(onToggleLock.mock.calls).toEqual([[locked], [unlocked]]);
     });

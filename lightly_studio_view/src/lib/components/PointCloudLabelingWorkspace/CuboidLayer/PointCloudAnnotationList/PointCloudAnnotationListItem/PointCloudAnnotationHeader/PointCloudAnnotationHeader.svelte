@@ -2,7 +2,7 @@
     import ChevronDown from '@lucide/svelte/icons/chevron-down';
     import Trash2 from '@lucide/svelte/icons/trash-2';
     import PointCloudAnnotationLabel from '#lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationDetails/PointCloudAnnotationLabel/index.ts';
-    import AnnotationLockButton from '../../AnnotationLockButton';
+    import AnnotationLockButton from '#lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationList/AnnotationLockButton/index.ts';
     import AnnotationVisibilityButton from '../../AnnotationVisibilityButton';
     import { Typography } from '#lib/components/Typography/index.ts';
     import { Tooltip } from '#lib/components/ui/tooltip/index.ts';

@@ -248,6 +248,8 @@ describe('PointCloudAnnotationListItem', () => {
     });
 
     describe('lock', () => {
+        // Three each for location, dimensions and rotation.
+        const GEOMETRY_FIELD_COUNT = 9;
         const lockProps = {
             ...defaultProps,
             cuboid: { ...cuboid, trackId: 'track-1' },
@@ -270,14 +272,16 @@ describe('PointCloudAnnotationListItem', () => {
             const onToggleLock = vi.fn();
             render(PointCloudAnnotationListItem, { props: { ...lockProps, onToggleLock } });
 
-            await fireEvent.click(screen.getByRole('button', { name: 'Lock annotation' }));
+            await fireEvent.click(
+                screen.getByRole('button', { name: 'Lock annotation on all frames' })
+            );
 
             expect(onToggleLock).toHaveBeenCalledExactlyOnceWith(lockProps.cuboid);
         });
 
         it('is read-only while locked', async () => {
             const { rerender } = render(PointCloudAnnotationListItem, { props: lockProps });
-            expect(screen.getAllByRole('spinbutton')).toHaveLength(9);
+            expect(screen.getAllByRole('spinbutton')).toHaveLength(GEOMETRY_FIELD_COUNT);
             expect(screen.getAllByRole('combobox').length).toBeGreaterThan(0);
             expect(
                 screen.getByRole('button', { name: 'Apply dimensions to track' })
@@ -288,7 +292,9 @@ describe('PointCloudAnnotationListItem', () => {
             expect(queryEditControls()).toEqual([]);
             expect(screen.getByText('Vehicle')).toBeInTheDocument();
             expect(screen.getByText('Location:')).toBeInTheDocument();
-            expect(screen.getByRole('button', { name: 'Unlock annotation' })).toBeInTheDocument();
+            expect(
+                screen.getByRole('button', { name: 'Unlock annotation on all frames' })
+            ).toBeInTheDocument();
         });
 
         it('can be selected while locked', async () => {

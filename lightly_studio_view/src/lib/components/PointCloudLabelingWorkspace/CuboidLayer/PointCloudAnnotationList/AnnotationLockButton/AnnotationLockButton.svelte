@@ -11,13 +11,10 @@
 
     let { isLocked, onToggle }: Props = $props();
 
-    const label = $derived(isLocked ? 'Unlock annotation' : 'Lock annotation');
-    const tooltip = $derived(
-        isLocked ? label : `${label}. It can't be changed on any frame until you unlock it.`
-    );
+    const label = $derived(`${isLocked ? 'Unlock' : 'Lock'} annotation on all frames`);
 </script>
 
-<Tooltip content={tooltip} noTriggerRole>
+<Tooltip content={label} noTriggerRole>
     <Button
         variant="ghost"
         size="icon"
