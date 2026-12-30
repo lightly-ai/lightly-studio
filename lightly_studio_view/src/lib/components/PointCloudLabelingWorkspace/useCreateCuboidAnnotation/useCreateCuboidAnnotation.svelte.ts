@@ -26,6 +26,8 @@ interface Params {
     getDatasetId: () => string;
     getTickSampleId: () => string | undefined;
     getSceneFrame: () => SceneFrame | null;
+    /** Whether the user locked the track in the source against edits. */
+    isTrackLocked: (trackNumber: number, sourceName: string) => boolean;
 }
 
 type TrackSelection = NonNullable<
@@ -95,7 +97,8 @@ export function useCreateCuboidAnnotation({
     getCollectionId,
     getDatasetId,
     getTickSampleId,
-    getSceneFrame
+    getSceneFrame,
+    isTrackLocked
 }: Params): UseCreateCuboidAnnotationReturn {
     const {
         open: showSelectClassDialog,
@@ -184,6 +187,21 @@ export function useCreateCuboidAnnotation({
         if (blockedReason) toast.error(blockedReason);
         else if (needsPick) toast.error(CUBOID_SOURCE_MESSAGES.pick);
         return targetSource;
+    }
+
+    /** The lock is checked at the save: the source or the lock can change after the track is chosen. */
+    function dropLockedTrack(
+        track: TrackSelection | undefined,
+        sourceName: string
+    ): TrackSelection | undefined {
+        const chosenTrack = tracks.data?.find(
+            ({ object_track_id }) => object_track_id === track?.objectTrackId
+        );
+        if (!chosenTrack || !isTrackLocked(chosenTrack.object_track_number, sourceName)) {
+            return track;
+        }
+        toast.info('The chosen track is locked, so the cuboid has no track.');
+        return undefined;
     }
 
     function getRememberedLabel(): string | undefined {
@@ -287,7 +305,8 @@ export function useCreateCuboidAnnotation({
         // The user can change the source while the class dialog is open.
         const sourceName = getTargetSourceOrExplain();
         if (!sourceName) return;
-        const { labelId, track } = selection;
+        const { labelId } = selection;
+        const track = dropLockedTrack(selection.track, sourceName);
         const annotationId = await trySaveCuboid(
             { frame, box, labelId, sampleId, sourceName, track },
             tool
