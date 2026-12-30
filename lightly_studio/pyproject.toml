@@ -61,7 +61,7 @@ dependencies = [
     # To update, bump the pin below and relock:
     # uv lock --upgrade-package lightly-mundig==$version
     "lightly-mundig==0.1.17",
-    "pyarrow>=26.0.0",
+    "pyarrow>=26.0.1",
     # PyAV 19 requires Python 3.12 and higher. PyAV 12.3 is the first version that
     # converts frames to limited color range correctly.
     "av>=12.3.0; python_version < '3.12'",
