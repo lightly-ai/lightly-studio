@@ -54,11 +54,8 @@ class TestDataset:
             "image2.jpg": ["Caption 1 of image 2"],
         }
 
-    def test_add_samples_from_coco_caption__corrupted_json(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_coco_caption__corrupted_json(self, tmp_path: Path) -> None:
         annotations_path = tmp_path / "annotations.json"
         annotations_path.write_text("{ this is not valid json }")
         images_path = _create_valid_samples(tmp_path)
@@ -70,11 +67,8 @@ class TestDataset:
                 images_path=images_path,
             )
 
-    def test_add_samples_from_coco_caption__annotations_json_no_file(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_coco_caption__annotations_json_no_file(self, tmp_path: Path) -> None:
         annotations_path = tmp_path / "annotations.json"
         images_path = tmp_path / "images"
 
@@ -87,10 +81,9 @@ class TestDataset:
                 images_path=images_path,
             )
 
+    @pytest.mark.usefixtures("patch_collection")
     def test_add_samples_from_coco_caption__annotations_json_wrong_suffix(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
+        self, tmp_path: Path
     ) -> None:
         annotations_path = tmp_path / "annotations.invalid_suffix"
         _get_captions_input(annotations_path=annotations_path)
@@ -166,12 +159,8 @@ class TestDataset:
         }
 
     @pytest.mark.parametrize("limit", [0, -1])
-    def test_add_samples_from_coco_caption__invalid_limit(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-        limit: int,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_coco_caption__invalid_limit(self, tmp_path: Path, limit: int) -> None:
         annotations_path = tmp_path / "annotations.json"
         _get_captions_input(annotations_path=annotations_path)
         images_path = _create_valid_samples(tmp_path)

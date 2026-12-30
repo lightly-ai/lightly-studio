@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from sqlmodel import Session
 
 from lightly_studio.api.routes.api.validators import Paginated
@@ -14,11 +15,8 @@ from lightly_studio.resolvers.annotations.annotations_filter import (
 )
 
 
-def test_filter_by_collection_ids(
-    db_session: Session,
-    collections: list[CollectionTable],
-    annotations_test_data: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("annotations_test_data")
+def test_filter_by_collection_ids(db_session: Session, collections: list[CollectionTable]) -> None:
     """Test filtering annotations by collection ids."""
     # We have 9 annotations all together.
     annotations = annotations_resolver.get_all(
@@ -50,10 +48,9 @@ def test_filter_by_collection_ids(
     assert len(collections[2].children) == 0
 
 
+@pytest.mark.usefixtures("annotations_test_data")
 def test_filter_by_annotation_label_ids(
-    db_session: Session,
-    annotation_labels: list[AnnotationLabelTable],
-    annotations_test_data: None,  # noqa: ARG001
+    db_session: Session, annotation_labels: list[AnnotationLabelTable]
 ) -> None:
     # We have 9 annotations all together
     annotations_all = annotations_resolver.get_all(
@@ -122,10 +119,8 @@ def test_filter_by_annotation_tag_ids(
     )
 
 
-def test_annotations_pagination_without_filters(
-    db_session: Session,
-    annotations_test_data: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("annotations_test_data")
+def test_annotations_pagination_without_filters(db_session: Session) -> None:
     """Test pagination parameters."""
     # We have 9 annotations all together
     annotations_all = annotations_resolver.get_all(
@@ -157,11 +152,11 @@ def test_annotations_pagination_without_filters(
     assert len(page_2) == 4
 
 
+@pytest.mark.usefixtures("annotations_test_data")
 def test_annotations_pagination_with_filters(
     db_session: Session,
     collections: list[CollectionTable],
     annotation_labels: list[AnnotationLabelTable],
-    annotations_test_data: None,  # noqa: ARG001
 ) -> None:
     """Test pagination parameters with filters."""
     annotations_all = annotations_resolver.get_all(

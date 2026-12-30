@@ -89,9 +89,8 @@ def test_validate_annotation_types__raises_on_type_mismatch() -> None:
         )
 
 
-def test__validate_annotation_collection__raises_when_collection_not_found(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test__validate_annotation_collection__raises_when_collection_not_found() -> None:
     missing_id = uuid.uuid4()
     with pytest.raises(ValueError, match=str(missing_id)):
         validators._validate_annotation_collection(
@@ -99,9 +98,8 @@ def test__validate_annotation_collection__raises_when_collection_not_found(
         )
 
 
-def test__validate_annotation_collection__raises_on_wrong_sample_type(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test__validate_annotation_collection__raises_on_wrong_sample_type() -> None:
     dataset = ImageDataset.create(name="test_dataset")
     image_collection_id = collection_resolver.get_or_create_child_collection(
         session=db_manager.persistent_session(),
@@ -115,9 +113,8 @@ def test__validate_annotation_collection__raises_on_wrong_sample_type(
         )
 
 
-def test__validate_annotation_collection__passes_for_annotation_collection(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test__validate_annotation_collection__passes_for_annotation_collection() -> None:
     dataset = ImageDataset.create(name="test_dataset")
     annotation_collection_id = collection_resolver.get_or_create_child_collection(
         session=db_manager.persistent_session(),
@@ -130,9 +127,8 @@ def test__validate_annotation_collection__passes_for_annotation_collection(
     )
 
 
-def test_resolve_and_validate_collection__passes(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_resolve_and_validate_collection__passes() -> None:
     dataset = ImageDataset.create(name="test_dataset")
     collection_resolver.get_or_create_child_collection(
         session=db_manager.persistent_session(),
@@ -149,9 +145,8 @@ def test_resolve_and_validate_collection__passes(
     assert collection_id is not None
 
 
-def test_resolve_and_validate_collection__raises_on_type_mismatch(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_resolve_and_validate_collection__raises_on_type_mismatch() -> None:
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
         session=db_manager.persistent_session(), root_collection_id=dataset.collection_id
@@ -176,9 +171,8 @@ def test_resolve_and_validate_collection__raises_on_type_mismatch(
         )
 
 
-def test_resolve_and_validate_collection__raises_when_not_found(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_resolve_and_validate_collection__raises_when_not_found() -> None:
     dataset = ImageDataset.create(name="test_dataset")
     with pytest.raises(ValueError, match="'gt'"):
         validators.resolve_and_validate_collection(
@@ -189,9 +183,8 @@ def test_resolve_and_validate_collection__raises_when_not_found(
         )
 
 
-def test_resolve_and_validate_collection__raises_when_wrong_sample_type(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_resolve_and_validate_collection__raises_when_wrong_sample_type() -> None:
     dataset = ImageDataset.create(name="test_dataset")
     collection_resolver.get_or_create_child_collection(
         session=db_manager.persistent_session(),
@@ -208,8 +201,8 @@ def test_resolve_and_validate_collection__raises_when_wrong_sample_type(
         )
 
 
+@pytest.mark.usefixtures("patch_collection")
 def test_resolve_and_validate_collection__raises_on_unsupported_task_type(
-    patch_collection: None,  # noqa: ARG001
     mocker: MockerFixture,
 ) -> None:
     dataset = ImageDataset.create(name="test_dataset")
@@ -230,10 +223,8 @@ _SEGMENTATION_TASK_TYPES = [
 
 
 @pytest.mark.parametrize("task_type", _SEGMENTATION_TASK_TYPES)
-def test_resolve_and_validate_collection__polygon_source(
-    patch_collection: None,  # noqa: ARG001
-    task_type: EvaluationTaskType,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_resolve_and_validate_collection__polygon_source(task_type: EvaluationTaskType) -> None:
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
         session=db_manager.persistent_session(), root_collection_id=dataset.collection_id
@@ -325,9 +316,8 @@ def test_resolve_and_validate_collection__rejects_polygon_for_object_detection()
         )
 
 
-def test_resolve_and_validate_collection__masks_only_still_ok(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_resolve_and_validate_collection__masks_only_still_ok() -> None:
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
         session=db_manager.persistent_session(), root_collection_id=dataset.collection_id

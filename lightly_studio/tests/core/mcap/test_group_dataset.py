@@ -22,10 +22,8 @@ COMPONENTS = [
 
 
 class TestMcapGroupDataset:
-    def test_get_component(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_get_component(self) -> None:
         group_dataset = _create_mcap_group_dataset()
 
         front = group_dataset.get_component(name="front")
@@ -38,11 +36,8 @@ class TestMcapGroupDataset:
         assert front.collection_id != pcl_front.collection_id
 
     @pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
-    def test_get_component__transport(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        connect_transport: Callable[[], None],
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_get_component__transport(self, connect_transport: Callable[[], None]) -> None:
         created = _create_mcap_group_dataset()
         created.get_component(name="front").update_mcap_definition(
             channel_id=7, frame_id="cam_front"
@@ -95,19 +90,15 @@ class TestMcapGroupDataset:
         # The groups are in order of creation.
         assert channel_ids == [2, 1]
 
-    def test_get_component__unknown_name(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_get_component__unknown_name(self) -> None:
         group_dataset = _create_mcap_group_dataset()
 
         with pytest.raises(KeyError, match="Known components: front, pcl_front"):
             group_dataset.get_component(name="rear")
 
-    def test_add_group_sample(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_group_sample(self) -> None:
         group_dataset = _create_mcap_group_dataset()
 
         group_sample = group_dataset.add_group_sample(

@@ -116,6 +116,24 @@ describe('SelectClassDialog', () => {
         expect(onConfirm).not.toHaveBeenCalled();
     });
 
+    it('cancels on Escape and does not keep the class for the next time', async () => {
+        const user = userEvent.setup();
+        const { onConfirm, onCancel, rerender } = renderDialog();
+        await user.click(await screen.findByRole('option', { name: 'cat' }));
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled());
+
+        await user.keyboard('{Escape}');
+
+        await waitFor(() => expect(screen.queryByText('Select a Class')).not.toBeInTheDocument());
+        expect(onCancel).toHaveBeenCalledOnce();
+        expect(onConfirm).not.toHaveBeenCalled();
+
+        await rerender({ open: false });
+        await rerender({ open: true });
+
+        expect(await screen.findByRole('button', { name: 'Confirm' })).toBeDisabled();
+    });
+
     it('selects a newly typed class name before explicit mouse confirmation', async () => {
         const user = userEvent.setup();
         const { onConfirm } = renderDialog();

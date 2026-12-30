@@ -65,11 +65,8 @@ def get_coco_annotation_dict_valid() -> dict[str, Any]:
 
 
 class TestDataset:
-    def test_add_samples_from_coco__details_valid(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_coco__details_valid(self, tmp_path: Path) -> None:
         annotations_path = tmp_path / "annotations.json"
         annotations_path.write_text(json.dumps(get_coco_annotation_dict_valid()))
         images_path = _create_valid_samples(tmp_path)
@@ -111,11 +108,9 @@ class TestDataset:
         assert annotation.y == 150
         assert annotation.class_name == "dog"
 
+    @pytest.mark.usefixtures("patch_collection")
     def test_add_samples_from_coco__tracks_ingest(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        mocker: MockerFixture,
-        tmp_path: Path,
+        self, mocker: MockerFixture, tmp_path: Path
     ) -> None:
         mock_track = mocker.patch.object(tracking, "track")
         example_path = tmp_path / "dataset_examples"
@@ -132,11 +127,9 @@ class TestDataset:
             properties={"source": "example", "sample_type": "image", "format": "coco"},
         )
 
+    @pytest.mark.usefixtures("patch_collection")
     def test_add_samples_from_coco__failed_ingest_not_tracked(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        mocker: MockerFixture,
-        tmp_path: Path,
+        self, mocker: MockerFixture, tmp_path: Path
     ) -> None:
         mock_track = mocker.patch.object(tracking, "track")
         images_path = _create_valid_samples(tmp_path)
@@ -149,11 +142,8 @@ class TestDataset:
 
         mock_track.assert_not_called()
 
-    def test_add_samples_from_coco__valid_bbox(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_coco__valid_bbox(self, tmp_path: Path) -> None:
         annotations_path = tmp_path / "annotations.json"
         annotations_path.write_text(json.dumps(get_coco_annotation_dict_valid()))
         images_path = _create_valid_samples(tmp_path)
@@ -166,11 +156,8 @@ class TestDataset:
         )
         assert len(list(dataset)) == 2
 
-    def test_add_samples_from_coco__valid_insseg(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_coco__valid_insseg(self, tmp_path: Path) -> None:
         annotations_path = tmp_path / "annotations.json"
         annotations_path.write_text(json.dumps(get_coco_annotation_dict_valid()))
         images_path = _create_valid_samples(tmp_path)
@@ -183,10 +170,9 @@ class TestDataset:
         )
         assert len(list(dataset)) == 2
 
+    @pytest.mark.usefixtures("patch_collection")
     def test_add_samples_from_coco__instance_segmentation_polygon_and_rle(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
+        self, tmp_path: Path
     ) -> None:
         annotations_path = tmp_path / "annotations.json"
         annotations_path.write_text(
@@ -210,11 +196,8 @@ class TestDataset:
             1,
         )
 
-    def test_add_samples_from_coco__deprecated_annotation_type(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_coco__deprecated_annotation_type(self, tmp_path: Path) -> None:
         annotations_path = tmp_path / "annotations.json"
         annotations_path.write_text(
             json.dumps(_coco_dict_polygon_and_rle(polygon_segmentation=[[1, 1, 5, 1, 5, 5]]))
@@ -232,11 +215,8 @@ class TestDataset:
         assert record[0].filename == __file__
         assert len(_polygons_and_mask_counts(dataset=dataset)[0]) == 1
 
-    def test_add_samples_from_coco__both_parameters(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_coco__both_parameters(self, tmp_path: Path) -> None:
         annotations_path = tmp_path / "annotations.json"
         annotations_path.write_text(json.dumps(get_coco_annotation_dict_valid()))
         images_path = _create_valid_samples(tmp_path)
@@ -250,11 +230,8 @@ class TestDataset:
                 annotation_task=AnnotationFileTask.INSTANCE_SEGMENTATION,
             )
 
-    def test_add_samples_from_coco__limit(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_coco__limit(self, tmp_path: Path) -> None:
         annotations_path = tmp_path / "annotations.json"
         annotations_path.write_text(json.dumps(get_coco_annotation_dict_valid()))
         images_path = _create_valid_samples(tmp_path)
@@ -270,11 +247,8 @@ class TestDataset:
         assert len(samples) == 1
         assert samples[0].file_name == "image1.jpg"
 
-    def test_add_samples_from_coco__limit_invalid(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_coco__limit_invalid(self, tmp_path: Path) -> None:
         annotations_path = tmp_path / "annotations.json"
         annotations_path.write_text(json.dumps(get_coco_annotation_dict_valid()))
         images_path = _create_valid_samples(tmp_path)
@@ -287,11 +261,8 @@ class TestDataset:
                 limit=-1,
             )
 
-    def test_add_samples_from_coco__invalid_annotation_arg(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_coco__invalid_annotation_arg(self, tmp_path: Path) -> None:
         annotations_path = tmp_path / "annotations.json"
         annotations_path.write_text(json.dumps(get_coco_annotation_dict_valid()))
         images_path = _create_valid_samples(tmp_path)
@@ -307,11 +278,8 @@ class TestDataset:
                 annotation_type=AnnotationType.CLASSIFICATION,
             )
 
-    def test_add_samples_from_coco__broken_structure(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_coco__broken_structure(self, tmp_path: Path) -> None:
         coco_annotation_dict_broken_struct = {
             "images": [
                 {"id": 1, "file_name": "image1.jpg", "width": 640, "height": 480},
@@ -330,11 +298,8 @@ class TestDataset:
                 annotation_task=AnnotationFileTask.OBJECT_DETECTION,
             )
 
-    def test_add_samples_from_coco__broken_categories(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_coco__broken_categories(self, tmp_path: Path) -> None:
         coco_annotation_dict_broken_categories = get_coco_annotation_dict_valid()
         coco_annotation_dict_broken_categories["categories"] = [
             {"id": 1, "name": "cat"},
@@ -352,11 +317,8 @@ class TestDataset:
                 annotation_task=AnnotationFileTask.OBJECT_DETECTION,
             )
 
-    def test_add_samples_from_coco__broken_image(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_coco__broken_image(self, tmp_path: Path) -> None:
         coco_annotation_dict_broken_image = get_coco_annotation_dict_valid()
         coco_annotation_dict_broken_image["images"][1]["id"] = 3
 
@@ -372,11 +334,8 @@ class TestDataset:
                 annotation_task=AnnotationFileTask.OBJECT_DETECTION,
             )
 
-    def test_add_samples_from_coco__bbox_on_broken_seg(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_coco__bbox_on_broken_seg(self, tmp_path: Path) -> None:
         coco_annotation_dict_broken_seg = get_coco_annotation_dict_valid()
         coco_annotation_dict_broken_seg["annotations"][0]["segmentation"] = [
             [100, 100, 100, 200, 200]
@@ -394,11 +353,8 @@ class TestDataset:
         )
         assert len(list(dataset)) == 2
 
-    def test_add_samples_from_coco__bbox_on_broken_bbox(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_coco__bbox_on_broken_bbox(self, tmp_path: Path) -> None:
         coco_annotation_dict_broken_bbox = get_coco_annotation_dict_valid()
         coco_annotation_dict_broken_bbox["annotations"][0]["bbox"] = [100, 100, 200]  # 3 instead 4
 
@@ -414,11 +370,8 @@ class TestDataset:
                 annotation_task=AnnotationFileTask.OBJECT_DETECTION,
             )
 
-    def test_add_samples_from_coco__insseg_on_broken_seg(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_coco__insseg_on_broken_seg(self, tmp_path: Path) -> None:
         coco_annotation_dict_broken_seg = get_coco_annotation_dict_valid()
         coco_annotation_dict_broken_seg["annotations"][0]["segmentation"] = [
             [100, 100, 100, 200, 200]
@@ -438,11 +391,8 @@ class TestDataset:
                 annotation_task=AnnotationFileTask.INSTANCE_SEGMENTATION,
             )
 
-    def test_add_samples_from_coco__insseg_on_broken_bbox(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_coco__insseg_on_broken_bbox(self, tmp_path: Path) -> None:
         coco_annotation_dict_broken_bbox = get_coco_annotation_dict_valid()
         coco_annotation_dict_broken_bbox["annotations"][0]["bbox"] = [100, 100, 200]  # 3 instead 4
 
@@ -458,11 +408,8 @@ class TestDataset:
         )
         assert len(list(dataset)) == 2
 
-    def test_add_samples_from_coco__corrupted_json(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_coco__corrupted_json(self, tmp_path: Path) -> None:
         annotations_path = tmp_path / "annotations.json"
         annotations_path.write_text("{ this is not valid json }")
         images_path = _create_valid_samples(tmp_path)
@@ -476,11 +423,8 @@ class TestDataset:
             )
 
     # TODO(Jonas 9/25): This case should be revisited in the future --> should warn and assert to 1
-    def test_add_samples_from_coco__images_missing(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_coco__images_missing(self, tmp_path: Path) -> None:
         annotations_path = tmp_path / "annotations.json"
         annotations_path.write_text(json.dumps(get_coco_annotation_dict_valid()))
         images_path = tmp_path / "images"
@@ -497,11 +441,8 @@ class TestDataset:
         # The missing image2.jpg is recorded as missing and skipped; only image1.jpg is added.
         assert len(list(dataset)) == 1
 
-    def test_add_samples_from_coco__non_dir(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_coco__non_dir(self, tmp_path: Path) -> None:
         annotations_path = tmp_path / "annotations.json"
         annotations_path.write_text(json.dumps(get_coco_annotation_dict_valid()))
         images_path = tmp_path / "images"
@@ -517,11 +458,8 @@ class TestDataset:
             )
         assert len(list(dataset)) == 0
 
-    def test_add_samples_from_coco__annotations_json_no_file(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_coco__annotations_json_no_file(self, tmp_path: Path) -> None:
         annotations_path = tmp_path / "annotations.json"
         images_path = tmp_path / "images"
 
@@ -535,11 +473,8 @@ class TestDataset:
                 annotation_task=AnnotationFileTask.OBJECT_DETECTION,
             )
 
-    def test_add_samples_from_coco__annotations_json_parent_is_file(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_coco__annotations_json_parent_is_file(self, tmp_path: Path) -> None:
         (tmp_path / "file").write_text("")
         annotations_path = tmp_path / "file" / "annotations.json"
         images_path = tmp_path / "images"
@@ -554,10 +489,9 @@ class TestDataset:
                 annotation_task=AnnotationFileTask.OBJECT_DETECTION,
             )
 
+    @pytest.mark.usefixtures("patch_collection")
     def test_add_samples_from_coco__annotations_json_access_error(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        mocker: MockerFixture,
+        self, mocker: MockerFixture
     ) -> None:
         # The base `isfile` returns False for every error, as in s3fs. A TLS error
         # must not become a "file not found" error.
@@ -575,11 +509,8 @@ class TestDataset:
                 annotation_task=AnnotationFileTask.OBJECT_DETECTION,
             )
 
-    def test_add_samples_from_coco__annotations_json_wrong_suffix(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_coco__annotations_json_wrong_suffix(self, tmp_path: Path) -> None:
         annotations_path = tmp_path / "annotations.invalid_suffix"
         annotations_path.write_text(json.dumps(get_coco_annotation_dict_valid()))
         images_path = tmp_path / "images"
@@ -594,11 +525,8 @@ class TestDataset:
                 annotation_task=AnnotationFileTask.OBJECT_DETECTION,
             )
 
-    def test_add_samples_from_coco__dont_embed(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_coco__dont_embed(self, tmp_path: Path) -> None:
         annotations_path = tmp_path / "annotations.json"
         annotations_path.write_text(json.dumps(get_coco_annotation_dict_valid()))
         images_path = _create_valid_samples(tmp_path)
@@ -622,11 +550,8 @@ class TestDataset:
             for sample in samples
         )
 
-    def test_add_samples_from_coco__tags_created_for_split(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_coco__tags_created_for_split(self, tmp_path: Path) -> None:
         annotations_path = tmp_path / "annotations.json"
         annotations_path.write_text(json.dumps(get_coco_annotation_dict_valid()))
         images_path = _create_valid_samples(tmp_path)
@@ -644,11 +569,8 @@ class TestDataset:
 
         assert all("train" in s.tags for s in samples)
 
-    def test_add_samples_from_coco__no_tags_without_split(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_coco__no_tags_without_split(self, tmp_path: Path) -> None:
         annotations_path = tmp_path / "annotations.json"
         annotations_path.write_text(json.dumps(get_coco_annotation_dict_valid()))
         images_path = _create_valid_samples(tmp_path)
@@ -666,11 +588,8 @@ class TestDataset:
         assert len(samples[0].tags) == 0
         assert len(samples[1].tags) == 0
 
-    def test_add_samples_from_coco__tags_created_for_tag_depth(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_coco__tags_created_for_tag_depth(self, tmp_path: Path) -> None:
         coco_dict = {
             "images": [
                 {"id": 1, "file_name": "dogs/husky/image1.jpg", "width": 640, "height": 480},
@@ -754,12 +673,8 @@ class TestDataset:
         assert sample.tags == {"train", "dogs"}
 
     @pytest.mark.parametrize("tag_depth", [-1, -5])
-    def test_add_samples_from_coco__invalid_tag_depth(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-        tag_depth: int,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_coco__invalid_tag_depth(self, tmp_path: Path, tag_depth: int) -> None:
         annotations_path = tmp_path / "annotations.json"
         annotations_path.write_text(json.dumps(get_coco_annotation_dict_valid()))
         images_path = _create_valid_samples(tmp_path)
@@ -773,10 +688,9 @@ class TestDataset:
                 tag_depth=tag_depth,
             )
 
+    @pytest.mark.usefixtures("patch_collection")
     def test_add_samples_from_coco__coverage_includes_zero_detection_image(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
+        self, tmp_path: Path
     ) -> None:
         """Coverage must include images with no annotations (zero-detection case)."""
         coco_dict = get_coco_annotation_dict_valid()
@@ -809,11 +723,8 @@ class TestDataset:
         )
         assert covered == {s.sample_id for s in samples}
 
-    def test_add_samples_from_coco__annotation_source(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_coco__annotation_source(self, tmp_path: Path) -> None:
         annotations_path = tmp_path / "annotations.json"
         annotations_path.write_text(json.dumps(get_coco_annotation_dict_valid()))
         images_path = _create_valid_samples(tmp_path)
@@ -831,11 +742,8 @@ class TestDataset:
         assert len(annotations) == 2
         assert all(a.annotation_source == "ground_truth" for a in annotations)
 
-    def test_add_samples_from_coco__default_annotation_source(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_coco__default_annotation_source(self, tmp_path: Path) -> None:
         annotations_path = tmp_path / "annotations.json"
         annotations_path.write_text(json.dumps(get_coco_annotation_dict_valid()))
         images_path = _create_valid_samples(tmp_path)
@@ -852,11 +760,9 @@ class TestDataset:
         assert len(annotations) == 2
         assert all(a.annotation_source == "annotation" for a in annotations)
 
+    @pytest.mark.usefixtures("patch_collection")
     def test_add_samples_from_coco__relative_local_images_path_normalized_to_absolute(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-        mocker: MockerFixture,
+        self, tmp_path: Path, mocker: MockerFixture
     ) -> None:
         annotations_path = tmp_path / "annotations.json"
         annotations_path.write_text(json.dumps(get_coco_annotation_dict_valid()))

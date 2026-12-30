@@ -20,7 +20,6 @@ from lightly_studio.services.annotations_service.delete_annotation import (
 )
 from lightly_studio.write_recorder.action_type import ActionType
 from lightly_studio.write_recorder.entity_type import EntityType
-from tests.conftest import AnnotationsTestData
 from tests.helpers_resolvers import (
     create_annotation,
     create_annotation_label,
@@ -31,10 +30,8 @@ from tests.helpers_resolvers import (
 from tests.write_recorder.helpers import ListRecorder
 
 
-def test_delete_annotation__success(
-    db_session: Session,
-    annotations_test_data: AnnotationsTestData,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("annotations_test_data")
+def test_delete_annotation__success(db_session: Session) -> None:
     """Test successful deletion of an existing annotation."""
     # Get an existing annotation
     annotations = annotation_resolver.get_all(session=db_session)

@@ -57,12 +57,9 @@ class TestDataset:
             for sample in samples
         )
 
+    @pytest.mark.usefixtures("patch_collection")
     def test_dataset_add_images_from_path__relative_path(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
-        mocker: Mocker,
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mocker: Mocker
     ) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         transport = mocker.Mock()
@@ -92,12 +89,8 @@ class TestDataset:
         with pytest.raises(ValueError, match=r"File is not an image:.*file.txt"):
             dataset.add_images_from_path(path=images_path)
 
-    @pytest.mark.usefixtures("both_transports")
-    def test_dataset_add_images_from_path__non_existent_dir(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("both_transports", "patch_collection")
+    def test_dataset_add_images_from_path__non_existent_dir(self, tmp_path: Path) -> None:
         images_path = tmp_path / "non_existent"
 
         dataset = ImageDataset.create(name="test_dataset")
@@ -116,11 +109,8 @@ class TestDataset:
         dataset.add_images_from_path(path=images_path)
         assert len(list(dataset)) == 0
 
-    def test_dataset_add_images_from_path__corrupt_file(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_dataset_add_images_from_path__corrupt_file(self, tmp_path: Path) -> None:
         images_path = tmp_path / "corrupt"
         images_path.mkdir()
         image_path = images_path / "im1.jpg"
