@@ -30,10 +30,11 @@ class SingleChoiceAttribute:
     """The names of the options, in display order. Each name is unique, ignoring case."""
 
     def __post_init__(self) -> None:
-        """Check that the options are a list of strings, not one string."""
+        """Check that the options are a sequence of strings, not one string."""
         if isinstance(self.options, str):
             raise ValueError(
-                f"The options of the attribute '{self.name}' must be a list of names, not a string."
+                f"The options of the attribute '{self.name}' must be a sequence of names, "
+                "not a string."
             )
         for option in self.options:
             if not isinstance(option, str):

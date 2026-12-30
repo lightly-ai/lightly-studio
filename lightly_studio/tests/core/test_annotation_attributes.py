@@ -15,7 +15,7 @@ from tests.helpers_resolvers import create_collection
 
 class TestSingleChoiceAttribute:
     def test_init__options_as_string(self) -> None:
-        with pytest.raises(ValueError, match="'parked' must be a list of names, not a string"):
+        with pytest.raises(ValueError, match="'parked' must be a sequence of names, not a string"):
             ls.SingleChoiceAttribute(name="parked", options="yes")
 
     def test_init__option_is_not_a_string(self) -> None:
