@@ -252,8 +252,8 @@ def test_get_attributes__video_dataset(persistent_session: Session) -> None:
     ]
 
 
+@pytest.mark.usefixtures("persistent_session")
 def test_get_attributes__mcap_dataset(
-    persistent_session: Session,  # noqa: ARG001
     mocker: MockerFixture,
 ) -> None:
     dataset = ls.McapDataset.create(
