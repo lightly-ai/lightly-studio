@@ -24,17 +24,19 @@ const EDIT_MODES = ['translate', 'rotate', 'resize'] as const;
 
 /**
  * Returns the edit handles to show on a selected cuboid. Every view shows all handles, so a
- * selected cuboid is editable without a tool change.
+ * selected cuboid is editable without a tool change. A locked cuboid has no handles.
  */
 export function getCuboidEditModes({
     tool,
-    isEditingMode
+    isEditingMode,
+    isLocked
 }: {
     tool: Domain.WorkspaceTool;
     isEditingMode: boolean;
+    isLocked: boolean;
 }): (typeof EDIT_MODES)[number][] {
     const isDrawingTool = tool === 'create-cuboid' || tool === 'spray-cuboid';
-    if (!isEditingMode || isDrawingTool) return [];
+    if (!isEditingMode || isLocked || isDrawingTool) return [];
     return [...EDIT_MODES];
 }
 

@@ -8,7 +8,9 @@ import type { TrackWithClassNameView } from '#lib/api/lightly_studio_local/index
 import { createAnnotationFixture } from '#lib/components/PointCloudLabelingWorkspace/domain/domain.testHelpers.ts';
 import TrackEditingHarness from './TrackEditingHarness.test.svelte';
 
-const { updateAnnotations, updateParentTrack, refetchTracks } = vi.hoisted(() => ({
+const { updateAnnotations, updateParentTrack, refetchTracks, isTrackLocked } = vi.hoisted(() => ({
+    isTrackLocked:
+        vi.fn<(track: { object_track_number: number; annotation_source_id: string }) => boolean>(),
     updateAnnotations: vi.fn(),
     updateParentTrack: vi.fn(),
     refetchTracks: vi.fn()
@@ -50,7 +52,9 @@ vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', async (importOriginal) => ({
 }));
 vi.mock(
     '#lib/components/PointCloudLabelingWorkspace/pointCloudWorkspaceLayoutContext.svelte.ts',
-    () => ({ usePointCloudWorkspaceLayoutContext: () => () => ({ datasetId: 'ds-1' }) })
+    () => ({
+        usePointCloudWorkspaceLayoutContext: () => () => ({ datasetId: 'ds-1', isTrackLocked })
+    })
 );
 
 const currentTrack = {
@@ -304,6 +308,21 @@ describe('track editing refresh lifecycle', () => {
                 .map((option) => option.textContent?.trim());
             expect(parents).toEqual(['No parent', 'car - 1']);
         });
+    });
+
+    it('does not offer the locked tracks of the source for assignment', async () => {
+        const sourceId = defaultProps.annotation.annotationSourceId;
+        isTrackLocked.mockImplementation(
+            (track) => track.object_track_number === 1 && track.annotation_source_id === sourceId
+        );
+        renderDetails({ props: defaultProps });
+
+        await userEvent.setup().click(screen.getAllByRole('combobox')[0]);
+
+        const assignments = screen
+            .getAllByRole('option')
+            .map((option) => option.textContent?.trim());
+        expect(assignments).toEqual(['No track', 'car - 7', '+ New track']);
     });
 
     it('filters available tracks by annotation class name', async () => {

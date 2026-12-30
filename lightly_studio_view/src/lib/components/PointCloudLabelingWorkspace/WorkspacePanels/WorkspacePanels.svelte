@@ -91,6 +91,8 @@
                             isSourceHidden={controller.visibility.isSourceHidden}
                             onToggleTrackVisibility={controller.visibility.toggleTrack}
                             onToggleSourceVisibility={controller.visibility.toggleSource}
+                            isCuboidLocked={controller.locks.isCuboidLocked}
+                            onToggleLock={controller.locks.toggleLock}
                             sequenceWorkspace={controller.options.sequenceId
                                 ? {
                                       datasetId: controller.options.datasetId,

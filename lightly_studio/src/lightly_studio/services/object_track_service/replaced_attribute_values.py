@@ -28,16 +28,17 @@ def with_replaced_values(
         session: The database session.
         creates: The cuboids to create.
         tick_id_by_replaced_id: The tick sample ID of each replaced cuboid. If a tick has more
-            than one replaced cuboid, the first one that has a value for an attribute wins.
+            than one replaced cuboid with a value for an attribute, the lowest annotation ID wins.
 
     Returns:
         The cuboids to create, in the same order.
     """
-    replaced_ids = list(tick_id_by_replaced_id)
-    position_by_id = {replaced_id: i for i, replaced_id in enumerate(replaced_ids)}
-    values = attribute_value_resolver.get_by_sample_ids(session=session, sample_ids=replaced_ids)
+    values = attribute_value_resolver.get_by_sample_ids(
+        session=session, sample_ids=list(tick_id_by_replaced_id)
+    )
     option_ids_by_tick_id: dict[UUID, dict[UUID, UUID]] = {}
-    for value in sorted(values, key=lambda value: position_by_id[value.sample_id]):
+    # The lowest annotation ID wins, as for inherited values.
+    for value in sorted(values, key=lambda value: value.sample_id):
         option_ids = option_ids_by_tick_id.setdefault(tick_id_by_replaced_id[value.sample_id], {})
         option_ids.setdefault(value.attribute_id, value.attribute_option_id)
     return [

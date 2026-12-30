@@ -8,7 +8,6 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
-from lightly_studio.core.mcap.type_definitions import CuboidLabel
 from lightly_studio.models.attribute import AttributeValueCreate, AttributeWithOptions
 
 # The option ids of each attribute id. A track can have two cuboids on a frame, so an attribute can
@@ -18,15 +17,18 @@ _OptionIds = dict[UUID, set[UUID]]
 
 @dataclass(frozen=True)
 class FrameCuboid:
-    """A cuboid and the position of its frame in the sequence.
+    """The track and the attribute values of a cuboid on a frame.
 
     Attributes:
         seq_number: The position of the frame in the sequence.
-        cuboid: The cuboid on the frame.
+        track_id: The track id of the cuboid. An untracked cuboid needs an id of its own,
+            because cuboids with the same id inherit values from each other.
+        attributes: The (attribute name, option name) pairs of the cuboid.
     """
 
     seq_number: int
-    cuboid: CuboidLabel
+    track_id: int
+    attributes: tuple[tuple[str, str], ...]
 
 
 @dataclass(frozen=True)
@@ -79,11 +81,11 @@ def select_changed_values(
     """Select the values that differ from the value that their cuboid inherits.
 
     A cuboid inherits the value of the nearest earlier frame of its track. Cuboids on the same
-    frame do not inherit from each other.
+    frame do not inherit from each other. This rule must stay the same as in
+    `attribute_value_resolver.get_inherited_by_annotation_ids`, which reads the values.
 
     Args:
-        frame_cuboids: The cuboids, in any order. Each cuboid has a track id, and its values
-            pass `check_values`.
+        frame_cuboids: The cuboids, in any order. Their values pass `check_values`.
         attributes: The attributes of the dataset.
 
     Returns:
@@ -92,7 +94,7 @@ def select_changed_values(
     values_by_names = _values_by_names(attributes=attributes)
     values_by_cuboid: list[list[AttributeValueCreate]] = [[] for _ in frame_cuboids]
     missing_count = 0
-    inherited_by_track: defaultdict[int | None, _OptionIds] = defaultdict(dict)
+    inherited_by_track: defaultdict[int, _OptionIds] = defaultdict(dict)
     ordered_indices = sorted(
         range(len(frame_cuboids)), key=lambda index: frame_cuboids[index].seq_number
     )
@@ -100,7 +102,7 @@ def select_changed_values(
         ordered_indices, key=lambda index: frame_cuboids[index].seq_number
     ):
         frame_indices = list(index_group)
-        cuboids = [frame_cuboids[index].cuboid for index in frame_indices]
+        cuboids = [frame_cuboids[index] for index in frame_indices]
         frame_values = _select_frame_values(
             cuboids=cuboids, inherited_by_track=inherited_by_track, values_by_names=values_by_names
         )
@@ -129,8 +131,8 @@ def _values_by_names(
 
 
 def _select_frame_values(
-    cuboids: Sequence[CuboidLabel],
-    inherited_by_track: Mapping[int | None, _OptionIds],
+    cuboids: Sequence[FrameCuboid],
+    inherited_by_track: Mapping[int, _OptionIds],
     values_by_names: Mapping[tuple[str, str], AttributeValueCreate],
 ) -> ChangedValues:
     """Select the values of the cuboids of one frame that differ from the inherited values."""
@@ -154,10 +156,10 @@ def _select_frame_values(
 
 
 def _option_ids_by_track(
-    cuboids: Sequence[CuboidLabel], values_by_cuboid: Sequence[Sequence[AttributeValueCreate]]
-) -> dict[int | None, _OptionIds]:
+    cuboids: Sequence[FrameCuboid], values_by_cuboid: Sequence[Sequence[AttributeValueCreate]]
+) -> dict[int, _OptionIds]:
     """Collect the option ids that the cuboids of one frame store on each track."""
-    option_ids_by_track: defaultdict[int | None, _OptionIds] = defaultdict(dict)
+    option_ids_by_track: defaultdict[int, _OptionIds] = defaultdict(dict)
     for cuboid, values in zip(cuboids, values_by_cuboid, strict=True):
         for value in values:
             option_ids = option_ids_by_track[cuboid.track_id].setdefault(value.attribute_id, set())

@@ -23,6 +23,8 @@
         onAddTrack?: () => void;
         isAddingTrack?: boolean;
         onDeleteTrack?: (track: SequenceTrackView) => Promise<unknown>;
+        /** Whether a track is locked; its row then has no extend and delete controls. */
+        isTrackLocked?: (track: SequenceTrackView) => boolean;
         sequenceId?: string;
         onExtendTrack?: (
             track: SequenceTrackView,
@@ -52,6 +54,7 @@
         isAddingTrack = false,
         onExtendTrack,
         onDeleteTrack,
+        isTrackLocked,
         sequenceId,
         onSeekStart,
         onSeekEnd,
@@ -164,6 +167,7 @@
             {isAddingTrack}
             {onExtendTrack}
             {onDeleteTrack}
+            {isTrackLocked}
             {sequenceId}
             onExtendStart={onSeekStart}
             onExtendEnd={onSeekEnd}

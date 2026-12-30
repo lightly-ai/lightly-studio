@@ -27,7 +27,8 @@
     const editModes = $derived(
         getCuboidEditModes({
             tool: layer.activeTool,
-            isEditingMode: layer.isEditingMode
+            isEditingMode: layer.isEditingMode,
+            isLocked: layer.isCuboidLocked(item.annotation)
         })
     );
     const gizmoModes = $derived(

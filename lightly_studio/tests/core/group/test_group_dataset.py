@@ -43,10 +43,8 @@ class TestGroupDataset:
         assert component_cols["img"].sample_type == SampleType.IMAGE
         assert component_cols["vid"].sample_type == SampleType.VIDEO
 
-    def test_get_sample(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_get_sample(self) -> None:
         group_ds = GroupDataset.create(components=[("img", SampleType.IMAGE)])
         group_sample = group_ds.add_group_sample(components={})
 
@@ -64,10 +62,8 @@ class TestGroupDataset:
         with pytest.raises(IndexError, match="No sample found"):
             group_ds.get_sample(sample_id=unknown_id)
 
-    def test_load(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_load(self) -> None:
         session = db_manager.persistent_session()
         group_col = create_collection(
             session=session, sample_type=SampleType.GROUP, collection_name="test_group_dataset"
@@ -103,12 +99,8 @@ class TestGroupDataset:
         ):
             GroupDataset.load_or_create(components=[("img", SampleType.VIDEO)])
 
-    @pytest.mark.usefixtures("both_transports")
-    def test_add_group_sample(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("both_transports", "patch_collection")
+    def test_add_group_sample(self, tmp_path: Path) -> None:
         group_ds = GroupDataset.create(
             components=[
                 ("img", SampleType.IMAGE),
@@ -152,11 +144,8 @@ class TestGroupDataset:
         assert empty_sample["vid"] is None
         assert empty_sample["extra"] is None
 
-    @pytest.mark.usefixtures("both_transports")
-    def test_add_group_sample__mcap(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("both_transports", "patch_collection")
+    def test_add_group_sample__mcap(self) -> None:
         group_ds = GroupDataset.create(
             components=[
                 ("camera", SampleType.MCAP),
@@ -192,11 +181,8 @@ class TestGroupDataset:
         assert lidar_sample.channel_id == 5
         assert lidar_sample.keyframe_log_time_ns is None
 
-    def test_iter_and_slice(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_iter_and_slice(self, tmp_path: Path) -> None:
         group_ds = GroupDataset.create(
             components=[("img", SampleType.IMAGE)],
             name="test_group_dataset",
@@ -233,10 +219,8 @@ class TestGroupDataset:
         sliced_samples = list(group_ds[1:3])
         assert len(sliced_samples) == 2
 
-    def test_iter__tags_and_metadata(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_iter__tags_and_metadata(self) -> None:
         group_ds = GroupDataset.create(components=[("img", SampleType.IMAGE)])
         group_sample = group_ds.add_group_sample(components={})
         group_sample.add_tag(name="reviewed")

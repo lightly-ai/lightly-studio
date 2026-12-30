@@ -283,9 +283,10 @@ class McapDataset:
         """Attach cuboids from annotation MCAPs in a folder to indexed sequences.
 
         A cuboid can have attribute values in its metadata, with the key `attribute.<name>` and
-        the name of an option as the value. The case of the names is ignored. A cuboid without
-        a value gets the value of the nearest earlier frame of its track. A file with an
-        attribute or option that the dataset does not have is skipped, and the reason is logged.
+        the name of an option as the value. The case of the names is ignored. A cuboid with
+        a track but without a value gets the value of the nearest earlier frame of its track. A
+        file with an attribute or option that the dataset does not have is skipped, and the
+        reason is logged.
         After `ls.connect()`, attributes are not supported yet: each file with attribute values
         is skipped.
 
@@ -298,6 +299,8 @@ class McapDataset:
                 already has them, with their attribute values. By default, such a sequence
                 is skipped. Frame tags that the earlier file added are kept. A file whose
                 labels match no tick of the sequence is skipped, and the annotations are kept.
+                Frame tags are added before the annotations, so the new frame tags stay on
+                the sequence if the annotations cannot be added.
                 After `ls.connect()`, a failed run can leave a part of the annotations on
                 a sequence. Use `overwrite=True` to replace them.
         """

@@ -84,10 +84,13 @@ def interpolate_cuboids(
     """Interpolate the ticks of a range between consecutive manual cuboids of a track.
 
     Only the cuboids of the range's sequence and annotation source are used. Interpolated
-    cuboids on the range's ticks are replaced, and the new cuboids keep the attribute values
-    that were set on them. With stored transforms, a pair is interpolated in the world frame,
-    so cuboids in a moving frame follow that frame. Pairs with different classes, or frames
-    that cannot be mapped, are skipped.
+    cuboids on the range's ticks are replaced, and the new interpolated cuboids keep the
+    attribute values that were set on them. Their tags, metadata, and captions are lost. A manual
+    cuboid that replaces an interpolated cuboid does not take its attribute values.
+
+    With stored transforms, a pair is interpolated in the world frame, so cuboids in a moving
+    frame follow that frame. Pairs with different classes, or frames that cannot be mapped, are
+    skipped.
 
     Raises:
         ValueError: If the range starts after it ends.
@@ -102,7 +105,7 @@ def interpolate_cuboids(
     ticks = sequence_resolver.get_sample_links(
         session=session, sequence_sample_id=interpolation_range.sequence_id
     )
-    creates, replaced_ids = _plan(
+    creates, tick_id_by_replaced_id = _plan(
         cuboids=cuboids,
         ticks=ticks,
         world=_load_world(
@@ -115,12 +118,6 @@ def interpolate_cuboids(
         interpolation_range=interpolation_range,
     )
     if creates:
-        replaced_id_set = set(replaced_ids)
-        tick_id_by_replaced_id = {
-            cuboid.annotation.sample_id: cuboid.annotation.parent_sample_id
-            for cuboid in cuboids
-            if cuboid.annotation.sample_id in replaced_id_set
-        }
         _create(
             session=session,
             annotation_source_id=interpolation_range.annotation_source_id,
@@ -130,8 +127,11 @@ def interpolate_cuboids(
                 tick_id_by_replaced_id=tick_id_by_replaced_id,
             ),
         )
-    if replaced_ids:
-        annotation_resolver.delete_annotations_by_ids(session=session, annotation_ids=replaced_ids)
+    if tick_id_by_replaced_id:
+        # Delete last, so that the old cuboids and their values stay if the create fails.
+        annotation_resolver.delete_annotations_by_ids(
+            session=session, annotation_ids=list(tick_id_by_replaced_id)
+        )
 
 
 def _load_track_cuboids(
@@ -208,8 +208,8 @@ def _plan(
     ticks: Sequence[SampleSequenceLinkTable],
     world: WorldPoses | None,
     interpolation_range: CuboidInterpolationRange,
-) -> tuple[list[AnnotationCreate], list[UUID]]:
-    """Return the cuboids to create and the IDs of the interpolated cuboids they replace."""
+) -> tuple[list[AnnotationCreate], dict[UUID, UUID]]:
+    """Return the cuboids to create and the tick sample ID of each replaced cuboid ID."""
 
     def in_range(seq_number: int) -> bool:
         return (
@@ -222,11 +222,11 @@ def _plan(
     anchor_seq_numbers = {anchor.seq_number for anchor in anchors}
     creates: list[AnnotationCreate] = []
     # A new manual cuboid replaces the interpolated cuboid on its tick.
-    replaced_ids = [
-        cuboid.annotation.sample_id
+    tick_id_by_replaced_id = {
+        cuboid.annotation.sample_id: cuboid.annotation.parent_sample_id
         for cuboid in interpolated
         if cuboid.seq_number in anchor_seq_numbers and in_range(cuboid.seq_number)
-    ]
+    }
     for start, end in zip(anchors, anchors[1:]):
         first = bisect.bisect_left(seq_numbers, start.seq_number)
         last = bisect.bisect_right(seq_numbers, end.seq_number)
@@ -237,12 +237,12 @@ def _plan(
         if gap_creates is None:
             continue
         creates.extend(create for seq_number, create in gap_creates if in_range(seq_number))
-        replaced_ids.extend(
-            cuboid.annotation.sample_id
+        tick_id_by_replaced_id.update(
+            (cuboid.annotation.sample_id, cuboid.annotation.parent_sample_id)
             for cuboid in interpolated
             if start.seq_number < cuboid.seq_number < end.seq_number and in_range(cuboid.seq_number)
         )
-    return creates, replaced_ids
+    return creates, tick_id_by_replaced_id
 
 
 def _interpolate_pair(

@@ -39,10 +39,8 @@ def _clear_memory_fs() -> Iterator[None]:
     fsspec.filesystem("memory").store.clear()
 
 
-def test_common_reference_frame_ids(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_common_reference_frame_ids(tmp_path: Path) -> None:
     _, sequence_a, _ = mcap_helpers.index_recording(
         tmp_path=tmp_path / "a", metadata_records=METADATA_RECORDS, dataset_name="perception_a"
     )
@@ -79,10 +77,8 @@ def test_common_reference_frame_ids__empty_input(db_session: Session) -> None:
     assert result == []
 
 
-def test_export_frame_ids(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_export_frame_ids(tmp_path: Path) -> None:
     dataset, sequence, _ = mcap_helpers.index_recording(
         tmp_path=tmp_path, metadata_records=METADATA_RECORDS
     )
@@ -120,10 +116,8 @@ def test_export_frame_ids(
     assert result == ["odom", "base_link"]
 
 
-def test_export_frame_ids__ordered_by_cuboid_count(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_export_frame_ids__ordered_by_cuboid_count(tmp_path: Path) -> None:
     dataset, sequence, _ = mcap_helpers.index_recording(
         tmp_path=tmp_path, metadata_records=METADATA_RECORDS
     )
@@ -175,10 +169,8 @@ def test_export_frame_ids__ordered_by_cuboid_count(
     assert result == ["base_link", "odom", "map"]
 
 
-def test_export_frame_ids__no_cuboids(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_export_frame_ids__no_cuboids(tmp_path: Path) -> None:
     _, sequence, _ = mcap_helpers.index_recording(
         tmp_path=tmp_path, metadata_records=METADATA_RECORDS
     )
@@ -194,10 +186,8 @@ def test_export_frame_ids__no_cuboids(
     assert result == ["map", "base_link"]
 
 
-def test_write_annotation_files__one_file_per_sequence(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_write_annotation_files__one_file_per_sequence(tmp_path: Path) -> None:
     dataset, sequence, _ = mcap_helpers.index_recording(
         tmp_path=tmp_path, metadata_records=METADATA_RECORDS, dataset_name="perception"
     )
@@ -488,10 +478,8 @@ def test_write_annotation_files__no_sequences_fails(db_session: Session, tmp_pat
         )
 
 
-def test_write_annotation_files__name_clash_fails(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_write_annotation_files__name_clash_fails(tmp_path: Path) -> None:
     session = db_manager.persistent_session()
     _, sequence_a, _ = mcap_helpers.index_recording(
         tmp_path=tmp_path / "a", metadata_records=METADATA_RECORDS, dataset_name="perception_a"
@@ -516,10 +504,8 @@ def test_write_annotation_files__name_clash_fails(
     assert list(local_dir.iterdir()) == []
 
 
-def test_write_annotation_files__missing_recording_file_fails(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_write_annotation_files__missing_recording_file_fails(tmp_path: Path) -> None:
     dataset, sequence, _ = mcap_helpers.index_recording(
         tmp_path=tmp_path, metadata_records=METADATA_RECORDS
     )
@@ -561,13 +547,8 @@ def test_write_annotation_files__missing_recording_file_fails(
         ("s3://bucket/recordings/foo.mcap", "_labeled", "s3://bucket/labels/foo_labeled.mcap"),
     ],
 )
-def test_label_uris(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-    recording_uri: str,
-    suffix: str,
-    expected: str,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_label_uris(tmp_path: Path, recording_uri: str, suffix: str, expected: str) -> None:
     _, sequence, _ = mcap_helpers.index_recording(
         tmp_path=tmp_path, metadata_records=METADATA_RECORDS
     )
@@ -631,11 +612,8 @@ def test_label_uris__unsafe_dataset_name_fails(tmp_path: Path, dataset_name: str
         "/local/recordings/foo.mcap",
     ],
 )
-def test_label_uris__not_in_recordings_folder_fails(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-    recording_uri: str,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_label_uris__not_in_recordings_folder_fails(tmp_path: Path, recording_uri: str) -> None:
     _, sequence, _ = mcap_helpers.index_recording(
         tmp_path=tmp_path, metadata_records=METADATA_RECORDS
     )

@@ -172,6 +172,16 @@
 <Story name="Single source — expanded" args={{ selectedCuboidId: 'annotation-0' }} />
 
 <Story
+    name="Locked and unlocked"
+    args={{
+        editable: true,
+        isCuboidLocked: ({ id }) => id === 'annotation-0',
+        onToggleLock: () => {},
+        selectedCuboidId: 'annotation-0'
+    }}
+/>
+
+<Story
     name="Attribute values"
     args={{
         cuboids: [cuboidWithAttributeValues, gtCuboid2],

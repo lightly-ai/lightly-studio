@@ -28,6 +28,7 @@
         hoveredAnnotationId?: string | null;
         activeTool?: Domain.WorkspaceTool;
         isEditingMode?: boolean;
+        isCuboidLocked?: (cuboid: Domain.CuboidAnnotation) => boolean;
         cameraMode?: Domain.CameraMode;
         isActive?: () => boolean;
         groundPlaneBounds: Domain.Bounds3;
@@ -54,6 +55,7 @@
         hoveredAnnotationId = null,
         activeTool = 'select',
         isEditingMode = false,
+        isCuboidLocked = () => false,
         cameraMode = 'perspective',
         isActive = () => false,
         groundPlaneBounds,
@@ -84,6 +86,7 @@
         transforms,
         activeTool,
         isEditingMode,
+        isCuboidLocked,
         cameraMode,
         isActive,
         hoverTracker,

@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from uuid import uuid4
 
+import pytest
 from sqlmodel import Session
 
 from lightly_studio.core.mcap import add_labels
@@ -13,10 +14,8 @@ from tests.core.mcap import helpers
 from tests.export import mcap_helpers
 
 
-def test_get_cuboid_frame_ids_by_sequence_ids(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_get_cuboid_frame_ids_by_sequence_ids(tmp_path: Path) -> None:
     dataset, sequence, _ = mcap_helpers.index_recording(tmp_path=tmp_path)
     first_ns, second_ns = helpers.LIDAR_LOG_TIMES_NS
     add_labels.write_sequence_labels(
@@ -58,10 +57,8 @@ def test_get_cuboid_frame_ids_by_sequence_ids(
     assert result == ["map", "odom"]
 
 
-def test_get_cuboid_frame_ids_by_sequence_ids__other_sequence_is_ignored(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_get_cuboid_frame_ids_by_sequence_ids__other_sequence_is_ignored(tmp_path: Path) -> None:
     dataset, sequence, _ = mcap_helpers.index_recording(
         tmp_path=tmp_path / "a", dataset_name="perception_a"
     )
@@ -96,8 +93,8 @@ def test_get_cuboid_frame_ids_by_sequence_ids__other_sequence_is_ignored(
     assert result == []
 
 
+@pytest.mark.usefixtures("patch_collection")
 def test_get_cuboid_frame_ids_by_sequence_ids__other_annotation_source_is_ignored(
-    patch_collection: None,  # noqa: ARG001
     tmp_path: Path,
 ) -> None:
     dataset, sequence, _ = mcap_helpers.index_recording(tmp_path=tmp_path)

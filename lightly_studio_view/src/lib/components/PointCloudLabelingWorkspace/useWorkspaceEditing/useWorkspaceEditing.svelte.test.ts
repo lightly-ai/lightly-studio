@@ -111,7 +111,8 @@ function setup(targetSource = 'labels', cuboids: Cuboid[] = []) {
             () => sequence as WorkspaceOptions,
             () => data,
             () => true,
-            () => ({ targetSource, blockedReason: null, needsPick: false })
+            () => ({ targetSource, blockedReason: null, needsPick: false }),
+            () => false
         );
     });
     editing.selectedCuboidId = 'cuboid-1';

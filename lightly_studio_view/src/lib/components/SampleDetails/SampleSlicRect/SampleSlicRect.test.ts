@@ -62,7 +62,7 @@ vi.mock('$app/state', () => ({
 
 vi.mock('#lib/components/SampleAnnotation/utils.ts', () => ({
     getImageCoordsFromMouse: getImageCoordsFromMouseMock,
-    maskToDataUrl: () => 'data:image/png;base64,mock'
+    maskToDataUrl: (mask: Uint8Array) => `data:mask,${mask.join('')}`
 }));
 
 vi.mock(
@@ -261,5 +261,18 @@ describe('SampleSlicRect', () => {
         unmount();
 
         expect(await picking).toBeNull();
+    });
+
+    it('highlights the superpixel under the pointer until the pointer leaves', async () => {
+        const { container, rect } = await renderReady();
+        // The pointer is on the second of the three superpixels.
+        const getHighlight = () => container.querySelector('image[href="data:mask,010"]');
+        expect(getHighlight()).not.toBeInTheDocument();
+
+        await fireEvent.pointerMove(rect);
+        expect(getHighlight()).toBeInTheDocument();
+
+        await fireEvent.pointerLeave(rect);
+        expect(getHighlight()).not.toBeInTheDocument();
     });
 });
