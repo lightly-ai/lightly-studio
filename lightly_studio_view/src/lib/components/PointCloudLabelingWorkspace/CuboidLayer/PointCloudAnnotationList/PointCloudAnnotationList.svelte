@@ -69,6 +69,10 @@
         onToggleTrackVisibility?: (cuboid: CuboidAnnotation) => void;
         /** Hides or shows a source; group eye buttons are omitted without it. */
         onToggleSourceVisibility?: (sourceId: string) => void;
+        /** True when the track of the cuboid is locked against edits. */
+        isCuboidLocked?: (cuboid: CuboidAnnotation) => boolean;
+        /** Locks or unlocks the track of a cuboid; row lock buttons are omitted without it. */
+        onToggleLock?: (cuboid: CuboidAnnotation) => void;
         /** Range around the ego; rows show their distance while it is set. */
         egoRange?: EgoRange | null;
         /** Point cloud of the tick; the selected row shows its points inside the cuboid. */
@@ -91,6 +95,8 @@
         isSourceHidden = () => false,
         onToggleTrackVisibility,
         onToggleSourceVisibility,
+        isCuboidLocked = () => false,
+        onToggleLock,
         sourcePicker,
         egoRange = null,
         pointBatch
@@ -155,6 +161,8 @@
         isHidden={isCuboidHidden(cuboid)}
         isVisibilityLocked={isSourceHidden(cuboid.annotationSourceId)}
         onToggleVisibility={onToggleTrackVisibility}
+        isLocked={isCuboidLocked(cuboid)}
+        {onToggleLock}
         distance={getDistance(cuboid)}
         {pointBatch}
     />
