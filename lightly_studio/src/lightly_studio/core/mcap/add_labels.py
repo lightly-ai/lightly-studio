@@ -232,6 +232,8 @@ def write_sequence_labels(  # noqa: PLR0913
         values_by_cuboid=changed_values.values_by_cuboid,
     )
     if annotations:
+        # The values need no `attribute_service.validate_values`. `_get_checked_attributes` checks
+        # that the dataset has them, and the reader rejects a cuboid with an attribute twice.
         active_transport.get_transport().annotations.create(
             parent_collection_id=dataset.group_dataset.collection_id,
             annotations=annotations,
@@ -290,7 +292,11 @@ def _select_changed_values(
     seq_numbers = {entry.sample_id: entry.seq_number for entry in entries}
     return cuboid_attributes.select_changed_values(
         frame_cuboids=[
-            FrameCuboid(seq_number=seq_numbers[group_id], cuboid=cuboid)
+            FrameCuboid(
+                seq_number=seq_numbers[group_id],
+                track_id=_require_track_id(cuboid=cuboid),
+                attributes=cuboid.attributes,
+            )
             for group_id, cuboid in group_cuboids
         ],
         attributes=attributes,
@@ -341,7 +347,8 @@ def _delete_sequence_annotations(
         object_track_ids=list(object_track_ids)
     )
     logger.info(
-        "Deleted %d annotations and %d object tracks of annotation source '%s' to overwrite them.",
+        "Deleted %d annotations, with all their attribute values, and %d object tracks of "
+        "annotation source '%s' to overwrite them.",
         len(annotations),
         deleted_track_count,
         annotation_source,
