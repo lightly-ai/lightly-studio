@@ -2,3 +2,27 @@ reviews:
   auto_review:
     enabled: true
     drafts: true
+  # Trial: CodeRabbit approves low-risk PRs, in addition to Fast Track.
+  auto_approvals:
+    enabled: true
+    max_merge_risk: low
+    # Findings below this severity are advisory.
+    min_blocking_severity: major
+    # Authors cannot approve their own PR with a CodeRabbit command.
+    allow_author_approval: false
+    overrides:
+      # These paths always need a human review. Keep them in sync with .github/CODEOWNERS.
+      # Migrations are not in CODEOWNERS: Fast Track can still approve them.
+      - enabled: false
+        paths:
+          - ".coderabbit.yaml"
+          - ".github/**"
+          - ".githooks/**"
+          - "fast_track/**"
+          - "AGENTS.md"
+          - "CLAUDE.md"
+          - ".agents/**"
+          - ".claude/**"
+          - "lightly_studio/src/lightly_studio/api/dependencies/authorization.py"
+          - "lightly_studio/src/lightly_studio/api/open_routes.py"
+          - "lightly_studio/src/lightly_studio/migrations/**"
