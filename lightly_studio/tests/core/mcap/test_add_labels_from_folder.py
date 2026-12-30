@@ -6,8 +6,9 @@ from uuid import UUID, uuid4
 
 import pytest
 from pytest_mock import MockerFixture
-from sqlmodel import Session
+from sqlmodel import Session, col, select
 
+from lightly_studio.analytics import tracking
 from lightly_studio.core.file_outcome_report import MissingInputFileError
 from lightly_studio.core.mcap import add_mcaps, annotation_mcap, matching
 from lightly_studio.core.mcap.folder_labels import (
@@ -18,7 +19,10 @@ from lightly_studio.core.mcap.folder_labels import (
 )
 from lightly_studio.core.mcap.mcap_dataset import McapDataset
 from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable, AnnotationType
-from lightly_studio.models.attribute import AttributeOptionTable, AttributeTable
+from lightly_studio.models.attribute import (
+    AttributeOptionTable,
+    AttributeValueTable,
+)
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.recording import RecordingFormat
 from lightly_studio.resolvers import (
@@ -26,8 +30,10 @@ from lightly_studio.resolvers import (
     mcap_group_sequence_resolver,
     recording_resolver,
     sequence_resolver,
+    tag_resolver,
 )
-from tests.core.mcap import helpers
+from lightly_studio.transport.local.local_tag_transport import LocalTagTransport
+from tests.core.mcap import attribute_helpers, helpers
 from tests.core.mcap.test_add_mcaps import COMPONENTS, MAX_PAIRING_DIFF_NS, POINT_CLOUD_COMPONENT
 from tests.helpers_resolvers import create_collection
 
@@ -241,13 +247,12 @@ def test_add_labels_from_folder__attribute_values(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     dataset, group_ids = _index(session=persistent_session, tmp_path=tmp_path)
-    attribute = AttributeTable(dataset_id=dataset.dataset_id, name="visibility")
-    persistent_session.add(attribute)
-    persistent_session.commit()
-    persistent_session.add(
-        AttributeOptionTable(attribute_id=attribute.attribute_id, name="fair", position=0)
+    attribute_helpers.add_attribute(
+        session=persistent_session,
+        dataset_id=dataset.dataset_id,
+        name="visibility",
+        option_names=["fair"],
     )
-    persistent_session.commit()
     _write_labels(
         source_path=tmp_path / "recording.mcap",
         metadata=[{"key": "attribute.Visibility", "value": " FAIR "}],
@@ -256,7 +261,8 @@ def test_add_labels_from_folder__attribute_values(
     dataset.add_labels_from_folder(path=tmp_path, topic="/scene_update")
 
     assert "Cannot add annotations" not in caplog.text
-    assert len(_cuboids(session=persistent_session, parent_sample_ids=group_ids)) == 1
+    [cuboid] = _cuboids(session=persistent_session, parent_sample_ids=group_ids)
+    assert _option_names(session=persistent_session, annotation_id=cuboid.sample_id) == ["fair"]
 
 
 @pytest.mark.parametrize(
@@ -295,13 +301,12 @@ def test_add_labels_from_folder__skips_file_with_wrong_attributes(
     reason: str,
 ) -> None:
     dataset, group_ids = _index(session=persistent_session, tmp_path=tmp_path)
-    attribute = AttributeTable(dataset_id=dataset.dataset_id, name="visibility")
-    persistent_session.add(attribute)
-    persistent_session.commit()
-    persistent_session.add(
-        AttributeOptionTable(attribute_id=attribute.attribute_id, name="fair", position=0)
+    attribute_helpers.add_attribute(
+        session=persistent_session,
+        dataset_id=dataset.dataset_id,
+        name="visibility",
+        option_names=["fair"],
     )
-    persistent_session.commit()
     _write_labels(source_path=tmp_path / "recording.mcap", px=1.0)
     dataset.add_labels_from_folder(path=tmp_path, topic="/scene_update")
     _write_labels(source_path=tmp_path / "recording.mcap", px=5.0, metadata=metadata)
@@ -323,7 +328,7 @@ def test_add_labels_from_folder__adds_next_file_after_skipped_file(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     dataset, first_group_ids = _index(session=persistent_session, tmp_path=tmp_path)
-    second_path = helpers.write_mcap(tmp_path / "second.mcap")
+    second_path = helpers.write_mcap(path=tmp_path / "second.mcap")
     second_sequence_id = add_mcaps.index_recording(
         session=persistent_session,
         collection_id=dataset.collection_id,
@@ -354,6 +359,170 @@ def test_add_labels_from_folder__adds_next_file_after_skipped_file(
     assert len(_cuboids(session=persistent_session, parent_sample_ids=second_group_ids)) == 1
 
 
+def test_add_labels_from_folder__second_call_keeps_attribute_values(
+    persistent_session: Session, tmp_path: Path
+) -> None:
+    dataset, group_ids = _index(session=persistent_session, tmp_path=tmp_path)
+    attribute_helpers.add_attribute(
+        session=persistent_session,
+        dataset_id=dataset.dataset_id,
+        name="visibility",
+        option_names=["fair", "good"],
+    )
+    _write_labels(
+        source_path=tmp_path / "recording.mcap",
+        metadata=[{"key": "attribute.visibility", "value": "fair"}],
+    )
+    dataset.add_labels_from_folder(path=tmp_path, topic="/scene_update")
+    _write_labels(
+        source_path=tmp_path / "recording.mcap",
+        metadata=[{"key": "attribute.visibility", "value": "good"}],
+    )
+
+    dataset.add_labels_from_folder(path=tmp_path, topic="/scene_update")
+
+    [cuboid] = _cuboids(session=persistent_session, parent_sample_ids=group_ids)
+    assert _option_names(session=persistent_session, annotation_id=cuboid.sample_id) == ["fair"]
+
+
+def test_add_labels_from_folder__overwrite_replaces_attribute_values(
+    persistent_session: Session, tmp_path: Path
+) -> None:
+    dataset, group_ids = _index(session=persistent_session, tmp_path=tmp_path)
+    attribute_helpers.add_attribute(
+        session=persistent_session,
+        dataset_id=dataset.dataset_id,
+        name="visibility",
+        option_names=["fair", "good"],
+    )
+    _write_labels(
+        source_path=tmp_path / "recording.mcap",
+        metadata=[{"key": "attribute.visibility", "value": "fair"}],
+    )
+    dataset.add_labels_from_folder(path=tmp_path, topic="/scene_update")
+    _write_labels(
+        source_path=tmp_path / "recording.mcap",
+        metadata=[{"key": "attribute.visibility", "value": "good"}],
+    )
+
+    dataset.add_labels_from_folder(path=tmp_path, topic="/scene_update", overwrite=True)
+
+    [cuboid] = _cuboids(session=persistent_session, parent_sample_ids=group_ids)
+    assert _option_names(session=persistent_session, annotation_id=cuboid.sample_id) == ["good"]
+    # The value of the deleted annotation is deleted too.
+    assert len(persistent_session.exec(select(AttributeValueTable)).all()) == 1
+
+
+def test_add_labels_from_folder__tracks_attribute_values_of_all_files(
+    persistent_session: Session, tmp_path: Path, mocker: MockerFixture
+) -> None:
+    dataset, _ = _index(session=persistent_session, tmp_path=tmp_path)
+    second_path = helpers.write_mcap(path=tmp_path / "second.mcap")
+    third_path = helpers.write_mcap(path=tmp_path / "third.mcap")
+    add_mcaps.index_recording(
+        session=persistent_session,
+        collection_id=dataset.collection_id,
+        mcap_path=str(second_path),
+        sync_component=POINT_CLOUD_COMPONENT,
+        components=COMPONENTS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
+    )
+    add_mcaps.index_recording(
+        session=persistent_session,
+        collection_id=dataset.collection_id,
+        mcap_path=str(third_path),
+        sync_component=POINT_CLOUD_COMPONENT,
+        components=COMPONENTS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
+    )
+    attribute_helpers.add_attribute(
+        session=persistent_session,
+        dataset_id=dataset.dataset_id,
+        name="visibility",
+        option_names=["fair"],
+    )
+    _write_labels(
+        source_path=tmp_path / "recording.mcap",
+        metadata=[{"key": "attribute.visibility", "value": "fair"}],
+    )
+    _write_labels(
+        source_path=tmp_path / "second.mcap",
+        metadata=[{"key": "attribute.visibility", "value": "perfect"}],
+    )
+    _write_labels(
+        source_path=tmp_path / "third.mcap",
+        metadata=[{"key": "attribute.visibility", "value": "fair"}],
+    )
+    mock_track = mocker.patch.object(tracking, "track")
+
+    dataset.add_labels_from_folder(path=tmp_path, topic="/scene_update")
+
+    # The second file is skipped, because the attribute has no option `perfect`.
+    mock_track.assert_called_once_with(
+        event="samples_ingested",
+        properties={
+            "source": "local",
+            "sample_type": "mcap",
+            "format": "mcap_labels",
+            "attribute_value_count": 2,
+        },
+    )
+
+
+def test_add_labels_from_folder__failed_frame_tags_store_no_attribute_values(
+    persistent_session: Session, tmp_path: Path, mocker: MockerFixture
+) -> None:
+    dataset, group_ids = _index(session=persistent_session, tmp_path=tmp_path)
+    attribute_helpers.add_attribute(
+        session=persistent_session,
+        dataset_id=dataset.dataset_id,
+        name="visibility",
+        option_names=["fair"],
+    )
+    _write_labels(
+        source_path=tmp_path / "recording.mcap",
+        metadata=[{"key": "attribute.visibility", "value": "fair"}],
+        frame_tags=["night"],
+    )
+    mock_track = mocker.patch.object(tracking, "track")
+    mock_add_to_samples = mocker.patch.object(
+        LocalTagTransport, "add_to_samples", side_effect=ValueError("The tag is not valid.")
+    )
+
+    dataset.add_labels_from_folder(path=tmp_path, topic="/scene_update")
+
+    assert _cuboids(session=persistent_session, parent_sample_ids=group_ids) == []
+    assert mock_track.call_args.kwargs["properties"]["attribute_value_count"] == 0
+
+    # The next call does not skip the sequence, so it stores the labels and the frame tags.
+    mocker.stop(mock_add_to_samples)
+    dataset.add_labels_from_folder(path=tmp_path, topic="/scene_update")
+
+    assert len(_cuboids(session=persistent_session, parent_sample_ids=group_ids)) == 1
+    assert mock_track.call_args.kwargs["properties"]["attribute_value_count"] == 1
+    assert tag_resolver.get_names_by_sample_ids(
+        session=persistent_session, sample_ids=group_ids
+    ) == {group_ids[0]: ["night"]}
+
+
+def test_add_labels_from_folder__failed_frame_tags_keep_overwritten_annotations(
+    persistent_session: Session, tmp_path: Path, mocker: MockerFixture
+) -> None:
+    dataset, group_ids = _index(session=persistent_session, tmp_path=tmp_path)
+    _write_labels(source_path=tmp_path / "recording.mcap", px=1.0)
+    dataset.add_labels_from_folder(path=tmp_path, topic="/scene_update")
+    _write_labels(source_path=tmp_path / "recording.mcap", px=5.0, frame_tags=["night"])
+    mocker.patch.object(
+        LocalTagTransport, "add_to_samples", side_effect=ValueError("The tag is not valid.")
+    )
+
+    dataset.add_labels_from_folder(path=tmp_path, topic="/scene_update", overwrite=True)
+
+    [cuboid] = _cuboids(session=persistent_session, parent_sample_ids=group_ids)
+    assert cuboid.cuboid_3d_details is not None
+    assert cuboid.cuboid_3d_details.px == pytest.approx(1.0)
+
+
 def _index(session: Session, tmp_path: Path) -> tuple[McapDataset, list[UUID]]:
     path = helpers.write_mcap(tmp_path / "recording.mcap")
     dataset = McapDataset.create(components=COMPONENTS, name="perception")
@@ -381,21 +550,37 @@ def _cuboids(session: Session, parent_sample_ids: list[UUID]) -> list[Annotation
     )
 
 
+def _option_names(session: Session, annotation_id: UUID) -> list[str]:
+    """Return the options that are stored on an annotation."""
+    return list(
+        session.exec(
+            select(AttributeOptionTable.name)
+            .join(
+                AttributeValueTable,
+                col(AttributeValueTable.attribute_option_id)
+                == col(AttributeOptionTable.attribute_option_id),
+            )
+            .where(col(AttributeValueTable.sample_id) == annotation_id)
+        ).all()
+    )
+
+
 def _write_labels(
-    source_path: Path, px: float = 1.0, metadata: Sequence[dict[str, str]] = ()
+    source_path: Path,
+    px: float = 1.0,
+    metadata: Sequence[dict[str, str]] = (),
+    frame_tags: Sequence[str] = (),
 ) -> None:
     timestamp_ns = helpers.LIDAR_LOG_TIMES_NS[0]
     sec, nsec = divmod(timestamp_ns, 1_000_000_000)
+    entities = [_entity(sec=sec, nsec=nsec, px=px, metadata=metadata)]
+    if frame_tags:
+        entities.append(_frame_tags_entity(sec=sec, nsec=nsec, frame_tags=frame_tags))
     helpers.write_json_mcap(
         path=Path(annotation_mcap.annotation_mcap_uri(recording_uri=str(source_path))),
         topic="/scene_update",
         schema_name="foxglove_msgs/msg/SceneUpdate",
-        messages=[
-            (
-                timestamp_ns,
-                {"entities": [_entity(sec=sec, nsec=nsec, px=px, metadata=metadata)]},
-            )
-        ],
+        messages=[(timestamp_ns, {"entities": entities})],
     )
 
 
@@ -420,4 +605,14 @@ def _entity(
                 "size": {"x": 1.0, "y": 1.0, "z": 1.0},
             }
         ],
+    }
+
+
+def _frame_tags_entity(sec: int, nsec: int, frame_tags: Sequence[str]) -> dict[str, object]:
+    return {
+        "id": "frame",
+        "timestamp": {"sec": sec, "nsec": nsec},
+        "frame_id": "odom",
+        "metadata": [{"key": tag, "value": "true"} for tag in frame_tags],
+        "cubes": [],
     }
