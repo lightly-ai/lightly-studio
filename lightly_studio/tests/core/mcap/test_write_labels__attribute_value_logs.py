@@ -96,13 +96,14 @@ def test_write_sequence_labels__no_attribute_log_without_values(
         option_names=["fair", "good"],
     )
 
-    add_labels.write_sequence_labels(
-        dataset=McapDataset.load(name=fixture.sequence_collection.name),
-        sequence=McapSequence(sample_id=fixture.sample_id, recording_id=fixture.recording_id),
-        annotation_mcap_uri="memory://foo_labeled.mcap",
-        messages=helpers.messages(
-            helpers.cuboid(timestamp_ns=1000, track_id=7, attributes=()),
-        ),
-    )
+    with caplog.at_level("INFO"):
+        add_labels.write_sequence_labels(
+            dataset=McapDataset.load(name=fixture.sequence_collection.name),
+            sequence=McapSequence(sample_id=fixture.sample_id, recording_id=fixture.recording_id),
+            annotation_mcap_uri="memory://foo_labeled.mcap",
+            messages=helpers.messages(
+                helpers.cuboid(timestamp_ns=1000, track_id=7, attributes=()),
+            ),
+        )
 
     assert "attribute values" not in caplog.text
