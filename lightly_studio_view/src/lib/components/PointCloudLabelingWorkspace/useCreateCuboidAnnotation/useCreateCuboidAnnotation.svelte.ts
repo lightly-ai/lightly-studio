@@ -189,8 +189,8 @@ export function useCreateCuboidAnnotation({
         return targetSource;
     }
 
-    /** The lock is checked at the save: the source or the lock can change after the track is chosen. */
-    function dropLockedTrack(
+    /** Returns the chosen track, or undefined after telling the user that the source has it locked. */
+    function getUnlockedTrackOrExplain(
         track: TrackSelection | undefined,
         sourceName: string
     ): TrackSelection | undefined {
@@ -306,7 +306,8 @@ export function useCreateCuboidAnnotation({
         const sourceName = getTargetSourceOrExplain();
         if (!sourceName) return;
         const { labelId } = selection;
-        const track = dropLockedTrack(selection.track, sourceName);
+        // The source or the lock can change after the track is chosen.
+        const track = getUnlockedTrackOrExplain(selection.track, sourceName);
         const annotationId = await trySaveCuboid(
             { frame, box, labelId, sampleId, sourceName, track },
             tool
