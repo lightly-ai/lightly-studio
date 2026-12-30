@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from lightly_studio.analytics import tracking
-from lightly_studio.models.attribute import AttributeDefinition
+from lightly_studio.models.attribute import AddedAttributes, AttributeDefinition
 
 
 @dataclass(frozen=True)
@@ -26,7 +26,7 @@ class SingleChoiceAttribute:
 
     name: str
     """The name of the attribute. It is unique in the dataset, ignoring case."""
-    options: list[str]
+    options: Sequence[str]
     """The names of the options, in display order. Each name is unique, ignoring case."""
 
     def __post_init__(self) -> None:
@@ -51,22 +51,27 @@ def to_definitions(attributes: Sequence[SingleChoiceAttribute]) -> list[Attribut
     ]
 
 
-def track_created(dataset_id: UUID, created_count: int, remote: bool) -> None:
-    """Report the created attributes with one event. Without a created attribute, report nothing.
+def track_added(dataset_id: UUID, added: AddedAttributes, remote: bool) -> None:
+    """Report created attributes and existing attributes with new options, one event for each.
 
     Args:
         dataset_id: The ID of the dataset.
-        created_count: The number of attributes that one call created.
+        added: What one call changed. An event without a changed attribute is not sent.
         remote: Whether the dataset is on a remote server.
     """
-    if created_count == 0:
-        return
-    tracking.track(
-        event=tracking.ATTRIBUTE_CREATED,
-        properties={
-            "source": "sdk",
-            "dataset_id": str(dataset_id),
-            "single_choice_count": created_count,
-            "remote": remote,
-        },
-    )
+    count_by_event = {
+        tracking.ATTRIBUTE_CREATED: len(added.created),
+        tracking.ATTRIBUTE_UPDATED: added.updated_count,
+    }
+    for event, count in count_by_event.items():
+        if count == 0:
+            continue
+        tracking.track(
+            event=event,
+            properties={
+                "source": "sdk",
+                "dataset_id": str(dataset_id),
+                "single_choice_count": count,
+                "remote": remote,
+            },
+        )

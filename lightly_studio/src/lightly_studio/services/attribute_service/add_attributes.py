@@ -9,7 +9,11 @@ from uuid import UUID
 from sqlmodel import Session
 
 from lightly_studio.errors import InvalidAttributeDefinitionError
-from lightly_studio.models.attribute import AttributeDefinition, AttributeWithOptions
+from lightly_studio.models.attribute import (
+    AddedAttributes,
+    AttributeDefinition,
+    AttributeWithOptions,
+)
 from lightly_studio.resolvers import attribute_resolver, dataset_resolver
 
 MAX_ATTRIBUTE_OPTIONS = 1000
@@ -21,7 +25,7 @@ _ADD_LOCK = threading.Lock()
 
 def add_attributes(
     session: Session, dataset_id: UUID, definitions: Sequence[AttributeDefinition]
-) -> list[AttributeDefinition]:
+) -> AddedAttributes:
     """Add the attributes that a dataset does not have, and the options that its attributes miss.
 
     Names match ignoring case, and spaces around them are removed. New options go after the
@@ -37,7 +41,7 @@ def add_attributes(
         definitions: The attributes that the dataset must have.
 
     Returns:
-        The definitions of the attributes that were created.
+        The created attributes, and the number of existing attributes that got new options.
 
     Raises:
         InvalidAttributeDefinitionError: If a name or an option name is empty, if an attribute or
@@ -51,21 +55,19 @@ def add_attributes(
     session.commit()
     with _ADD_LOCK:
         try:
-            new_definitions = _write_missing(
-                session=session, dataset_id=dataset_id, definitions=definitions
-            )
+            added = _write_missing(session=session, dataset_id=dataset_id, definitions=definitions)
             session.commit()
         except BaseException:
             # The session of the caller can stay open, so a later commit would write a part.
             session.rollback()
             raise
-    return new_definitions
+    return added
 
 
 def _write_missing(
     session: Session, dataset_id: UUID, definitions: Sequence[AttributeDefinition]
-) -> list[AttributeDefinition]:
-    """Write what the dataset misses without a commit. Return the created attributes."""
+) -> AddedAttributes:
+    """Write what the dataset misses without a commit."""
     dataset_resolver.lock_for_update(session=session, dataset_id=dataset_id)
     existing_by_name = {
         attribute.name.lower(): attribute
@@ -86,7 +88,7 @@ def _write_missing(
         attribute_resolver.add_options(
             session=session, attribute_id=attribute_id, option_names=option_names
         )
-    return new_definitions
+    return AddedAttributes(created=new_definitions, updated_count=len(missing_options))
 
 
 def _strip_names(definition: AttributeDefinition) -> AttributeDefinition:

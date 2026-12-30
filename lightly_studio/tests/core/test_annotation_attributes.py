@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 from pytest_mock import MockerFixture
 from sqlmodel import Session
@@ -14,11 +16,13 @@ from tests.helpers_resolvers import create_collection
 class TestSingleChoiceAttribute:
     def test_init__options_as_string(self) -> None:
         with pytest.raises(ValueError, match="'parked' must be a list of names, not a string"):
-            ls.SingleChoiceAttribute(name="parked", options="yes")  # type: ignore[arg-type]
+            ls.SingleChoiceAttribute(name="parked", options="yes")
 
     def test_init__option_is_not_a_string(self) -> None:
+        invalid_options: Any = ["1", 2]
+
         with pytest.raises(ValueError, match="'lanes' must be strings, but 2 is not"):
-            ls.SingleChoiceAttribute(name="lanes", options=["1", 2])  # type: ignore[list-item]
+            ls.SingleChoiceAttribute(name="lanes", options=invalid_options)
 
 
 def test_add_attributes__image_dataset(persistent_session: Session, mocker: MockerFixture) -> None:
@@ -106,7 +110,7 @@ def test_add_attributes__mcap_dataset(persistent_session: Session, mocker: Mocke
     )
 
 
-def test_add_attributes__no_attribute_created(
+def test_add_attributes__only_new_options(
     persistent_session: Session, mocker: MockerFixture
 ) -> None:
     create_collection(session=persistent_session, collection_name="images")
@@ -126,6 +130,54 @@ def test_add_attributes__no_attribute_created(
             session=persistent_session, dataset_id=dataset.dataset_id
         )
     } == {"visibility": ["poor", "good", "fair"]}
+    spy_track.assert_called_once_with(
+        event="attribute_updated",
+        properties={
+            "source": "sdk",
+            "dataset_id": str(dataset.dataset_id),
+            "single_choice_count": 1,
+            "remote": False,
+        },
+    )
+
+
+def test_add_attributes__new_attribute_and_new_option(
+    persistent_session: Session, mocker: MockerFixture
+) -> None:
+    create_collection(session=persistent_session, collection_name="images")
+    dataset = ls.ImageDataset.load(name="images")
+    dataset.add_attributes(
+        attributes=[ls.SingleChoiceAttribute(name="visibility", options=["poor", "good"])]
+    )
+    spy_track = mocker.patch.object(tracking, "track")
+
+    dataset.add_attributes(
+        attributes=[
+            ls.SingleChoiceAttribute(name="visibility", options=["poor", "fair", "good"]),
+            ls.SingleChoiceAttribute(name="parked", options=["yes", "no"]),
+        ]
+    )
+
+    assert [call.kwargs["event"] for call in spy_track.call_args_list] == [
+        "attribute_created",
+        "attribute_updated",
+    ]
+
+
+def test_add_attributes__nothing_missing(
+    persistent_session: Session, mocker: MockerFixture
+) -> None:
+    create_collection(session=persistent_session, collection_name="images")
+    dataset = ls.ImageDataset.load(name="images")
+    dataset.add_attributes(
+        attributes=[ls.SingleChoiceAttribute(name="visibility", options=["poor", "good"])]
+    )
+    spy_track = mocker.patch.object(tracking, "track")
+
+    dataset.add_attributes(
+        attributes=[ls.SingleChoiceAttribute(name="visibility", options=["poor", "good"])]
+    )
+
     spy_track.assert_not_called()
 
 

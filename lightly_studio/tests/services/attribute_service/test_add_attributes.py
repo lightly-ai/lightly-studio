@@ -16,6 +16,7 @@ from lightly_studio.database.db_manager import DatabaseEngine
 from lightly_studio.errors import InvalidAttributeDefinitionError
 from lightly_studio.models.annotation_label import AnnotationLabelTable
 from lightly_studio.models.attribute import (
+    AddedAttributes,
     AttributeDefinition,
     AttributeOptionTable,
     AttributeTable,
@@ -30,7 +31,7 @@ from tests.helpers_resolvers import create_collection
 def test_add_attributes(db_session: Session) -> None:
     dataset_id = create_collection(session=db_session).dataset_id
 
-    created = attribute_service.add_attributes(
+    added = attribute_service.add_attributes(
         session=db_session,
         dataset_id=dataset_id,
         definitions=[
@@ -39,7 +40,7 @@ def test_add_attributes(db_session: Session) -> None:
         ],
     )
 
-    assert created == [
+    assert added.created == [
         AttributeDefinition(name="visibility", option_names=["poor", "good"]),
         AttributeDefinition(name="parked", option_names=["yes", "no"]),
     ]
@@ -54,11 +55,11 @@ def test_add_attributes(db_session: Session) -> None:
 def test_add_attributes__no_definitions(db_session: Session) -> None:
     dataset_id = create_collection(session=db_session).dataset_id
 
-    created = attribute_service.add_attributes(
+    added = attribute_service.add_attributes(
         session=db_session, dataset_id=dataset_id, definitions=[]
     )
 
-    assert created == []
+    assert added.created == []
 
 
 def test_add_attributes__same_name_in_other_dataset(db_session: Session) -> None:
@@ -70,13 +71,13 @@ def test_add_attributes__same_name_in_other_dataset(db_session: Session) -> None
         definitions=[AttributeDefinition(name="parked", option_names=["yes"])],
     )
 
-    created = attribute_service.add_attributes(
+    added = attribute_service.add_attributes(
         session=db_session,
         dataset_id=dataset_id,
         definitions=[AttributeDefinition(name="parked", option_names=["no"])],
     )
 
-    assert created == [AttributeDefinition(name="parked", option_names=["no"])]
+    assert added.created == [AttributeDefinition(name="parked", option_names=["no"])]
     other_attributes = attribute_resolver.get_all_by_dataset_id(
         session=db_session, dataset_id=other_dataset_id
     )
@@ -84,17 +85,20 @@ def test_add_attributes__same_name_in_other_dataset(db_session: Session) -> None
 
 
 @pytest.mark.parametrize(
-    ("listed_options", "expected_options"),
+    ("listed_options", "expected_options", "expected_updated_count"),
     [
-        (["poor", "fair", "good"], ["poor", "good", "fair"]),
-        (["good"], ["poor", "good"]),
-        (["Poor"], ["poor", "good"]),
-        (["good", "poor"], ["poor", "good"]),
-        (["full", "fair"], ["poor", "good", "full", "fair"]),
+        (["poor", "fair", "good"], ["poor", "good", "fair"], 1),
+        (["good"], ["poor", "good"], 0),
+        (["Poor"], ["poor", "good"], 0),
+        (["good", "poor"], ["poor", "good"], 0),
+        (["full", "fair"], ["poor", "good", "full", "fair"], 1),
     ],
 )
 def test_add_attributes__existing_attribute(
-    db_session: Session, listed_options: list[str], expected_options: list[str]
+    db_session: Session,
+    listed_options: list[str],
+    expected_options: list[str],
+    expected_updated_count: int,
 ) -> None:
     dataset_id = create_collection(session=db_session).dataset_id
     attribute_service.add_attributes(
@@ -103,13 +107,13 @@ def test_add_attributes__existing_attribute(
         definitions=[AttributeDefinition(name="visibility", option_names=["poor", "good"])],
     )
 
-    created = attribute_service.add_attributes(
+    added = attribute_service.add_attributes(
         session=db_session,
         dataset_id=dataset_id,
         definitions=[AttributeDefinition(name="Visibility", option_names=listed_options)],
     )
 
-    assert created == []
+    assert added == AddedAttributes(created=[], updated_count=expected_updated_count)
     attributes = attribute_resolver.get_all_by_dataset_id(session=db_session, dataset_id=dataset_id)
     assert [
         (attribute.name, [option.name for option in attribute.options]) for attribute in attributes
@@ -167,13 +171,13 @@ def test_add_attributes__new_options_of_two_attributes(db_session: Session) -> N
 def test_add_attributes__spaces_around_names(db_session: Session) -> None:
     dataset_id = create_collection(session=db_session).dataset_id
 
-    created = attribute_service.add_attributes(
+    added = attribute_service.add_attributes(
         session=db_session,
         dataset_id=dataset_id,
         definitions=[AttributeDefinition(name=" parked ", option_names=[" yes", "not sure\n"])],
     )
 
-    assert created == [AttributeDefinition(name="parked", option_names=["yes", "not sure"])]
+    assert added.created == [AttributeDefinition(name="parked", option_names=["yes", "not sure"])]
     attributes = attribute_resolver.get_all_by_dataset_id(session=db_session, dataset_id=dataset_id)
     assert [
         (attribute.name, [option.name for option in attribute.options]) for attribute in attributes
@@ -350,7 +354,7 @@ def test_add_attributes__concurrent_calls(
 
     mocker.patch.object(attribute_resolver, "get_all_by_dataset_id", _get_all_and_wait)
 
-    def _add(name: str, option_name: str) -> list[AttributeDefinition]:
+    def _add(name: str, option_name: str) -> AddedAttributes:
         with engine.session() as session:
             # A route reads the dataset first, which starts the transaction.
             dataset_resolver.get_by_id(session=session, dataset_id=dataset_id)
@@ -364,7 +368,7 @@ def test_add_attributes__concurrent_calls(
     with ThreadPoolExecutor(max_workers=2) as executor:
         first = executor.submit(_add, "parked", "yes")
         second = executor.submit(_add, "Parked", "no")
-        created = first.result() + second.result()
+        created = first.result().created + second.result().created
 
     with engine.session() as session:
         attributes = get_all_by_dataset_id(session=session, dataset_id=dataset_id)
@@ -437,7 +441,7 @@ def test_add_attributes__caller_holds_dataset_lock(
     with engine.session() as session:
         dataset_id = create_collection(session=session).dataset_id
 
-    def _add_with_dataset_lock() -> list[AttributeDefinition]:
+    def _add_with_dataset_lock() -> AddedAttributes:
         with engine.session() as session:
             dataset_resolver.lock_for_update(session=session, dataset_id=dataset_id)
             caller_has_lock.set()
@@ -457,7 +461,7 @@ def test_add_attributes__caller_holds_dataset_lock(
             # timeout ends the deadlock.
             other_session.execute(text("SET lock_timeout = '3s'"))
             dataset_resolver.lock_for_update(session=other_session, dataset_id=dataset_id)
-        created = future.result(timeout=10)
+        added = future.result(timeout=10)
     engine.close()
 
-    assert created == [AttributeDefinition(name="parked", option_names=["yes"])]
+    assert added.created == [AttributeDefinition(name="parked", option_names=["yes"])]

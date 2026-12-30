@@ -265,13 +265,13 @@ class Dataset(Generic[T], ABC):
             ])
             ```
         """
-        created = active_transport.get_transport().attributes.add(
+        added = active_transport.get_transport().attributes.add(
             dataset_id=self.dataset_id,
             definitions=annotation_attributes.to_definitions(attributes=attributes),
         )
-        annotation_attributes.track_created(
+        annotation_attributes.track_added(
             dataset_id=self.dataset_id,
-            created_count=len(created),
+            added=added,
             remote=active_transport.is_remote(),
         )
 

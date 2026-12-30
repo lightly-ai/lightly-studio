@@ -15,12 +15,12 @@ class TestLocalAttributeTransport:
         dataset_id = create_collection(session=db_manager.persistent_session()).dataset_id
         transport: AttributeTransport = LocalAttributeTransport()
 
-        created = transport.add(
+        added = transport.add(
             dataset_id=dataset_id,
             definitions=[AttributeDefinition(name="parked", option_names=["yes", "no"])],
         )
 
-        assert created == [AttributeDefinition(name="parked", option_names=["yes", "no"])]
+        assert added.created == [AttributeDefinition(name="parked", option_names=["yes", "no"])]
         assert [attribute.name for attribute in transport.get_all(dataset_id=dataset_id)] == [
             "parked"
         ]

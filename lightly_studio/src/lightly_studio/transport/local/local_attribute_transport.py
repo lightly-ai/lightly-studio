@@ -6,7 +6,11 @@ from collections.abc import Sequence
 from uuid import UUID
 
 from lightly_studio.database import db_manager
-from lightly_studio.models.attribute import AttributeDefinition, AttributeWithOptions
+from lightly_studio.models.attribute import (
+    AddedAttributes,
+    AttributeDefinition,
+    AttributeWithOptions,
+)
 from lightly_studio.resolvers import attribute_resolver
 from lightly_studio.services import attribute_service
 
@@ -14,9 +18,7 @@ from lightly_studio.services import attribute_service
 class LocalAttributeTransport:
     """Implements `AttributeTransport` with the persistent database session."""
 
-    def add(
-        self, dataset_id: UUID, definitions: Sequence[AttributeDefinition]
-    ) -> list[AttributeDefinition]:
+    def add(self, dataset_id: UUID, definitions: Sequence[AttributeDefinition]) -> AddedAttributes:
         """Add the attributes that a dataset does not have, and the options that it misses."""
         return attribute_service.add_attributes(
             session=db_manager.persistent_session(),

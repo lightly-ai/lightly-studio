@@ -6,19 +6,21 @@ from collections.abc import Sequence
 from typing import Protocol
 from uuid import UUID
 
-from lightly_studio.models.attribute import AttributeDefinition, AttributeWithOptions
+from lightly_studio.models.attribute import (
+    AddedAttributes,
+    AttributeDefinition,
+    AttributeWithOptions,
+)
 
 
 class AttributeTransport(Protocol):
     """Adds and gets the attributes that the annotations of a dataset can have."""
 
-    def add(
-        self, dataset_id: UUID, definitions: Sequence[AttributeDefinition]
-    ) -> list[AttributeDefinition]:
+    def add(self, dataset_id: UUID, definitions: Sequence[AttributeDefinition]) -> AddedAttributes:
         """Add the attributes that a dataset does not have, and the options that it misses.
 
         Returns:
-            The definitions of the attributes that were created.
+            The created attributes, and the number of existing attributes that got new options.
 
         Raises:
             ValueError: If a definition is not valid. Nothing changes then.

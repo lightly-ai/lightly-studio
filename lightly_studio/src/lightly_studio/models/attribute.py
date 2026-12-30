@@ -102,6 +102,18 @@ class AttributeDefinition(BaseModel):
     option_names: list[str]
 
 
+class AddedAttributes(BaseModel):
+    """What a call that adds attributes changed in a dataset.
+
+    Attributes:
+        created: The definitions of the attributes that were created.
+        updated_count: The number of existing attributes that got new options.
+    """
+
+    created: list[AttributeDefinition]
+    updated_count: int
+
+
 class AttributeValueCreate(BaseModel):
     """The option to set for an attribute on an annotation.
 
