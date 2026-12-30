@@ -25,7 +25,7 @@ def update_annotation_label(
 ) -> AnnotationBaseTable:
     """Update the label of an annotation.
 
-    The update runs as one write block, see `recorder.record_writes`.
+    The update is one write block, and the function commits it.
 
     Args:
         session: Database session for executing the operation.

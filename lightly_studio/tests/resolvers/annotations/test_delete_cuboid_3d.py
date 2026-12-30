@@ -33,9 +33,7 @@ def test_delete_annotation__cuboid_3d(db_session: Session) -> None:
     annotation_id = annotation_ids[0]
     assert db_session.get(Cuboid3DAnnotationTable, annotation_id) is not None
 
-    annotation_resolver.delete_annotation(
-        session=db_session, annotation_id=annotation_id, delete_sample=True
-    )
+    annotation_resolver.delete_annotation(session=db_session, annotation_id=annotation_id)
 
     assert annotation_resolver.get_by_id(session=db_session, annotation_id=annotation_id) is None
     assert db_session.get(Cuboid3DAnnotationTable, annotation_id) is None

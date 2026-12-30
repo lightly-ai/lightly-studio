@@ -46,9 +46,7 @@ def test_delete_annotation__success(db_session: Session) -> None:
     ]
 
     for annotation_id in annotation_ids_to_delete:
-        annotation_resolver.delete_annotation(
-            session=db_session, annotation_id=annotation_id, delete_sample=True
-        )
+        annotation_resolver.delete_annotation(db_session, annotation_id)
 
         # Verify the change persisted in the database.
         deleted_annotation = annotation_resolver.get_by_id(db_session, annotation_id)
@@ -60,9 +58,7 @@ def test_delete_annotation__deletes_temporal_span(
 ) -> None:
     annotation_id = video_event.sample_id
     assert db_session.get(TemporalSpanTable, annotation_id) is not None
-    annotation_resolver.delete_annotation(
-        session=db_session, annotation_id=annotation_id, delete_sample=True
-    )
+    annotation_resolver.delete_annotation(db_session, annotation_id)
     assert db_session.get(TemporalSpanTable, annotation_id) is None
 
 
@@ -74,9 +70,7 @@ def test_delete_annotation__raises_error_when_annotation_not_found(
 
     # Call the resolver and expect ValueError
     with pytest.raises(ValueError, match=f"Annotation {non_existent_annotation_id} not found"):
-        annotation_resolver.delete_annotation(
-            session=db_session, annotation_id=non_existent_annotation_id, delete_sample=True
-        )
+        annotation_resolver.delete_annotation(db_session, non_existent_annotation_id)
 
 
 def test_delete_annotation__deletes_sample_tag_links(
@@ -102,9 +96,7 @@ def test_delete_annotation__deletes_sample_tag_links(
     ).all()
     assert links_before
 
-    annotation_resolver.delete_annotation(
-        session=db_session, annotation_id=annotation_id, delete_sample=True
-    )
+    annotation_resolver.delete_annotation(db_session, annotation_id)
 
     # Verify both annotation and sample-tag links were deleted.
     assert annotation_resolver.get_by_id(db_session, annotation_id) is None
@@ -137,9 +129,7 @@ def test_delete_annotation__deletes_sample_embeddings(
         embedding=[0.1] * embedding_model.embedding_dimension,
     )
 
-    annotation_resolver.delete_annotation(
-        session=db_session, annotation_id=annotation_id, delete_sample=True
-    )
+    annotation_resolver.delete_annotation(db_session, annotation_id)
 
     # Verify both annotation and its embedding were deleted.
     assert annotation_resolver.get_by_id(db_session, annotation_id) is None
@@ -194,9 +184,7 @@ def test_delete_annotation__deletes_evaluation_annotation_metrics(
         sample_metrics=[SampleMetricStub(sample_id=image.sample_id, metrics={"score": 0.5})],
     )
 
-    annotation_resolver.delete_annotation(
-        session=db_session, annotation_id=gt_annotation.sample_id, delete_sample=True
-    )
+    annotation_resolver.delete_annotation(db_session, gt_annotation.sample_id)
 
     annotation_metrics = evaluation_annotation_metric_resolver.get_all_by_evaluation_run_id(
         session=db_session,
@@ -279,9 +267,7 @@ def test_delete_annotation__preserves_other_run_sample_metrics(
         sample_metrics=[SampleMetricStub(sample_id=image.sample_id, metrics={"score": 0.5})],
     )
 
-    annotation_resolver.delete_annotation(
-        session=db_session, annotation_id=gt_annotation.sample_id, delete_sample=True
-    )
+    annotation_resolver.delete_annotation(db_session, gt_annotation.sample_id)
 
     deleted_run_annotation_metrics = (
         evaluation_annotation_metric_resolver.get_all_by_evaluation_run_id(

@@ -19,7 +19,7 @@ def update_annotation_polygons(
 ) -> AnnotationBaseTable:
     """Replace the polygons of an annotation and mark its evaluation runs stale.
 
-    The update runs as one write block, see `recorder.record_writes`.
+    The update is one write block, and the function commits it.
 
     Args:
         session: Database session.

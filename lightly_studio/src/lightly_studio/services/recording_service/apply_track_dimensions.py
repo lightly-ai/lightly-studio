@@ -28,7 +28,7 @@ def apply_track_dimensions(  # noqa: PLR0913
     Only the size changes. Each cuboid keeps its center, its rotation and its manual or
     interpolated state. Ticks without a cuboid stay empty.
 
-    The update runs as one write block, see `recorder.record_writes`.
+    The update is one write block, and the function commits it.
 
     Args:
         session: The database session.

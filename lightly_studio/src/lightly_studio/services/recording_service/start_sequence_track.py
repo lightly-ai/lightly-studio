@@ -26,7 +26,7 @@ def start_sequence_track(
     A row lock claims the cuboid while its track is created and attached in the same
     transaction, so concurrent requests cannot claim it or leave an empty track.
 
-    The change of the cuboid runs as one write block, see `recorder.record_writes`.
+    The change of the cuboid is one write block, and the function commits it.
 
     Args:
         session: The database session.

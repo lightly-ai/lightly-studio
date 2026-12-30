@@ -21,7 +21,7 @@ def update_temporal_span(
 ) -> AnnotationBaseTable:
     """Retrieve an annotation by its ID and update its temporal span.
 
-    The update runs as one write block, see `recorder.record_writes`.
+    The update is one write block, and the function commits it.
 
     Args:
         session: Database session.

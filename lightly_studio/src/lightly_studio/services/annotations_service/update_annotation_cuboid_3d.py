@@ -19,7 +19,7 @@ def update_annotation_cuboid_3d(
 ) -> AnnotationBaseTable:
     """Update the cuboid_3d geometry of an annotation.
 
-    The update runs as one write block, see `recorder.record_writes`.
+    The update is one write block, and the function commits it.
 
     Args:
         session: Database session for executing the operation.

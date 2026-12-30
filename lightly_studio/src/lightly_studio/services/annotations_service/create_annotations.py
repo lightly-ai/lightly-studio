@@ -33,7 +33,7 @@ def create_annotations(
     annotations or covers new samples. A covered sample without annotations also changes the
     evaluation result.
 
-    The create runs as one write block, see `recorder.record_writes`.
+    The create is one write block, and the function commits it.
 
     This function does not validate attribute values: callers must first call
     `attribute_service.validate_values`.
