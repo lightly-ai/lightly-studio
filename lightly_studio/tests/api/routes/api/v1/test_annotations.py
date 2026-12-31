@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -406,12 +406,6 @@ def test_v1_create_annotations__attribute_values_on_forbidden_sample(
     collection = create_collection(session=db_session)
     image = create_image(session=db_session, collection_id=collection.collection_id)
     label = create_annotation_label(session=db_session, root_collection_id=collection.collection_id)
-    parked = AttributeTable(dataset_id=collection.dataset_id, name="parked")
-    db_session.add(parked)
-    db_session.commit()
-    yes = AttributeOptionTable(attribute_id=parked.attribute_id, name="yes", position=0)
-    db_session.add(yes)
-    db_session.commit()
     app.dependency_overrides[sample_write_check.get_sample_write_check] = DenyAllSamples
 
     response = test_client.post(
@@ -422,11 +416,9 @@ def test_v1_create_annotations__attribute_values_on_forbidden_sample(
                     "parent_sample_id": str(image.sample_id),
                     "annotation_label_id": str(label.annotation_label_id),
                     "annotation_type": "classification",
+                    # The dataset has no attributes, so a check of the values would return 400.
                     "attribute_values": [
-                        {
-                            "attribute_id": str(parked.attribute_id),
-                            "attribute_option_id": str(yes.attribute_option_id),
-                        }
+                        {"attribute_id": str(uuid4()), "attribute_option_id": str(uuid4())}
                     ],
                 }
             ]
