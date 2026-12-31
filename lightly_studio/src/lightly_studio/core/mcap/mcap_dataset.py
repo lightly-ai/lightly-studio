@@ -393,6 +393,11 @@ class McapDataset:
         Each file is named after the sequence's recording, with `suffix` inserted before
         `.mcap`. Existing files are never overwritten.
 
+        The attribute values of a cuboid are written to its metadata, with the key
+        `attribute.<name>` and the name of the option as the value. This includes values from an
+        earlier frame of its track. `add_labels_from_folder` skips the whole file if the dataset
+        that you add it to does not have one of these attributes or options.
+
         Args:
             output_dir: Folder to write the files to, or an object-storage URI. After
                 `ls.connect()`, the server writes to an object-storage URI with its own

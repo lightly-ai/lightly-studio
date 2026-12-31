@@ -60,7 +60,8 @@ const defaultOptions = {
         { collection_id: 'gt-id', name: 'ground_truth', frame_ids: ['odom', 'base_link'] }
     ],
     topic: '/perception/detections_3d',
-    suffix: '_labeled'
+    suffix: '_labeled',
+    attribute_count: 0
 };
 const defaultProps = { collectionId: 'c1', scope: { sequence_id: 's1' } };
 

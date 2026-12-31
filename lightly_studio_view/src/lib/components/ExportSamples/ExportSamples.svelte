@@ -77,14 +77,14 @@
 
     // Closing and reopening the dialog allows a second export while the first is pending,
     // so each attempt keeps its own values.
-    const handleDownloadClick = () => {
+    const handleDownloadClick = (attributeCount?: number) => {
         const attempt = {
             exportType,
             tagNameToExport: null,
             sampleCount: $filteredSampleCount
         };
         pendingExportCount += 1;
-        tracking.handleAnnotationDownloadClick(exportType);
+        tracking.handleAnnotationDownloadClick(exportType, attributeCount);
 
         return (success: boolean) => {
             pendingExportCount -= 1;
