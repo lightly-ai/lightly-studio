@@ -32,7 +32,7 @@ class HttpTransport:
         """
         self._client = client
         self.annotations = HttpAnnotationTransport(client=client)
-        self.attributes = HttpAttributeTransport()
+        self.attributes = HttpAttributeTransport(client=client)
         self.captions = HttpCaptionTransport(client=client)
         self.collections = HttpCollectionTransport(client=client)
         self.metadata = HttpMetadataTransport(client=client)

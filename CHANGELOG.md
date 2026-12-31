@@ -13,12 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In the 3D workspace, lock a cuboid in the annotation list to prevent accidental edits. The lock covers its whole track in the same annotation source, until you unlock it or leave the sequence.
 - Servers with several users can limit which samples a user may annotate, caption, tag or sample from: replace `get_sample_write_check` in `create_app`.
 - See the attribute values of each annotation, such as `visibility: fair`, in the annotation list of the image, video frame and 3D frame details, with a note on values that come from an earlier frame. The values are read-only.
-- Python SDK: `McapDataset.add_labels_from_folder` now also adds the attribute values of the cuboids, from metadata such as `attribute.visibility: fair`. It skips a file with an attribute or option that the dataset does not have, and logs the reason. After `ls.connect()`, it skips each file with attribute values.
+- Python SDK: `McapDataset.add_labels_from_folder` now also adds the attribute values of the cuboids, from metadata such as `attribute.visibility: fair`. It skips a file with an attribute or option that the dataset does not have, and logs the reason.
 - The MCAP export now writes the attribute values of each cuboid as metadata, such as `attribute.visibility: fair`. A cuboid also has the values that come from an earlier frame of its track.
-- Python SDK: Define the attributes of annotations, such as `visibility` with the options `poor`, `fair` and `good`, with `dataset.add_attributes` and `ls.SingleChoiceAttribute`. The call adds only what is missing. List them with `dataset.get_attributes`. Neither works on a remote server (`ls.connect()`) yet.
+- Python SDK: Define the attributes of annotations, such as `visibility` with the options `poor`, `fair` and `good`, with `dataset.add_attributes` and `ls.SingleChoiceAttribute`. The call adds only what is missing. List them with `dataset.get_attributes`.
 
 ### Changed
 
+- BREAKING: Python SDK: `ls.connect()` now fails if the server has an older release than this one. Upgrade the server together with `lightly-studio`.
 - Usage tracking in the GUI now reports failed server requests. A report has the error type and the HTTP status, but not the message, the response body or the request URL.
 - BREAKING: Renaming or deleting a tag through the REST API needs the new action `tag.manage` instead of `tag.write`. If you replace `get_policy`, allow the new action. Nothing changes for local use.
 - Python SDK: Deleting captions now deletes none of them when one does not exist. A remote connection checks this for each request of up to 1000 captions.
@@ -46,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - When you edit a caption, you can now clear the input and type a new text. The old text no longer comes back.
 - Python SDK: YOLO boxes with a confidence are no longer skipped, and YOLO boxes and polygons now keep their confidence. For predictions that you added before, add them again to a new annotation source.
 - Python SDK: If adding images stops before the embedding step, adding them again now embeds all images of the dataset that have no embedding. Before, some or all of them stayed without one.
+- Python SDK: `McapDataset.add_labels_from_folder` now stops with a `PermissionError` if the server rejects your credentials or your role. Before, it skipped each file and returned normally.
 
 ### Security
 

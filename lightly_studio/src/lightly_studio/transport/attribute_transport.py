@@ -19,12 +19,18 @@ class AttributeTransport(Protocol):
     def add(self, dataset_id: UUID, definitions: Sequence[AttributeDefinition]) -> AddedAttributes:
         """Add the attributes that a dataset does not have, and the options that it misses.
 
+        Over HTTP, `definitions` has at most `MAX_ATTRIBUTES_PER_REQUEST` items.
+
         Returns:
             The created attributes, and the number of existing attributes that got new options.
 
         Raises:
             ValueError: If a definition is not valid. Nothing changes then.
+            NotFoundError: Over HTTP, if the dataset does not exist.
         """
 
     def get_all(self, dataset_id: UUID) -> list[AttributeWithOptions]:
-        """Get the attributes of a dataset with their options in display order."""
+        """Get the attributes of a dataset with their options in display order.
+
+        An unknown dataset gives an empty list locally, and a `NotFoundError` over HTTP.
+        """

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -9,6 +9,8 @@ from pytest_mock import MockerFixture
 from sqlmodel import Session, col, select
 
 from lightly_studio.analytics import tracking
+from lightly_studio.api.app import app
+from lightly_studio.api.dependencies import authorization
 from lightly_studio.core.file_outcome_report import MissingInputFileError
 from lightly_studio.core.mcap import add_mcaps, annotation_mcap, matching
 from lightly_studio.core.mcap.folder_labels import (
@@ -33,6 +35,7 @@ from lightly_studio.resolvers import (
     tag_resolver,
 )
 from lightly_studio.transport.local.local_tag_transport import LocalTagTransport
+from tests.api.dependencies import helpers as api_helpers
 from tests.core.mcap import attribute_helpers, helpers
 from tests.core.mcap.test_add_mcaps import COMPONENTS, MAX_PAIRING_DIFF_NS, POINT_CLOUD_COMPONENT
 from tests.helpers_resolvers import create_collection
@@ -223,6 +226,21 @@ def test_add_labels_from_folder__logs_file_that_is_not_an_mcap(
     assert "Cannot add annotations from" in caplog.text
 
 
+@pytest.mark.parametrize("connect_transport", ["remote"], indirect=True)
+def test_add_labels_from_folder__without_permission(
+    connect_transport: Callable[[], None], persistent_session: Session, tmp_path: Path
+) -> None:
+    dataset, group_ids = _index(session=persistent_session, tmp_path=tmp_path)
+    _write_labels(tmp_path / "recording.mcap")
+    connect_transport()
+    app.dependency_overrides[authorization.get_policy] = api_helpers.get_deny_all_policy
+
+    with pytest.raises(PermissionError, match="Your role does not allow this action"):
+        dataset.add_labels_from_folder(path=tmp_path, topic="/scene_update")
+
+    assert _cuboids(session=persistent_session, parent_sample_ids=group_ids) == []
+
+
 def test_add_labels_from_folder__logs_missing_annotation_file(
     persistent_session: Session,
     tmp_path: Path,
@@ -241,6 +259,7 @@ def test_add_labels_from_folder__logs_missing_annotation_file(
     assert f"Cannot add annotations from '{missing}': the file does not exist." in caplog.text
 
 
+@pytest.mark.usefixtures("both_transports")
 def test_add_labels_from_folder__attribute_values(
     persistent_session: Session,
     tmp_path: Path,
@@ -265,6 +284,7 @@ def test_add_labels_from_folder__attribute_values(
     assert _option_names(session=persistent_session, annotation_id=cuboid.sample_id) == ["fair"]
 
 
+@pytest.mark.usefixtures("both_transports")
 @pytest.mark.parametrize(
     ("metadata", "reason"),
     [
@@ -322,6 +342,7 @@ def test_add_labels_from_folder__skips_file_with_wrong_attributes(
     assert cuboids[0].cuboid_3d_details.px == pytest.approx(1.0)
 
 
+@pytest.mark.usefixtures("both_transports")
 def test_add_labels_from_folder__adds_next_file_after_skipped_file(
     persistent_session: Session,
     tmp_path: Path,
@@ -359,6 +380,7 @@ def test_add_labels_from_folder__adds_next_file_after_skipped_file(
     assert len(_cuboids(session=persistent_session, parent_sample_ids=second_group_ids)) == 1
 
 
+@pytest.mark.usefixtures("both_transports")
 def test_add_labels_from_folder__second_call_keeps_attribute_values(
     persistent_session: Session, tmp_path: Path
 ) -> None:
@@ -385,6 +407,7 @@ def test_add_labels_from_folder__second_call_keeps_attribute_values(
     assert _option_names(session=persistent_session, annotation_id=cuboid.sample_id) == ["fair"]
 
 
+@pytest.mark.usefixtures("both_transports")
 def test_add_labels_from_folder__overwrite_replaces_attribute_values(
     persistent_session: Session, tmp_path: Path
 ) -> None:
@@ -413,6 +436,7 @@ def test_add_labels_from_folder__overwrite_replaces_attribute_values(
     assert len(persistent_session.exec(select(AttributeValueTable)).all()) == 1
 
 
+@pytest.mark.usefixtures("both_transports")
 def test_add_labels_from_folder__tracks_attribute_values_of_all_files(
     persistent_session: Session, tmp_path: Path, mocker: MockerFixture
 ) -> None:
