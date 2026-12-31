@@ -232,9 +232,6 @@ class McapDataset:
             The attributes in the order of their creation, each with its options in display order.
             The list is empty if the dataset has no attributes.
 
-        Raises:
-            NotImplementedError: If the remote server is too old to support attributes.
-
         Example:
             ```python
             source = ls.McapDataset.load(name="source")
@@ -344,8 +341,7 @@ class McapDataset:
         a track but without a value gets the value of the nearest earlier frame of its track. A
         file with an attribute or option that the dataset does not have is skipped, and the
         reason is logged.
-        Create the attributes with `add_attributes` first. If the remote server is too old to
-        support attributes, each file with attribute values is skipped.
+        Create the attributes with `add_attributes` first.
 
         Args:
             path: Folder of annotation MCAPs, or an object-storage URI.

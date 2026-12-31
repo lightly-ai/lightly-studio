@@ -32,7 +32,4 @@ class AttributeTransport(Protocol):
         """Get the attributes of a dataset with their options in display order.
 
         An unknown dataset gives an empty list locally, and a `NotFoundError` over HTTP.
-
-        Raises:
-            NotImplementedError: Over HTTP, if the LightlyStudio server does not have the route.
         """

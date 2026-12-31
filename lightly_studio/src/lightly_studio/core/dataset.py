@@ -281,9 +281,6 @@ class Dataset(Generic[T], ABC):
             The attributes in the order of their creation, each with its options in display order.
             The list is empty if the dataset has no attributes.
 
-        Raises:
-            NotImplementedError: If the remote server is too old to support attributes.
-
         Example:
             ```python
             source = ls.ImageDataset.load(name="source")
