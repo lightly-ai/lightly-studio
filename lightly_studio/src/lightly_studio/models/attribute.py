@@ -10,6 +10,8 @@ from pydantic import BaseModel
 from sqlalchemy import ForeignKeyConstraint, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
+MAX_ATTRIBUTES_PER_REQUEST = 1000
+
 
 class AttributeTable(SQLModel, table=True):
     """An attribute that the annotations of a dataset can have.
@@ -109,7 +111,7 @@ class AttributeAddRequest(BaseModel):
         definitions: The attributes that the dataset must have.
     """
 
-    definitions: list[AttributeDefinition]
+    definitions: list[AttributeDefinition] = Field(max_length=MAX_ATTRIBUTES_PER_REQUEST)
 
 
 class AddedAttributes(BaseModel):

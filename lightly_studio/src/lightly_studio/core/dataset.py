@@ -249,13 +249,14 @@ class Dataset(Generic[T], ABC):
         is deleted or reordered. Names match ignoring case, and spaces around them are removed.
 
         Args:
-            attributes: The attributes that the dataset must have.
+            attributes: The attributes that the dataset must have. A remote server accepts at
+                most 1000 in one call.
 
         Raises:
             ValueError: If a name is empty, an attribute or one of its options is listed more than
                 once, or an attribute has no options or more than 1000. Nothing is added then.
             PermissionError: If your role on the remote server does not allow it.
-            NotImplementedError: If the remote server is too old to support attributes.
+            NotFoundError: If the dataset does not exist on the remote server.
 
         Example:
             ```python

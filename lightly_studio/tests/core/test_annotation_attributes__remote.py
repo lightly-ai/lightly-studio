@@ -33,23 +33,3 @@ def test_add_attributes__without_permission(
 
     assert dataset.get_attributes() == []
     spy_track.assert_not_called()
-
-
-@pytest.mark.parametrize("connect_transport", ["remote"], indirect=True)
-def test_add_attributes__server_without_attributes(
-    connect_transport: Callable[[], None], persistent_session: Session, mocker: MockerFixture
-) -> None:
-    create_collection(session=persistent_session, collection_name="images")
-    connect_transport()
-    dataset = ls.ImageDataset.load(name="images")
-    attributes_path = "/api/v1/datasets/{dataset_id}/attributes:add"
-    old_routes = [r for r in app.router.routes if getattr(r, "path", None) != attributes_path]
-    mocker.patch.object(app.router, "routes", old_routes)
-    spy_track = mocker.patch.object(tracking, "track")
-
-    with pytest.raises(NotImplementedError, match=r"does not support POST .* Upgrade the server"):
-        dataset.add_attributes(
-            attributes=[ls.SingleChoiceAttribute(name="parked", options=["yes", "no"])]
-        )
-
-    spy_track.assert_not_called()

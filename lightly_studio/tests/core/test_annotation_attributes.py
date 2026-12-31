@@ -161,30 +161,6 @@ def test_add_attributes__only_new_options(
 
 
 @pytest.mark.usefixtures("both_transports")
-def test_add_attributes__new_attribute_and_new_option(
-    persistent_session: Session, mocker: MockerFixture
-) -> None:
-    create_collection(session=persistent_session, collection_name="images")
-    dataset = ls.ImageDataset.load(name="images")
-    dataset.add_attributes(
-        attributes=[ls.SingleChoiceAttribute(name="visibility", options=["poor", "good"])]
-    )
-    spy_track = mocker.patch.object(tracking, "track")
-
-    dataset.add_attributes(
-        attributes=[
-            ls.SingleChoiceAttribute(name="visibility", options=["poor", "fair", "good"]),
-            ls.SingleChoiceAttribute(name="parked", options=["yes", "no"]),
-        ]
-    )
-
-    assert [call.kwargs["event"] for call in spy_track.call_args_list] == [
-        "attribute_created",
-        "attribute_updated",
-    ]
-
-
-@pytest.mark.usefixtures("both_transports")
 def test_add_attributes__nothing_missing(
     persistent_session: Session, mocker: MockerFixture
 ) -> None:

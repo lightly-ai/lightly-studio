@@ -12,6 +12,7 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_FORBIDDEN,
     HTTP_STATUS_NOT_FOUND,
     HTTP_STATUS_OK,
+    HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
 from lightly_studio.models.attribute import AttributeOptionTable, AttributeTable
 from lightly_studio.resolvers import attribute_resolver
@@ -101,6 +102,18 @@ def test_v1_add_attributes__not_valid(test_client: TestClient, db_session: Sessi
     assert response.status_code == HTTP_STATUS_BAD_REQUEST
     assert response.json() == {"error": "An attribute name must not be empty."}
     assert attribute_resolver.get_all_by_dataset_id(session=db_session, dataset_id=dataset_id) == []
+
+
+def test_v1_add_attributes__too_many(test_client: TestClient, db_session: Session) -> None:
+    dataset_id = create_collection(session=db_session).dataset_id
+    definition = {"name": "parked", "option_names": ["yes", "no"]}
+
+    response = test_client.post(
+        f"/api/v1/datasets/{dataset_id}/attributes:add",
+        json={"definitions": [definition] * 1001},
+    )
+
+    assert response.status_code == HTTP_STATUS_UNPROCESSABLE_ENTITY
 
 
 def test_v1_add_attributes__forbidden(test_client: TestClient, db_session: Session) -> None:

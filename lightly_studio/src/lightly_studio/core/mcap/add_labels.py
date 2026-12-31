@@ -259,8 +259,7 @@ def _get_checked_attributes(
         The attributes of the dataset. Empty if no cuboid has an attribute value.
 
     Raises:
-        ValueError: If the dataset does not have an attribute or option, or if the
-            transport cannot get the attributes.
+        ValueError: If the dataset does not have an attribute or option.
     """
     # A file repeats the same few values on most cuboids. The dict keeps the file order.
     values = list(
@@ -273,11 +272,7 @@ def _get_checked_attributes(
     )
     if not values:
         return []
-    try:
-        attributes = active_transport.get_transport().attributes.get_all(dataset_id=dataset_id)
-    except NotImplementedError as error:
-        # A `ValueError` skips only this file. Files without attribute values are still added.
-        raise ValueError(str(error)) from error
+    attributes = active_transport.get_transport().attributes.get_all(dataset_id=dataset_id)
     cuboid_attributes.check_values(values=values, attributes=attributes)
     return attributes
 

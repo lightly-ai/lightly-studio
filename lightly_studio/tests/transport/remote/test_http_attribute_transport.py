@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from uuid import UUID
 
-import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session
@@ -56,7 +55,7 @@ class TestHttpAttributeTransport:
     def test_add__dataset_not_found(self, test_client: TestClient) -> None:
         transport: AttributeTransport = HttpAttributeTransport(client=test_client)
 
-        with pytest.raises(httpx.HTTPStatusError, match="404"):
+        with pytest.raises(NotFoundError, match=f"Dataset with ID {MISSING_ID} not found"):
             transport.add(
                 dataset_id=MISSING_ID,
                 definitions=[AttributeDefinition(name="parked", option_names=["yes", "no"])],
