@@ -268,6 +268,7 @@ def test_add_labels_from_folder__attribute_values(
     assert _option_names(session=persistent_session, annotation_id=cuboid.sample_id) == ["fair"]
 
 
+@pytest.mark.usefixtures("both_transports")
 @pytest.mark.parametrize(
     ("metadata", "reason"),
     [
@@ -466,6 +467,7 @@ def test_add_labels_from_folder__overwrite_replaces_attribute_values(
     assert len(persistent_session.exec(select(AttributeValueTable)).all()) == 1
 
 
+@pytest.mark.usefixtures("both_transports")
 def test_add_labels_from_folder__tracks_attribute_values_of_all_files(
     persistent_session: Session, tmp_path: Path, mocker: MockerFixture
 ) -> None:

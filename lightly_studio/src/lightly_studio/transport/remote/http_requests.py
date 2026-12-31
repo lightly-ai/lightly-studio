@@ -71,7 +71,7 @@ def get(client: httpx.Client, path: str, params: Mapping[str, Any] | None = None
         ValueError: If the server rejects the request with status 400 or 422.
         PermissionError: If the server rejects the credentials (401) or the role (403).
         NotImplementedError: If the server does not support the request, with status 501, or
-            with status 404 or a web page for an unknown route.
+            with status 404, 405 or a web page for an unknown route.
     """
     query = {key: value for key, value in (params or {}).items() if value is not None}
     request = client.build_request(method="GET", url=API_PREFIX + path, params=query)
