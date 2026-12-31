@@ -15,8 +15,21 @@ from tests.helpers_resolvers import create_collection
 
 class TestSingleChoiceAttribute:
     def test_init__options_as_string(self) -> None:
-        with pytest.raises(ValueError, match="'parked' must be a sequence of names, not a string"):
+        with pytest.raises(
+            ValueError,
+            match="'parked' must be a sequence of names, such as a list, but the type is 'str'",
+        ):
             ls.SingleChoiceAttribute(name="parked", options="yes")
+
+    def test_init__options_as_set(self) -> None:
+        # The order of a set changes between runs, and users see the order of the options.
+        invalid_options: Any = {"poor", "fair", "good"}
+
+        with pytest.raises(
+            ValueError,
+            match="'visibility' must be a sequence of names, such as a list, but the type is 'set'",
+        ):
+            ls.SingleChoiceAttribute(name="visibility", options=invalid_options)
 
     def test_init__option_is_not_a_string(self) -> None:
         invalid_options: Any = ["1", 2]

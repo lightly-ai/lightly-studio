@@ -8,6 +8,7 @@ from uuid import UUID
 
 from lightly_studio.analytics import tracking
 from lightly_studio.models.attribute import AddedAttributes, AttributeDefinition
+from lightly_studio.transport.attribute_transport import AttributeTransport
 
 
 @dataclass(frozen=True)
@@ -30,11 +31,11 @@ class SingleChoiceAttribute:
     """The names of the options, in display order. Each name is unique, ignoring case."""
 
     def __post_init__(self) -> None:
-        """Check that the options are a sequence of strings, not one string."""
-        if isinstance(self.options, str):
+        """Check that the options are an ordered sequence of strings, not one string."""
+        if isinstance(self.options, str) or not isinstance(self.options, Sequence):
             raise ValueError(
                 f"The options of the attribute '{self.name}' must be a sequence of names, "
-                "not a string."
+                f"such as a list, but the type is '{type(self.options).__name__}'."
             )
         for option in self.options:
             if not isinstance(option, str):
@@ -44,7 +45,25 @@ class SingleChoiceAttribute:
                 )
 
 
-def to_definitions(attributes: Sequence[SingleChoiceAttribute]) -> list[AttributeDefinition]:
+def add_attributes(
+    transport: AttributeTransport,
+    dataset_id: UUID,
+    attributes: Sequence[SingleChoiceAttribute],
+    remote: bool,
+) -> None:
+    """Add attributes to a dataset and report what changed.
+
+    Args:
+        transport: The transport that adds the attributes.
+        dataset_id: The ID of the dataset.
+        attributes: The attributes that the dataset must have.
+        remote: Whether the dataset is on a remote server.
+    """
+    added = transport.add(dataset_id=dataset_id, definitions=_to_definitions(attributes=attributes))
+    _track_added(dataset_id=dataset_id, added=added, remote=remote)
+
+
+def _to_definitions(attributes: Sequence[SingleChoiceAttribute]) -> list[AttributeDefinition]:
     """Convert attributes to the definitions that the transport takes."""
     return [
         AttributeDefinition(name=attribute.name, option_names=list(attribute.options))
@@ -52,7 +71,7 @@ def to_definitions(attributes: Sequence[SingleChoiceAttribute]) -> list[Attribut
     ]
 
 
-def track_added(dataset_id: UUID, added: AddedAttributes, remote: bool) -> None:
+def _track_added(dataset_id: UUID, added: AddedAttributes, remote: bool) -> None:
     """Report created attributes and existing attributes with new options, one event for each.
 
     Args:
