@@ -17,6 +17,7 @@ from lightly_studio.core.video.video_frame_dataset import VideoFrameDataset
 from lightly_studio.core.video.video_frame_sample import VideoFrameSample
 from lightly_studio.core.group.group_dataset import GroupDataset
 from lightly_studio.core.annotation_file_task import AnnotationFileTask
+from lightly_studio.core.annotation_attributes import SingleChoiceAttribute
 from lightly_studio.core.image.create_image import CreateImage
 from lightly_studio.core.mcap.create_mcap import CreateMcap
 from lightly_studio.core.mcap import matching
@@ -66,6 +67,7 @@ __all__ = [
     "ModelTask",
     "PredictedAnnotation",
     "SampleType",
+    "SingleChoiceAttribute",
     "VideoDataset",
     "VideoFrameDataset",
     "VideoFrameSample",
