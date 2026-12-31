@@ -1,20 +1,28 @@
 from __future__ import annotations
 
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from pytest_mock import MockerFixture
 from sqlmodel import Session, select
 
+from lightly_studio.api.app import app
+from lightly_studio.api.dependencies import sample_write_check
 from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_BAD_REQUEST,
     HTTP_STATUS_CREATED,
+    HTTP_STATUS_FORBIDDEN,
     HTTP_STATUS_NO_CONTENT,
     HTTP_STATUS_NOT_FOUND,
     HTTP_STATUS_OK,
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
-from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationType
+from lightly_studio.models.annotation.annotation_base import (
+    AnnotationBaseTable,
+    AnnotationCreate,
+    AnnotationType,
+)
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.models.attribute import (
     AttributeOptionTable,
@@ -27,10 +35,12 @@ from lightly_studio.models.tag import MAX_SAMPLE_IDS_PER_REQUEST
 from lightly_studio.resolvers import (
     annotation_collection_coverage_resolver,
     annotation_resolver,
+    attribute_resolver,
     collection_resolver,
     object_track_resolver,
     sequence_resolver,
 )
+from tests.api.sample_write_check.helpers import DenyAllSamples
 from tests.helpers_resolvers import (
     create_annotation,
     create_annotation_label,
@@ -255,10 +265,9 @@ def test_v1_create_annotations__ns_span_as_strings(
     assert created.temporal_span_details.end_time_ns == 1_700_000_000_500_000_000
 
 
-def test_v1_create_annotations__ignores_attribute_values(
-    test_client: TestClient, db_session: Session
+def test_v1_create_annotations__attribute_values(
+    test_client: TestClient, db_session: Session, mocker: MockerFixture
 ) -> None:
-    # The route does not validate attribute values, so it must not store them.
     collection = create_collection(session=db_session)
     image = create_image(session=db_session, collection_id=collection.collection_id)
     label = create_annotation_label(session=db_session, root_collection_id=collection.collection_id)
@@ -266,7 +275,90 @@ def test_v1_create_annotations__ignores_attribute_values(
     db_session.add(parked)
     db_session.commit()
     yes = AttributeOptionTable(attribute_id=parked.attribute_id, name="yes", position=0)
-    db_session.add(yes)
+    no = AttributeOptionTable(attribute_id=parked.attribute_id, name="no", position=1)
+    db_session.add_all([yes, no])
+    db_session.commit()
+    get_attributes = mocker.spy(attribute_resolver, "get_all_by_dataset_id")
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection.collection_id}/annotations:create",
+        json={
+            "annotations": [
+                {
+                    "parent_sample_id": str(image.sample_id),
+                    "annotation_label_id": str(label.annotation_label_id),
+                    "annotation_type": "classification",
+                    "attribute_values": [
+                        {
+                            "attribute_id": str(parked.attribute_id),
+                            "attribute_option_id": str(yes.attribute_option_id),
+                        }
+                    ],
+                },
+                {
+                    "parent_sample_id": str(image.sample_id),
+                    "annotation_label_id": str(label.annotation_label_id),
+                    "annotation_type": "classification",
+                    "attribute_values": [
+                        {
+                            "attribute_id": str(parked.attribute_id),
+                            "attribute_option_id": str(no.attribute_option_id),
+                        }
+                    ],
+                },
+            ]
+        },
+    )
+
+    assert response.status_code == HTTP_STATUS_CREATED
+    first_id, second_id = response.json()["annotation_ids"]
+    assert {
+        (str(value.sample_id), value.attribute_option_id)
+        for value in db_session.exec(select(AttributeValueTable)).all()
+    } == {(first_id, yes.attribute_option_id), (second_id, no.attribute_option_id)}
+    # The attributes are read once for the request, not once for each annotation.
+    get_attributes.assert_called_once()
+
+
+def test_v1_create_annotations__no_attribute_values(
+    test_client: TestClient, db_session: Session, mocker: MockerFixture
+) -> None:
+    collection = create_collection(session=db_session)
+    image = create_image(session=db_session, collection_id=collection.collection_id)
+    label = create_annotation_label(session=db_session, root_collection_id=collection.collection_id)
+    get_attributes = mocker.spy(attribute_resolver, "get_all_by_dataset_id")
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection.collection_id}/annotations:create",
+        json={
+            "annotations": [
+                {
+                    "parent_sample_id": str(image.sample_id),
+                    "annotation_label_id": str(label.annotation_label_id),
+                    "annotation_type": "classification",
+                }
+            ]
+        },
+    )
+
+    assert response.status_code == HTTP_STATUS_CREATED
+    get_attributes.assert_not_called()
+
+
+def test_v1_create_annotations__attribute_not_in_dataset(
+    test_client: TestClient, db_session: Session
+) -> None:
+    collection = create_collection(session=db_session, collection_name="images")
+    other = create_collection(session=db_session, collection_name="other")
+    image = create_image(session=db_session, collection_id=collection.collection_id)
+    label = create_annotation_label(session=db_session, root_collection_id=collection.collection_id)
+    parked = AttributeTable(dataset_id=collection.dataset_id, name="parked")
+    other_parked = AttributeTable(dataset_id=other.dataset_id, name="parked")
+    db_session.add_all([parked, other_parked])
+    db_session.commit()
+    yes = AttributeOptionTable(attribute_id=parked.attribute_id, name="yes", position=0)
+    other_yes = AttributeOptionTable(attribute_id=other_parked.attribute_id, name="yes", position=0)
+    db_session.add_all([yes, other_yes])
     db_session.commit()
 
     response = test_client.post(
@@ -283,12 +375,58 @@ def test_v1_create_annotations__ignores_attribute_values(
                             "attribute_option_id": str(yes.attribute_option_id),
                         }
                     ],
+                },
+                {
+                    "parent_sample_id": str(image.sample_id),
+                    "annotation_label_id": str(label.annotation_label_id),
+                    "annotation_type": "classification",
+                    "attribute_values": [
+                        {
+                            "attribute_id": str(other_parked.attribute_id),
+                            "attribute_option_id": str(other_yes.attribute_option_id),
+                        }
+                    ],
+                },
+            ]
+        },
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {
+        "error": f"Attribute {other_parked.attribute_id} is not in the dataset."
+    }
+    # One bad value stores nothing, also not the first annotation.
+    assert db_session.exec(select(AnnotationBaseTable)).all() == []
+    assert db_session.exec(select(AttributeValueTable)).all() == []
+
+
+def test_v1_create_annotations__attribute_values_on_forbidden_sample(
+    test_client: TestClient, db_session: Session
+) -> None:
+    collection = create_collection(session=db_session)
+    image = create_image(session=db_session, collection_id=collection.collection_id)
+    label = create_annotation_label(session=db_session, root_collection_id=collection.collection_id)
+    app.dependency_overrides[sample_write_check.get_sample_write_check] = DenyAllSamples
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection.collection_id}/annotations:create",
+        json={
+            "annotations": [
+                {
+                    "parent_sample_id": str(image.sample_id),
+                    "annotation_label_id": str(label.annotation_label_id),
+                    "annotation_type": "classification",
+                    # The dataset has no attributes, so a check of the values would return 400.
+                    "attribute_values": [
+                        {"attribute_id": str(uuid4()), "attribute_option_id": str(uuid4())}
+                    ],
                 }
             ]
         },
     )
 
-    assert response.status_code == HTTP_STATUS_CREATED
+    assert response.status_code == HTTP_STATUS_FORBIDDEN
+    assert db_session.exec(select(AnnotationBaseTable)).all() == []
     assert db_session.exec(select(AttributeValueTable)).all() == []
 
 

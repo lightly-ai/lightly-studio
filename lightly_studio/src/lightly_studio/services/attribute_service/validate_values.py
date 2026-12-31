@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from uuid import UUID
 
 from sqlmodel import Session
@@ -31,18 +31,48 @@ def validate_values(
             not have the attribute of a value, or if the attribute does not have the option of a
             value.
     """
-    if not values:
+    validate_values_of_annotations(
+        session=session, dataset_id=dataset_id, values_by_annotation=[values]
+    )
+
+
+def validate_values_of_annotations(
+    session: Session,
+    dataset_id: UUID,
+    values_by_annotation: Sequence[Sequence[AttributeValueCreate]],
+) -> None:
+    """Check the attribute values of many annotations, like `validate_values` for each one.
+
+    Reads the attributes of the dataset at most once, and not at all without a value.
+
+    Args:
+        session: The database session.
+        dataset_id: The ID of the dataset of the annotations.
+        values_by_annotation: The values to check, one sequence for each annotation.
+
+    Raises:
+        InvalidAttributeValuesError: If the values of an annotation are not valid.
+    """
+    if not any(values_by_annotation):
         return
-    unique_attribute_ids = {value.attribute_id for value in values}
-    if len(unique_attribute_ids) < len(values):
-        raise InvalidAttributeValuesError(
-            "An annotation can have only one value for each attribute."
-        )
     attributes = attribute_resolver.get_all_by_dataset_id(session=session, dataset_id=dataset_id)
     option_ids_by_attribute_id = {
         attribute.attribute_id: {option.attribute_option_id for option in attribute.options}
         for attribute in attributes
     }
+    for values in values_by_annotation:
+        _check_values(values=values, option_ids_by_attribute_id=option_ids_by_attribute_id)
+
+
+def _check_values(
+    values: Sequence[AttributeValueCreate],
+    option_ids_by_attribute_id: Mapping[UUID, set[UUID]],
+) -> None:
+    unique_attribute_ids = {value.attribute_id for value in values}
+    if len(unique_attribute_ids) < len(values):
+        raise InvalidAttributeValuesError(
+            "An annotation can have only one value for each attribute."
+        )
     for value in values:
         option_ids = option_ids_by_attribute_id.get(value.attribute_id)
         if option_ids is None:

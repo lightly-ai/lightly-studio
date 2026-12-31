@@ -199,14 +199,14 @@ class AnnotationCreate(ABC, SQLModel):
 class AnnotationWithAttributeValuesCreate(AnnotationCreate):
     """Input model for creating an annotation together with its attribute values.
 
-    `AnnotationCreate` is the request body of the v1 API, which does not validate attribute
-    values. The caller must validate the values of this model.
+    The caller must validate the values with `attribute_service.validate_values` or
+    `attribute_service.validate_values_of_annotations`.
 
     Attributes:
         attribute_values: The attribute values to set, at most one for each attribute.
     """
 
-    attribute_values: list[AttributeValueCreate]
+    attribute_values: list[AttributeValueCreate] = []
 
 
 class AnnotationView(BaseModel):

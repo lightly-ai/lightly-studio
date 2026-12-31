@@ -9,14 +9,24 @@ from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio.errors import NotFoundError
-from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationType
+from lightly_studio.models.annotation.annotation_base import (
+    AnnotationCreate,
+    AnnotationType,
+    AnnotationWithAttributeValuesCreate,
+)
 from lightly_studio.models.annotation.annotation_requests import AnnotationBatchGetRequest
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
+from lightly_studio.models.attribute import (
+    AttributeOptionTable,
+    AttributeTable,
+    AttributeValueCreate,
+)
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sequence import SampleSequenceLinkCreate
 from lightly_studio.resolvers import (
     annotation_collection_coverage_resolver,
     annotation_resolver,
+    attribute_value_resolver,
     collection_resolver,
     object_track_resolver,
     sequence_resolver,
@@ -231,6 +241,46 @@ class TestHttpAnnotationTransport:
             session=db_session, parent_collection_id=collection_id, name="predictions"
         )
         assert len(predictions) == 1
+
+    def test_create__attribute_values(self, test_client: TestClient, db_session: Session) -> None:
+        collection = create_collection(session=db_session)
+        image = create_image(session=db_session, collection_id=collection.collection_id)
+        label = create_annotation_label(
+            session=db_session, root_collection_id=collection.collection_id
+        )
+        parked = AttributeTable(dataset_id=collection.dataset_id, name="parked")
+        db_session.add(parked)
+        db_session.commit()
+        yes = AttributeOptionTable(attribute_id=parked.attribute_id, name="yes", position=0)
+        db_session.add(yes)
+        db_session.commit()
+        transport: AnnotationTransport = HttpAnnotationTransport(client=test_client)
+
+        annotation_ids = transport.create(
+            parent_collection_id=collection.collection_id,
+            annotations=[
+                AnnotationWithAttributeValuesCreate(
+                    annotation_label_id=label.annotation_label_id,
+                    annotation_type=AnnotationType.CLASSIFICATION,
+                    parent_sample_id=image.sample_id,
+                    attribute_values=[
+                        AttributeValueCreate(
+                            attribute_id=parked.attribute_id,
+                            attribute_option_id=yes.attribute_option_id,
+                        )
+                    ],
+                )
+            ],
+            collection_name=None,
+            covered_sample_ids=[],
+        )
+
+        values = attribute_value_resolver.get_by_sample_ids(
+            session=db_session, sample_ids=annotation_ids
+        )
+        assert [(value.sample_id, value.attribute_option_id) for value in values] == [
+            (annotation_ids[0], yes.attribute_option_id)
+        ]
 
     def test_create__no_annotations(
         self, test_client: TestClient, db_session: Session, mocker: MockerFixture

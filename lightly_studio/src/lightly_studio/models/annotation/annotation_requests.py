@@ -6,7 +6,10 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationView
+from lightly_studio.models.annotation.annotation_base import (
+    AnnotationView,
+    AnnotationWithAttributeValuesCreate,
+)
 from lightly_studio.models.annotation.polygon import Polygons
 from lightly_studio.models.tag import MAX_SAMPLE_IDS_PER_REQUEST
 
@@ -17,13 +20,15 @@ class AnnotationCreateRequest(BaseModel):
     """Request body to add annotations to samples of one collection.
 
     Attributes:
-        annotations: The annotations to add.
+        annotations: The annotations to add, with their attribute values.
         collection_name: The name of the annotation collection. None uses the default.
         covered_sample_ids: Parent samples that the annotation collection covers, also
             samples without annotations.
     """
 
-    annotations: list[AnnotationCreate] = Field(max_length=MAX_ANNOTATIONS_PER_REQUEST)
+    annotations: list[AnnotationWithAttributeValuesCreate] = Field(
+        max_length=MAX_ANNOTATIONS_PER_REQUEST
+    )
     collection_name: str | None = None
     covered_sample_ids: list[UUID] = Field(
         default_factory=list, max_length=MAX_SAMPLE_IDS_PER_REQUEST
