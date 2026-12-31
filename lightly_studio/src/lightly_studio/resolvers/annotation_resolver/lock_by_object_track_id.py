@@ -24,11 +24,10 @@ def lock_by_object_track_id(session: Session, object_track_id: UUID) -> None:
         session: Database session.
         object_track_id: The ID of the object track.
     """
-    if session.get_bind().dialect.name != "postgresql":
-        return
-    session.exec(
-        select(AnnotationBaseTable.sample_id)
-        .where(col(AnnotationBaseTable.object_track_id) == object_track_id)
-        .order_by(col(AnnotationBaseTable.sample_id))
-        .with_for_update(key_share=True)
-    ).all()
+    if session.get_bind().dialect.name == "postgresql":
+        session.exec(
+            select(AnnotationBaseTable.sample_id)
+            .where(col(AnnotationBaseTable.object_track_id) == object_track_id)
+            .order_by(col(AnnotationBaseTable.sample_id))
+            .with_for_update(key_share=True)
+        ).all()
