@@ -19,6 +19,7 @@ from lightly_studio.core.file_outcome_report import (
 from lightly_studio.core.mcap import add_labels, add_mcaps, annotation_mcap
 from lightly_studio.core.mcap.errors import McapAccessError
 from lightly_studio.core.mcap.sequence import McapSequence
+from lightly_studio.core.mcap.type_definitions import SceneUpdateLabels
 from lightly_studio.dataset import fsspec_lister
 from lightly_studio.transport import active_transport
 from lightly_studio.type_definitions import PathLike
@@ -135,6 +136,9 @@ def add_labels_from_folder(  # noqa: PLR0913
 
     Returns:
         The number of stored attribute values.
+
+    Raises:
+        PermissionError: If the remote server rejects the credentials or the role.
     """
     by_uri, by_file_name = recording_index(dataset_id=dataset.dataset_id)
     context = _LabelingContext(
@@ -208,10 +212,8 @@ def _add_labels_from_file(context: _LabelingContext, annotation_uri: str) -> int
         sample_id=sequence_ref.sample_id,
         recording_id=sequence_ref.recording_id,
     )
+    messages = _read_messages(annotation_uri=annotation_uri, topic=context.topic)
     try:
-        messages = add_labels.read_scene_updates(
-            annotation_mcap_uri=annotation_uri, topic=context.topic
-        )
         attribute_value_count = add_labels.write_sequence_labels(
             dataset=context.dataset,
             sequence=sequence,
@@ -220,6 +222,23 @@ def _add_labels_from_file(context: _LabelingContext, annotation_uri: str) -> int
             annotation_source=context.annotation_source,
             overwrite=context.overwrite,
         )
+    except (McapAccessError, ValueError) as error:
+        # No `OSError`: a `PermissionError` of the server must stop the import.
+        logger.error("Cannot add annotations from '%s': %s", annotation_uri, error)
+        raise BrokenInputFileError() from error
+    context.labeled_sequence_ids.add(sequence_ref.sample_id)
+    return attribute_value_count
+
+
+def _read_messages(annotation_uri: str, topic: str) -> list[tuple[int, SceneUpdateLabels]]:
+    """Read the labels of one annotation MCAP.
+
+    Raises:
+        MissingInputFileError: If the file does not exist.
+        BrokenInputFileError: If the file cannot be read or does not have the topic.
+    """
+    try:
+        return add_labels.read_scene_updates(annotation_mcap_uri=annotation_uri, topic=topic)
     except FileNotFoundError as error:
         logger.error("Cannot add annotations from '%s': the file does not exist.", annotation_uri)
         raise MissingInputFileError() from error
@@ -227,5 +246,3 @@ def _add_labels_from_file(context: _LabelingContext, annotation_uri: str) -> int
         # The report only counts the failure, so the reason is logged here.
         logger.error("Cannot add annotations from '%s': %s", annotation_uri, error)
         raise BrokenInputFileError() from error
-    context.labeled_sequence_ids.add(sequence_ref.sample_id)
-    return attribute_value_count

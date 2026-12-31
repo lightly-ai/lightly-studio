@@ -360,6 +360,9 @@ class McapDataset:
                 the sequence if the annotations cannot be added.
                 After `ls.connect()`, a failed run can leave a part of the annotations on
                 a sequence. Use `overwrite=True` to replace them.
+
+        Raises:
+            PermissionError: If the remote server rejects your credentials or your role.
         """
         source = ingest_tracking.get_source(path=path)
         remote_storage.configure_connections(paths=[str(path)])
