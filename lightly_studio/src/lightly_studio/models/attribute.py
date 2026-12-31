@@ -102,6 +102,16 @@ class AttributeDefinition(BaseModel):
     option_names: list[str]
 
 
+class AttributeAddRequest(BaseModel):
+    """Request body to add attributes to a dataset.
+
+    Attributes:
+        definitions: The attributes that the dataset must have.
+    """
+
+    definitions: list[AttributeDefinition]
+
+
 class AddedAttributes(BaseModel):
     """What a call that adds attributes changed in a dataset.
 
@@ -158,6 +168,16 @@ class AttributeWithOptions(AttributeView):
     """
 
     options: list[AttributeOptionView]
+
+
+class AttributeListResponse(BaseModel):
+    """Response body with the attributes of a dataset.
+
+    Attributes:
+        attributes: The attributes with their options, in the order of their creation.
+    """
+
+    attributes: list[AttributeWithOptions]
 
 
 class AttributeValueSource(str, Enum):

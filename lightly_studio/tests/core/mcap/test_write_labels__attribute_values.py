@@ -12,6 +12,7 @@ from tests.core.mcap import attribute_helpers as helpers
 from tests.resolvers.mcap_group_sequence_resolver import helpers as sequence_helpers
 
 
+@pytest.mark.usefixtures("both_transports")
 def test_write_sequence_labels__stores_changes_along_track(persistent_session: Session) -> None:
     fixture = sequence_helpers.create_mcap_sequence(session=persistent_session)
     group_ids = sequence_helpers.add_mcap_ticks_to_sequence(
@@ -49,6 +50,7 @@ def test_write_sequence_labels__stores_changes_along_track(persistent_session: S
     ]
 
 
+@pytest.mark.usefixtures("both_transports")
 def test_write_sequence_labels__two_tracks_on_a_frame(persistent_session: Session) -> None:
     fixture = sequence_helpers.create_mcap_sequence(session=persistent_session)
     group_ids = sequence_helpers.add_mcap_ticks_to_sequence(
@@ -82,6 +84,7 @@ def test_write_sequence_labels__two_tracks_on_a_frame(persistent_session: Sessio
     ]
 
 
+@pytest.mark.usefixtures("both_transports")
 def test_write_sequence_labels__untracked_cuboids_share_no_values(
     persistent_session: Session,
 ) -> None:
@@ -115,6 +118,7 @@ def test_write_sequence_labels__untracked_cuboids_share_no_values(
     ]
 
 
+@pytest.mark.usefixtures("both_transports")
 def test_write_sequence_labels__interpolated_cuboid(persistent_session: Session) -> None:
     fixture = sequence_helpers.create_mcap_sequence(session=persistent_session)
     group_ids = sequence_helpers.add_mcap_ticks_to_sequence(
@@ -153,6 +157,7 @@ def test_write_sequence_labels__interpolated_cuboid(persistent_session: Session)
     ]
 
 
+@pytest.mark.usefixtures("both_transports")
 @pytest.mark.parametrize("next_value", ["fair", "good"])
 def test_write_sequence_labels__track_twice_on_a_frame_with_different_values(
     persistent_session: Session, next_value: str
@@ -189,6 +194,7 @@ def test_write_sequence_labels__track_twice_on_a_frame_with_different_values(
     ]
 
 
+@pytest.mark.usefixtures("both_transports")
 def test_write_sequence_labels__ignores_values_of_unmatched_cuboid(
     persistent_session: Session,
 ) -> None:
@@ -224,6 +230,7 @@ def test_write_sequence_labels__ignores_values_of_unmatched_cuboid(
     ]
 
 
+@pytest.mark.usefixtures("both_transports")
 def test_write_sequence_labels__follows_sequence_order(persistent_session: Session) -> None:
     fixture = sequence_helpers.create_mcap_sequence(session=persistent_session)
     group_ids = sequence_helpers.add_mcap_ticks_to_sequence(

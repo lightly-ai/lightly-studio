@@ -24,7 +24,14 @@ class AttributeTransport(Protocol):
 
         Raises:
             ValueError: If a definition is not valid. Nothing changes then.
+            NotImplementedError: Over HTTP, if the LightlyStudio server does not have the route.
         """
 
     def get_all(self, dataset_id: UUID) -> list[AttributeWithOptions]:
-        """Get the attributes of a dataset with their options in display order."""
+        """Get the attributes of a dataset with their options in display order.
+
+        An unknown dataset gives an empty list locally, and a `NotFoundError` over HTTP.
+
+        Raises:
+            NotImplementedError: Over HTTP, if the LightlyStudio server does not have the route.
+        """

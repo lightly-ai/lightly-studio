@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -9,6 +9,8 @@ from pytest_mock import MockerFixture
 from sqlmodel import Session, col, select
 
 from lightly_studio.analytics import tracking
+from lightly_studio.api.app import app
+from lightly_studio.api.routes import webapp
 from lightly_studio.core.file_outcome_report import MissingInputFileError
 from lightly_studio.core.mcap import add_mcaps, annotation_mcap, matching
 from lightly_studio.core.mcap.folder_labels import (
@@ -241,6 +243,7 @@ def test_add_labels_from_folder__logs_missing_annotation_file(
     assert f"Cannot add annotations from '{missing}': the file does not exist." in caplog.text
 
 
+@pytest.mark.usefixtures("both_transports")
 def test_add_labels_from_folder__attribute_values(
     persistent_session: Session,
     tmp_path: Path,
@@ -322,6 +325,7 @@ def test_add_labels_from_folder__skips_file_with_wrong_attributes(
     assert cuboids[0].cuboid_3d_details.px == pytest.approx(1.0)
 
 
+@pytest.mark.usefixtures("both_transports")
 def test_add_labels_from_folder__adds_next_file_after_skipped_file(
     persistent_session: Session,
     tmp_path: Path,
@@ -359,6 +363,54 @@ def test_add_labels_from_folder__adds_next_file_after_skipped_file(
     assert len(_cuboids(session=persistent_session, parent_sample_ids=second_group_ids)) == 1
 
 
+@pytest.mark.parametrize("connect_transport", ["remote"], indirect=True)
+def test_add_labels_from_folder__server_without_attributes(
+    connect_transport: Callable[[], None],
+    persistent_session: Session,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    mocker: MockerFixture,
+) -> None:
+    dataset, first_group_ids = _index(session=persistent_session, tmp_path=tmp_path)
+    second_path = helpers.write_mcap(path=tmp_path / "second.mcap")
+    second_sequence_id = add_mcaps.index_recording(
+        session=persistent_session,
+        collection_id=dataset.collection_id,
+        mcap_path=str(second_path),
+        sync_component=POINT_CLOUD_COMPONENT,
+        components=COMPONENTS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
+    )
+    second_links = sequence_resolver.get_sample_links(
+        session=persistent_session, sequence_sample_id=second_sequence_id
+    )
+    _write_labels(
+        source_path=tmp_path / "recording.mcap",
+        metadata=[{"key": "attribute.visibility", "value": "fair"}],
+    )
+    _write_labels(source_path=tmp_path / "second.mcap")
+    # An old server does not have the route, so its webapp answers with the index page.
+    index_file = tmp_path / "index.html"
+    index_file.write_text("<!doctype html><html></html>")
+    mocker.patch.object(webapp, "index_file", index_file)
+    attributes_path = "/api/v1/datasets/{dataset_id}/attributes"
+    old_routes = [r for r in app.router.routes if getattr(r, "path", None) != attributes_path]
+    mocker.patch.object(app.router, "routes", old_routes)
+    connect_transport()
+
+    dataset.add_labels_from_folder(path=tmp_path, topic="/scene_update")
+
+    skipped_uri = tmp_path / "recording_labeled.mcap"
+    assert (
+        f"Cannot add annotations from '{skipped_uri}': The LightlyStudio server does not support "
+        f"GET /api/v1/datasets/{dataset.dataset_id}/attributes. Upgrade the server."
+    ) in caplog.text
+    assert _cuboids(session=persistent_session, parent_sample_ids=first_group_ids) == []
+    second_group_ids = [link.sample_id for link in second_links]
+    assert len(_cuboids(session=persistent_session, parent_sample_ids=second_group_ids)) == 1
+
+
+@pytest.mark.usefixtures("both_transports")
 def test_add_labels_from_folder__second_call_keeps_attribute_values(
     persistent_session: Session, tmp_path: Path
 ) -> None:
@@ -385,6 +437,7 @@ def test_add_labels_from_folder__second_call_keeps_attribute_values(
     assert _option_names(session=persistent_session, annotation_id=cuboid.sample_id) == ["fair"]
 
 
+@pytest.mark.usefixtures("both_transports")
 def test_add_labels_from_folder__overwrite_replaces_attribute_values(
     persistent_session: Session, tmp_path: Path
 ) -> None:

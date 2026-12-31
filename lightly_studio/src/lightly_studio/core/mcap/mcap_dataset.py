@@ -198,7 +198,6 @@ class McapDataset:
         The method adds only what is missing, so a script can call it again. If the dataset
         already has an attribute with the name, new options go after its existing options. Nothing
         is deleted or reordered. Names match ignoring case, and spaces around them are removed.
-        After `ls.connect()`, attributes are not supported yet.
 
         Args:
             attributes: The attributes that the dataset must have.
@@ -206,7 +205,8 @@ class McapDataset:
         Raises:
             ValueError: If a name is empty, an attribute or one of its options is listed more than
                 once, or an attribute has no options or more than 1000. Nothing is added then.
-            NotImplementedError: If the Python client is connected to a remote server.
+            PermissionError: If your role on the remote server does not allow it.
+            NotImplementedError: If the remote server is too old to support attributes.
 
         Example:
             ```python
@@ -226,15 +226,14 @@ class McapDataset:
     def get_attributes(self) -> list[SingleChoiceAttribute]:
         """Get the attributes that the annotations of the dataset can have a value for.
 
-        The result can be passed to `add_attributes` of another dataset. After `ls.connect()`,
-        attributes are not supported yet.
+        The result can be passed to `add_attributes` of another dataset.
 
         Returns:
             The attributes in the order of their creation, each with its options in display order.
             The list is empty if the dataset has no attributes.
 
         Raises:
-            NotImplementedError: If the Python client is connected to a remote server.
+            NotImplementedError: If the remote server is too old to support attributes.
 
         Example:
             ```python
@@ -345,8 +344,8 @@ class McapDataset:
         a track but without a value gets the value of the nearest earlier frame of its track. A
         file with an attribute or option that the dataset does not have is skipped, and the
         reason is logged.
-        Create the attributes with `add_attributes` first. After `ls.connect()`, attributes are
-        not supported yet: each file with attribute values is skipped.
+        Create the attributes with `add_attributes` first. If the remote server is too old to
+        support attributes, each file with attribute values is skipped.
 
         Args:
             path: Folder of annotation MCAPs, or an object-storage URI.

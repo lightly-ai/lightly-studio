@@ -58,6 +58,20 @@ def test_get__unknown_route__raises(body: object) -> None:
         http_requests.get(client=client, path="/x")
 
 
+def test_get__web_page_for_unknown_route__raises() -> None:
+    # The webapp of a server gives its page for each GET path that it does not know.
+    page = httpx.Response(status_code=200, html="<!doctype html><html></html>")
+    client = httpx.Client(
+        transport=httpx.MockTransport(handler=lambda _: page), base_url="http://studio"
+    )
+
+    with pytest.raises(
+        NotImplementedError,
+        match=r"^The LightlyStudio server does not support GET /api/v1/x\. Upgrade the server\.$",
+    ):
+        http_requests.get(client=client, path="/x")
+
+
 def test_post() -> None:
     sent: list[httpx.Request] = []
     client = _client(status_code=200, body={"tag_id": "1"}, sent=sent)

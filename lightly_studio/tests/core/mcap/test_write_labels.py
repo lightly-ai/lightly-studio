@@ -223,23 +223,6 @@ def test_write_sequence_labels__checks_attributes_of_unmatched_cuboids(tmp_path:
     assert tracks == []
 
 
-@pytest.mark.parametrize("connect_transport", ["remote"], indirect=True)
-@pytest.mark.usefixtures("patch_collection")
-def test_write_sequence_labels__attributes_on_remote_server(
-    connect_transport: Callable[[], None],
-    tmp_path: Path,
-) -> None:
-    dataset, sequence, _ = _index_recording(tmp_path=tmp_path)
-    cuboid = replace(
-        _cuboid(timestamp_ns=helpers.LIDAR_LOG_TIMES_NS[0], track_id=1),
-        attributes=(("visibility", "fair"),),
-    )
-    connect_transport()
-
-    with pytest.raises(ValueError, match="Attributes are not supported on a remote server"):
-        _write_cuboids(dataset=dataset, sequence=sequence, cuboids=(cuboid,))
-
-
 @pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
 @pytest.mark.usefixtures("patch_collection")
 def test_write_sequence_labels__frame_tags(
