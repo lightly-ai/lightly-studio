@@ -14,6 +14,7 @@ from sqlmodel import Session
 
 from lightly_studio.database.db_manager import DatabaseEngine
 from lightly_studio.errors import InvalidAttributeDefinitionError
+from lightly_studio.models.annotation_label import AnnotationLabelTable
 from lightly_studio.models.attribute import (
     AttributeDefinition,
     AttributeOptionTable,
@@ -42,6 +43,8 @@ def test_add_attributes(db_session: Session) -> None:
         AttributeDefinition(name="visibility", option_names=["poor", "good"]),
         AttributeDefinition(name="parked", option_names=["yes", "no"]),
     ]
+    # The rollback removes what the call did not commit.
+    db_session.rollback()
     attributes = attribute_resolver.get_all_by_dataset_id(session=db_session, dataset_id=dataset_id)
     assert [
         (attribute.name, [option.name for option in attribute.options]) for attribute in attributes
@@ -111,6 +114,54 @@ def test_add_attributes__existing_attribute(
     assert [
         (attribute.name, [option.name for option in attribute.options]) for attribute in attributes
     ] == [("visibility", expected_options)]
+
+
+def test_add_attributes__existing_names_in_other_case(db_session: Session) -> None:
+    dataset_id = create_collection(session=db_session).dataset_id
+    attribute_service.add_attributes(
+        session=db_session,
+        dataset_id=dataset_id,
+        definitions=[AttributeDefinition(name="Visibility", option_names=["Poor"])],
+    )
+
+    created = attribute_service.add_attributes(
+        session=db_session,
+        dataset_id=dataset_id,
+        definitions=[AttributeDefinition(name="visibility", option_names=["poor", "good"])],
+    )
+
+    assert created == []
+    attributes = attribute_resolver.get_all_by_dataset_id(session=db_session, dataset_id=dataset_id)
+    assert [
+        (attribute.name, [option.name for option in attribute.options]) for attribute in attributes
+    ] == [("Visibility", ["Poor", "good"])]
+
+
+def test_add_attributes__new_options_of_two_attributes(db_session: Session) -> None:
+    dataset_id = create_collection(session=db_session).dataset_id
+    attribute_service.add_attributes(
+        session=db_session,
+        dataset_id=dataset_id,
+        definitions=[
+            AttributeDefinition(name="visibility", option_names=["poor"]),
+            AttributeDefinition(name="parked", option_names=["yes"]),
+        ],
+    )
+
+    created = attribute_service.add_attributes(
+        session=db_session,
+        dataset_id=dataset_id,
+        definitions=[
+            AttributeDefinition(name="visibility", option_names=["good"]),
+            AttributeDefinition(name="parked", option_names=["no"]),
+        ],
+    )
+
+    assert created == []
+    attributes = attribute_resolver.get_all_by_dataset_id(session=db_session, dataset_id=dataset_id)
+    assert [
+        (attribute.name, [option.name for option in attribute.options]) for attribute in attributes
+    ] == [("visibility", ["poor", "good"]), ("parked", ["yes", "no"])]
 
 
 def test_add_attributes__spaces_around_names(db_session: Session) -> None:
@@ -250,6 +301,34 @@ def test_add_attributes__write_fails(db_session: Session, mocker: MockerFixture)
     ] == [("visibility", ["poor"])]
 
 
+def test_add_attributes__keyboard_interrupt(db_session: Session, mocker: MockerFixture) -> None:
+    dataset_id = create_collection(session=db_session).dataset_id
+    attribute_service.add_attributes(
+        session=db_session,
+        dataset_id=dataset_id,
+        definitions=[AttributeDefinition(name="visibility", option_names=["poor"])],
+    )
+    # The service creates new attributes before it adds options to existing attributes.
+    mocker.patch.object(attribute_resolver, "add_options", side_effect=KeyboardInterrupt)
+
+    with pytest.raises(KeyboardInterrupt):
+        attribute_service.add_attributes(
+            session=db_session,
+            dataset_id=dataset_id,
+            definitions=[
+                AttributeDefinition(name="parked", option_names=["yes", "no"]),
+                AttributeDefinition(name="visibility", option_names=["poor", "good"]),
+            ],
+        )
+
+    # A later commit on the session must not write a part of the interrupted call.
+    db_session.commit()
+    attributes = attribute_resolver.get_all_by_dataset_id(session=db_session, dataset_id=dataset_id)
+    assert [
+        (attribute.name, [option.name for option in attribute.options]) for attribute in attributes
+    ] == [("visibility", ["poor"])]
+
+
 def test_add_attributes__concurrent_calls(
     postgres_url: str | None, db_session: Session, tmp_path: Path, mocker: MockerFixture
 ) -> None:
@@ -313,7 +392,8 @@ def test_add_attributes__dataset_locked_by_other_process(
     with engine.session() as other_process_session, engine.session() as session:
         dataset_resolver.lock_for_update(session=other_process_session, dataset_id=dataset_id)
         session.execute(text("SET lock_timeout = '100ms'"))
-        # The attribute exists, because an insert of an attribute also waits for the dataset row.
+        # The attribute exists, so the call inserts no row that references the dataset. Only the
+        # lock on the dataset row can wait.
         with pytest.raises(OperationalError, match="lock timeout"):
             attribute_service.add_attributes(
                 session=session,
@@ -321,6 +401,30 @@ def test_add_attributes__dataset_locked_by_other_process(
                 definitions=[AttributeDefinition(name="parked", option_names=["no"])],
             )
     engine.close()
+
+
+@pytest.mark.postgres_only
+def test_add_attributes__uncommitted_insert_in_dataset(
+    postgres_url: str | None, db_session: Session
+) -> None:
+    # The engine of `db_session` has one connection, and this test needs two.
+    db_session.close()
+    engine = DatabaseEngine(engine_url=postgres_url)
+    with engine.session() as session:
+        dataset_id = create_collection(session=session).dataset_id
+
+    with engine.session() as other_session, engine.session() as session:
+        other_session.add(AnnotationLabelTable(dataset_id=dataset_id, annotation_label_name="car"))
+        other_session.flush()
+        session.execute(text("SET lock_timeout = '100ms'"))
+        created = attribute_service.add_attributes(
+            session=session,
+            dataset_id=dataset_id,
+            definitions=[AttributeDefinition(name="parked", option_names=["yes"])],
+        )
+    engine.close()
+
+    assert created == [AttributeDefinition(name="parked", option_names=["yes"])]
 
 
 @pytest.mark.postgres_only

@@ -55,8 +55,8 @@ def add_attributes(
                 session=session, dataset_id=dataset_id, definitions=definitions
             )
             session.commit()
-        except Exception:
-            # The session of the Python API stays open, so a later commit would write a part.
+        except BaseException:
+            # The session of the caller can stay open, so a later commit would write a part.
             session.rollback()
             raise
     return new_definitions
