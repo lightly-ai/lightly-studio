@@ -173,5 +173,6 @@ def _check_option(attribute: AttributeWithOptions, option_name: str) -> None:
     known_names = ", ".join(option.name for option in attribute.options)
     raise ValueError(
         f"'{option_name}' is not an option of the attribute '{attribute.name}'. "
-        f"Options: {known_names}."
+        f"Options: {known_names}. "
+        "Add the option with `add_attributes` before you add the annotations."
     )

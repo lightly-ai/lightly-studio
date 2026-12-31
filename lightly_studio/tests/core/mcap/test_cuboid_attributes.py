@@ -67,7 +67,10 @@ def test_check_values__unknown_option() -> None:
         )
     ]
 
-    message = "'perfect' is not an option of the attribute 'visibility'. Options: poor, fair, good."
+    message = (
+        "'perfect' is not an option of the attribute 'visibility'. Options: poor, fair, good. "
+        "Add the option with `add_attributes` before you add the annotations."
+    )
     with pytest.raises(ValueError, match=f"^{re.escape(message)}$"):
         cuboid_attributes.check_values(values=[("Visibility", "perfect")], attributes=attributes)
 
