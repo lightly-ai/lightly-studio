@@ -5,11 +5,13 @@
 # Protected locations:
 # - CI
 # - FastTrack
+# - CodeRabbit configuration
 # - AI instructions
 # - Authorization: the actions and the routes that need no action
 /.github/            @lightly-ai/engineering
 /.githooks/          @lightly-ai/engineering
 /fast_track/         @lightly-ai/engineering
+/.coderabbit.yaml    @lightly-ai/engineering
 /AGENTS.md           @lightly-ai/engineering
 /CLAUDE.md           @lightly-ai/engineering
 /.agents/            @lightly-ai/engineering
