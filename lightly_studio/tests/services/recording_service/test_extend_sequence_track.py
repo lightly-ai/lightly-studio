@@ -28,6 +28,9 @@ from tests.services.recording_service.sequence_track_helpers import TrackSetup
 from tests.write_recorder import helpers
 from tests.write_recorder.helpers import ListRecorder, LockingRecorder
 
+_LOCK_TIMEOUT_S = 30
+_LOCK_POLL_INTERVAL_S = 0.01
+
 
 def test_extend_sequence_track__both_directions(db_session: Session) -> None:
     setup = sequence_track_helpers.create_track(session=db_session, tick_count=8, covered=[3, 4])
@@ -324,7 +327,7 @@ def test_extend_sequence_track__no_deadlock_with_a_new_track(
             object_track_resolver.create_with_next_number(
                 session=session, dataset_id=setup.fixture.sequence_collection.dataset_id
             )
-            extent_update.result(timeout=30)
+            extent_update.result(timeout=_LOCK_TIMEOUT_S)
     finally:
         engine.dispose()
 
@@ -332,16 +335,19 @@ def test_extend_sequence_track__no_deadlock_with_a_new_track(
 
 
 def _wait_until_a_session_is_blocked(engine: Engine) -> None:
+    deadline = time.monotonic() + _LOCK_TIMEOUT_S
+    while not _is_a_session_blocked(engine=engine):
+        if time.monotonic() > deadline:
+            raise TimeoutError("No session waited for a lock.")
+        time.sleep(_LOCK_POLL_INTERVAL_S)
+
+
+def _is_a_session_blocked(engine: Engine) -> bool:
     statement = text(
         "SELECT count(*) FROM pg_stat_activity WHERE cardinality(pg_blocking_pids(pid)) > 0"
     )
-    deadline = time.monotonic() + 30
-    while time.monotonic() < deadline:
-        with engine.connect() as connection:
-            if connection.execute(statement).scalar_one() > 0:
-                return
-        time.sleep(0.01)
-    raise TimeoutError("No session waited for a lock.")
+    with engine.connect() as connection:
+        return bool(connection.execute(statement).scalar_one() > 0)
 
 
 def _odom_in_map(recording_id: UUID, timestamp_ns: int, tx: float) -> DynamicTransformCreate:
