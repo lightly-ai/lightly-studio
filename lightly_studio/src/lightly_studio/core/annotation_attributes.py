@@ -7,7 +7,11 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from lightly_studio.analytics import tracking
-from lightly_studio.models.attribute import AddedAttributes, AttributeDefinition
+from lightly_studio.models.attribute import (
+    AddedAttributes,
+    AttributeDefinition,
+    AttributeWithOptions,
+)
 from lightly_studio.transport.attribute_transport import AttributeTransport
 
 
@@ -61,6 +65,18 @@ def add_attributes(
     """
     added = transport.add(dataset_id=dataset_id, definitions=_to_definitions(attributes=attributes))
     _track_added(dataset_id=dataset_id, added=added, remote=remote)
+
+
+def from_attributes_with_options(
+    attributes: Sequence[AttributeWithOptions],
+) -> list[SingleChoiceAttribute]:
+    """Convert the attributes that the transport returns to public attributes without IDs."""
+    return [
+        SingleChoiceAttribute(
+            name=attribute.name, options=[option.name for option in attribute.options]
+        )
+        for attribute in attributes
+    ]
 
 
 def _to_definitions(attributes: Sequence[SingleChoiceAttribute]) -> list[AttributeDefinition]:

@@ -214,3 +214,92 @@ def test_add_attributes__error(persistent_session: Session, mocker: MockerFixtur
         )
     } == {}
     spy_track.assert_not_called()
+
+
+def test_get_attributes__image_dataset(persistent_session: Session, mocker: MockerFixture) -> None:
+    create_collection(session=persistent_session, collection_name="images")
+    dataset = ls.ImageDataset.load(name="images")
+    # The creation order and the display order are not alphabetical.
+    dataset.add_attributes(
+        attributes=[
+            ls.SingleChoiceAttribute(name="visibility", options=["poor", "good"]),
+            ls.SingleChoiceAttribute(name="parked", options=["yes", "no"]),
+        ]
+    )
+    dataset.add_attributes(
+        attributes=[ls.SingleChoiceAttribute(name="visibility", options=["fair"])]
+    )
+    spy_track = mocker.patch.object(tracking, "track")
+
+    assert dataset.get_attributes() == [
+        ls.SingleChoiceAttribute(name="visibility", options=["poor", "good", "fair"]),
+        ls.SingleChoiceAttribute(name="parked", options=["yes", "no"]),
+    ]
+    spy_track.assert_not_called()
+
+
+def test_get_attributes__video_dataset(persistent_session: Session) -> None:
+    create_collection(
+        session=persistent_session, collection_name="videos", sample_type=SampleType.VIDEO
+    )
+    dataset = ls.VideoDataset.load(name="videos")
+    dataset.add_attributes(
+        attributes=[ls.SingleChoiceAttribute(name="parked", options=["yes", "no"])]
+    )
+
+    assert dataset.get_attributes() == [
+        ls.SingleChoiceAttribute(name="parked", options=["yes", "no"])
+    ]
+
+
+@pytest.mark.usefixtures("persistent_session")
+def test_get_attributes__mcap_dataset(
+    mocker: MockerFixture,
+) -> None:
+    dataset = ls.McapDataset.create(
+        name="recordings",
+        components=[
+            ls.McapComponentSpec(
+                name="lidar",
+                mcap_data_type=ls.McapDataType.POINT_CLOUD,
+                topic="/lidar/points",
+                frame_id="lidar",
+            )
+        ],
+    )
+    dataset.add_attributes(
+        attributes=[ls.SingleChoiceAttribute(name="parked", options=["yes", "no"])]
+    )
+    spy_track = mocker.patch.object(tracking, "track")
+
+    assert dataset.get_attributes() == [
+        ls.SingleChoiceAttribute(name="parked", options=["yes", "no"])
+    ]
+    spy_track.assert_not_called()
+
+
+def test_get_attributes__no_attributes(persistent_session: Session) -> None:
+    create_collection(session=persistent_session, collection_name="images")
+    dataset = ls.ImageDataset.load(name="images")
+
+    assert dataset.get_attributes() == []
+
+
+def test_get_attributes__copy_to_other_dataset(persistent_session: Session) -> None:
+    create_collection(session=persistent_session, collection_name="source")
+    create_collection(session=persistent_session, collection_name="target")
+    source = ls.ImageDataset.load(name="source")
+    target = ls.ImageDataset.load(name="target")
+    source.add_attributes(
+        attributes=[
+            ls.SingleChoiceAttribute(name="visibility", options=["poor", "fair", "good"]),
+            ls.SingleChoiceAttribute(name="parked", options=["yes", "no"]),
+        ]
+    )
+
+    target.add_attributes(attributes=source.get_attributes())
+
+    assert target.get_attributes() == [
+        ls.SingleChoiceAttribute(name="visibility", options=["poor", "fair", "good"]),
+        ls.SingleChoiceAttribute(name="parked", options=["yes", "no"]),
+    ]

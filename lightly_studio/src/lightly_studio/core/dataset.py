@@ -272,6 +272,32 @@ class Dataset(Generic[T], ABC):
             remote=active_transport.is_remote(),
         )
 
+    def get_attributes(self) -> list[SingleChoiceAttribute]:
+        """Get the attributes that the annotations of the dataset can have a value for.
+
+        The result can be passed to `add_attributes` of another dataset. After `ls.connect()`,
+        attributes are not supported yet.
+
+        Returns:
+            The attributes in the order of their creation, each with its options in display order.
+            The list is empty if the dataset has no attributes.
+
+        Raises:
+            NotImplementedError: If the Python client is connected to a remote server.
+
+        Example:
+            ```python
+            source = ls.ImageDataset.load(name="source")
+            target = ls.ImageDataset.load(name="target")
+            target.add_attributes(attributes=source.get_attributes())
+            ```
+        """
+        return annotation_attributes.from_attributes_with_options(
+            attributes=active_transport.get_transport().attributes.get_all(
+                dataset_id=self.dataset_id
+            )
+        )
+
     def add_embeddings(
         self,
         sample_ids: Sequence[UUID],
