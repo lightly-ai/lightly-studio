@@ -83,6 +83,23 @@ describe('useExportTracking', () => {
                 sample_count: 42,
                 tag_name: null
             });
+            expect(mockTrackEvent.mock.lastCall?.[1]).not.toHaveProperty('attribute_count');
+        });
+
+        it('tracks the attribute count when it is given, also when it is 0', () => {
+            const { handleAnnotationDownloadClick } = useExportTracking({
+                collectionId: COLLECTION_ID
+            });
+
+            handleAnnotationDownloadClick('scene_update_mcap', 0);
+
+            expect(mockTrackEvent).toHaveBeenCalledWith('export_download_clicked', {
+                collection_id: COLLECTION_ID,
+                export_format: 'scene_update_mcap',
+                sample_count: 42,
+                tag_name: null,
+                attribute_count: 0
+            });
         });
     });
 

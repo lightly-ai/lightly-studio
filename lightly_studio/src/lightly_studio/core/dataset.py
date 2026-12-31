@@ -15,7 +15,8 @@ from numpy.typing import ArrayLike
 from sqlmodel import Session
 
 from lightly_studio.analytics import tracking
-from lightly_studio.core import sample_writes
+from lightly_studio.core import annotation_attributes, sample_writes
+from lightly_studio.core.annotation_attributes import SingleChoiceAttribute
 from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
 from lightly_studio.core.dataset_query.match_expression import MatchExpression
 from lightly_studio.core.dataset_query.order_by import OrderByExpression
@@ -239,6 +240,63 @@ class Dataset(Generic[T], ABC):
             ```
         """
         active_transport.get_transport().metadata.update(sample_metadata=sample_metadata)
+
+    def add_attributes(self, attributes: Sequence[SingleChoiceAttribute]) -> None:
+        """Add attributes that the annotations of the dataset can have a value for.
+
+        The method adds only what is missing, so a script can call it again. If the dataset
+        already has an attribute with the name, new options go after its existing options. Nothing
+        is deleted or reordered. Names match ignoring case, and spaces around them are removed.
+        After `ls.connect()`, attributes are not supported yet.
+
+        Args:
+            attributes: The attributes that the dataset must have.
+
+        Raises:
+            ValueError: If a name is empty, an attribute or one of its options is listed more than
+                once, or an attribute has no options or more than 1000. Nothing is added then.
+            NotImplementedError: If the Python client is connected to a remote server.
+
+        Example:
+            ```python
+            dataset.add_attributes(attributes=[
+                ls.SingleChoiceAttribute(name="parked", options=["yes", "no"]),
+                ls.SingleChoiceAttribute(name="visibility", options=["poor", "fair", "good"]),
+            ])
+            ```
+        """
+        annotation_attributes.add_attributes(
+            transport=active_transport.get_transport().attributes,
+            dataset_id=self.dataset_id,
+            attributes=attributes,
+            remote=active_transport.is_remote(),
+        )
+
+    def get_attributes(self) -> list[SingleChoiceAttribute]:
+        """Get the attributes that the annotations of the dataset can have a value for.
+
+        The result can be passed to `add_attributes` of another dataset. After `ls.connect()`,
+        attributes are not supported yet.
+
+        Returns:
+            The attributes in the order of their creation, each with its options in display order.
+            The list is empty if the dataset has no attributes.
+
+        Raises:
+            NotImplementedError: If the Python client is connected to a remote server.
+
+        Example:
+            ```python
+            source = ls.ImageDataset.load(name="source")
+            target = ls.ImageDataset.load(name="target")
+            target.add_attributes(attributes=source.get_attributes())
+            ```
+        """
+        return annotation_attributes.from_attributes_with_options(
+            attributes=active_transport.get_transport().attributes.get_all(
+                dataset_id=self.dataset_id
+            )
+        )
 
     def add_embeddings(
         self,

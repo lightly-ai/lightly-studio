@@ -29,6 +29,7 @@ from lightly_studio.resolvers import (
     tag_resolver,
 )
 from lightly_studio.resolvers.annotation_resolver import parent_track_lookup
+from lightly_studio.services import attribute_service
 from lightly_studio.services.recording_service import (
     cuboids_in_frame,
     load_dynamic_transforms,
@@ -88,8 +89,8 @@ def build_sequence_messages(
 ) -> list[tuple[int, SceneUpdateLabels]]:
     """Builds the SceneUpdate messages of one MCAP sequence, straight from the database.
 
-    The ticks, cuboids, tags and transforms of the sequence are loaded in bulk, not
-    per tick.
+    The ticks, cuboids, attribute values, tags and transforms of the sequence are loaded
+    in bulk, not per tick.
 
     Args:
         session: The database session.
@@ -104,7 +105,9 @@ def build_sequence_messages(
         of a cuboid are the `object_track_number`s of its track and parent track. The
         cuboids of a message are sorted by track id, then by class name, then by
         annotation ID. Every `CuboidLabel.frame_id` in the result equals
-        `cuboids.target_frame_id`.
+        `cuboids.target_frame_id`. `CuboidLabel.attributes` has the attribute values that
+        are set on the cuboid or inherited from an earlier tick of its track, also from a
+        tick whose cuboids are not written.
 
     Raises:
         ExportError: If a tick has no timestamp, a cuboid has no frame or track, or no
@@ -202,7 +205,7 @@ def _load_ticks(session: Session, sequence_id: UUID) -> list[_Tick]:
 def _load_cuboid_views(
     session: Session, sample_ids: Sequence[UUID], annotation_collection_id: UUID
 ) -> dict[UUID, list[AnnotationView]]:
-    """Loads the cuboids of the ticks from the chosen annotation source.
+    """Loads the cuboids of the ticks and their attribute values from the annotation source.
 
     Returns:
         The cuboids of each tick, keyed by the tick's group sample ID. A tick without
@@ -229,6 +232,7 @@ def _load_cuboid_views(
         for annotation in annotations
     ]
     _validate_cuboid_annotations(views=views)
+    views = attribute_service.add_values_to_views(session=session, annotations=views)
     views_by_sample_id: dict[UUID, list[AnnotationView]] = {}
     for view in views:
         views_by_sample_id.setdefault(view.parent_sample_id, []).append(view)
@@ -392,6 +396,9 @@ def _to_cuboid_label(view: AnnotationView, sweep_timestamp_ns: int) -> CuboidLab
         position=(cuboid.px, cuboid.py, cuboid.pz),
         rotation=(cuboid.qx, cuboid.qy, cuboid.qz, cuboid.qw),
         size=(cuboid.sx, cuboid.sy, cuboid.sz),
+        attributes=tuple(
+            (value.attribute.name, value.option.name) for value in view.attribute_values or []
+        ),
     )
 
 
