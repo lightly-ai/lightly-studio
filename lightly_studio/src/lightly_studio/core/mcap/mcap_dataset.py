@@ -232,6 +232,9 @@ class McapDataset:
             The attributes in the order of their creation, each with its options in display order.
             The list is empty if the dataset has no attributes.
 
+        Raises:
+            NotFoundError: If the dataset does not exist on the remote server.
+
         Example:
             ```python
             source = ls.McapDataset.load(name="source")
