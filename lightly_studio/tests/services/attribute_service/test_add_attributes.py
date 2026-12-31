@@ -128,13 +128,13 @@ def test_add_attributes__existing_names_in_other_case(db_session: Session) -> No
         definitions=[AttributeDefinition(name="Visibility", option_names=["Poor"])],
     )
 
-    created = attribute_service.add_attributes(
+    added = attribute_service.add_attributes(
         session=db_session,
         dataset_id=dataset_id,
         definitions=[AttributeDefinition(name="visibility", option_names=["poor", "good"])],
     )
 
-    assert created == []
+    assert added.created == []
     attributes = attribute_resolver.get_all_by_dataset_id(session=db_session, dataset_id=dataset_id)
     assert [
         (attribute.name, [option.name for option in attribute.options]) for attribute in attributes
@@ -152,7 +152,7 @@ def test_add_attributes__new_options_of_two_attributes(db_session: Session) -> N
         ],
     )
 
-    created = attribute_service.add_attributes(
+    added = attribute_service.add_attributes(
         session=db_session,
         dataset_id=dataset_id,
         definitions=[
@@ -161,7 +161,8 @@ def test_add_attributes__new_options_of_two_attributes(db_session: Session) -> N
         ],
     )
 
-    assert created == []
+    assert added.created == []
+    assert added.updated_count == 2
     attributes = attribute_resolver.get_all_by_dataset_id(session=db_session, dataset_id=dataset_id)
     assert [
         (attribute.name, [option.name for option in attribute.options]) for attribute in attributes
@@ -421,14 +422,14 @@ def test_add_attributes__uncommitted_insert_in_dataset(
         other_session.add(AnnotationLabelTable(dataset_id=dataset_id, annotation_label_name="car"))
         other_session.flush()
         session.execute(text("SET lock_timeout = '100ms'"))
-        created = attribute_service.add_attributes(
+        added = attribute_service.add_attributes(
             session=session,
             dataset_id=dataset_id,
             definitions=[AttributeDefinition(name="parked", option_names=["yes"])],
         )
     engine.close()
 
-    assert created == [AttributeDefinition(name="parked", option_names=["yes"])]
+    assert added.created == [AttributeDefinition(name="parked", option_names=["yes"])]
 
 
 @pytest.mark.postgres_only
