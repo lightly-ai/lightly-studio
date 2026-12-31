@@ -69,7 +69,7 @@ def check_values(
         names = ", ".join(f"'{unknown_names[key]}'" for key in sorted(unknown_names))
         raise ValueError(
             f"The dataset has no attributes named {names}. "
-            "Create them in the dataset before you add the annotations."
+            "Create them with `add_attributes` before you add the annotations."
         )
     for name, option_name in values:
         _check_option(attribute=attributes_by_name[name.lower()], option_name=option_name)
@@ -173,5 +173,6 @@ def _check_option(attribute: AttributeWithOptions, option_name: str) -> None:
     known_names = ", ".join(option.name for option in attribute.options)
     raise ValueError(
         f"'{option_name}' is not an option of the attribute '{attribute.name}'. "
-        f"Options: {known_names}."
+        f"Options: {known_names}. "
+        "Add the option with `add_attributes` before you add the annotations."
     )
