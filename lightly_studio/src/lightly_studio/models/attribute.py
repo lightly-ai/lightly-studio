@@ -90,6 +90,18 @@ class AttributeValueTable(SQLModel, table=True):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
+class AttributeDefinition(BaseModel):
+    """An attribute that a dataset must have, defined by names without IDs.
+
+    Attributes:
+        name: The name of the attribute.
+        option_names: The names of the options, in display order.
+    """
+
+    name: str
+    option_names: list[str]
+
+
 class AttributeValueCreate(BaseModel):
     """The option to set for an attribute on an annotation.
 
