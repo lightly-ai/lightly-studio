@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 from collections.abc import Iterator
+from contextlib import ExitStack
 from fractions import Fraction
 from pathlib import Path
 from typing import cast
@@ -114,6 +115,31 @@ def test_decode_frame_uncached__closes_files(
     assert open_file.call_count >= 1
     assert all(file.closed for file in files[: open_file.call_count])
     get_cached_container.assert_not_called()
+
+
+def test_open_container_for_sequential_read(
+    variable_rate_video: Path, mocker: MockerFixture
+) -> None:
+    fs = fsspec.filesystem("memory")
+    mocker.patch.object(fsspec.core, "url_to_fs", return_value=(fs, "video"))
+    open_file = mocker.patch.object(
+        fs, "open", return_value=io.BytesIO(variable_rate_video.read_bytes())
+    )
+
+    with ExitStack() as resources:
+        container = frame_decoding.open_container_for_sequential_read(
+            video_path="gs://video", resources=resources
+        )
+        assert len(container.streams.video) == 1
+
+    # Large blocks, and the next block loads in the background
+    open_file.assert_called_once_with(
+        path="video",
+        mode="rb",
+        block_size=4 * 2**20,
+        cache_type="background",
+        cache_options={"maxblocks": 2},
+    )
 
 
 @pytest.mark.parametrize(

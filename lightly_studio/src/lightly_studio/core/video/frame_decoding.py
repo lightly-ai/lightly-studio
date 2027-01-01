@@ -6,6 +6,7 @@ import itertools
 import threading
 from collections import OrderedDict
 from contextlib import ExitStack
+from dataclasses import dataclass
 from typing import cast
 
 import av
@@ -19,6 +20,25 @@ from PIL import Image
 _thread_local = threading.local()
 _CONTAINER_CACHE_SIZE = 4
 _QUARTER_TURN_ROTATIONS_DEG = (90, 270)
+
+
+@dataclass(frozen=True)
+class _CloudReadOptions:
+    """How a file in cloud storage is read, as `fs.open` options."""
+
+    block_size: int
+    cache_type: str
+    max_blocks: int
+
+
+# A read of single frames seeks, so small blocks keep each read short.
+_SPARSE_CLOUD_READ = _CloudReadOptions(
+    block_size=256 * 2**10, cache_type="blockcache", max_blocks=4
+)
+# A read in order needs few large requests. The next block loads during the decode.
+_SEQUENTIAL_CLOUD_READ = _CloudReadOptions(
+    block_size=4 * 2**20, cache_type="background", max_blocks=2
+)
 
 
 def get_display_size(width: int, height: int, rotation_deg: int) -> tuple[int, int]:
@@ -116,21 +136,39 @@ def decode_frame_uncached(
 
 
 def open_container(video_path: str, resources: ExitStack) -> InputContainer:
-    """Opens a video. `resources` closes the file and the container.
+    """Opens a video to read single frames. `resources` closes the file and the container.
 
     Raises:
         ValueError: If the video has no video stream.
     """
+    return _open_container(
+        video_path=video_path, resources=resources, cloud_read=_SPARSE_CLOUD_READ
+    )
+
+
+def open_container_for_sequential_read(video_path: str, resources: ExitStack) -> InputContainer:
+    """Opens a video to read it in order. `resources` closes the file and the container.
+
+    Raises:
+        ValueError: If the video has no video stream.
+    """
+    return _open_container(
+        video_path=video_path, resources=resources, cloud_read=_SEQUENTIAL_CLOUD_READ
+    )
+
+
+def _open_container(
+    video_path: str, resources: ExitStack, cloud_read: _CloudReadOptions
+) -> InputContainer:
     fs, fs_path = fsspec.core.url_to_fs(url=video_path)
     if fsspec.utils.get_protocol(video_path) in {"s3", "gs", "gcs"}:
-        # Previews need sparse reads, not large sequential prefetches.
         file = resources.enter_context(
             fs.open(
                 path=fs_path,
                 mode="rb",
-                block_size=256 * 2**10,
-                cache_type="blockcache",
-                cache_options={"maxblocks": 4},
+                block_size=cloud_read.block_size,
+                cache_type=cloud_read.cache_type,
+                cache_options={"maxblocks": cloud_read.max_blocks},
             )
         )
     else:

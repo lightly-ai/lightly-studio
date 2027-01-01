@@ -110,7 +110,9 @@ def generate_preview(video_path: str, output_path: Path) -> None:
     temp_path = output_path.with_name(f".{output_path.name}.{uuid.uuid4().hex}.tmp")
     try:
         with ExitStack() as resources:
-            source = frame_decoding.open_container(video_path=video_path, resources=resources)
+            source = frame_decoding.open_container_for_sequential_read(
+                video_path=video_path, resources=resources
+            )
             _encode_preview(source=source, output_path=temp_path)
         os.replace(temp_path, output_path)
     finally:
