@@ -694,6 +694,20 @@ class TestEmbedderRegistry:
 
         assert registry.has_space(space_key=space_key) is expected
 
+    def test_has_registrations(self) -> None:
+        registry = EmbedderRegistry()
+        registry.register(embedder=_FakeImageEmbedder(space_key="image_model"))
+
+        assert registry.has_registrations()
+
+    def test_has_registrations__loaded_builtin(self, mocker: MockerFixture) -> None:
+        registry = EmbedderRegistry()
+        builtin = _FakeTextImageEmbedder(space_key="mobileclip_s0")
+        mocker.patch.object(embedder_registry, "_load_builtin_embedder", return_value=builtin)
+
+        assert registry.get_embedder(embedder_type=ImagePathEmbedder) is builtin
+        assert not registry.has_registrations()
+
     def test_has_registered_bootstrap(self) -> None:
         registry = EmbedderRegistry()
         registry.register(embedder=_FakeImageEmbedder(space_key="image_model"))

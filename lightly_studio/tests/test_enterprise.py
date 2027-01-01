@@ -9,10 +9,16 @@ import pytest
 from pytest_mock import MockerFixture
 
 from lightly_studio import enterprise
+from lightly_studio.assisted_labeling import labeling_model_registry
+from lightly_studio.assisted_labeling.labeling_model_registry import LabelingModelRegistry
 from lightly_studio.database import db_manager
+from lightly_studio.embed import embedder_registry
+from lightly_studio.embed.embedder_registry import EmbedderRegistry
+from lightly_studio.embed.random_embedder import RandomEmbedder
 from lightly_studio.transport import active_transport
 from lightly_studio.transport.remote import server_compatibility
 from lightly_studio.transport.remote.http_transport import HttpTransport
+from tests.assisted_labeling.helpers import StubLabelingModel
 
 
 @pytest.fixture(autouse=True)
@@ -103,3 +109,51 @@ def test_connect__env_vars(mocker: MockerFixture) -> None:
         headers={"X-Action-Source": "sdk", "Authorization": "Bearer ls_env"},
         timeout=httpx.Timeout(timeout=60.0, connect=10.0),
     )
+
+
+def test_connect__no_registrations(mocker: MockerFixture, caplog: pytest.LogCaptureFixture) -> None:
+    _patch_connection_and_registries(mocker=mocker)
+
+    enterprise.connect(api_url="http://10.0.0.5:8100", api_key="ls_key")
+
+    assert _warnings(caplog=caplog) == []
+
+
+def test_connect__registered_embedder(
+    mocker: MockerFixture, caplog: pytest.LogCaptureFixture
+) -> None:
+    _patch_connection_and_registries(mocker=mocker)
+    embedder_registry.get_registry().register(embedder=RandomEmbedder())
+
+    enterprise.connect(api_url="http://10.0.0.5:8100", api_key="ls_key")
+
+    assert active_transport.is_remote()
+    (warning,) = _warnings(caplog=caplog)
+    assert "`dataset.add_embeddings()`" in warning
+
+
+def test_connect__registered_labeling_model(
+    mocker: MockerFixture, caplog: pytest.LogCaptureFixture
+) -> None:
+    _patch_connection_and_registries(mocker=mocker)
+    labeling_model_registry.get_registry().register(model=StubLabelingModel(model_id="m"))
+
+    enterprise.connect(api_url="http://10.0.0.5:8100", api_key="ls_key")
+
+    assert active_transport.is_remote()
+    (warning,) = _warnings(caplog=caplog)
+    assert "`ls.register_remote_labeling_model()`" in warning
+
+
+def _patch_connection_and_registries(mocker: MockerFixture) -> None:
+    """Accept each connection, and start with empty registries."""
+    mocker.patch.object(active_transport._active, "transport", None)
+    mocker.patch.object(db_manager._client_mode, "remote", False)
+    mocker.patch.object(httpx, "Client")
+    mocker.patch.object(server_compatibility, "check_server_compatibility")
+    mocker.patch.object(embedder_registry, "_registry", EmbedderRegistry())
+    mocker.patch.object(labeling_model_registry, "_registry", LabelingModelRegistry())
+
+
+def _warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [record.getMessage() for record in caplog.records if record.levelname == "WARNING"]

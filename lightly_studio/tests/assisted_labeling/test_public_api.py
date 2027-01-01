@@ -29,6 +29,21 @@ def test_register_labeling_model(mocker: MockerFixture) -> None:
     assert registry.list_models() == [model]
 
 
+@pytest.mark.parametrize("connect_transport", ["remote"], indirect=True)
+@pytest.mark.usefixtures("patch_collection")
+def test_register_labeling_model__remote(
+    mocker: MockerFixture, connect_transport: Callable[[], None]
+) -> None:
+    registry = LabelingModelRegistry()
+    mocker.patch.object(labeling_model_registry, "_registry", registry)
+    connect_transport()
+
+    with pytest.raises(RuntimeError, match=r"ls\.register_remote_labeling_model\(\)"):
+        ls.register_labeling_model(model=StubLabelingModel(model_id="m"))
+
+    assert registry.list_models() == []
+
+
 @pytest.mark.usefixtures("patch_collection")
 @pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
 def test_register_remote_labeling_model(

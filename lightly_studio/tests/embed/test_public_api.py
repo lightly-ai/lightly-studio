@@ -90,6 +90,21 @@ def test_register_default_embedder__for_capabilities(mocker: MockerFixture) -> N
     registry.register.assert_called_once_with(embedder=embedder, bootstrap_for=for_capabilities)
 
 
+@pytest.mark.parametrize("connect_transport", ["remote"], indirect=True)
+@pytest.mark.usefixtures("patch_collection")
+def test_register_default_embedder__remote(
+    mocker: MockerFixture, connect_transport: Callable[[], None]
+) -> None:
+    registry = EmbedderRegistry()
+    mocker.patch.object(embedder_registry, "get_registry", return_value=registry)
+    connect_transport()
+
+    with pytest.raises(RuntimeError, match=r"dataset\.add_embeddings\(\)"):
+        lightly_studio.register_default_embedder(embedder=_FixedImageEmbedder())
+
+    assert not registry.has_registrations()
+
+
 @pytest.mark.usefixtures("patch_collection")
 def test_register_default_embedder__embeds_added_images(tmp_path: Path) -> None:
     """A registered embedder is used to embed images added to a dataset."""

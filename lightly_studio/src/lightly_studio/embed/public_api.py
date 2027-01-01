@@ -38,6 +38,10 @@ def register_default_embedder(
     with no registration. A server that the dataset already stores for the space is kept.
     To change the URL or the key, use ``register_remote_embedder``.
 
+    After ``ls.connect()``, the function raises an error, because the server does not use the
+    embedders of this process. To add embeddings that you computed, use
+    ``dataset.add_embeddings()``.
+
     Args:
         embedder: The embedder to register. Its embedding space is read from
             ``embedder.embedding_space_spec()``.
@@ -49,7 +53,16 @@ def register_default_embedder(
     Raises:
         ValueError: If the embedder implements no capability, or if it shares a space
             with an embedder the registry already holds but does not match its spec.
+        RuntimeError: If the Python client is connected to a remote server.
     """
+    if active_transport.is_remote():
+        raise RuntimeError(
+            "Cannot register a default embedder while the Python client is connected to a "
+            "remote server. The server does not use the embedders of this process. To add "
+            "embeddings that you computed, use `dataset.add_embeddings()`. If the default "
+            "embedding model of the dataset runs on your embedding server, use "
+            "`ls.register_remote_embedder()` to embed search queries there."
+        )
     embedder_registry.get_registry().register(embedder=embedder, bootstrap_for=for_capabilities)
 
 

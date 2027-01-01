@@ -21,12 +21,23 @@ def register_labeling_model(model: LabelingModel) -> None:
     ``ls.start_gui()``. The registration is not saved in the dataset, so a later process
     must register the model again.
 
+    After ``ls.connect()``, the function raises an error, because the server does not use the
+    labeling models of this process. Use ``ls.register_remote_labeling_model()`` instead.
+
     Args:
         model: The model to register. A model with the same ``model_id`` is replaced.
 
     Raises:
         ValueError: If ``model_id`` is empty or longer than 200 characters.
+        RuntimeError: If the Python client is connected to a remote server.
     """
+    if active_transport.is_remote():
+        raise RuntimeError(
+            "Cannot register a labeling model while the Python client is connected to a remote "
+            "server. The server does not use the labeling models of this process. Serve the "
+            "model with `lightly_studio_serve.serve(labeling_model=...)` and connect it with "
+            "`ls.register_remote_labeling_model()`."
+        )
     labeling_model_registry.get_registry().register(model=model)
 
 

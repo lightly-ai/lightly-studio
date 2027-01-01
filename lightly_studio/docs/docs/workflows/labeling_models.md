@@ -60,6 +60,9 @@ ls.start_gui()
 
 The registration is not saved. Register the model each time that you start the GUI.
 
+After `ls.connect()`, `register_labeling_model` raises an error. Run the model on a remote server
+instead.
+
 For a runnable example with a LightlyTrain model, see `examples/example_labeling_model.py`.
 
 ## Run the model on a remote server

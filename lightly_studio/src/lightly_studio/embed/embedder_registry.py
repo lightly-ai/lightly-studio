@@ -191,6 +191,11 @@ class EmbedderRegistry:
         with self._lock:
             return space_key in self._space_key_to_embedder or space_key in _BUILTIN_SPACE_KEYS
 
+    def has_registrations(self) -> bool:
+        """Report whether an embedder is registered. A built-in embedder is not a registration."""
+        with self._lock:
+            return bool(self._space_key_to_embedder)
+
     def has_registered_bootstrap(self, embedder_type: type[Embedder]) -> bool:
         """Report whether a registration set the bootstrap space of a capability.
 
