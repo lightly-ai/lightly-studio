@@ -53,6 +53,7 @@ vi.mock('#lib/hooks/useRecomputeEvaluationRun/useRecomputeEvaluationRun.svelte.t
 const baseRun: EvaluationRunView = {
     id: 'run-1',
     name: 'Detection eval — v1',
+    task_type: 'object_detection',
     evaluation_run_configuration: {
         iou_threshold: 0.75,
         split: 'val',
