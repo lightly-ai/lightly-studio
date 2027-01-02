@@ -15,7 +15,7 @@
         dataIndex,
         dragData,
         onSelect,
-        ondblclick
+        onOpen
     }: {
         content?: string;
         width?: string | number;
@@ -33,7 +33,7 @@
             fileName: string;
         };
         onSelect?: (event: MouseEvent | KeyboardEvent) => void;
-        ondblclick?: (event: MouseEvent) => void;
+        onOpen?: (event: MouseEvent | KeyboardEvent) => void;
     } = $props();
 </script>
 
@@ -50,7 +50,7 @@
     {dataIndex}
     {dragData}
     {onSelect}
-    {ondblclick}
+    {onOpen}
 >
     {content}
 </GridItem>
