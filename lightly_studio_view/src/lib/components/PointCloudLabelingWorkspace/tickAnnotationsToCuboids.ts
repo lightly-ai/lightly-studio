@@ -19,6 +19,7 @@ export function tickAnnotationsToCuboids(annotations: Readonly<TickDetailView['a
                 parentTrackNumber: annotation.parent_object_track_number ?? null,
                 parentTrackClassName: annotation.parent_object_track_class_name ?? null,
                 keyframeId: null,
+                attributeValues: annotation.attribute_values ?? [],
                 center: [details.px, details.py, details.pz] as const,
                 size: [details.sx, details.sy, details.sz] as const,
                 rotation: [details.qx, details.qy, details.qz, details.qw] as const

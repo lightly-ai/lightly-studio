@@ -47,12 +47,15 @@ vi.mock('#lib/hooks/index.ts', async () => {
             handleConfirm,
             handleCancel
         }),
-        useTracks: () => ({ data: [], refetch: vi.fn().mockResolvedValue({ data: [] }) })
+        useTracks: () => ({
+            data: [{ object_track_id: 'track-7', object_track_number: 7 }],
+            refetch: vi.fn().mockResolvedValue({ data: [] })
+        })
     };
 });
 
 vi.mock('svelte-sonner', () => ({
-    toast: { error: vi.fn(), success: vi.fn() }
+    toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() }
 }));
 
 describe('useCreateCuboidAnnotation', () => {
@@ -73,7 +76,8 @@ describe('useCreateCuboidAnnotation', () => {
         getCollectionId: () => 'collection-1',
         getDatasetId: () => 'dataset-1',
         getTickSampleId: () => 'sample-1',
-        getSceneFrame: () => ({ frameId: 'lidar-front' })
+        getSceneFrame: () => ({ frameId: 'lidar-front' }),
+        isTrackLocked: (trackNumber, sourceName) => trackNumber === 7 && sourceName === 'locked'
     };
 
     beforeEach(() => {
@@ -262,6 +266,34 @@ describe('useCreateCuboidAnnotation', () => {
         expect(createAnnotation).toHaveBeenCalledWith(
             expect.objectContaining({ object_track_id: undefined, create_new_track: true }),
             expect.anything()
+        );
+    });
+
+    it('checks the lock of the track in the source that is picked at the save', async () => {
+        const track = { objectTrackId: 'track-7', isNewTrack: false };
+        requestLabel.mockResolvedValue({ label: 'car', track });
+        const { handleCreateCuboid } = useCreateCuboidAnnotation(params);
+
+        await handleCreateCuboid(box, vi.fn());
+        createLabel.mockImplementation(async () => {
+            target = { ...target, targetSource: 'locked' };
+            return { annotation_label_id: 'new-label' };
+        });
+        await handleCreateCuboid(box, vi.fn(), true);
+
+        expect(createAnnotation.mock.calls.map(([input]) => input)).toEqual([
+            expect.objectContaining({
+                annotation_collection_name: 'labels',
+                object_track_id: 'track-7'
+            }),
+            expect.objectContaining({
+                annotation_collection_name: 'locked',
+                object_track_id: undefined,
+                create_new_track: false
+            })
+        ]);
+        expect(toast.info).toHaveBeenCalledExactlyOnceWith(
+            'The chosen track is locked, so the cuboid has no track.'
         );
     });
 

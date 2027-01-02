@@ -3,6 +3,7 @@ from __future__ import annotations
 import httpx
 
 from lightly_studio.transport.remote.http_annotation_transport import HttpAnnotationTransport
+from lightly_studio.transport.remote.http_attribute_transport import HttpAttributeTransport
 from lightly_studio.transport.remote.http_caption_transport import HttpCaptionTransport
 from lightly_studio.transport.remote.http_collection_transport import HttpCollectionTransport
 from lightly_studio.transport.remote.http_compute_transport import HttpComputeTransport
@@ -25,6 +26,7 @@ class TestHttpTransport:
             transport: StudioTransport = HttpTransport(client=client)
 
             assert isinstance(transport.annotations, HttpAnnotationTransport)
+            assert isinstance(transport.attributes, HttpAttributeTransport)
             assert isinstance(transport.captions, HttpCaptionTransport)
             assert isinstance(transport.collections, HttpCollectionTransport)
             assert isinstance(transport.metadata, HttpMetadataTransport)

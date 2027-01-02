@@ -32,7 +32,10 @@ vi.mock(
         ...(await importOriginal<
             typeof import('#lib/components/PointCloudLabelingWorkspace/pointCloudWorkspaceLayoutContext.svelte.ts')
         >()),
-        usePointCloudWorkspaceLayoutContext: () => () => ({ datasetId: 'ds-1' })
+        usePointCloudWorkspaceLayoutContext: () => () => ({
+            datasetId: 'ds-1',
+            isTrackLocked: () => false
+        })
     })
 );
 vi.mock('#lib/hooks/index.ts', async (importOriginal) => ({

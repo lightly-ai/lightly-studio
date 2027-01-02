@@ -22,8 +22,11 @@
         collectionId: string;
         /** The recordings to export: one sequence or an MCAP sequence filter. */
         scope: SceneUpdateScope;
-        /** Optional callback invoked when the download button is clicked. Returns the callback that reports the result. */
-        onDownloadClick?: () => (success: boolean) => void;
+        /**
+         * Optional callback invoked with the number of attributes in the dataset when the download
+         * button is clicked. Returns the callback that reports the result.
+         */
+        onDownloadClick?: (attributeCount?: number) => (success: boolean) => void;
     }
 
     let { collectionId, scope, onDownloadClick }: Props = $props();
@@ -158,7 +161,7 @@
             disabled={!canExport}
             errorMessage={$errorMessage}
             onclick={async () => {
-                const reportResult = onDownloadClick?.();
+                const reportResult = onDownloadClick?.(optionsQuery.data?.attribute_count);
                 const success = await handleDownload();
                 reportResult?.(success);
             }}

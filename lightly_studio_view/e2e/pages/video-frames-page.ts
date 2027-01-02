@@ -118,7 +118,6 @@ export class VideoFramesPage {
             timeout: 10000
         });
         await videoFrame.dblclick();
-        await this.page.getByTestId('sample-details-loading').waitFor({ state: 'hidden' });
     }
 
     async pageIsReady() {

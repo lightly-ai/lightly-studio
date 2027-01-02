@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from lightly_studio.transport.local.local_annotation_transport import LocalAnnotationTransport
+from lightly_studio.transport.local.local_attribute_transport import LocalAttributeTransport
 from lightly_studio.transport.local.local_caption_transport import LocalCaptionTransport
 from lightly_studio.transport.local.local_collection_transport import LocalCollectionTransport
 from lightly_studio.transport.local.local_compute_transport import LocalComputeTransport
@@ -21,6 +22,7 @@ class TestLocalTransport:
         transport = LocalTransport()
 
         assert isinstance(transport.annotations, LocalAnnotationTransport)
+        assert isinstance(transport.attributes, LocalAttributeTransport)
         assert isinstance(transport.collections, LocalCollectionTransport)
         assert isinstance(transport.samples, LocalSampleTransport)
         assert isinstance(transport.tags, LocalTagTransport)

@@ -7,7 +7,9 @@ export async function fetchSampleIdsForAnnotations(
 ): Promise<string[]> {
     const { data } = await getAnnotationSampleIds({
         path: { collection_id: collectionId },
-        body: { filters: filter }
+        body: { filters: filter },
+        // A failed request must reach the error toast, not select no annotations.
+        throwOnError: true
     });
     return data ?? [];
 }

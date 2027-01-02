@@ -89,6 +89,10 @@ if tag is None:
 
 Schema is created with `SQLModel.metadata.create_all()` on startup.
 
+DuckDB refuses to delete a row in the transaction that deleted the rows that refer to it. So some
+writes commit in the middle, also on PostgreSQL. Such a write is not atomic, and its row locks end
+at the first commit. This is a known limit: do not work around it in a single feature.
+
 ### PostgreSQL and Alembic
 
 A change to a `*Table` model needs an Alembic revision. In `lightly_studio/`, run `make migration-revision-postgresql MSG=<name>`. The command replaces the local `lightly-studio-postgres` container, and the data in it is lost.

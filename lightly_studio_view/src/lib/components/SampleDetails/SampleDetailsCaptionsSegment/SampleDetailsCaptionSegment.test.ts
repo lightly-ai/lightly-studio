@@ -10,6 +10,7 @@ import { TEST_EDIT_LOCK_HOLDER } from '#lib/hooks/useEditLock/editLockHolder.tes
 const mocks = vi.hoisted(() => ({
     createCaption: vi.fn(),
     deleteCaption: vi.fn(),
+    refetchRootCollection: vi.fn(),
     isEditingMode: undefined as unknown as { set: (value: boolean) => void },
     userRole: 'labeler' as string | undefined
 }));
@@ -64,7 +65,7 @@ vi.mock('#lib/hooks/useCreateCaption/useCreateCaption.ts', () => ({
 
 vi.mock('#lib/hooks/useCollection/useCollection.ts', () => ({
     useCollectionWithChildren: () => ({
-        refetch: vi.fn()
+        refetch: mocks.refetchRootCollection
     })
 }));
 
@@ -79,6 +80,18 @@ const defaultProps = {
     captions: [],
     sampleId: 'sample-1',
     refetch: vi.fn()
+};
+
+const existingCaption = {
+    parent_sample_id: 'sample-1',
+    sample_id: 'caption-1',
+    text: 'a cat'
+} as CaptionView;
+
+const createCaptionFromInput = async (text: string) => {
+    await fireEvent.click(screen.getByTestId('add-caption-button'));
+    await fireEvent.input(screen.getByTestId('new-caption-input'), { target: { value: text } });
+    await fireEvent.click(screen.getByTestId('save-new-caption-button'));
 };
 
 describe('SampleDetailsCaptionSegment', () => {
@@ -103,6 +116,56 @@ describe('SampleDetailsCaptionSegment', () => {
         expect(screen.getByTestId('new-caption-input')).toHaveFocus();
     });
 
+    describe('create', () => {
+        beforeEach(() => {
+            mocks.isEditingMode.set(true);
+        });
+
+        it('saves the first caption and refreshes the collection', async () => {
+            render(SampleDetailsCaptionSegment, { props: defaultProps });
+
+            await createCaptionFromInput('a dog');
+
+            await waitFor(() =>
+                expect(screen.queryByTestId('new-caption-input')).not.toBeInTheDocument()
+            );
+            expect(mocks.createCaption).toHaveBeenCalledWith({
+                parent_sample_id: 'sample-1',
+                text: 'a dog'
+            });
+            expect(toast.success).toHaveBeenCalledWith('Caption created successfully');
+            expect(defaultProps.refetch).toHaveBeenCalledOnce();
+            expect(mocks.refetchRootCollection).toHaveBeenCalledOnce();
+        });
+
+        it('does not refresh the collection when the sample already has a caption', async () => {
+            render(SampleDetailsCaptionSegment, {
+                props: { ...defaultProps, captions: [existingCaption] }
+            });
+
+            await createCaptionFromInput('a dog');
+
+            await waitFor(() => expect(defaultProps.refetch).toHaveBeenCalledOnce());
+            expect(mocks.refetchRootCollection).not.toHaveBeenCalled();
+        });
+
+        it('keeps the typed text when the create fails', async () => {
+            vi.spyOn(console, 'error').mockImplementation(() => undefined);
+            mocks.createCaption.mockRejectedValue(new Error('refused'));
+            render(SampleDetailsCaptionSegment, { props: defaultProps });
+
+            await createCaptionFromInput('a dog');
+
+            await waitFor(() =>
+                expect(toast.error).toHaveBeenCalledWith(
+                    'Failed to create caption. Please try again.'
+                )
+            );
+            expect(screen.getByTestId('new-caption-input')).toHaveValue('a dog');
+            expect(defaultProps.refetch).not.toHaveBeenCalled();
+        });
+    });
+
     describe('undo of a caption delete', () => {
         const undoEarlierEdit = vi.fn();
         const { addReversibleAction, clearReversibleActions, undo } = useReversibleActions();
@@ -117,13 +180,8 @@ describe('SampleDetailsCaptionSegment', () => {
                 groupId: 'test'
             });
             mocks.isEditingMode.set(true);
-            const caption = {
-                parent_sample_id: 'sample-1',
-                sample_id: 'caption-1',
-                text: 'a cat'
-            } as CaptionView;
             render(SampleDetailsCaptionSegment, {
-                props: { ...defaultProps, captions: [caption] }
+                props: { ...defaultProps, captions: [existingCaption] }
             });
         });
 

@@ -23,7 +23,7 @@ interface UseExportTrackingReturn {
     trackDialogDefaultFormatSet: (exportFormat: string) => void;
     trackFormatSelectOpened: (currentFormat: string) => void;
     trackFormatSelected: (exportFormat: string) => void;
-    handleAnnotationDownloadClick: (exportFormat: string) => void;
+    handleAnnotationDownloadClick: (exportFormat: string, attributeCount?: number) => void;
     trackExportDownloadClicked: (params: TrackExportDownloadClickedParams) => void;
     trackExportTriggered: (params: TrackExportTriggeredParams) => void;
 }
@@ -56,13 +56,14 @@ export function useExportTracking({
         });
     };
 
-    const handleAnnotationDownloadClick = (exportFormat: string) => {
+    const handleAnnotationDownloadClick = (exportFormat: string, attributeCount?: number) => {
         markDownloadClicked();
         trackEvent('export_download_clicked', {
             collection_id: collectionId,
             export_format: exportFormat,
             sample_count: get(filteredSampleCount),
-            tag_name: null
+            tag_name: null,
+            ...(attributeCount !== undefined && { attribute_count: attributeCount })
         });
     };
 

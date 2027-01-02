@@ -79,6 +79,41 @@ describe('createCuboidTransformState', () => {
         expect(result[0].annotationClassId).toBe('class-1');
     });
 
+    it('keeps the attribute values while a transform is saved', async () => {
+        const state = createCuboidTransformState({ onTransform: () => Promise.resolve(true) });
+        state.reconcile([
+            {
+                ...ANNOTATION_A,
+                attributeValues: [
+                    {
+                        attribute: { attribute_id: 'parked', name: 'parked' },
+                        option: { attribute_option_id: 'yes', name: 'yes' },
+                        source: 'set'
+                    }
+                ]
+            }
+        ]);
+
+        await state.commit({
+            annotationId: 'ann-a',
+            frameId: 'frame-1',
+            center: [1, 2, 3],
+            rotation: [0, 0, 0, 1],
+            size: [10, 20, 30]
+        });
+
+        expect(get(state.annotations)[0]).toMatchObject({
+            center: [1, 2, 3],
+            attributeValues: [
+                {
+                    attribute: { attribute_id: 'parked', name: 'parked' },
+                    option: { attribute_option_id: 'yes', name: 'yes' },
+                    source: 'set'
+                }
+            ]
+        });
+    });
+
     it('clears overlay once source catches up to the committed values', async () => {
         const onTransform = vi.fn().mockResolvedValue(true);
         const state = createCuboidTransformState({ onTransform });

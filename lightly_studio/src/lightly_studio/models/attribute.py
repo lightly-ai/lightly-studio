@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from enum import Enum
 from uuid import UUID, uuid4
 
+from pydantic import BaseModel
 from sqlalchemy import ForeignKeyConstraint, UniqueConstraint
 from sqlmodel import Field, SQLModel
+
+MAX_ATTRIBUTES_PER_REQUEST = 1000
 
 
 class AttributeTable(SQLModel, table=True):
@@ -86,3 +90,116 @@ class AttributeValueTable(SQLModel, table=True):
     attribute_id: UUID = Field(foreign_key="attribute.attribute_id", primary_key=True, index=True)
     attribute_option_id: UUID = Field(index=True)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class AttributeDefinition(BaseModel):
+    """An attribute that a dataset must have, defined by names without IDs.
+
+    Attributes:
+        name: The name of the attribute.
+        option_names: The names of the options, in display order.
+    """
+
+    name: str
+    option_names: list[str]
+
+
+class AttributeAddRequest(BaseModel):
+    """Request body to add attributes to a dataset.
+
+    Attributes:
+        definitions: The attributes that the dataset must have.
+    """
+
+    definitions: list[AttributeDefinition] = Field(max_length=MAX_ATTRIBUTES_PER_REQUEST)
+
+
+class AddedAttributes(BaseModel):
+    """What a call that adds attributes changed in a dataset.
+
+    Attributes:
+        created: The definitions of the attributes that were created.
+        updated_count: The number of existing attributes that got new options.
+    """
+
+    created: list[AttributeDefinition]
+    updated_count: int
+
+
+class AttributeValueCreate(BaseModel):
+    """The option to set for an attribute on an annotation.
+
+    Attributes:
+        attribute_id: The attribute of the value.
+        attribute_option_id: The chosen option of the attribute.
+    """
+
+    attribute_id: UUID
+    attribute_option_id: UUID
+
+
+class AttributeOptionView(BaseModel):
+    """An option of an attribute in API responses.
+
+    Attributes:
+        attribute_option_id: The ID of the option.
+        name: The name of the option.
+    """
+
+    attribute_option_id: UUID
+    name: str
+
+
+class AttributeView(BaseModel):
+    """An attribute in API responses.
+
+    Attributes:
+        attribute_id: The ID of the attribute.
+        name: The name of the attribute.
+    """
+
+    attribute_id: UUID
+    name: str
+
+
+class AttributeWithOptions(AttributeView):
+    """An attribute with its options.
+
+    Attributes:
+        options: The options of the attribute, in display order.
+    """
+
+    options: list[AttributeOptionView]
+
+
+class AttributeListResponse(BaseModel):
+    """Response body with the attributes of a dataset.
+
+    Attributes:
+        attributes: The attributes with their options, in the order of their creation.
+    """
+
+    attributes: list[AttributeWithOptions]
+
+
+class AttributeValueSource(str, Enum):
+    """Where the value of an attribute on an annotation comes from."""
+
+    SET = "set"
+    """The value is stored on the annotation."""
+    INHERITED = "inherited"
+    """The value is stored on an earlier frame of the same object track."""
+
+
+class AttributeValueView(BaseModel):
+    """The effective value of an attribute on an annotation in API responses.
+
+    Attributes:
+        attribute: The attribute of the value.
+        option: The chosen option of the attribute.
+        source: Where the value comes from.
+    """
+
+    attribute: AttributeView
+    option: AttributeOptionView
+    source: AttributeValueSource

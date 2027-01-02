@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import DatasetDistributionPanel from './DatasetDistributionPanel.svelte';
 import { balanced, empty, longTail } from '../BarChart/BarChart.testHelpers';
 import type { DistributionSource } from './types';
@@ -74,17 +74,9 @@ const comparisonData = [
 ];
 
 describe('DatasetDistributionPanel', () => {
-    beforeAll(() => {
-        Element.prototype.scrollIntoView = vi.fn();
-        Element.prototype.hasPointerCapture = vi.fn(() => false);
-        Element.prototype.setPointerCapture = vi.fn();
-        Element.prototype.releasePointerCapture = vi.fn();
-    });
-
     afterEach(() => {
-        // bits-ui dialogs portal into the body and can leave styles behind.
+        // bits-ui dialogs portal into the body.
         document.body.innerHTML = '';
-        document.body.style.pointerEvents = '';
     });
 
     it('renders the title and the class/annotation summary', () => {

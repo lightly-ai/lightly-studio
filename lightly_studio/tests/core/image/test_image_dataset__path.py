@@ -57,12 +57,9 @@ class TestDataset:
             for sample in samples
         )
 
+    @pytest.mark.usefixtures("patch_collection")
     def test_dataset_add_images_from_path__relative_path(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
-        mocker: Mocker,
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mocker: Mocker
     ) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         transport = mocker.Mock()
@@ -92,12 +89,8 @@ class TestDataset:
         with pytest.raises(ValueError, match=r"File is not an image:.*file.txt"):
             dataset.add_images_from_path(path=images_path)
 
-    @pytest.mark.usefixtures("both_transports")
-    def test_dataset_add_images_from_path__non_existent_dir(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("both_transports", "patch_collection")
+    def test_dataset_add_images_from_path__non_existent_dir(self, tmp_path: Path) -> None:
         images_path = tmp_path / "non_existent"
 
         dataset = ImageDataset.create(name="test_dataset")
@@ -116,11 +109,8 @@ class TestDataset:
         dataset.add_images_from_path(path=images_path)
         assert len(list(dataset)) == 0
 
-    def test_dataset_add_images_from_path__corrupt_file(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_dataset_add_images_from_path__corrupt_file(self, tmp_path: Path) -> None:
         images_path = tmp_path / "corrupt"
         images_path.mkdir()
         image_path = images_path / "im1.jpg"
@@ -232,6 +222,49 @@ class TestDataset:
         samples = dataset.query().to_list()
         assert len(samples) == 1
         assert count_sample_embeddings(session=db_session, sample_id=samples[0].sample_id) == 0
+
+    @pytest.mark.usefixtures("both_transports")
+    def test_dataset_add_images_from_path__rerun_embeds_images_without_embedding(
+        self,
+        db_session: Session,
+        mocker: Mocker,
+        tmp_path: Path,
+    ) -> None:
+        _create_sample_images(image_paths=[tmp_path / "image1.jpg", tmp_path / "image2.jpg"])
+        dataset = ImageDataset.create(name="test_dataset")
+        # A run with embed=False leaves the images as an ingestion interrupted before embedding
+        dataset.add_images_from_path(path=tmp_path, embed=False)
+        embed_images_spy = mocker.spy(RandomEmbedder, "embed_images")
+
+        dataset.add_images_from_path(path=tmp_path, embed=True)
+        assert embed_images_spy.call_count == 1
+        dataset.add_images_from_path(path=tmp_path, embed=True)
+
+        assert _embedding_count_by_file_name(session=db_session, dataset=dataset) == {
+            "image1.jpg": 1,
+            "image2.jpg": 1,
+        }
+        # The second run with embed=True finds no image to embed
+        assert embed_images_spy.call_count == 1
+
+    @pytest.mark.usefixtures("both_transports")
+    def test_dataset_add_images_from_path__rerun_with_new_image_embeds_all_images(
+        self,
+        db_session: Session,
+        tmp_path: Path,
+    ) -> None:
+        _create_sample_images(image_paths=[tmp_path / "image1.jpg"])
+        dataset = ImageDataset.create(name="test_dataset")
+        # A run with embed=False leaves the image as an ingestion interrupted before embedding
+        dataset.add_images_from_path(path=tmp_path, embed=False)
+        _create_sample_images(image_paths=[tmp_path / "image2.jpg"])
+
+        dataset.add_images_from_path(path=tmp_path, embed=True)
+
+        assert _embedding_count_by_file_name(session=db_session, dataset=dataset) == {
+            "image1.jpg": 1,
+            "image2.jpg": 1,
+        }
 
     @pytest.mark.usefixtures("both_transports")
     def test_dataset_add_images_from_path__embedder_dimension_mismatch(

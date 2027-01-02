@@ -38,9 +38,8 @@ const renderDialog = (overrides: Partial<Parameters<typeof render>[1]> = {}) => 
 
 describe('ClassSetConfigDialog', () => {
     afterEach(() => {
-        // bits-ui dialogs portal into the body and can leave styles behind.
+        // bits-ui dialogs portal into the body.
         document.body.innerHTML = '';
-        document.body.style.pointerEvents = '';
     });
 
     it('renders the title, description and seeds the input from the selection', () => {

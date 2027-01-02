@@ -42,6 +42,7 @@
         hoveredAnnotationId?: string | null;
         activeTool?: WorkspaceTool;
         isEditingMode?: boolean;
+        isCuboidLocked?: (cuboid: CuboidAnnotation) => boolean;
         cameraMode?: CameraMode;
         isScaleSource?: boolean;
         showNavigationHelpers?: boolean;

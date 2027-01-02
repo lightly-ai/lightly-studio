@@ -6,12 +6,11 @@ import threading
 from collections.abc import Collection
 from uuid import UUID
 
-from sqlmodel import Session, col, select
+from sqlmodel import Session
 
 from lightly_studio.core.mcap.errors import TransformNotFoundError
 from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationType
 from lightly_studio.models.annotation.cuboid_3d import Cuboid3DAnnotationTable, Cuboid3DCreate
-from lightly_studio.models.dataset import DatasetTable
 from lightly_studio.models.mcap_sequence_tracks import SequenceTrackView, TrackAnnotationView
 from lightly_studio.models.sequence import SampleSequenceLinkTable
 from lightly_studio.resolvers import (
@@ -29,7 +28,8 @@ from lightly_studio.write_recorder import recorder
 from lightly_studio.write_recorder.action_type import ActionType
 from lightly_studio.write_recorder.entity_type import EntityType
 
-# Serializes extent updates so a retry cannot add the same tick twice.
+# Serializes extent updates so a retry cannot add the same tick twice. The lock of the cuboids
+# serializes several server processes sharing one PostgreSQL database.
 _EXTEND_LOCK = threading.Lock()
 
 
@@ -80,19 +80,13 @@ def extend_sequence_track(  # noqa: PLR0913
     if start_seq_number not in known or end_seq_number not in known:
         raise ValueError("The requested ticks do not exist in this sequence.")
 
-    dataset_query = select(DatasetTable).where(col(DatasetTable.dataset_id) == dataset_id)
-    if session.get_bind().dialect.name == "postgresql":
-        dataset_query = dataset_query.with_for_update()
-    dataset = session.exec(dataset_query).first()
-    if dataset is None:
-        return None
-
     with (
         _EXTEND_LOCK,
         recorder.record_writes(
             session=session, action_type=ActionType.ANNOTATION_UPDATE_TRACK_EXTENT
         ) as writes,
     ):
+        annotation_resolver.lock_by_object_track_id(session=session, object_track_id=track_id)
         track = find_sequence_track(
             session=session,
             dataset_id=dataset_id,

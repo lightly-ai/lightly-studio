@@ -7,6 +7,7 @@ import {
     ANNOTATION_DUPLICATE_GROUP_ID
 } from '#lib/services/addAnnotationCreateToUndoStack.ts';
 import { buildAnnotationShapeInput } from '#lib/services/buildAnnotationShapeInput.ts';
+import { buildAttributeValuesInput } from '#lib/services/index.ts';
 import { createCardDelete } from '#lib/services/maskEditStore/index.ts';
 import { get, writable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
@@ -49,7 +50,9 @@ export const useCopyAnnotationToSource = (getParams: () => Params) => {
                 annotation_type: annotation.annotation_type,
                 annotation_collection_name: sourceName,
                 parent_sample_id: annotation.parent_sample_id,
-                ...buildAnnotationShapeInput(annotation)
+                ...buildAnnotationShapeInput(annotation),
+                // The copy has no object track, so it also stores the values from an earlier frame.
+                attribute_values: buildAttributeValuesInput(annotation.attribute_values)
             };
             const created = await createAnnotation(input);
             onCopied();

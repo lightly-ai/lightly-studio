@@ -37,6 +37,8 @@
         onExtendEnd?: () => void;
         /** Set while editing: deletes a track and its cuboids once confirmed. */
         onDeleteTrack?: (track: SequenceTrackView) => Promise<unknown>;
+        /** Whether a track is locked; its row then has no extend and delete controls. */
+        isTrackLocked?: (track: SequenceTrackView) => boolean;
         /** Identifies the sequence, so the chosen tracks are remembered per sequence. */
         sequenceId?: string;
         /** Whether the object tracks panel shows. */
@@ -70,6 +72,7 @@
         onExtendStart,
         onExtendEnd,
         onDeleteTrack,
+        isTrackLocked = () => false,
         sequenceId,
         showObjectTracks = true,
         onHideObjectTracks,
@@ -224,10 +227,12 @@
                         isSelected={selectedTrackKey?.object_track_id === track.object_track_id &&
                             selectedTrackKey.annotation_source_id === track.annotation_source_id}
                         onSelectPosition={selectTrackPosition}
-                        onExtend={onExtendTrack}
+                        onExtend={isTrackLocked(track) ? undefined : onExtendTrack}
                         {onExtendStart}
                         {onExtendEnd}
-                        onRequestDelete={onDeleteTrack ? requestDelete : undefined}
+                        onRequestDelete={onDeleteTrack && !isTrackLocked(track)
+                            ? requestDelete
+                            : undefined}
                     />
                 {/each}
             </div>
