@@ -11,7 +11,6 @@ from lightly_studio import AnnotationType
 from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable
 from lightly_studio.models.evaluation_annotation_metric import EvaluationAnnotationMetricCreate
 from lightly_studio.models.evaluation_sample_metric import EvaluationSampleMetricCreate
-from lightly_studio.models.tag import TagTable
 from lightly_studio.resolvers import (
     annotation_resolver,
     evaluation_annotation_metric_resolver,
@@ -64,10 +63,9 @@ def test_update_annotation_label_classification(
     assert updated_annotation.temporal_span_details.end_time_s == 4.0
 
 
+@pytest.mark.usefixtures("annotation_tags_assigned")
 def test_update_annotation_with_tags(
-    db_session: Session,
-    annotations_test_data: AnnotationsTestData,
-    annotation_tags_assigned: list[TagTable],  # noqa: ARG001
+    db_session: Session, annotations_test_data: AnnotationsTestData
 ) -> None:
     """Test updating annotation labels."""
     annotations = annotation_resolver.get_all(

@@ -78,11 +78,9 @@ class TestImageDataset:
         "build_paths",
         [_build_pascal_voc_local_paths, _build_pascal_voc_remote_paths],
     )
+    @pytest.mark.usefixtures("patch_collection")
     def test_add_samples_from_pascal_voc_segmentations(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-        build_paths: PascalVocPathsBuilder,
+        self, tmp_path: Path, build_paths: PascalVocPathsBuilder
     ) -> None:
         images_path, masks_path, image1_path, image2_path = build_paths(tmp_path)
 
@@ -170,11 +168,8 @@ class TestImageDataset:
         class_names = {s.file_name: {a.class_name for a in s.annotations} for s in samples}
         assert class_names == {"image1.jpg": {"bg", "cat", "dog"}, "image2.jpg": {"bg"}}
 
-    def test_add_samples_from_pascal_voc_segmentations__limit(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_pascal_voc_segmentations__limit(self, tmp_path: Path) -> None:
         images_path, masks_path, image1_path, _ = _build_pascal_voc_local_paths(tmp_path)
 
         dataset = ImageDataset.create(name="test_dataset")
@@ -189,10 +184,9 @@ class TestImageDataset:
         assert len(samples) == 1
         assert samples[0].file_path_abs == str(image1_path)
 
+    @pytest.mark.usefixtures("patch_collection")
     def test_add_samples_from_pascal_voc_segmentations__embed_split_flags(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
+        self, tmp_path: Path
     ) -> None:
         # Create the images
         images_path = tmp_path / "images"
@@ -227,11 +221,9 @@ class TestImageDataset:
             == 0
         )
 
+    @pytest.mark.usefixtures("patch_collection")
     def test_add_samples_from_pascal_voc_segmentations__records_broken_image(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-        caplog: pytest.LogCaptureFixture,
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
         # Pascal VOC opens every image during the from_dirs folder scan (at construction), so a
         # broken image must be recorded as BROKEN and skipped instead of aborting the ingest.
@@ -273,9 +265,9 @@ class TestImageDataset:
             ("missing", False, 0),
         ],
     )
-    def test_add_samples_from_pascal_voc_segmentations__image_matrix(  # noqa: PLR0913
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_pascal_voc_segmentations__image_matrix(
         self,
-        patch_collection: None,  # noqa: ARG002
         tmp_path: Path,
         caplog: pytest.LogCaptureFixture,
         image_state: str,

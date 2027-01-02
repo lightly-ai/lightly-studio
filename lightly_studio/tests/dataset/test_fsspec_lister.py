@@ -158,7 +158,8 @@ class TestFsspecLister:
     # The following tests use a mock S3 bucket created with moto
     # These tests validate the behaviour of `iter_files_from_path` for various S3 scenarios.
 
-    def test_get_file_list_from_s3(self, s3_bucket: str, mock_fsspec_s3fs: None) -> None:  # noqa: ARG002
+    @pytest.mark.usefixtures("s3_bucket", "mock_fsspec_s3fs")
+    def test_get_file_list_from_s3(self) -> None:
         result = list(fsspec_lister.iter_files_from_path("s3://test/images/"))
         assert len(result) == 5
         assert sorted(result) == [
@@ -169,25 +170,20 @@ class TestFsspecLister:
             "s3://test/images/subdir/image5.jpg",
         ]
 
-    def test_get_file_list_from_s3__single_image(
-        self,
-        s3_bucket: str,  # noqa: ARG002
-        mock_fsspec_s3fs: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("s3_bucket", "mock_fsspec_s3fs")
+    def test_get_file_list_from_s3__single_image(self) -> None:
         result = list(fsspec_lister.iter_files_from_path("s3://test/images/image1.bmp"))
         assert len(result) == 1
         assert "s3://test/images/image1.bmp" in result
 
-    def test_get_file_list_from_s3__glob(self, s3_bucket: str, mock_fsspec_s3fs: None) -> None:  # noqa: ARG002
+    @pytest.mark.usefixtures("s3_bucket", "mock_fsspec_s3fs")
+    def test_get_file_list_from_s3__glob(self) -> None:
         result = list(fsspec_lister.iter_files_from_path("s3://test/images/*.jpg"))
         assert len(result) == 2
         assert sorted(result) == ["s3://test/images/image3.jpg", "s3://test/images/image4.jpg"]
 
-    def test_get_file_list_from_s3__glob_recursive(
-        self,
-        s3_bucket: str,  # noqa: ARG002
-        mock_fsspec_s3fs: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("s3_bucket", "mock_fsspec_s3fs")
+    def test_get_file_list_from_s3__glob_recursive(self) -> None:
         result = list(fsspec_lister.iter_files_from_path("s3://test/images/**/*.jpg"))
         assert len(result) == 3
         assert sorted(result) == [
@@ -196,11 +192,8 @@ class TestFsspecLister:
             "s3://test/images/subdir/image5.jpg",
         ]
 
-    def test_get_file_list_from_s3__allowed_extensions(
-        self,
-        s3_bucket: str,  # noqa: ARG002
-        mock_fsspec_s3fs: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("s3_bucket", "mock_fsspec_s3fs")
+    def test_get_file_list_from_s3__allowed_extensions(self) -> None:
         result = list(
             fsspec_lister.iter_files_from_path(
                 "s3://test/images/", allowed_extensions={".png", ".bmp"}
@@ -209,48 +202,39 @@ class TestFsspecLister:
         assert len(result) == 2
         assert sorted(result) == ["s3://test/images/image1.bmp", "s3://test/images/image2.png"]
 
-    def test_get_file_list_from_s3__invalid_path(
-        self,
-        s3_bucket: str,  # noqa: ARG002
-        mock_fsspec_s3fs: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("s3_bucket", "mock_fsspec_s3fs")
+    def test_get_file_list_from_s3__invalid_path(self) -> None:
         with pytest.raises(Exception, match=r"Path does not exist:.*images2"):
             list(fsspec_lister.iter_files_from_path("s3://test/images2/"))
 
-    def test_get_file_list_from_s3__text_file(self, s3_bucket: str, mock_fsspec_s3fs: None) -> None:  # noqa: ARG002
+    @pytest.mark.usefixtures("s3_bucket", "mock_fsspec_s3fs")
+    def test_get_file_list_from_s3__text_file(self) -> None:
         with pytest.raises(Exception, match=r"File is not an image:.*text.txt"):
             list(fsspec_lister.iter_files_from_path("s3://test/images/text.txt"))
 
-    def test_get_file_list_from_s3__empty_dir(self, s3_bucket: str, mock_fsspec_s3fs: None) -> None:  # noqa: ARG002
+    @pytest.mark.usefixtures("s3_bucket", "mock_fsspec_s3fs")
+    def test_get_file_list_from_s3__empty_dir(self) -> None:
         result = list(fsspec_lister.iter_files_from_path("s3://test/images/empty_dir"))
         assert len(result) == 0
 
-    def test_get_file_list_from_s3__limit(self, s3_bucket: str, mock_fsspec_s3fs: None) -> None:  # noqa: ARG002
+    @pytest.mark.usefixtures("s3_bucket", "mock_fsspec_s3fs")
+    def test_get_file_list_from_s3__limit(self) -> None:
         # The directory holds 5 files; limit caps how many are yielded.
         result = list(fsspec_lister.iter_files_from_path("s3://test/images/", limit=2))
         assert len(result) == 2
 
-    def test_get_file_list_from_s3__limit_larger_than_total(
-        self,
-        s3_bucket: str,  # noqa: ARG002
-        mock_fsspec_s3fs: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("s3_bucket", "mock_fsspec_s3fs")
+    def test_get_file_list_from_s3__limit_larger_than_total(self) -> None:
         result = list(fsspec_lister.iter_files_from_path("s3://test/images/", limit=100))
         assert len(result) == 5
 
-    def test_get_file_list_from_s3__limit_invalid(
-        self,
-        s3_bucket: str,  # noqa: ARG002
-        mock_fsspec_s3fs: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("s3_bucket", "mock_fsspec_s3fs")
+    def test_get_file_list_from_s3__limit_invalid(self) -> None:
         with pytest.raises(ValueError, match=r"limit must be greater than 0"):
             list(fsspec_lister.iter_files_from_path("s3://test/images/", limit=0))
 
-    def test_get_file_list_from_s3__single_file_read(
-        self,
-        s3_bucket: str,  # noqa: ARG002
-        mock_fsspec_s3fs: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("s3_bucket", "mock_fsspec_s3fs")
+    def test_get_file_list_from_s3__single_file_read(self) -> None:
         result = list(fsspec_lister.iter_files_from_path("s3://test/images/image1.bmp"))
         assert len(result) == 1
         assert "s3://test/images/image1.bmp" in result

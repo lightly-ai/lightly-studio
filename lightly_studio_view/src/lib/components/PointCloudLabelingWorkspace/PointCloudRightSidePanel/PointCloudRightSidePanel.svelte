@@ -73,6 +73,10 @@
         onToggleTrackVisibility?: (cuboid: CuboidAnnotation) => void;
         /** Hides or shows every cuboid of a source. */
         onToggleSourceVisibility?: (sourceId: string) => void;
+        /** True when the track of the cuboid is locked against edits. */
+        isCuboidLocked?: (cuboid: CuboidAnnotation) => boolean;
+        /** Locks or unlocks the track of a cuboid. */
+        onToggleLock?: (cuboid: CuboidAnnotation) => void;
         /** Range around the ego; annotation rows show their distance while it is set. */
         egoRange?: EgoRange | null;
         /** Point cloud of the tick; the selected annotation shows its points inside the cuboid. */
@@ -101,6 +105,8 @@
         isSourceHidden,
         onToggleTrackVisibility,
         onToggleSourceVisibility,
+        isCuboidLocked,
+        onToggleLock,
         targetSourceName,
         pendingSourceName,
         needsPick,
@@ -175,6 +181,8 @@
                 {egoRange}
                 {pointBatch}
                 {onToggleSourceVisibility}
+                {isCuboidLocked}
+                {onToggleLock}
             />
         </Segment>
     </div>

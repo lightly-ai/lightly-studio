@@ -92,6 +92,7 @@
         hoveredAnnotationId={props.hoveredAnnotationId}
         activeTool={props.activeTool}
         isEditingMode={props.isEditingMode}
+        isCuboidLocked={props.isCuboidLocked}
         onselect={props.onselect}
         onhover={props.onhover}
         onCreateCuboid={props.onCreateCuboid}

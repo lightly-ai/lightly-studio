@@ -2,6 +2,7 @@
     import { untrack } from 'svelte';
     import { page } from '$app/state';
     import { toStore } from 'svelte/store';
+    import { getErrorMessage } from '#lib/api/ApiError.ts';
     import { Button } from '#lib/components/index.ts';
     import * as Dialog from '#lib/components/ui/dialog/index.ts';
     import Loader2 from '@lucide/svelte/icons/loader-circle';
@@ -92,15 +93,13 @@
             const response = await getOperatorParameters({
                 path: { operator_id: metadata.operator_id }
             });
-            if (response.error) {
-                throw new Error(String(response.error) || 'Failed to load parameters');
-            }
+            if (response.error) throw response.error;
 
             operator = createOperatorFromMetadata(metadata, response.data ?? []);
             parameters = buildInitialParameters(operator);
             resetExecutionState();
         } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
+            const message = getErrorMessage(error, 'Failed to load parameters');
             loadError = message;
             operator = null;
             parameters = {};
@@ -144,7 +143,7 @@
             const result = await requestExecution(operator.id, currentCollectionId);
             showExecutionResult(result);
         } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
+            const message = getErrorMessage(error, 'Execution failed.');
             executionError = message;
             toast.error('Operator execution failed', { description: message });
         } finally {
@@ -167,9 +166,7 @@
                 }
             }
         });
-        if (response.error) {
-            throw new Error(String(response.error) || 'Execution failed');
-        }
+        if (response.error) throw response.error;
         if (!response.data) throw new Error('Operator execution returned no result.');
         return response.data;
     }

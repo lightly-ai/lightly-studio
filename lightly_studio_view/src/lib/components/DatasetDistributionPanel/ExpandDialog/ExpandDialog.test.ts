@@ -52,9 +52,8 @@ const renderDialog = (overrides = {}) => {
 
 describe('ExpandDialog', () => {
     afterEach(() => {
-        // bits-ui dialogs portal into the body and can leave styles behind.
+        // bits-ui dialogs portal into the body.
         document.body.innerHTML = '';
-        document.body.style.pointerEvents = '';
     });
 
     it('renders the title and a top-N summary from the applied config', () => {

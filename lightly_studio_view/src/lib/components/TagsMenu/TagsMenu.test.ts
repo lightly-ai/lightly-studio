@@ -614,6 +614,46 @@ describe('TagsMenu', () => {
         });
     });
 
+    async function renderRenameInput() {
+        render(TagsMenu, { collection_id: 'collection-1', gridType: 'images' });
+        await fireEvent.click(screen.getByTestId('tag-actions-trigger-tag-1'));
+        await fireEvent.click(await screen.findByTestId('rename-tag-tag-1'));
+        return screen.findByTestId('rename-tag-input-tag-1');
+    }
+
+    it('saves the new tag name with Enter', async () => {
+        const input = await renderRenameInput();
+
+        await fireEvent.input(input, { target: { value: 'Renamed Vehicle' } });
+        await fireEvent.keyDown(input, { key: 'Enter' });
+
+        await waitFor(() => expect(input).not.toBeInTheDocument());
+        expect(renameTag).toHaveBeenCalledExactlyOnceWith({
+            path: { collection_id: 'collection-1', tag_id: 'tag-1' },
+            body: { name: 'Renamed Vehicle' }
+        });
+    });
+
+    it('does not save an unchanged tag name with Enter', async () => {
+        const input = await renderRenameInput();
+
+        await fireEvent.keyDown(input, { key: 'Enter' });
+
+        expect(renameTag).not.toHaveBeenCalled();
+        expect(input).toBeVisible();
+    });
+
+    it('cancels the rename with Escape', async () => {
+        const input = await renderRenameInput();
+
+        await fireEvent.input(input, { target: { value: 'Renamed Vehicle' } });
+        await fireEvent.keyDown(input, { key: 'Escape' });
+
+        await waitFor(() => expect(input).not.toBeInTheDocument());
+        expect(renameTag).not.toHaveBeenCalled();
+        expect(screen.getByTestId('tags-menu-name')).toHaveTextContent('Vehicle');
+    });
+
     it('shows a toast when renaming a tag fails', async () => {
         vi.mocked(renameTag).mockRejectedValue(new Error('network error'));
 

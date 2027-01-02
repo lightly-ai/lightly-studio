@@ -60,9 +60,8 @@ CAT_GT_BOX = {"x": 50, "y": 50, "width": 20, "height": 20}
 CAT_PRED_BOX = {"x": 53, "y": 50, "width": 20, "height": 20}
 
 
-def test_object_detection_evaluation(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_object_detection_evaluation() -> None:
     """Creates an evaluation run for object detection and persists sample metrics."""
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
@@ -164,9 +163,8 @@ def test_object_detection_evaluation(
     assert fn_metric.value is None
 
 
-def test_object_detection_evaluation__raises_on_wrong_annotation_type(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_object_detection_evaluation__raises_on_wrong_annotation_type() -> None:
     """Raises ValueError when a collection contains non-object-detection annotations."""
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
@@ -195,9 +193,8 @@ def test_object_detection_evaluation__raises_on_wrong_annotation_type(
         )
 
 
-def test_object_detection_evaluation__filters_to_samples_covered_by_both_collections(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_object_detection_evaluation__filters_to_samples_covered_by_both_collections() -> None:
     """Creates metrics only for samples covered by both GT and prediction collections."""
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
@@ -259,9 +256,8 @@ def test_object_detection_evaluation__filters_to_samples_covered_by_both_collect
     assert {metric.sample_id for metric in sample_metrics} == {image_covered_by_both.sample_id}
 
 
-def test_object_detection_evaluation__stores_average_precision_when_enabled(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_object_detection_evaluation__stores_average_precision_when_enabled() -> None:
     """Stores one average precision row per class and COCO IoU threshold."""
     dataset = ImageDataset.create(name="test_dataset")
     cat = create_annotation_label(
@@ -324,9 +320,8 @@ def test_object_detection_evaluation__stores_average_precision_when_enabled(
     ] == [{}, {}]
 
 
-def test_object_detection_evaluation__average_precision_of_run_without_class_matching(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_object_detection_evaluation__average_precision_of_run_without_class_matching() -> None:
     """Records the class matching of average precision when the run matches across classes."""
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
@@ -362,9 +357,8 @@ def test_object_detection_evaluation__average_precision_of_run_without_class_mat
     assert all(m.config_override["classwise"] is True for m in class_metrics)
 
 
-def test_object_detection_evaluation__no_average_precision_by_default(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_object_detection_evaluation__no_average_precision_by_default() -> None:
     """Stores no average precision unless it is enabled in the config."""
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
@@ -413,8 +407,8 @@ def test_object_detection_evaluation__no_average_precision_by_default(
         ("A", "B", None, 1.0),
     ],
 )
+@pytest.mark.usefixtures("patch_collection")
 def test_classification_evaluation(
-    patch_collection: None,  # noqa: ARG001
     gt_label_name: str,
     pred_label_name: str,
     pred_confidence: float | None,
@@ -499,9 +493,8 @@ def test_classification_evaluation(
     assert annotation_metrics[0].value == expected_disagreement
 
 
-def test_classification_evaluation__persists_confusion_matrix_pairings(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_classification_evaluation__persists_confusion_matrix_pairings() -> None:
     """Persists one GT/pred pairing per sample for confusion matrix aggregation."""
     dataset = ImageDataset.create(name="test_dataset")
     gt_label = create_annotation_label(
@@ -564,10 +557,9 @@ def test_classification_evaluation__persists_confusion_matrix_pairings(
     ("collection_name", "kind"),
     [("gt", "ground truth"), ("pred", "prediction")],
 )
+@pytest.mark.usefixtures("patch_collection")
 def test_classification_evaluation__raises_on_multiple_annotations(
-    patch_collection: None,  # noqa: ARG001
-    collection_name: str,
-    kind: str,
+    collection_name: str, kind: str
 ) -> None:
     """Raises ValueError when a sample has more than one annotation in one collection."""
     dataset = ImageDataset.create(name="test_dataset")
@@ -612,9 +604,8 @@ def test_classification_evaluation__raises_on_multiple_annotations(
         )
 
 
-def test_classification_evaluation__raises_on_wrong_annotation_type(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_classification_evaluation__raises_on_wrong_annotation_type() -> None:
     """Raises ValueError when a collection contains non-classification annotations."""
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
@@ -643,9 +634,8 @@ def test_classification_evaluation__raises_on_wrong_annotation_type(
         )
 
 
-def test_segmentation_evaluation(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_segmentation_evaluation() -> None:
     """Creates an evaluation run for semantic segmentation and persists per-image metrics."""
     dataset = ImageDataset.create(name="test_dataset")
     dog_label = create_annotation_label(
@@ -786,9 +776,8 @@ def test_segmentation_evaluation__skips_samples_with_nothing_to_score(
     )
 
 
-def test_segmentation_evaluation__raises_on_wrong_annotation_type(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_segmentation_evaluation__raises_on_wrong_annotation_type() -> None:
     """Raises ValueError when a collection contains non-segmentation annotations."""
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
@@ -897,9 +886,8 @@ def test_segmentation_evaluation__skips_sample_with_only_empty_polygons(
     )
 
 
-def test_list_runs(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_list_runs() -> None:
     """Returns a view per run, with resolved source names and the run configuration."""
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
@@ -941,18 +929,16 @@ def test_list_runs(
     }
 
 
-def test_list_runs__no_runs_returns_empty(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_list_runs__no_runs_returns_empty() -> None:
     """Returns an empty list when the dataset has no evaluation runs."""
     dataset = ImageDataset.create(name="test_dataset")
 
     assert dataset.evaluate().list_runs() == []
 
 
-def test_confusion_matrix(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_confusion_matrix() -> None:
     """Returns the confusion matrix for a run from its persisted annotation pairings."""
     dataset = ImageDataset.create(name="test_dataset")
     gt_label = create_annotation_label(
@@ -1001,9 +987,8 @@ def test_confusion_matrix(
     assert matrix.counts == [[0, 1, 0], [0, 0, 0], [0, 0, 0]]
 
 
-def test_confusion_matrix__run_not_found_raises(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_confusion_matrix__run_not_found_raises() -> None:
     """Raises ValueError when the run does not exist."""
     dataset = ImageDataset.create(name="test_dataset")
 
@@ -1041,9 +1026,8 @@ def test_confusion_matrix__unsupported_task_type_raises(db_session: Session) -> 
         dataset.evaluate().confusion_matrix(run_id=run.id)
 
 
-def test_confusion_matrix__run_from_another_dataset_raises(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_confusion_matrix__run_from_another_dataset_raises() -> None:
     """Rejects a run that belongs to a different dataset."""
     other_dataset = ImageDataset.create(name="other_dataset")
     gt_collection = create_collection(
@@ -1073,9 +1057,8 @@ def test_confusion_matrix__run_from_another_dataset_raises(
 
 
 @pytest.mark.filterwarnings("ignore:filter_by_sample_ids is deprecated:DeprecationWarning")
-def test_readback_does_not_materialize_sample_ids(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_readback_does_not_materialize_sample_ids() -> None:
     """Reading back runs leaves the sample IDs unmaterialized; a write materializes them."""
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
@@ -1109,9 +1092,8 @@ def test_readback_does_not_materialize_sample_ids(
     assert "sample_ids" in vars(evaluator)
 
 
-def test_write_method_does_not_shrink_cached_sample_ids(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_write_method_does_not_shrink_cached_sample_ids() -> None:
     """A write method restricts to covered samples without mutating the cached set."""
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
@@ -1147,9 +1129,8 @@ def test_write_method_does_not_shrink_cached_sample_ids(
     assert evaluator.sample_ids == {covered_image.sample_id, uncovered_image.sample_id}
 
 
-def test_metrics(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_metrics() -> None:
     """Derives aggregate metrics for a run from its persisted annotation pairings."""
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
@@ -1189,9 +1170,8 @@ def test_metrics(
     assert metrics.accuracy == pytest.approx(1.0)
 
 
-def test_metrics__object_detection(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_metrics__object_detection() -> None:
     """Derives aggregate metrics for an object-detection run; accuracy is undefined."""
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
@@ -1260,9 +1240,8 @@ def test_metrics__object_detection(
     assert metrics.accuracy is None
 
 
-def test_metrics__object_detection_average_precision(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_metrics__object_detection_average_precision() -> None:
     """Reads the stored average precision per class and averages it over the classes."""
     dataset = ImageDataset.create(name="test_dataset")
     run_id = _create_run_with_average_precision(dataset=dataset)
@@ -1290,9 +1269,8 @@ def test_metrics__object_detection_average_precision(
 
 
 @pytest.mark.postgres_only  # DuckDB rejects renaming a label that annotations reference.
-def test_metrics__object_detection_average_precision_after_label_rename(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_metrics__object_detection_average_precision_after_label_rename() -> None:
     """Keeps the average precision of a class when its label is renamed."""
     dataset = ImageDataset.create(name="test_dataset")
     run_id = _create_run_with_average_precision(dataset=dataset)
@@ -1315,8 +1293,8 @@ def test_metrics__object_detection_average_precision_after_label_rename(
     assert metrics.mean_average_precision == pytest.approx(0.25)
 
 
+@pytest.mark.usefixtures("patch_collection")
 def test_metrics__object_detection_average_precision_skips_unknown_labels(
-    patch_collection: None,  # noqa: ARG001
     mocker: MockerFixture,
 ) -> None:
     """Ignores stored values whose label no longer exists."""
@@ -1356,9 +1334,8 @@ def test_metrics__object_detection_average_precision_skips_unknown_labels(
     assert metrics.mean_average_precision == pytest.approx(0.25)
 
 
-def test_metrics__object_detection_without_average_precision(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_metrics__object_detection_without_average_precision() -> None:
     """Leaves the average precision fields unset if the run did not compute them."""
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
@@ -1390,9 +1367,8 @@ def test_metrics__object_detection_without_average_precision(
     assert metrics.mean_average_precision_by_iou_threshold is None
 
 
-def test_metrics__run_not_found_raises(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_metrics__run_not_found_raises() -> None:
     """Raises ValueError when the run does not exist."""
     dataset = ImageDataset.create(name="test_dataset")
 
@@ -1400,9 +1376,8 @@ def test_metrics__run_not_found_raises(
         dataset.evaluate().metrics(run_id=uuid4())
 
 
-def test_metrics__unsupported_task_type_raises(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_metrics__unsupported_task_type_raises() -> None:
     """Raises NotImplementedError for a task type without confusion-derived metrics."""
     dataset = ImageDataset.create(name="test_dataset")
     gt_collection = create_collection(
@@ -1430,9 +1405,8 @@ def test_metrics__unsupported_task_type_raises(
         dataset.evaluate().metrics(run_id=run.id)
 
 
-def test_metrics__run_from_another_dataset_raises(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_metrics__run_from_another_dataset_raises() -> None:
     """Rejects a run that belongs to a different dataset."""
     other_dataset = ImageDataset.create(name="other_dataset")
     gt_collection = create_collection(
@@ -1461,9 +1435,8 @@ def test_metrics__run_from_another_dataset_raises(
         dataset.evaluate().metrics(run_id=run.id)
 
 
-def test_sample_metrics(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_sample_metrics() -> None:
     """Returns the metric values of each sample of the run, ordered by sample ID and metric name."""
     dataset = ImageDataset.create(name="test_dataset")
     session = db_manager.persistent_session()
@@ -1504,9 +1477,8 @@ def test_sample_metrics(
     ]
 
 
-def test_sample_metrics__run_not_found_raises(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_sample_metrics__run_not_found_raises() -> None:
     """Raises ValueError when the run does not exist."""
     dataset = ImageDataset.create(name="test_dataset")
 
@@ -1514,9 +1486,8 @@ def test_sample_metrics__run_not_found_raises(
         dataset.evaluate().sample_metrics(run_id=uuid4())
 
 
-def test_sample_metrics__run_from_another_dataset_raises(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_sample_metrics__run_from_another_dataset_raises() -> None:
     """Rejects a run that belongs to a different dataset."""
     session = db_manager.persistent_session()
     other_dataset = ImageDataset.create(name="other_dataset")
@@ -1546,9 +1517,8 @@ def test_sample_metrics__run_from_another_dataset_raises(
         dataset.evaluate().sample_metrics(run_id=run.id)
 
 
-def test_instance_segmentation_evaluation(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_instance_segmentation_evaluation() -> None:
     """Creates an instance-segmentation run and persists sample and match metrics."""
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
@@ -1656,9 +1626,8 @@ def test_instance_segmentation_evaluation(
     assert fn_metric.value is None
 
 
-def test_instance_segmentation_evaluation__raises_on_wrong_annotation_type(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_instance_segmentation_evaluation__raises_on_wrong_annotation_type() -> None:
     """Raises ValueError when a collection contains non-segmentation annotations."""
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(

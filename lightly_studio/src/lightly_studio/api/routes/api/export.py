@@ -35,6 +35,7 @@ from lightly_studio.models.collection import CollectionTable, SampleType
 from lightly_studio.models.export_format import ExportFormat
 from lightly_studio.models.sample_query import VideoSampleRecord
 from lightly_studio.resolvers import (
+    attribute_resolver,
     collection_resolver,
     export_job_resolver,
     mcap_group_sequence_resolver,
@@ -153,6 +154,8 @@ class ExportSceneUpdateOptionsView(BaseModel):
     """The default topic the SceneUpdate messages are written on."""
     suffix: str
     """The default suffix inserted before the `.mcap` extension of each file name."""
+    attribute_count: int
+    """The number of attributes in the dataset."""
 
 
 class ExportSceneUpdateWriteResponse(BaseModel):
@@ -333,6 +336,11 @@ def export_collection_scene_update_options(
         ],
         topic=annotation_mcap.DEFAULT_SCENE_UPDATE_TOPIC,
         suffix=_SCENE_UPDATE_DEFAULT_SUFFIX,
+        attribute_count=len(
+            attribute_resolver.get_all_by_dataset_id(
+                session=session, dataset_id=collection.dataset_id
+            )
+        ),
     )
 
 

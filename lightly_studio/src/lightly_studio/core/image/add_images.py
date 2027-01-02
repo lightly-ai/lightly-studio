@@ -304,12 +304,17 @@ def load_into_dataset_from_labelformat(  # noqa: PLR0913
         sample_ids=existing_sample_ids,
     )
     if sample_ids_to_annotate:
+        paths_to_annotate = {
+            path
+            for path, sample_id in path_to_sample_id.items()
+            if sample_id in sample_ids_to_annotate
+        }
         add_annotations.add_annotations_from_labelformat(
             root_collection_id=root_collection_id,
             input_labels=input_labels,
             images_root=images_root_abs,
             collection_name=collection_name,
-            restrict_to_sample_ids=sample_ids_to_annotate,
+            restrict_to_paths=paths_to_annotate,
         )
 
     report.log_summary()

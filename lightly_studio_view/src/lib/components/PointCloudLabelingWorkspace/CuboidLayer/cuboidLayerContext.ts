@@ -1,5 +1,5 @@
 import { getContext, setContext } from 'svelte';
-import type { AnnotationClass, CameraMode, WorkspaceTool } from '../domain';
+import type { AnnotationClass, CameraMode, CuboidAnnotation, WorkspaceTool } from '../domain';
 import type { createCuboidTransformState } from './cuboidTransformState';
 import type { createCuboidHoverTracker } from './cuboidHoverTracker';
 import type { CuboidLayerProps } from './cuboidLayerProps';
@@ -16,6 +16,8 @@ interface CuboidLayerState {
     activeTool: WorkspaceTool;
     /** Whether annotation editing is enabled. */
     isEditingMode: boolean;
+    /** Whether a cuboid is locked against edits. */
+    isCuboidLocked: (cuboid: CuboidAnnotation) => boolean;
     /** Camera orientation used to choose editing handles. */
     cameraMode: CameraMode;
     /** Tracks overlapping hover and selection hits. */

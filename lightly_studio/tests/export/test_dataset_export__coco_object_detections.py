@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
@@ -29,11 +30,8 @@ from tests.helpers_resolvers import (
 
 
 class TestDatasetExport:
-    def test_to_coco_object_detections(
-        self,
-        tmp_path: Path,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_to_coco_object_detections(self, tmp_path: Path) -> None:
         """Tests exporting object detections to COCO format."""
         dataset = ImageDataset.create(name="test_dataset")
         images_to_create = [
@@ -90,11 +88,8 @@ class TestDatasetExport:
             ],
         }
 
-    def test_to_coco_object_detections__str_path(
-        self,
-        tmp_path: Path,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_to_coco_object_detections__str_path(self, tmp_path: Path) -> None:
         """Tests that a string output path is accepted."""
         dataset = ImageDataset.create(name="test_dataset")
         images = [ImageStub(path="image0.jpg", width=100, height=100)]
@@ -115,11 +110,8 @@ class TestDatasetExport:
         # Verify the file exists
         assert output_json.exists()
 
-    def test_to_coco_object_detections__default_path(
-        self,
-        mocker: MockerFixture,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_to_coco_object_detections__default_path(self, mocker: MockerFixture) -> None:
         """Tests that the default output path is used when none is provided."""
         dataset = ImageDataset.create(name="test_dataset")
 

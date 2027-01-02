@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { untrack } from 'svelte';
     import { page } from '$app/state';
     import { useCaption } from '#lib/hooks/useCaption/useCaption.ts';
     import Check from '@lucide/svelte/icons/check';
@@ -24,21 +25,30 @@
 
     const caption = $derived(captionProp);
 
+    const savedText = $derived(caption.text ?? '');
+
     let captionText = $state('');
     let isSaving = $state(false);
+    // The caption and its saved text at the last sync. Other text in the input is an unsaved edit.
+    let syncedSampleId: string | undefined;
+    let syncedText = '';
 
     $effect(() => {
         if (isSaving) return;
-        // Don't overwrite only when user has typed something different (non-empty local value).
-        // When captionText is empty we always sync so existing caption text shows on load.
-        if (captionText !== '' && captionText !== (caption.text ?? '')) return;
-        captionText = caption.text ?? '';
+        // Typing must not start a sync, or the input changes while the user types.
+        const currentText = untrack(() => captionText);
+        const hasUnsavedEdit = currentText !== syncedText;
+        const isSameCaption = sampleId === syncedSampleId;
+        syncedText = savedText;
+        syncedSampleId = sampleId;
+        if (isSameCaption && hasUnsavedEdit) return;
+        captionText = savedText;
     });
 
-    const isDirty = $derived(captionText !== (caption.text ?? ''));
+    const canSave = $derived(captionText !== savedText && captionText.trim() !== '');
 
     const saveCaption = async () => {
-        if (!isDirty || isSaving) {
+        if (!canSave || isSaving) {
             return;
         }
         isSaving = true;
@@ -99,7 +109,7 @@
                             type: 'button',
                             class: 'h-9 w-9 border border-primary disabled:border-input disabled:bg-background disabled:text-muted-foreground',
                             onclick: saveCaption,
-                            disabled: !isDirty || isSaving,
+                            disabled: !canSave || isSaving,
                             'data-testid': 'save-caption-button'
                         }}
                     />

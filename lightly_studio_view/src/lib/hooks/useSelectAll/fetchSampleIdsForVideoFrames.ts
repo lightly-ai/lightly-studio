@@ -7,7 +7,9 @@ export async function fetchSampleIdsForVideoFrames(
 ): Promise<string[]> {
     const { data } = await getVideoFrameSampleIds({
         path: { video_frame_collection_id: collectionId },
-        body: { filter }
+        body: { filter },
+        // A failed request must reach the error toast, not select no video frames.
+        throwOnError: true
     });
     return data ?? [];
 }

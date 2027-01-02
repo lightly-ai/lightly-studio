@@ -52,10 +52,8 @@ from tests.resolvers.video.helpers import VideoStub, create_video
 
 
 class TestDataset:
-    def test_session(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_session(self) -> None:
         dataset = ImageDataset.create(name="test_dataset")
 
         with pytest.warns(DeprecationWarning, match="dataset.session is deprecated") as record:
@@ -64,11 +62,8 @@ class TestDataset:
         assert session is db_manager.persistent_session()
         assert record[0].filename == __file__
 
-    def test_session__remote(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        mocker: MockerFixture,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_session__remote(self, mocker: MockerFixture) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         mocker.patch.object(db_manager._client_mode, "remote", True)
 
@@ -101,11 +96,8 @@ class TestDataset:
         with pytest.raises(ValueError, match="already exists"):
             ImageDataset.create(name="test_dataset")
 
-    def test_create__transport(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        mocker: MockerFixture,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_create__transport(self, mocker: MockerFixture) -> None:
         view = ImageDataset.create(name="dataset1")._inner
         transport = mocker.Mock()
         transport.collections.create.return_value = view
@@ -137,11 +129,8 @@ class TestDataset:
         with pytest.raises(ValueError, match="Dataset with name 'non_existent' not found"):
             ImageDataset.load(name="non_existent")
 
-    def test_load__remote(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        mocker: MockerFixture,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_load__remote(self, mocker: MockerFixture) -> None:
         dataset = ImageDataset.create(name="dataset1")
         view = CollectionWithoutChildrenView.model_validate(dataset._inner)
         transport = mocker.Mock()
@@ -255,10 +244,8 @@ class TestDataset:
         assert out_sample2.sample_id == image2.sample_id
         assert out_sample2.file_name == "image2.jpg"
 
-    def test_get_sample__video(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_get_sample__video(self) -> None:
         dataset = VideoDataset.create(name="test_dataset")
         video = create_video(
             session=db_manager.persistent_session(),
@@ -273,10 +260,8 @@ class TestDataset:
         assert sample.file_name == "video1.mp4"
         assert sample.fps == 25.0
 
-    def test_get_sample__other_sample_type(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_get_sample__other_sample_type(self) -> None:
         dataset = VideoDataset.create(name="test_dataset")
         image_collection = create_collection(session=db_manager.persistent_session())
         image = create_image(
@@ -288,10 +273,8 @@ class TestDataset:
         with pytest.raises(IndexError, match="No sample found"):
             dataset.get_sample(sample_id=image.sample_id)
 
-    def test_update_sample(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_update_sample(self) -> None:
         # Create a dataset and add samples to it
         dataset = ImageDataset.create(name="test_dataset")
 
@@ -319,11 +302,8 @@ class TestDataset:
             _ = dataset.get_sample(sample_id=sample_id_mod)
 
     @pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
-    def test_get_sample__transport(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        connect_transport: Callable[[], None],
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_get_sample__transport(self, connect_transport: Callable[[], None]) -> None:
         session = db_manager.persistent_session()
         collection_id = ImageDataset.create(name="my_dataset").collection_id
         image = create_image(
@@ -337,11 +317,8 @@ class TestDataset:
         assert (sample.sample_id, sample.file_name, sample.width) == (image.sample_id, "a.png", 200)
 
     @pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
-    def test_get_sample__transport_not_found(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        connect_transport: Callable[[], None],
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_get_sample__transport_not_found(self, connect_transport: Callable[[], None]) -> None:
         ImageDataset.create(name="my_dataset")
         connect_transport()
         dataset = ImageDataset.load(name="my_dataset")
@@ -625,10 +602,8 @@ class TestDataset:
             },
         )
 
-    def test_add_embeddings__compute_typicality_metadata(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_embeddings__compute_typicality_metadata(self) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         images = create_images(
             db_session=db_manager.persistent_session(),
@@ -649,10 +624,8 @@ class TestDataset:
         # The same values as for the stored embeddings in `test_compute_typicality_metadata`.
         assert typicality == pytest.approx([0.3225063, 0.4222289, 0.3853082])
 
-    def test_add_embeddings__compute_similarity_metadata(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_embeddings__compute_similarity_metadata(self) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         images = create_images(
             db_session=db_manager.persistent_session(),
@@ -688,10 +661,8 @@ class TestDataset:
         # The same values as for the stored embeddings in `test_compute_similarity_metadata`.
         assert similarity == pytest.approx([1.0, 0.7678481, 1.0, 0.023853203])
 
-    def test_add_embeddings__diverse_sampling(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_embeddings__diverse_sampling(self) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         images = create_images(
             db_session=db_manager.persistent_session(),
@@ -722,11 +693,8 @@ class TestDataset:
         [[[1, 0], [0, 1]], torch.tensor([[1.0, 0.0], [0.0, 1.0]])],
         ids=["list", "tensor"],
     )
-    def test_add_embeddings__array_like(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        embeddings: ArrayLike,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_embeddings__array_like(self, embeddings: ArrayLike) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         images = create_images(
             db_session=db_manager.persistent_session(),
@@ -751,11 +719,8 @@ class TestDataset:
         )
         assert [list(row.embedding) for row in rows] == [[1.0, 0.0], [0.0, 1.0]]
 
-    def test_batch(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        mocker: MockerFixture,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_batch(self, mocker: MockerFixture) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         create_images(
             db_session=db_manager.persistent_session(),
@@ -778,11 +743,8 @@ class TestDataset:
             assert sample.metadata["score"] == 0.5
             assert sample.captions == ["a caption"]
 
-    def test_batch__annotations(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        mocker: MockerFixture,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_batch__annotations(self, mocker: MockerFixture) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         create_images(
             db_session=db_manager.persistent_session(),
@@ -820,10 +782,8 @@ class TestDataset:
 
         assert [sample.captions for sample in dataset] == [["new"]]
 
-    def test_batch__tags_setter_after_add_tag(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_batch__tags_setter_after_add_tag(self) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         sample = _create_sample(dataset=dataset)
 
@@ -833,10 +793,8 @@ class TestDataset:
 
         assert sample.tags == {"b"}
 
-    def test_batch__tags_setter_after_remove_tag(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_batch__tags_setter_after_remove_tag(self) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         sample = _create_sample(dataset=dataset)
         sample.add_tag("b")
@@ -847,10 +805,8 @@ class TestDataset:
 
         assert sample.tags == {"b"}
 
-    def test_batch__captions_setter_twice(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_batch__captions_setter_twice(self) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         sample = _create_sample(dataset=dataset)
         sample.add_caption("old")
@@ -861,10 +817,8 @@ class TestDataset:
 
         assert sample.captions == ["b"]
 
-    def test_batch__captions_setter_after_add_caption(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_batch__captions_setter_after_add_caption(self) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         sample = _create_sample(dataset=dataset)
 
@@ -874,11 +828,8 @@ class TestDataset:
 
         assert sample.captions == ["y"]
 
-    def test_batch__resets_single_write_count(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        caplog: pytest.LogCaptureFixture,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_batch__resets_single_write_count(self, caplog: pytest.LogCaptureFixture) -> None:
         dataset = ImageDataset.create(name="test_dataset")
 
         for _ in range(49):
@@ -890,9 +841,8 @@ class TestDataset:
         assert not any("dataset.batch()" in record.message for record in caplog.records)
 
 
-def test_generate_embeddings(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_generate_embeddings() -> None:
     session = db_manager.persistent_session()
     dataset = create_collection(session=session)
     image1 = create_image(session=session, collection_id=dataset.collection_id)
@@ -906,10 +856,8 @@ def test_generate_embeddings(
     assert len(image1.sample.embeddings) == 1
 
 
-def test_generate_embeddings__no_generator(
-    mocker: MockerFixture,
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_generate_embeddings__no_generator(mocker: MockerFixture) -> None:
     mocker.patch.object(
         EmbedderRegistry,
         "get_embedder",
@@ -928,10 +876,8 @@ def test_generate_embeddings__no_generator(
     assert len(image1.sample.embeddings) == 0
 
 
-def test_generate_embeddings__empty_sample_ids(
-    mocker: MockerFixture,
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_generate_embeddings__empty_sample_ids(mocker: MockerFixture) -> None:
     spy_get_embedder = mocker.spy(EmbedderRegistry, "get_embedder")
 
     session = db_manager.persistent_session()
@@ -946,9 +892,8 @@ def test_generate_embeddings__empty_sample_ids(
     spy_get_embedder.assert_not_called()
 
 
-def test_generate_embeddings__rerun_embeds_missing_samples(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_generate_embeddings__rerun_embeds_missing_samples() -> None:
     session = db_manager.persistent_session()
     dataset = create_collection(session=session)
     image1 = create_image(

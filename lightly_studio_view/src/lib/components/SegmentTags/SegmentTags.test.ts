@@ -318,6 +318,21 @@ describe('SegmentTags', () => {
         expect(addExistingMock).not.toHaveBeenCalled();
     });
 
+    it('does not add a tag that the sample already has', async () => {
+        render(SegmentTags, {
+            props: {
+                tags: [{ tag_id: '1', name: 'fresh tag' }],
+                collectionId: 'collection-1',
+                sampleId: 'sample-1'
+            }
+        });
+
+        await fireEvent.click(screen.getByTestId('mock-add-new'));
+
+        expect(createAndAddMock).not.toHaveBeenCalled();
+        expect(addExistingMock).not.toHaveBeenCalled();
+    });
+
     it.each(['pending', 'locked'] as const)(
         'keeps tags visible but hides tag mutations while the edit lock is %s',
         (lock) => {

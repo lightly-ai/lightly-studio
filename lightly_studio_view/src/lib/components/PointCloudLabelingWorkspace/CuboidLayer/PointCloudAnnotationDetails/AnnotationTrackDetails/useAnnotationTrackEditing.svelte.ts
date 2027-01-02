@@ -53,10 +53,17 @@ export function useAnnotationTrackEditing({
 
     const state = createTrackEditingState({ refresh });
 
+    // A new cuboid in a track changes the interpolated cuboids of the track.
+    const isTrackLocked = ({ object_track_number }: TrackWithClassNameView) =>
+        getLayoutState().isTrackLocked({
+            object_track_number,
+            annotation_source_id: annotation.annotationSourceId
+        });
     const availableTracks = $derived(
         filterTracksByAnnotationClass(tracks, annotation.annotationClassName).filter(
             (t) =>
-                !occupiedTrackIds.has(t.object_track_id) || t.object_track_id === annotation.trackId
+                t.object_track_id === annotation.trackId ||
+                (!occupiedTrackIds.has(t.object_track_id) && !isTrackLocked(t))
         )
     );
     const currentTrack = $derived(

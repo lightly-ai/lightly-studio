@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { readable } from 'svelte/store';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SortDirection } from '#lib/api/lightly_studio_local/index.ts';
 import type { MetadataInfoView } from '#lib/api/lightly_studio_local/index.ts';
 import type { EvaluationRunMetricsInfoView } from '#lib/api/lightly_studio_local/types.gen.ts';
@@ -45,13 +45,6 @@ vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
 }));
 
 describe('ImageOrderBy', () => {
-    beforeAll(() => {
-        Element.prototype.hasPointerCapture = vi.fn(() => false);
-        Element.prototype.setPointerCapture = vi.fn();
-        Element.prototype.releasePointerCapture = vi.fn();
-        Element.prototype.scrollIntoView = vi.fn();
-    });
-
     beforeEach(() => {
         vi.clearAllMocks();
         mocks.imageSortByValue = null;

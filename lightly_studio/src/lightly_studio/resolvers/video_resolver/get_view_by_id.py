@@ -24,7 +24,7 @@ def get_view_by_id(session: Session, sample_id: UUID) -> VideoView | None:
         sample_id: The ID of the video to retrieve.
 
     Returns:
-        A VideoView object or none.
+        A VideoView object, or None if the video does not exist.
     """
     min_frame_subquery = (
         select(
@@ -73,5 +73,8 @@ def get_view_by_id(session: Session, sample_id: UUID) -> VideoView | None:
         )
     )
 
-    video, first_frame = session.exec(query).one()
+    row = session.exec(query).one_or_none()
+    if row is None:
+        return None
+    video, first_frame = row
     return convert_video_table_to_view(video, first_frame)

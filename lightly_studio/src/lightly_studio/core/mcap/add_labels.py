@@ -14,7 +14,8 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from lightly_studio.core.mcap import scene_update
+from lightly_studio.core.mcap import cuboid_attributes, scene_update
+from lightly_studio.core.mcap.cuboid_attributes import ChangedValues, FrameCuboid
 from lightly_studio.core.mcap.errors import McapAccessError, TopicNotFoundError
 from lightly_studio.core.mcap.reader import McapFileReader
 from lightly_studio.core.mcap.sequence import McapSequence, McapSequenceEntry
@@ -25,12 +26,16 @@ from lightly_studio.core.mcap.type_definitions import (
     FrameTags,
     SceneUpdateLabels,
 )
-from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationType
+from lightly_studio.models.annotation.annotation_base import (
+    AnnotationType,
+    AnnotationWithAttributeValuesCreate,
+)
 from lightly_studio.models.annotation.cuboid_3d import Cuboid3DCreate
 from lightly_studio.models.annotation.object_track import (
     MAX_FREE_OBJECT_TRACK_NUMBERS,
     ObjectTrackCreate,
 )
+from lightly_studio.models.attribute import AttributeValueCreate, AttributeWithOptions
 from lightly_studio.transport import active_transport
 from lightly_studio.utils import batching
 
@@ -156,10 +161,11 @@ def write_sequence_labels(  # noqa: PLR0913
     messages: list[tuple[int, SceneUpdateLabels]],
     annotation_source: str = DEFAULT_ANNOTATION_SOURCE,
     overwrite: bool = False,
-) -> None:
+) -> int:
     """Match annotation MCAP messages to ticks and persist cuboids, object tracks and tags.
 
-    Frame tags are added as sample tags to the tick groups in the group collection.
+    Frame tags are added as sample tags to the tick groups in the group collection. An
+    attribute value is stored only where it changes along a track.
 
     Args:
         dataset: The dataset that holds the sequence.
@@ -171,9 +177,13 @@ def write_sequence_labels(  # noqa: PLR0913
             the new cuboids are stored. Object tracks without annotations after the delete
             are also deleted. Frame tags are kept.
 
+    Returns:
+        The number of stored attribute values.
+
     Raises:
-        ValueError: If `overwrite` is set and no label matches a tick of the sequence.
-            The existing annotations are kept.
+        ValueError: If `overwrite` is set and no label matches a tick of the sequence, or
+            if the dataset does not have an attribute or option of a cuboid. The existing
+            annotations are kept.
     """
     entries = sequence.get_samples()
     ticks = ticks_by_timestamp(entries=entries)
@@ -186,8 +196,23 @@ def write_sequence_labels(  # noqa: PLR0913
             f"No label of annotation MCAP '{annotation_mcap_uri}' matches a tick of the "
             f"sequence. The annotations of annotation source '{annotation_source}' are kept."
         )
+    attributes = _get_checked_attributes(dataset_id=dataset.dataset_id, messages=messages)
     untracked_ids = _assign_untracked_track_ids(matched=matched)
+    group_cuboids = [
+        (group_id, cuboid)
+        for group_id, cuboids in matched.cuboids_by_group.items()
+        for cuboid in cuboids
+    ]
+    changed_values = _select_changed_values(
+        group_cuboids=group_cuboids, entries=entries, attributes=attributes
+    )
     parent_by_source = _parent_by_source_track(matched=matched)
+    # The tags come before the annotations. If they fail, the existing annotations are kept, and
+    # the next call does not skip the sequence as already labeled.
+    _add_frame_tags(
+        collection_id=dataset.group_dataset.collection_id,
+        tags_by_group=matched.tags_by_group,
+    )
     if overwrite:
         # The delete comes before the track allocation, so new tracks reuse freed numbers.
         _delete_sequence_annotations(
@@ -201,19 +226,90 @@ def write_sequence_labels(  # noqa: PLR0913
         untracked_ids=untracked_ids,
     )
     annotations = _annotation_creates(
-        dataset_id=dataset.dataset_id, matched=matched, track_ids=track_ids
+        dataset_id=dataset.dataset_id,
+        group_cuboids=group_cuboids,
+        track_ids=track_ids,
+        values_by_cuboid=changed_values.values_by_cuboid,
     )
     if annotations:
+        # The values need no `attribute_service.validate_values`. `_get_checked_attributes` checks
+        # that the dataset has them, and the reader rejects a cuboid with an attribute twice.
         active_transport.get_transport().annotations.create(
             parent_collection_id=dataset.group_dataset.collection_id,
             annotations=annotations,
             collection_name=annotation_source,
             covered_sample_ids=[],
         )
-    _add_frame_tags(
-        collection_id=dataset.group_dataset.collection_id,
-        tags_by_group=matched.tags_by_group,
+    stored_count = sum(len(values) for values in changed_values.values_by_cuboid)
+    if attributes:
+        _log_attribute_values(
+            annotation_mcap_uri=annotation_mcap_uri,
+            stored_count=stored_count,
+            missing_count=changed_values.missing_count,
+        )
+    return stored_count
+
+
+def _get_checked_attributes(
+    dataset_id: UUID, messages: Sequence[tuple[int, SceneUpdateLabels]]
+) -> list[AttributeWithOptions]:
+    """Get the attributes of the dataset if it has the values of all cuboids, matched or not.
+
+    Returns:
+        The attributes of the dataset. Empty if no cuboid has an attribute value.
+
+    Raises:
+        ValueError: If the dataset does not have an attribute or option.
+    """
+    # A file repeats the same few values on most cuboids. The dict keeps the file order.
+    values = list(
+        dict.fromkeys(
+            value
+            for _, labels in messages
+            for cuboid in labels.cuboids
+            for value in cuboid.attributes
+        )
     )
+    if not values:
+        return []
+    attributes = active_transport.get_transport().attributes.get_all(dataset_id=dataset_id)
+    cuboid_attributes.check_values(values=values, attributes=attributes)
+    return attributes
+
+
+def _select_changed_values(
+    group_cuboids: Sequence[tuple[UUID, CuboidLabel]],
+    entries: Sequence[McapSequenceEntry],
+    attributes: Sequence[AttributeWithOptions],
+) -> ChangedValues:
+    """Select the attribute values to store, in the order of `group_cuboids`."""
+    # Inheritance follows the sequence number. Its order can differ from the timestamps.
+    seq_numbers = {entry.sample_id: entry.seq_number for entry in entries}
+    return cuboid_attributes.select_changed_values(
+        frame_cuboids=[
+            FrameCuboid(
+                seq_number=seq_numbers[group_id],
+                track_id=_require_track_id(cuboid=cuboid),
+                attributes=cuboid.attributes,
+            )
+            for group_id, cuboid in group_cuboids
+        ],
+        attributes=attributes,
+    )
+
+
+def _log_attribute_values(annotation_mcap_uri: str, stored_count: int, missing_count: int) -> None:
+    """Log the number of stored values and warn about missing values."""
+    logger.info(
+        "Annotation MCAP '%s': %d attribute values stored.", annotation_mcap_uri, stored_count
+    )
+    if missing_count > 0:
+        logger.warning(
+            "Annotation MCAP '%s': %d attribute values are missing on later cuboids of their "
+            "track. These cuboids get the value of the earlier cuboid.",
+            annotation_mcap_uri,
+            missing_count,
+        )
 
 
 def _delete_sequence_annotations(
@@ -246,7 +342,8 @@ def _delete_sequence_annotations(
         object_track_ids=list(object_track_ids)
     )
     logger.info(
-        "Deleted %d annotations and %d object tracks of annotation source '%s' to overwrite them.",
+        "Deleted %d annotations, with all their attribute values, and %d object tracks of "
+        "annotation source '%s' to overwrite them.",
         len(annotations),
         deleted_track_count,
         annotation_source,
@@ -457,23 +554,26 @@ def _create_source_tracks(
 
 def _annotation_creates(
     dataset_id: UUID,
-    matched: MatchResult,
+    group_cuboids: Sequence[tuple[UUID, CuboidLabel]],
     track_ids: dict[int, UUID],
-) -> list[AnnotationCreate]:
-    """Build AnnotationCreate rows for matched cuboids."""
+    values_by_cuboid: Sequence[list[AttributeValueCreate]],
+) -> list[AnnotationWithAttributeValuesCreate]:
+    """Build the create rows for `group_cuboids`. The values are in the same order."""
     label_ids = _label_ids_for_cuboids(
-        dataset_id=dataset_id, cuboids_by_group=matched.cuboids_by_group
+        dataset_id=dataset_id, cuboids=[cuboid for _, cuboid in group_cuboids]
     )
     return [
-        AnnotationCreate(
+        AnnotationWithAttributeValuesCreate(
             annotation_label_id=label_ids[cuboid.class_name],
             annotation_type=AnnotationType.CUBOID_3D,
             parent_sample_id=group_id,
             object_track_id=track_ids[_require_track_id(cuboid=cuboid)],
             cuboid_3d=_cuboid_create(cuboid=cuboid),
+            attribute_values=attribute_values,
         )
-        for group_id, cuboids in matched.cuboids_by_group.items()
-        for cuboid in cuboids
+        for (group_id, cuboid), attribute_values in zip(
+            group_cuboids, values_by_cuboid, strict=True
+        )
     ]
 
 
@@ -506,11 +606,9 @@ def _cuboid_create(cuboid: CuboidLabel) -> Cuboid3DCreate:
     )
 
 
-def _label_ids_for_cuboids(
-    dataset_id: UUID, cuboids_by_group: dict[UUID, list[CuboidLabel]]
-) -> dict[str, UUID]:
+def _label_ids_for_cuboids(dataset_id: UUID, cuboids: Sequence[CuboidLabel]) -> dict[str, UUID]:
     """Get or create annotation classes for the cuboid class names."""
-    class_names = {cuboid.class_name for cuboids in cuboids_by_group.values() for cuboid in cuboids}
+    class_names = {cuboid.class_name for cuboid in cuboids}
     if not class_names:
         return {}
     labels = active_transport.get_transport().annotations.get_or_create_labels(

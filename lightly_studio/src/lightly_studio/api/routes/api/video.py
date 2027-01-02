@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 from lightly_studio.api.routes.api.validators import Paginated, PaginatedWithCursor
 from lightly_studio.database.db_manager import SessionDep
+from lightly_studio.errors import NotFoundError
 from lightly_studio.models import sort
 from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.sort import VideoSortFieldExpr
@@ -18,6 +19,7 @@ from lightly_studio.resolvers.video_resolver.count_video_frame_annotations_by_co
     CountAnnotationsView,
 )
 from lightly_studio.resolvers.video_resolver.video_filter import VideoFilter
+from lightly_studio.services import attribute_service
 
 video_router = APIRouter(tags=["video"])
 
@@ -152,7 +154,7 @@ def get_video_sample_ids(
 def get_video_by_id(
     session: SessionDep,
     sample_id: Annotated[UUID, Path(title="Sample ID")],
-) -> VideoView | None:
+) -> VideoView:
     """Retrieve a video for a given collection ID by its ID.
 
     Args:
@@ -161,8 +163,19 @@ def get_video_by_id(
 
     Returns:
         A video object.
+
+    Raises:
+        NotFoundError: If the video does not exist.
     """
-    return video_resolver.get_view_by_id(session=session, sample_id=sample_id)
+    view = video_resolver.get_view_by_id(session=session, sample_id=sample_id)
+    if view is None:
+        raise NotFoundError(f"Video {sample_id} does not exist.")
+    annotations = attribute_service.add_values_to_views(
+        session=session, annotations=view.sample.annotations
+    )
+    return view.model_copy(
+        update={"sample": view.sample.model_copy(update={"annotations": annotations})}
+    )
 
 
 @video_router.post(

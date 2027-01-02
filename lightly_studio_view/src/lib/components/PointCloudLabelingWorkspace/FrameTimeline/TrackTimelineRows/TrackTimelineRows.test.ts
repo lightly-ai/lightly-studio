@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import TrackTimelineRows from './TrackTimelineRows.svelte';
 import type { SequenceTrackView } from '#lib/api/lightly_studio_local/types.gen.ts';
 import type { SequenceWorkspaceProps, SlotRegistry } from '#lib/extensions/index.ts';
@@ -100,6 +100,28 @@ describe('TrackTimelineRows', () => {
         await rerender({ ...defaultProps, tracks: [], onAddTrack, isAddingTrack: true });
         expect(screen.getByText('Cancel')).toBeTruthy();
         expect(screen.getByText(/place the first cuboid/)).toBeTruthy();
+    });
+
+    it('hides the extend and delete controls of a locked track only', () => {
+        const lockedTrack = { ...track, object_track_id: 'track-2', object_track_number: 2 };
+        render(TrackTimelineRows, {
+            props: {
+                ...defaultProps,
+                tracks: [track, lockedTrack],
+                onExtendTrack: vi.fn(),
+                onDeleteTrack: vi.fn(),
+                isTrackLocked: ({ object_track_id }: SequenceTrackView) =>
+                    object_track_id === 'track-2'
+            }
+        });
+
+        expect(screen.getByRole('button', { name: 'Delete truck track 1' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Delete truck track 2' })).toBeNull();
+        const [unlockedBar, lockedBar] = screen.getAllByTestId('track-bar');
+        expect(within(unlockedBar).getByLabelText(/^Select truck track 1/)).toBeInTheDocument();
+        expect(within(unlockedBar).getByTestId('track-extend-end')).toBeInTheDocument();
+        expect(within(lockedBar).getByLabelText(/^Select truck track 2/)).toBeInTheDocument();
+        expect(within(lockedBar).queryByTestId('track-extend-end')).toBeNull();
     });
 
     describe('extending a track', () => {

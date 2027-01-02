@@ -16,11 +16,8 @@ from tests.helpers_resolvers import ImageStub, create_images
 
 
 class TestDatasetExport:
-    def test_to_yolo_instance_segmentation__polygon(
-        self,
-        tmp_path: Path,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_to_yolo_instance_segmentation__polygon(self, tmp_path: Path) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         create_images(
             db_session=db_manager.persistent_session(),
@@ -46,11 +43,9 @@ class TestDatasetExport:
             output_folder / "labels" / "image0.txt"
         ).read_text() == "0 0.1 0.1 0.5 0.1 0.5 0.5 0.1 0.1\n"
 
+    @pytest.mark.usefixtures("patch_collection")
     def test_to_yolo_instance_segmentation__skips_masks_with_warning(
-        self,
-        tmp_path: Path,
-        patch_collection: None,  # noqa: ARG002
-        caplog: pytest.LogCaptureFixture,
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         create_images(
@@ -80,11 +75,9 @@ class TestDatasetExport:
         assert len(lines) == 1
         assert "Skipped 1 segmentation mask annotations" in caplog.text
 
+    @pytest.mark.usefixtures("patch_collection")
     def test_to_yolo_instance_segmentation__no_warning_without_masks(
-        self,
-        tmp_path: Path,
-        patch_collection: None,  # noqa: ARG002
-        caplog: pytest.LogCaptureFixture,
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         create_images(
@@ -106,10 +99,9 @@ class TestDatasetExport:
 
         assert "Skipped" not in caplog.text
 
+    @pytest.mark.usefixtures("patch_collection")
     def test_to_yolo_instance_segmentation__multi_part_becomes_one_line(
-        self,
-        tmp_path: Path,
-        patch_collection: None,  # noqa: ARG002
+        self, tmp_path: Path
     ) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         create_images(

@@ -78,6 +78,9 @@ from lightly_studio.resolvers.annotation_resolver.get_track_cuboids_in_sequence 
 from lightly_studio.resolvers.annotation_resolver.get_unembedded_annotation_ids import (
     get_unembedded_annotation_ids,
 )
+from lightly_studio.resolvers.annotation_resolver.lock_by_object_track_id import (
+    lock_by_object_track_id,
+)
 from lightly_studio.resolvers.annotation_resolver.update_annotation_label import (
     update_annotation_label,
 )
@@ -137,6 +140,7 @@ __all__ = [
     "get_sample_ids",
     "get_track_cuboids_in_sequence",
     "get_unembedded_annotation_ids",
+    "lock_by_object_track_id",
     "update_annotation_label",
     "update_bounding_box",
     "update_cuboid_3d",

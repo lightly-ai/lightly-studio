@@ -1,17 +1,22 @@
 from __future__ import annotations
 
+import time
+from concurrent.futures import ThreadPoolExecutor
 from uuid import UUID
 
 import pytest
 from pytest_mock import MockerFixture
-from sqlmodel import Session
+from sqlalchemy import Engine, text
+from sqlmodel import Session, col, create_engine, select
 
 from lightly_studio.core.mcap.errors import TransformNotFoundError
+from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable
 from lightly_studio.models.annotation.cuboid_3d import Cuboid3DCreate
 from lightly_studio.models.dynamic_transform import DynamicTransformCreate
 from lightly_studio.resolvers import (
     annotation_resolver,
     dynamic_transform_resolver,
+    object_track_resolver,
 )
 from lightly_studio.services import recording_service
 from lightly_studio.services.recording_service import world_poses
@@ -20,7 +25,11 @@ from lightly_studio.write_recorder.action_type import ActionType
 from lightly_studio.write_recorder.entity_type import EntityType
 from tests.services.recording_service import sequence_track_helpers
 from tests.services.recording_service.sequence_track_helpers import TrackSetup
-from tests.write_recorder.helpers import ListRecorder
+from tests.write_recorder import helpers
+from tests.write_recorder.helpers import ListRecorder, LockingRecorder
+
+_LOCK_TIMEOUT_S = 30
+_LOCK_POLL_INTERVAL_S = 0.01
 
 
 def test_extend_sequence_track__both_directions(db_session: Session) -> None:
@@ -286,6 +295,59 @@ def test_extend_sequence_track__copy_keeps_position_without_transform(
 
     cuboids = _cuboids_by_seq_number(session=db_session, setup=setup)
     assert cuboids[0] == cuboids[1]
+
+
+@pytest.mark.postgres_only  # DuckDB has no row locks.
+def test_extend_sequence_track__no_deadlock_with_a_new_track(
+    db_session: Session, postgres_url: str
+) -> None:
+    setup = sequence_track_helpers.create_track(session=db_session, tick_count=3, covered=[0, 1, 2])
+    removed_id = _annotation_ids_by_seq_number(session=db_session, setup=setup)[2]
+    db_session.commit()
+    engine = create_engine(postgres_url)
+
+    def shorten_the_track() -> None:
+        with Session(engine) as session:
+            _extend(session=session, setup=setup, start=0, end=1)
+
+    try:
+        with (
+            helpers.use_recorder(write_recorder=LockingRecorder()),
+            ThreadPoolExecutor(max_workers=1) as executor,
+            Session(engine) as session,
+        ):
+            # An edit that puts a cuboid on a new track locks the cuboid and then the dataset.
+            session.exec(
+                select(AnnotationBaseTable.sample_id)
+                .where(col(AnnotationBaseTable.sample_id) == removed_id)
+                .with_for_update()
+            ).one()
+            extent_update = executor.submit(shorten_the_track)
+            _wait_until_a_session_is_blocked(engine=engine)
+            object_track_resolver.create_with_next_number(
+                session=session, dataset_id=setup.fixture.sequence_collection.dataset_id
+            )
+            extent_update.result(timeout=_LOCK_TIMEOUT_S)
+    finally:
+        engine.dispose()
+
+    assert set(_annotation_ids_by_seq_number(session=db_session, setup=setup)) == {0, 1}
+
+
+def _wait_until_a_session_is_blocked(engine: Engine) -> None:
+    deadline = time.monotonic() + _LOCK_TIMEOUT_S
+    while not _is_a_session_blocked(engine=engine):
+        if time.monotonic() > deadline:
+            raise TimeoutError("No session waited for a lock.")
+        time.sleep(_LOCK_POLL_INTERVAL_S)
+
+
+def _is_a_session_blocked(engine: Engine) -> bool:
+    statement = text(
+        "SELECT count(*) FROM pg_stat_activity WHERE cardinality(pg_blocking_pids(pid)) > 0"
+    )
+    with engine.connect() as connection:
+        return bool(connection.execute(statement).scalar_one() > 0)
 
 
 def _odom_in_map(recording_id: UUID, timestamp_ns: int, tx: float) -> DynamicTransformCreate:
