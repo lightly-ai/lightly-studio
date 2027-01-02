@@ -1,6 +1,6 @@
 <script lang="ts">
     import { untrack } from 'svelte';
-    import { SelectClassDialog } from '$lib/components';
+    import { SelectClassDialog } from '#lib/components/index.ts';
     import { useWorkspaceControllerContext } from '../pointCloudWorkspaceLayoutContext.svelte';
     import { CuboidSourceSection } from './CuboidSourceSection';
 
@@ -30,6 +30,18 @@
         return isValid ? draftSource : null;
     });
 
+    // A new cuboid in a track changes the interpolated cuboids of the track.
+    const unavailableTrackIds = $derived.by(() => {
+        const sourceName = validDraftSource?.name;
+        if (!sourceName) return editing.occupiedTrackIds;
+        const lockedTrackIds = (editing.tracks.data ?? [])
+            .filter((track) =>
+                controller.isTrackLockedInSource(track.object_track_number, sourceName)
+            )
+            .map(({ object_track_id }) => object_track_id);
+        return new Set([...editing.occupiedTrackIds, ...lockedTrackIds]);
+    });
+
     function confirm(label: string, track?: TrackSelection) {
         if (getCollectionId() !== openedForCollectionId) {
             editing.handleClassDialogCancel();
@@ -53,7 +65,7 @@
     initialLabel={$showSelectClassDialog ? editing.getRememberedLabel() : undefined}
     showTrackSelect
     tracks={editing.tracks.data ?? []}
-    occupiedTrackIds={editing.occupiedTrackIds}
+    occupiedTrackIds={unavailableTrackIds}
 >
     {#snippet extra()}
         <CuboidSourceSection

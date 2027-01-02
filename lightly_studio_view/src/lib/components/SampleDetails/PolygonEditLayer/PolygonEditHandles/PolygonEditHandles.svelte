@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { PolygonParts, PolygonSelection } from '$lib/utils';
+    import type { PolygonParts, PolygonSelection } from '#lib/utils/index.ts';
     import type { PolygonDragCallbacks } from '../createPolygonEditDrags';
     import PolygonEdgeSplitHandles from '../PolygonEdgeSplitHandles/PolygonEdgeSplitHandles.svelte';
     import PolygonPartFills from '../PolygonPartFills/PolygonPartFills.svelte';

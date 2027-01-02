@@ -43,6 +43,7 @@ class TestMcapComponent:
         with pytest.raises(RuntimeError, match="has no MCAP component definition"):
             component.mcap_data_type  # noqa: B018
 
+    @pytest.mark.usefixtures("both_transports")
     def test_update_mcap_definition(self, persistent_session: Session) -> None:
         component = _create_component(
             session=persistent_session, name="front", mcap_data_type=McapDataType.VIDEO_FRAME
@@ -53,6 +54,7 @@ class TestMcapComponent:
         assert component.channel_id == 7
         assert component.frame_id == "cam_front"
 
+    @pytest.mark.usefixtures("both_transports")
     def test_update_mcap_definition__first_write_wins(self, persistent_session: Session) -> None:
         component = _create_component(
             session=persistent_session, name="front", mcap_data_type=McapDataType.VIDEO_FRAME
@@ -65,6 +67,7 @@ class TestMcapComponent:
         assert component.channel_id == 7
         assert component.frame_id == "cam_front"
 
+    @pytest.mark.usefixtures("both_transports")
     def test_update_mcap_definition__partial(self, persistent_session: Session) -> None:
         component = _create_component(
             session=persistent_session, name="pcl_front", mcap_data_type=McapDataType.POINT_CLOUD

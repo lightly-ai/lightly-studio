@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'svelte-sonner';
 import { useDeleteSelectedCuboidShortcut } from './useDeleteSelectedCuboidShortcut.svelte';
 
-vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn() } }));
+vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn(), info: vi.fn() } }));
 
 const disposers: (() => void)[] = [];
 afterEach(() => {
@@ -15,6 +15,7 @@ function setup({
     selectedCuboidId = 'cuboid-1' as string | null,
     isEditingMode = true,
     isTickStale = false,
+    lockedCuboidId = null as string | null,
     deleteCuboid = vi.fn().mockResolvedValue(undefined)
 } = {}) {
     disposers.push(
@@ -23,12 +24,13 @@ function setup({
                 getSelectedCuboidId: () => selectedCuboidId,
                 getIsEditingMode: () => isEditingMode,
                 getIsTickStale: () => isTickStale,
+                getIsLocked: (id) => id === lockedCuboidId,
                 deleteCuboid
             });
         })
     );
     flushSync();
-    return { deleteCuboid };
+    return { deleteCuboid, select: (id: string) => (selectedCuboidId = id) };
 }
 
 function pressKey(key: string, target: EventTarget = window, init: KeyboardEventInit = {}) {
@@ -71,6 +73,27 @@ describe('useDeleteSelectedCuboidShortcut', () => {
         expect(deleteCuboid).not.toHaveBeenCalled();
     });
 
+    it('does not delete a locked cuboid and says why', () => {
+        const { deleteCuboid } = setup({ lockedCuboidId: 'cuboid-1' });
+
+        const event = pressKey('Delete');
+
+        expect(deleteCuboid).not.toHaveBeenCalled();
+        expect(event.defaultPrevented).toBe(true);
+        expect(toast.info).toHaveBeenCalledWith(
+            'This annotation is locked. Unlock it to delete it.'
+        );
+    });
+
+    it('checks the lock of the cuboid that is selected at the key press', () => {
+        const { deleteCuboid, select } = setup({ lockedCuboidId: 'cuboid-2' });
+
+        select('cuboid-2');
+        pressKey('Delete');
+
+        expect(deleteCuboid).not.toHaveBeenCalled();
+    });
+
     it('does nothing without a selected cuboid', () => {
         const { deleteCuboid } = setup({ selectedCuboidId: null });
 
@@ -92,16 +115,19 @@ describe('useDeleteSelectedCuboidShortcut', () => {
         expect(deleteCuboid).not.toHaveBeenCalled();
     });
 
-    it('does nothing inside a dialog', () => {
-        const { deleteCuboid } = setup();
-        const dialog = document.createElement('div');
-        dialog.setAttribute('role', 'dialog');
-        const button = document.createElement('button');
-        dialog.append(button);
-        document.body.append(dialog);
+    it.each(['role', 'data-ignore-shortcuts'])(
+        'does nothing inside a dialog or a notice: %s',
+        (attribute) => {
+            const { deleteCuboid } = setup();
+            const region = document.createElement('div');
+            region.setAttribute(attribute, attribute === 'role' ? 'dialog' : '');
+            const button = document.createElement('button');
+            region.append(button);
+            document.body.append(region);
 
-        pressKey('Delete', button);
+            pressKey('Delete', button);
 
-        expect(deleteCuboid).not.toHaveBeenCalled();
-    });
+            expect(deleteCuboid).not.toHaveBeenCalled();
+        }
+    );
 });

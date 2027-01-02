@@ -1,9 +1,9 @@
-import { usePostHog } from '$lib/hooks';
+import { usePostHog } from '#lib/hooks/index.ts';
 import type {
     useStrategyBuilder,
     StrategyInstance,
     StrategyType
-} from '$lib/hooks/useStrategyBuilder';
+} from '#lib/hooks/useStrategyBuilder/index.ts';
 import { get } from 'svelte/store';
 
 type StrategyIdentity = Pick<StrategyInstance, 'id' | 'type'>;

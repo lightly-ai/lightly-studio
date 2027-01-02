@@ -2,7 +2,7 @@ import type {
     ParameterColumnView,
     ParameterView,
     RegisteredOperatorMetadata
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 
 export type OperatorParameterType = 'string' | 'int' | 'float' | 'bool' | 'table';
 

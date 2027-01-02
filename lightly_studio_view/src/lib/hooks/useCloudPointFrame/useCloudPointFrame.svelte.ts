@@ -1,6 +1,6 @@
 import { createQuery, useQueryClient, type CreateQueryResult } from '@tanstack/svelte-query';
-import { getTickDataOptions } from '$lib/hooks/useTickData/getTickDataOptions';
-import type { TickData } from '$lib/hooks/useTickData/fetchTickData';
+import { getTickDataOptions } from '#lib/hooks/useTickData/getTickDataOptions.ts';
+import type { TickData } from '#lib/hooks/useTickData/fetchTickData.ts';
 import { createAccumulatedFrameSelector } from './createAccumulatedFrameSelector';
 import type { CloudPointFrame, CloudPointFrameParams } from './types';
 
@@ -46,7 +46,8 @@ export const useCloudPointFrame = (
             ],
             queryFn: () =>
                 Promise.all(tickQueries.map((options) => client.ensureQueryData(options))),
-            select: (data: TickData[]) => selectFrame(data, selectedChannelIds),
+            select: (data: TickData[]) =>
+                selectFrame(data, selectedChannelIds, tickNumbers.indexOf(seqNumber)),
             // The selected frame's batch exposes lazy getters that pack all accumulated segments on
             // first read. Structural sharing would read them during comparison, packing every window
             // eagerly; the selector already returns a stable frame when channels and ticks match.

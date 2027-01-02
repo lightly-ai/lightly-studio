@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import PluginExecutingOverlay from './PluginExecutingOverlay.svelte';
-import { useOperatorsDialog } from '$lib/hooks';
+import { useOperatorsDialog } from '#lib/hooks/index.ts';
 
 const { setPluginExecuting } = useOperatorsDialog();
 

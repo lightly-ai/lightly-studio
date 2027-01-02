@@ -18,15 +18,15 @@
      * />
      * ```
      */
-    import type { Snippet } from 'svelte';
+    import { untrack, type Snippet } from 'svelte';
     import type { HTMLVideoAttributes } from 'svelte/elements';
-    import { cn } from '$lib/utils/shadcn.js';
+    import { cn } from '#lib/utils/shadcn.js';
     import { MEDIA_ERROR_MESSAGES } from './errors';
     import VideoControls from '../VideoControls/VideoControls.svelte';
     import VideoEventTimeline from '../VideoEventTimeline/VideoEventTimeline.svelte';
     import { useVideoPlayback } from './useVideoPlayback.svelte';
-    import type { VideoEvent } from '$lib/utils';
-    import { providePortalTarget, usePortalTarget } from '$lib/contexts/PortalTarget';
+    import type { VideoEvent } from '#lib/utils/index.ts';
+    import { providePortalTarget, usePortalTarget } from '#lib/contexts/PortalTarget.ts';
 
     interface VideoPlayerProps {
         /**
@@ -143,7 +143,7 @@
         getRegionEl: () => regionEl,
         getSrc: () => src,
         getStartTimeS: () => startTimeS,
-        initialMuted: defaultVideoProps.muted ?? true
+        initialMuted: untrack(() => mergedVideoProps.muted ?? true)
     });
 
     // Read the parent target first. After providePortalTarget, this component gets its own target.
@@ -234,11 +234,14 @@
         currentTimeS={playback.currentTimeS}
         durationS={effectiveDurationS}
         isPlaying={playback.isPlaying}
+        volume={playback.volume}
         isMuted={playback.isMuted}
         isFullscreen={playback.isFullscreen}
         playbackRate={playback.playbackRate}
+        bufferedRanges={playback.bufferedRanges}
         onPlayPause={playback.togglePlay}
         onSeek={playback.seekTo}
+        onVolumeChange={playback.setVolume}
         onToggleMute={playback.toggleMute}
         onToggleFullscreen={playback.toggleFullscreen}
         onPlaybackRateChange={playback.setPlaybackRate}

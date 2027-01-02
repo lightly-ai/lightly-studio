@@ -1,7 +1,7 @@
 <script lang="ts">
     import History from '@lucide/svelte/icons/history';
-    import { Button } from '$lib/components';
-    import * as Popover from '$lib/components/ui/popover';
+    import { Button } from '#lib/components/index.ts';
+    import * as Popover from '#lib/components/ui/popover/index.ts';
 
     interface Props {
         /** Applied queries, newest first. */

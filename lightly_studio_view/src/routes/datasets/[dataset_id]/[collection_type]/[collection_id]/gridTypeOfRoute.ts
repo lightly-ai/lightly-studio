@@ -6,8 +6,8 @@ import {
     isMcapSequencesRoute,
     isVideoFramesRoute,
     isVideosRoute
-} from '$lib/routes';
-import type { GridType } from '$lib/types';
+} from '#lib/routes.ts';
+import type { GridType } from '#lib/types.ts';
 
 // The first matching route wins.
 const GRID_TYPE_OF_ROUTE: [(routeId: string | null) => boolean, GridType][] = [

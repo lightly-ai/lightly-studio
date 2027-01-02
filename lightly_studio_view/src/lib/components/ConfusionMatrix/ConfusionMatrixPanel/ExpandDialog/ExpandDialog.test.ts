@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ExpandDialog from './ExpandDialog.svelte';
-import { small3Classes } from '../../fixtures';
+import { small3Classes } from '../../ConfusionMatrix.testHelpers';
 import type { ColorConfig } from '../../ClassSetDialog/types';
 
 vi.mock('echarts/core', () => ({

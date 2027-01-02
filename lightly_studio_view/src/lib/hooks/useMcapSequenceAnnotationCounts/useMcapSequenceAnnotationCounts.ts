@@ -1,10 +1,10 @@
 import { createQuery } from '@tanstack/svelte-query';
-import { countMcapSequenceAnnotationsByCollectionOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import { countMcapSequenceAnnotationsByCollectionOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import type {
     CountMcapSequenceAnnotationsByCollectionResponse,
     McapSequenceFilter,
     ReadMcapSequenceCountAnnotationsRequest
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 
 interface McapSequenceAnnotationCountsParams {
     collectionId: string;

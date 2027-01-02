@@ -60,3 +60,29 @@ def test_update_annotations_object_detection_bounding_box(
 
     # check what we return result from the service
     assert result["sample_id"] == str(object_detection_annotation.sample_id)
+
+
+def test_update_annotations__returns_the_updated_annotations(
+    collection_id: UUID, test_client: TestClient, annotations_test_data: AnnotationsTestData
+) -> None:
+    annotation_id = str(annotations_test_data.annotations[3].sample_id)
+
+    response = test_client.put(
+        f"/api/collections/{collection_id}/annotations",
+        json=[
+            {
+                "annotation_id": annotation_id,
+                "collection_id": str(collection_id),
+                "bounding_box": {"x": 10, "y": 20, "width": 200, "height": 200},
+            }
+        ],
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    assert [annotation["sample_id"] for annotation in response.json()] == [annotation_id]
+    # The update response has no geometry, so read the annotation.
+    annotation = test_client.get(
+        f"/api/collections/{collection_id}/annotations/{annotation_id}"
+    ).json()
+    details = annotation["object_detection_details"]
+    assert (details["x"], details["y"], details["width"], details["height"]) == (10, 20, 200, 200)

@@ -104,6 +104,17 @@ export const SCOPES: Record<Scope, ScopeDoc> = {
                 name: 'frame_timestamp_s',
                 type: 'float',
                 description: 'Frame presentation timestamp in seconds on the video timeline.'
+            },
+            { name: 'frame_number', type: 'int', description: 'Frame index in the video.' },
+            {
+                name: 'frame_timestamp_pts',
+                type: 'int',
+                description: 'Frame presentation timestamp in stream time base units.'
+            },
+            {
+                name: 'rotation_deg',
+                type: 'int',
+                description: 'Frame rotation in degrees: 0, 90, 180, or 270.'
             }
         ]
     },
@@ -143,6 +154,11 @@ export const SCOPES: Record<Scope, ScopeDoc> = {
                 name: 'file_path_abs',
                 type: 'string',
                 description: 'Absolute path to the video on disk.'
+            },
+            {
+                name: 'created_at',
+                type: 'datetime',
+                description: 'When the video was created (ISO-8601 string).'
             }
         ]
     },

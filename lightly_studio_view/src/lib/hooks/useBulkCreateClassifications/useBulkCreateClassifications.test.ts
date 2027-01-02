@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { readAnnotationCollectionsQueryKey } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import { readAnnotationCollectionsQueryKey } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import {
     formatBulkCreateToast,
     shouldBulkCreateByFilter,
@@ -16,12 +16,12 @@ vi.mock('@tanstack/svelte-query', () => ({
     useQueryClient: () => ({ invalidateQueries: mocks.invalidateQueries })
 }));
 
-vi.mock('$lib/api/lightly_studio_local', () => ({
+vi.mock('#lib/api/lightly_studio_local/index.ts', () => ({
     bulkCreateClassifications: mocks.bulkCreateClassifications,
     bulkCreateClassificationsByFilter: vi.fn()
 }));
 
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     useImageAnnotationCountsQueryKey: mocks.countsQueryKey,
     useInvalidateAnnotationGridQueries: () => vi.fn(),
     useInvalidateEvaluationRunsQueries: () => vi.fn(),

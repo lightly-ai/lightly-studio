@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { get } from 'svelte/store';
 import { resolveStickyClass, useStickyClass } from './useStickyClass';
-import { useRecentClasses } from '$lib/hooks/useRecentClasses/useRecentClasses';
+import { useRecentClasses } from '#lib/hooks/useRecentClasses/useRecentClasses.ts';
 
 describe('useStickyClass', () => {
     it('pickClass sets the sticky class and the recent list', () => {

@@ -1,9 +1,19 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render } from '@testing-library/svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CreateQueryOptions, CreateQueryResult } from '@tanstack/svelte-query';
 import * as tanstackQuery from '@tanstack/svelte-query';
-import { getLabelingModelsOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import type { LabelingModelsView } from '$lib/api/lightly_studio_local';
+import { getLabelingModelsOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import type { LabelingModelsView } from '#lib/api/lightly_studio_local/index.ts';
+import QueryHarness from '#lib/testing/QueryHarness.test.svelte';
 import { useLabelingModels } from './useLabelingModels.svelte';
+
+const { getLabelingModels } = vi.hoisted(() => ({ getLabelingModels: vi.fn() }));
+vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    getLabelingModels
+}));
+
+const POLL_INTERVAL_MS = 5_000;
 
 describe('useLabelingModels', () => {
     const model = { id: 'ltdetrv2-s-coco', task: 'object_detection', class_names: ['cat'] };
@@ -13,6 +23,39 @@ describe('useLabelingModels', () => {
 
     beforeEach(() => {
         vi.resetAllMocks();
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+    });
+
+    it('asks again until the models are loaded', async () => {
+        vi.useFakeTimers();
+        getLabelingModels
+            .mockResolvedValueOnce({ data: { models: [], has_loading_models: true } })
+            .mockResolvedValue({ data: { models: [model], has_loading_models: false } });
+        let labelingModels!: ReturnType<typeof useLabelingModels>;
+        render(QueryHarness, {
+            props: {
+                setup: () => {
+                    labelingModels = useLabelingModels(() => ({
+                        collectionId: 'collection-1',
+                        enabled: true
+                    }));
+                }
+            }
+        });
+
+        await vi.advanceTimersByTimeAsync(0);
+        expect(labelingModels.isAvailable).toBe(false);
+
+        await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+        expect(labelingModels.models).toEqual([model]);
+        expect(labelingModels.isAvailable).toBe(true);
+
+        await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 2);
+        expect(getLabelingModels).toHaveBeenCalledTimes(2);
     });
 
     it('queries the models and returns them', () => {

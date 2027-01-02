@@ -17,7 +17,7 @@ from lightly_studio.resolvers import (
     object_track_resolver,
 )
 from lightly_studio.resolvers.annotation_resolver.update_bounding_box import BoundingBoxCoordinates
-from lightly_studio.services import annotations_service
+from lightly_studio.services import annotation_source_service, annotations_service
 
 
 class LocalAnnotationTransport:
@@ -126,6 +126,22 @@ class LocalAnnotationTransport:
         """
         annotations_service.delete_annotations(
             session=db_manager.persistent_session(), annotation_ids=annotation_ids
+        )
+
+    def delete_annotation_source(
+        self, dataset_collection_id: UUID, annotation_source_id: UUID
+    ) -> int:
+        """Delete an annotation source, all its annotations and their captions.
+
+        Raises:
+            NotFoundError: If the collection has no annotation source with this ID.
+            AnnotationSourceInUseError: If evaluation runs, export jobs or child collections
+                use the annotation source.
+        """
+        return annotation_source_service.delete_annotation_source(
+            session=db_manager.persistent_session(),
+            dataset_collection_id=dataset_collection_id,
+            annotation_source_id=annotation_source_id,
         )
 
     def delete_empty_object_tracks(self, object_track_ids: Sequence[UUID]) -> int:

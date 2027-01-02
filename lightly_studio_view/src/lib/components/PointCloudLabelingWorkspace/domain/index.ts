@@ -13,6 +13,7 @@ export type {
     CameraMode,
     CoordinateFrame,
     CuboidAnnotation,
+    CuboidAttributeValue,
     CuboidHandle,
     DirtyAnnotations,
     FrameSource,

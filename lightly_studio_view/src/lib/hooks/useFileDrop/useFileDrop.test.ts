@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
-import { useFileDrop } from '$lib/hooks';
+import { useFileDrop } from '#lib/hooks/index.ts';
 
 describe('useFileDrop', () => {
     const onFileAccepted = vi.fn(async () => {});

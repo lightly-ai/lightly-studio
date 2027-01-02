@@ -2,17 +2,18 @@
     import { untrack } from 'svelte';
     import { page } from '$app/state';
     import { toStore } from 'svelte/store';
-    import { Button } from '$lib/components';
-    import * as Dialog from '$lib/components/ui/dialog';
+    import { getErrorMessage } from '#lib/api/ApiError.ts';
+    import { Button } from '#lib/components/index.ts';
+    import * as Dialog from '#lib/components/ui/dialog/index.ts';
     import Loader2 from '@lucide/svelte/icons/loader-circle';
     import {
         executeOperator,
         getOperatorParameters,
         type OperatorResult,
         type RegisteredOperatorMetadata
-    } from '$lib/api/lightly_studio_local';
+    } from '#lib/api/lightly_studio_local/index.ts';
     import { toast } from 'svelte-sonner';
-    import { createOperatorFromMetadata, type Operator } from '$lib/hooks';
+    import { createOperatorFromMetadata, type Operator } from '#lib/hooks/index.ts';
     import {
         type ParameterValue,
         type ParameterValues,
@@ -23,13 +24,13 @@
     import {
         useOperatorContext,
         type PageContext
-    } from '$lib/hooks/useOperatorContext/useOperatorContext';
-    import type { SampleType } from '$lib/api/lightly_studio_local';
-    import { useTags } from '$lib/hooks/useTags/useTags';
-    import { useClearAllFilters } from '$lib/components/ClearAllFiltersButton';
-    import { isImagesRoute, isVideoFramesRoute, isVideosRoute } from '$lib/routes';
+    } from '#lib/hooks/useOperatorContext/useOperatorContext.ts';
+    import type { SampleType } from '#lib/api/lightly_studio_local/index.ts';
+    import { useTags } from '#lib/hooks/useTags/useTags.ts';
+    import { useClearAllFilters } from '#lib/components/ClearAllFiltersButton/index.ts';
+    import { isImagesRoute, isVideoFramesRoute, isVideosRoute } from '#lib/routes.ts';
     import { useQueryClient } from '@tanstack/svelte-query';
-    import { useOperatorsDialog } from '$lib/hooks/useOperatorsDialog/useOperatorsDialog';
+    import { useOperatorsDialog } from '#lib/hooks/useOperatorsDialog/useOperatorsDialog.ts';
 
     interface Props {
         operatorMetadata: RegisteredOperatorMetadata | null;
@@ -60,22 +61,23 @@
     const queryClient = useQueryClient();
     const { setPluginExecuting } = useOperatorsDialog();
 
-    // The dialog stays mounted across navigation, so the hooks are created again whenever the
-    // collection or the grid changes.
+    // The dialog stays mounted across navigation, so the hooks follow the collection and the grid.
     const collectionId = $derived(page.params.collection_id!);
     const isImages = $derived(isImagesRoute(page.route.id));
     const isVideos = $derived(isVideosRoute(page.route.id));
     const isVideoFrames = $derived(isVideoFramesRoute(page.route.id));
-    const { scopeLabel, contextFilter } = $derived.by(() => {
-        const { tagsSelected } = useTags({ collection_id: collectionId, autoLoad: false });
-        const { hasActiveFilters } = useClearAllFilters({
-            collectionId,
-            isImages,
-            isVideos,
-            isVideoFrames
-        });
-        return useOperatorContext(pageContext, tagsSelected, hasActiveFilters);
-    });
+    const { tagsSelected } = useTags({ collection_id: () => collectionId, autoLoad: false });
+    const { hasActiveFilters } = useClearAllFilters(() => ({
+        collectionId,
+        isImages,
+        isVideos,
+        isVideoFrames
+    }));
+    const { scopeLabel, contextFilter } = useOperatorContext(
+        pageContext,
+        tagsSelected,
+        hasActiveFilters
+    );
 
     function resetExecutionState() {
         executionError = undefined;
@@ -91,15 +93,13 @@
             const response = await getOperatorParameters({
                 path: { operator_id: metadata.operator_id }
             });
-            if (response.error) {
-                throw new Error(String(response.error) || 'Failed to load parameters');
-            }
+            if (response.error) throw response.error;
 
             operator = createOperatorFromMetadata(metadata, response.data ?? []);
             parameters = buildInitialParameters(operator);
             resetExecutionState();
         } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
+            const message = getErrorMessage(error, 'Failed to load parameters');
             loadError = message;
             operator = null;
             parameters = {};
@@ -143,7 +143,7 @@
             const result = await requestExecution(operator.id, currentCollectionId);
             showExecutionResult(result);
         } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
+            const message = getErrorMessage(error, 'Execution failed.');
             executionError = message;
             toast.error('Operator execution failed', { description: message });
         } finally {
@@ -166,9 +166,7 @@
                 }
             }
         });
-        if (response.error) {
-            throw new Error(String(response.error) || 'Execution failed');
-        }
+        if (response.error) throw response.error;
         if (!response.data) throw new Error('Operator execution returned no result.');
         return response.data;
     }

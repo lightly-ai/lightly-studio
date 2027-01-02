@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { FilterList } from '$lib/components/FilterList';
-    import type { CategoricalMetadataBucket } from '$lib/hooks/useCategoricalMetadataDistribution/types';
-    import type { CategoricalMetadataValue } from '$lib/services/types';
+    import { FilterList } from '#lib/components/FilterList/index.ts';
+    import type { CategoricalMetadataBucket } from '#lib/hooks/useCategoricalMetadataDistribution/types.ts';
+    import type { CategoricalMetadataValue } from '#lib/services/types.ts';
     import { buildOptions, getCheckboxLabel, getOptionLabel } from './helpers';
 
     interface Props {

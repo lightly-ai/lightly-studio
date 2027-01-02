@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import type { ArrowData } from '$lib/hooks';
+import type { ArrowData } from '#lib/hooks/index.ts';
 
 type Point = { x: number; y: number };
 

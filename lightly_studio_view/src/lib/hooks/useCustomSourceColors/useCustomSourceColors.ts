@@ -1,5 +1,8 @@
-import { isHexColor } from '$lib/components/ui/color-picker/color-picker.helpers';
-import { createCustomColorStore, type CustomColor } from '$lib/hooks/createCustomColorStore';
+import { isHexColor } from '#lib/components/ui/color-picker/color-picker.helpers.ts';
+import {
+    createCustomColorStore,
+    type CustomColor
+} from '#lib/hooks/createCustomColorStore/index.ts';
 
 type SourceColors = Record<string, CustomColor>;
 

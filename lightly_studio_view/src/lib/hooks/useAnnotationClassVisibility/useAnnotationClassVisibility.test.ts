@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({
     store: null as unknown as Writable<string[]>
 }));
 
-vi.mock('$lib/hooks/useSessionStorage/useSessionStorage', async () => {
+vi.mock('#lib/hooks/useSessionStorage/useSessionStorage.ts', async () => {
     const { writable } = await import('svelte/store');
     mocks.store = writable<string[]>([]);
     return { useSessionStorage: () => mocks.store };

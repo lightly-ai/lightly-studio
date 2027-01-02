@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AnnotationType, type AnnotationView } from '$lib/api/lightly_studio_local';
+import { AnnotationType, type AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import { buildClassificationDragData } from './AnnotationsGrid.helpers';
 
 const annotation = {

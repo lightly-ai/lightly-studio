@@ -1,5 +1,5 @@
-import type { CategoricalMetadataBucket } from '$lib/hooks/useCategoricalMetadataDistribution/types';
-import type { CategoricalMetadataValue } from '$lib/services/types';
+import type { CategoricalMetadataBucket } from '#lib/hooks/useCategoricalMetadataDistribution/types.ts';
+import type { CategoricalMetadataValue } from '#lib/services/types.ts';
 
 type SelectableBucket = Exclude<CategoricalMetadataBucket, { kind: 'other' }>;
 export type FilterOption = { bucket: SelectableBucket; retained: boolean };

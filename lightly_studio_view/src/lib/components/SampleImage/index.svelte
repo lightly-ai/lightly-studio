@@ -1,10 +1,10 @@
 <script lang="ts">
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-    import type { ImageSample } from '$lib/services/types';
-    import { cn, getGridImageURL, getGridThumbnailRequestSize } from '$lib/utils';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+    import type { ImageSample } from '#lib/services/types.ts';
+    import { cn, getGridImageURL, getGridThumbnailRequestSize } from '#lib/utils/index.ts';
     import { onMount } from 'svelte';
     import type { SampleImageObjectFit } from './types';
-    import type { GridThumbnailQuality } from '$lib/utils/getGridThumbnailURL/getGridThumbnailURL';
+    import type { GridThumbnailQuality } from '#lib/utils/getGridThumbnailURL/getGridThumbnailURL.ts';
 
     const {
         sample,

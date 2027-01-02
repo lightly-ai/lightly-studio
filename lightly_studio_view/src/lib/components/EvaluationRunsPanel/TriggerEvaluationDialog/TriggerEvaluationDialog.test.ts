@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import TriggerEvaluationDialog from './TriggerEvaluationDialog.svelte';
 
 let annotationCollectionsData: {
@@ -9,7 +9,7 @@ let annotationCollectionsData: {
     annotation_types: string[];
 }[] = [];
 
-vi.mock('$lib/hooks/useAnnotationCollections/useAnnotationCollections', () => ({
+vi.mock('#lib/hooks/useAnnotationCollections/useAnnotationCollections.ts', () => ({
     useAnnotationCollections: () => ({ data: annotationCollectionsData })
 }));
 
@@ -44,13 +44,6 @@ const pickOption = async (
 };
 
 describe('TriggerEvaluationDialog', () => {
-    beforeAll(() => {
-        Element.prototype.scrollIntoView = vi.fn();
-        Element.prototype.hasPointerCapture = vi.fn(() => false);
-        Element.prototype.setPointerCapture = vi.fn();
-        Element.prototype.releasePointerCapture = vi.fn();
-    });
-
     beforeEach(() => {
         annotationCollectionsData = [
             { collection_id: 'a', name: 'gt', annotation_types: ['object_detection'] },
@@ -127,5 +120,21 @@ describe('TriggerEvaluationDialog', () => {
                 config: { iou_threshold: 0.5, classwise: true }
             })
         );
+    });
+
+    it('lists polygon sources in the source pickers of a segmentation task', async () => {
+        annotationCollectionsData = [
+            { collection_id: 'a', name: 'gt', annotation_types: ['polygon'] },
+            { collection_id: 'b', name: 'pred', annotation_types: ['polygon', 'segmentation_mask'] }
+        ];
+        const user = userEvent.setup();
+        render(TriggerEvaluationDialog, { props: defaultProps });
+
+        await pickOption(user, 'evaluation-type-select', 'Semantic Segmentation');
+        await user.click(screen.getByTestId('gt-source-select'));
+
+        expect(await screen.findByRole('option', { name: 'gt' })).toBeInTheDocument();
+        expect(screen.getByRole('option', { name: 'pred' })).toBeInTheDocument();
+        expect(screen.queryByTestId('no-matching-sources-warning')).not.toBeInTheDocument();
     });
 });

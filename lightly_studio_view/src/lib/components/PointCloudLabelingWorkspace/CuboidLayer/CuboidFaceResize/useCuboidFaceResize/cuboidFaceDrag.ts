@@ -1,6 +1,6 @@
 import type { IntersectionEvent } from '@threlte/extras';
 import { Plane, Vector2, Vector3, type Camera, type Raycaster } from 'three';
-import type * as Domain from '$lib/components/PointCloudLabelingWorkspace/domain';
+import type * as Domain from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
 import {
     FACE_DEFINITIONS,
     computeFaceNormalWorld,

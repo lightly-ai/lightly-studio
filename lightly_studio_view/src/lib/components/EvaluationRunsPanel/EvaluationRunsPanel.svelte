@@ -2,12 +2,12 @@
     import ArrowLeft from '@lucide/svelte/icons/arrow-left';
     import Plus from '@lucide/svelte/icons/plus';
     import X from '@lucide/svelte/icons/x';
-    import { Button, PanelTitleBar, Spinner, Typography } from '$lib/components';
-    import { hasMinimumRole, useAuth, usePostHog } from '$lib/hooks';
+    import { Button, PanelTitleBar, Spinner, Typography } from '#lib/components/index.ts';
+    import { hasMinimumRole, useAuth, usePostHog } from '#lib/hooks/index.ts';
 
     import EvaluationRunItem from './EvaluationRunItem/EvaluationRunItem.svelte';
     import TriggerEvaluationDialog from './TriggerEvaluationDialog/TriggerEvaluationDialog.svelte';
-    import { type EvaluationRunView } from '$lib/api/lightly_studio_local';
+    import { type EvaluationRunView } from '#lib/api/lightly_studio_local/index.ts';
 
     interface Props {
         /** Invoked when the user clicks the close button in the panel header. */

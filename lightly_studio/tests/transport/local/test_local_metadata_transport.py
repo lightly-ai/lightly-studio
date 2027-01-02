@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+from uuid import uuid4
+
 import pytest
 
 from lightly_studio.database import db_manager
+from lightly_studio.errors import NotFoundError
 from lightly_studio.metadata.gps_coordinate import GPSCoordinate
 from lightly_studio.models.query_expr import FieldRef
 from lightly_studio.models.sample_query import SampleQueryRequest, SortKey
@@ -10,7 +13,7 @@ from lightly_studio.models.sort_direction import SortDirection
 from lightly_studio.resolvers import metadata_resolver
 from lightly_studio.transport.local.local_metadata_transport import LocalMetadataTransport
 from lightly_studio.transport.metadata_transport import MetadataTransport
-from tests.helpers_resolvers import create_collection, create_image
+from tests.helpers_resolvers import create_collection, create_groups, create_image
 
 
 @pytest.mark.usefixtures("patch_collection")
@@ -84,6 +87,29 @@ class TestLocalMetadataTransport:
         gps = metadata[image_a.sample_id]["gps"]
         assert isinstance(gps, GPSCoordinate)
         assert gps.as_dict() == {"lat": 1.0, "lon": 2.0}
+
+    def test_query__groups(self) -> None:
+        session = db_manager.persistent_session()
+        collection_id, group_ids = create_groups(session=session, count=1)
+        metadata_resolver.bulk_update_metadata(
+            session=session, sample_metadata=[(group_ids[0], {"weather": "sunny"})]
+        )
+        transport: MetadataTransport = LocalMetadataTransport()
+
+        metadata = transport.query(
+            collection_id=collection_id, request=SampleQueryRequest(), limit=None
+        )
+
+        assert metadata == {group_ids[0]: {"weather": "sunny"}}
+
+    def test_query__unknown_collection(self) -> None:
+        collection_id = uuid4()
+        transport: MetadataTransport = LocalMetadataTransport()
+
+        with pytest.raises(
+            NotFoundError, match=rf"^Collection with ID {collection_id} not found\.$"
+        ):
+            transport.query(collection_id=collection_id, request=SampleQueryRequest(), limit=None)
 
     def test_update(self) -> None:
         session = db_manager.persistent_session()

@@ -13,8 +13,15 @@
     let durationS = $state(120);
     let isPlaying = $state(false);
     let isMuted = $state(true);
+    let volume = $state(1);
     let isFullscreen = $state(false);
     let playbackRate = $state(1);
+
+    // Two disjoint spans, like after a seek ahead past the loaded data.
+    const bufferedRanges = [
+        { startS: 0, endS: 40 },
+        { startS: 60, endS: 75 }
+    ];
 
     // Separate state for the short-clip story so its arrow-key stepping is
     // independent of the Playground.
@@ -28,12 +35,23 @@
             {currentTimeS}
             {durationS}
             {isPlaying}
+            {volume}
             {isMuted}
             {isFullscreen}
             {playbackRate}
+            {bufferedRanges}
             onPlayPause={() => (isPlaying = !isPlaying)}
             onSeek={(timeS) => (currentTimeS = timeS)}
-            onToggleMute={() => (isMuted = !isMuted)}
+            onVolumeChange={(nextVolume) => {
+                volume = nextVolume;
+                isMuted = nextVolume === 0;
+            }}
+            onToggleMute={() => {
+                // Same as the player: unmuting at volume 0 restores half volume.
+                const isSilent = isMuted || volume === 0;
+                if (volume === 0) volume = 0.5;
+                isMuted = !isSilent;
+            }}
             onToggleFullscreen={() => (isFullscreen = !isFullscreen)}
             onPlaybackRateChange={(rate) => (playbackRate = rate)}
         />
@@ -46,11 +64,14 @@
             currentTimeS={15}
             durationS={120}
             isPlaying={false}
+            volume={1}
             isMuted={true}
             isFullscreen={false}
             playbackRate={1}
+            {bufferedRanges}
             onPlayPause={() => {}}
             onSeek={() => {}}
+            onVolumeChange={() => {}}
             onToggleMute={() => {}}
             onToggleFullscreen={() => {}}
             onPlaybackRateChange={() => {}}
@@ -69,11 +90,13 @@
             currentTimeS={shortCurrentTimeS}
             durationS={4}
             isPlaying={false}
+            volume={1}
             isMuted={true}
             isFullscreen={false}
             playbackRate={1}
             onPlayPause={() => {}}
             onSeek={(timeS) => (shortCurrentTimeS = timeS)}
+            onVolumeChange={() => {}}
             onToggleMute={() => {}}
             onToggleFullscreen={() => {}}
             onPlaybackRateChange={() => {}}
@@ -87,11 +110,13 @@
             currentTimeS={118}
             durationS={120}
             isPlaying={true}
+            volume={1}
             isMuted={false}
             isFullscreen={true}
             playbackRate={1}
             onPlayPause={() => {}}
             onSeek={() => {}}
+            onVolumeChange={() => {}}
             onToggleMute={() => {}}
             onToggleFullscreen={() => {}}
             onPlaybackRateChange={() => {}}

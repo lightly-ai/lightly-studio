@@ -6,9 +6,11 @@ import logging
 from typing import IO, Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi import Path as FastAPIPath
 
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_BAD_REQUEST,
     HTTP_STATUS_INTERNAL_SERVER_ERROR,
@@ -31,7 +33,9 @@ _LARGE_UPLOAD_WARNING_BYTES = 20 * 1024 * 1024
 
 
 @image_embedding_router.post(
-    "/image_embedding/from_file/for_collection/{collection_id}", response_model=list[float]
+    "/image_embedding/from_file/for_collection/{collection_id}",
+    response_model=list[float],
+    dependencies=[Depends(authorization.require(action=Action.EMBEDDING_COMPUTE))],
 )
 def embed_image_from_file(
     session: SessionDep,

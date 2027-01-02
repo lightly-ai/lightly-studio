@@ -3,6 +3,7 @@ import type { DrawBrushDotParams, DrawBrushLineParams, EnsureSourceMaskContext }
 
 interface CreateBrushDrawerParams {
     ensureSourceMaskContext: EnsureSourceMaskContext;
+    ensureStrokeMaskContext: EnsureSourceMaskContext;
 }
 
 export interface BrushDrawer {
@@ -12,7 +13,8 @@ export interface BrushDrawer {
 
 // Brush strokes are filled as whole-pixel rects, so the mask gets no antialiased edges.
 export function createBrushDrawer({
-    ensureSourceMaskContext
+    ensureSourceMaskContext,
+    ensureStrokeMaskContext
 }: CreateBrushDrawerParams): BrushDrawer {
     const drawBrushDot = ({
         point,
@@ -24,12 +26,13 @@ export function createBrushDrawer({
         const context = ensureSourceMaskContext(width, height);
         if (!context) return;
 
-        prepareContext(context, compositeOperation);
         const anchor = getBrushAnchor(point, brushSize);
-        fillSpans(
+        fillSpans({
             context,
-            getStrokeSpans({ from: anchor, to: anchor, size: brushSize, width, height })
-        );
+            strokeContext: ensureStrokeMaskContext(width, height),
+            compositeOperation,
+            spans: getStrokeSpans({ from: anchor, to: anchor, size: brushSize, width, height })
+        });
     };
 
     const drawBrushLine = ({
@@ -43,15 +46,19 @@ export function createBrushDrawer({
         const context = ensureSourceMaskContext(width, height);
         if (!context) return;
 
-        prepareContext(context, compositeOperation);
-        const strokeSpans = getStrokeSpans({
+        const spans = getStrokeSpans({
             from: getBrushAnchor(from, brushSize),
             to: getBrushAnchor(to, brushSize),
             size: brushSize,
             width,
             height
         });
-        fillSpans(context, strokeSpans);
+        fillSpans({
+            context,
+            strokeContext: ensureStrokeMaskContext(width, height),
+            compositeOperation,
+            spans
+        });
     };
 
     return {
@@ -68,8 +75,19 @@ function prepareContext(
     context.fillStyle = 'black';
 }
 
-function fillSpans(context: CanvasRenderingContext2D, spans: BrushSpan[]) {
+interface FillSpansParams {
+    context: CanvasRenderingContext2D;
+    strokeContext: CanvasRenderingContext2D | null;
+    compositeOperation: GlobalCompositeOperation;
+    spans: BrushSpan[];
+}
+
+// The stroke canvas always paints, so it keeps the stroke's own pixels even when the preview erases.
+function fillSpans({ context, strokeContext, compositeOperation, spans }: FillSpansParams) {
+    prepareContext(context, compositeOperation);
+    if (strokeContext) prepareContext(strokeContext, 'source-over');
     for (const span of spans) {
         context.fillRect(span.xStart, span.y, span.width, 1);
+        strokeContext?.fillRect(span.xStart, span.y, span.width, 1);
     }
 }

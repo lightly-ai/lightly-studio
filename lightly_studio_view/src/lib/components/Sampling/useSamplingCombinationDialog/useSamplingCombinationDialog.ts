@@ -1,9 +1,12 @@
 import { derived, fromStore, get, writable, type Readable } from 'svelte/store';
-import { useGlobalStorage } from '$lib/hooks';
-import { useSamplingDialog } from '$lib/hooks/useSamplingDialog/useSamplingDialog';
-import { isStrategyInstanceValid, type StrategyInstance } from '$lib/hooks/useStrategyBuilder';
-import { useSubmitCombinationSelection } from '$lib/hooks/useSubmitCombinationSelection/useSubmitCombinationSelection';
-import { useTags } from '$lib/hooks/useTags/useTags';
+import { useGlobalStorage } from '#lib/hooks/index.ts';
+import { useSamplingDialog } from '#lib/hooks/useSamplingDialog/useSamplingDialog.ts';
+import {
+    isStrategyInstanceValid,
+    type StrategyInstance
+} from '#lib/hooks/useStrategyBuilder/index.ts';
+import { useSubmitCombinationSelection } from '#lib/hooks/useSubmitCombinationSelection/useSubmitCombinationSelection.ts';
+import { useTags } from '#lib/hooks/useTags/useTags.ts';
 import { useSamplingAvailability } from './useSamplingAvailability';
 import { useSelectionFilter } from './useSelectionFilter';
 
@@ -146,7 +149,6 @@ export function useSamplingCombinationDialog({
     async function submitSelection() {
         const success = await submit({
             collectionId: getCollectionId(),
-            isVideoCollection: getIsVideoCollection(),
             instances: get(instances),
             nSamplesToSelect: get(nSamplesToSelect) ?? 0,
             selectionResultTagName: get(selectionResultTagName),

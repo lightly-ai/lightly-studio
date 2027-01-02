@@ -11,7 +11,7 @@ from lightly_studio.core.mcap.recording import Recording
 from lightly_studio.core.mcap.type_definitions import StaticTransform
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.mcap_group_component_definition import McapDataType
-from lightly_studio.models.recording import RecordingFormat
+from lightly_studio.models.recording import RecordingFormat, RecordingView
 from lightly_studio.resolvers import (
     collection_resolver,
     mcap_group_component_definition_resolver,
@@ -31,6 +31,7 @@ class TestRecording:
         assert recording.uri == "/data/perception.mcap"
         assert recording.recording_format == RecordingFormat.MCAP
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_sensor_calibrations(self, persistent_session: Session) -> None:
         recording = _create_recording(session=persistent_session, uri="/data/perception.mcap")
         front = _create_component_collection_id(
@@ -53,12 +54,14 @@ class TestRecording:
         assert calibrations[0].height == 480
         assert calibrations[0].k == CAMERA_MATRIX
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_sensor_calibrations__empty(self, persistent_session: Session) -> None:
         recording = _create_recording(session=persistent_session, uri="/data/perception.mcap")
 
         with pytest.raises(ValueError, match="rows must be non-empty"):
             recording.add_sensor_calibrations(calibrations=[])
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_sensor_calibrations__point_cloud_component(
         self, persistent_session: Session
     ) -> None:
@@ -90,6 +93,7 @@ class TestRecording:
             recording.add_sensor_calibrations(calibrations=[calibration])
         persistent_session.rollback()
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_static_transforms(self, persistent_session: Session) -> None:
         recording = _create_recording(session=persistent_session, uri="/data/perception.mcap")
 
@@ -116,6 +120,7 @@ class TestRecording:
             (0.0, 0.0, 0.6, 0.8)
         )
 
+    @pytest.mark.usefixtures("both_transports")
     def test_set_reference_frame_ids(self, persistent_session: Session) -> None:
         recording = _create_recording(session=persistent_session, uri="/data/perception.mcap")
 
@@ -139,7 +144,7 @@ def _create_recording(session: Session, uri: str) -> Recording:
     )
     inner = recording_resolver.get_by_id(session=session, recording_id=recording_id)
     assert inner is not None
-    return Recording(session=session, inner=inner)
+    return Recording(inner=RecordingView.model_validate(obj=inner))
 
 
 def _create_component_collection_id(

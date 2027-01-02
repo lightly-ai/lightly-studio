@@ -2,8 +2,8 @@
     import type {
         ChannelSummaryView,
         AnnotationView
-    } from '$lib/api/lightly_studio_local/types.gen';
-    import type { PointBatch } from '$lib/components/PointCloudViewer';
+    } from '#lib/api/lightly_studio_local/types.gen.ts';
+    import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
     import type { AnnotationClassColor } from './projectionOverlay';
     import type { SourceStylesById } from '../useSourceStyles';
     import CameraProjectionFrame from './CameraProjectionFrame/CameraProjectionFrame.svelte';
@@ -11,14 +11,14 @@
     import { useCameraFrame } from './CameraProjectionFrame/useCameraFrame/useCameraFrame.svelte';
     import { useOpenCamera } from './useOpenCamera/useOpenCamera.svelte';
     import type { HistoryMode } from '../workspaceOptions';
-    import { useSettings } from '$lib/hooks';
-    import { useTickCameraFrames, useTickDetails } from '$lib/hooks';
+    import { useSettings } from '#lib/hooks/index.ts';
+    import { useTickCameraFrames, useTickDetails } from '#lib/hooks/index.ts';
     import ProjectionControls from './ProjectionControls.svelte';
     import { useProjectionSettings } from './useProjectionSettings/useProjectionSettings.svelte';
     import { WorkspacePanel } from '../WorkspacePanel';
     import { PanelDockToggle, type PanelDock } from '../PanelDockToggle';
     import { WorkspaceChannelSelect } from '../WorkspaceChannelSelect';
-    import { cn } from '$lib/utils';
+    import { cn } from '#lib/utils/index.ts';
 
     interface Props {
         datasetId: string;

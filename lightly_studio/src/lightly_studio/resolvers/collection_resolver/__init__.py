@@ -27,9 +27,6 @@ from lightly_studio.resolvers.collection_resolver.get_annotation_collections_by_
 from lightly_studio.resolvers.collection_resolver.get_annotation_counts_by_collection_ids import (
     get_annotation_counts_by_collection_ids,
 )
-from lightly_studio.resolvers.collection_resolver.get_annotation_source_by_name import (
-    get_annotation_source_by_name,
-)
 from lightly_studio.resolvers.collection_resolver.get_annotation_types_by_collection_ids import (
     get_annotation_types_by_collection_ids,
 )
@@ -43,6 +40,9 @@ from lightly_studio.resolvers.collection_resolver.get_collection_details import 
 )
 from lightly_studio.resolvers.collection_resolver.get_collections_overview import (
     get_collections_overview,
+)
+from lightly_studio.resolvers.collection_resolver.get_dataset_ids_by_ids import (
+    get_dataset_ids_by_ids,
 )
 from lightly_studio.resolvers.collection_resolver.get_group_components import (
     get_group_components,
@@ -76,12 +76,12 @@ __all__ = [
     "get_annotation_collections",
     "get_annotation_collections_by_dataset_id",
     "get_annotation_counts_by_collection_ids",
-    "get_annotation_source_by_name",
     "get_annotation_types_by_collection_ids",
     "get_by_id",
     "get_by_name",
     "get_collection_details",
     "get_collections_overview",
+    "get_dataset_ids_by_ids",
     "get_filtered_samples_count",
     "get_group_components",
     "get_names_by_ids",

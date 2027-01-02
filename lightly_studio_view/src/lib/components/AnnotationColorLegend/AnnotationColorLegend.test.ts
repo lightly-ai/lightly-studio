@@ -1,14 +1,14 @@
-import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
+import { useCustomLabelColors } from '#lib/hooks/useCustomLabelColors.ts';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AnnotationColorLegend from './AnnotationColorLegend.svelte';
 
-vi.mock('$lib/hooks/useSaveAnnotationClassColor/useSaveAnnotationClassColor.svelte', () => ({
+vi.mock('#lib/hooks/useSaveAnnotationClassColor/useSaveAnnotationClassColor.svelte.ts', () => ({
     useSaveAnnotationClassColor: () => ({ saveClassColor: vi.fn().mockResolvedValue(undefined) })
 }));
 
 const auth = vi.hoisted(() => ({ role: undefined as string | undefined }));
-vi.mock('$lib/hooks/useAuth/useAuth', () => ({
+vi.mock('#lib/hooks/useAuth/useAuth.ts', () => ({
     default: () => ({
         user: auth.role ? { role: auth.role, email: `${auth.role}@example.com` } : undefined,
         isAuthenticated: !!auth.role

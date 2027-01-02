@@ -4,7 +4,7 @@ import { render } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import { FACE_DEFINITIONS } from '../cuboidFaceResize';
 import { useCuboidFaceResize } from './useCuboidFaceResize.svelte';
-import CuboidFaceResizeHarness from './CuboidFaceResizeHarness.svelte';
+import CuboidFaceResizeHarness from './CuboidFaceResizeHarness.test.svelte';
 
 const mocks = vi.hoisted(() => ({
     useThrelte: vi.fn(),

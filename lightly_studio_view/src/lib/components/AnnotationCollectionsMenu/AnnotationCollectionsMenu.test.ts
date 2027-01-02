@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AnnotationCollectionsMenu from './AnnotationCollectionsMenu.svelte';
 
 const { trackEvent } = vi.hoisted(() => ({ trackEvent: vi.fn() }));
-vi.mock('$lib/hooks', async (importOriginal) => {
+vi.mock('#lib/hooks/index.ts', async (importOriginal) => {
     const actual = await importOriginal();
     return {
         ...(actual as object),
@@ -19,11 +19,11 @@ const mocks = vi.hoisted(() => ({
     enforceColoringByClassStore: null as unknown as Writable<boolean>
 }));
 
-vi.mock('$lib/hooks/useAnnotationCollections/useAnnotationCollections', () => ({
+vi.mock('#lib/hooks/useAnnotationCollections/useAnnotationCollections.ts', () => ({
     useAnnotationCollections: vi.fn(() => ({ data: mocks.collections }))
 }));
 
-vi.mock('$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter', async () => {
+vi.mock('#lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter.ts', async () => {
     const { derived, writable } = await import('svelte/store');
     // A real writable backs the store so the controlled checkboxes reflect intermediate
     // state across consecutive toggles.
@@ -39,7 +39,7 @@ vi.mock('$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilte
     };
 });
 
-vi.mock('$lib/hooks/useSettings', async () => {
+vi.mock('#lib/hooks/useSettings.ts', async () => {
     const { writable } = await import('svelte/store');
     mocks.enforceColoringByClassStore = writable<boolean>(false);
     return {

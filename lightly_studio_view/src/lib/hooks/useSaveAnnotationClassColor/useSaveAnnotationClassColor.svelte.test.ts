@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'svelte-sonner';
-import { setAnnotationClasses } from '$lib/hooks/useCustomLabelColors';
+import { setAnnotationClasses } from '#lib/hooks/useCustomLabelColors.ts';
 import { useSaveAnnotationClassColor } from './useSaveAnnotationClassColor.svelte';
 
 const mocks = vi.hoisted(() => ({

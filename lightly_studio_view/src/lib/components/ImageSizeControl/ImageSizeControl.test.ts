@@ -8,7 +8,7 @@ import ImageSizeControl from './ImageSizeControl.svelte';
 const sampleSize = writable({ width: 4, height: 4 });
 const updateSampleSize = vi.fn();
 
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => ({
         updateSampleSize,
         sampleSize

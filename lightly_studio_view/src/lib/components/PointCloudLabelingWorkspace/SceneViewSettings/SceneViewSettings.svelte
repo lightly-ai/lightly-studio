@@ -1,8 +1,8 @@
 <script lang="ts">
     import Settings2 from '@lucide/svelte/icons/settings-2';
-    import { Checkbox } from '$lib/components/ui/checkbox';
-    import { Button } from '$lib/components/ui/button';
-    import * as Popover from '$lib/components/ui/popover';
+    import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
+    import { Button } from '#lib/components/ui/button/index.ts';
+    import * as Popover from '#lib/components/ui/popover/index.ts';
     import type { ComponentProps, Snippet } from 'svelte';
     import AccumulationSettings from './AccumulationSettings.svelte';
     import EgoRangeSettings from './EgoRangeSettings.svelte';

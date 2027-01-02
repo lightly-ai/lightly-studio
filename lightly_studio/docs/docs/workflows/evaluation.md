@@ -140,8 +140,8 @@ summary.
     Matched pairs count as true positives (`tp`). Unmatched predictions count as false positives
     (`fp`). Unmatched ground truth masks count as false negatives (`fn`).
 
-    Both the ground-truth and the prediction annotation source must contain segmentation-mask
-    annotations, the same type semantic segmentation uses.
+    The ground-truth and the prediction annotation source can each contain segmentation masks,
+    polygons, or a mix of both. Polygons are converted to masks before scoring, as COCOeval does.
 
     The `classwise` setting controls whether matching is restricted to masks with the same class
     label. With `classwise=True`, a predicted `dog` mask can only match a ground truth `dog` mask.
@@ -163,6 +163,9 @@ summary.
 
     Semantic segmentation evaluation populates the confusion matrix from the per-pixel ground truth
     and predicted class labels.
+
+    The ground-truth and the prediction annotation source can each contain segmentation masks,
+    polygons, or a mix of both. Polygons are converted to masks before scoring, as COCOeval does.
 
     Per-sample metric stored: `miou` (mean Intersection over Union). It is computed per image by
     calculating the IoU for each class present in either the ground truth or the prediction, then

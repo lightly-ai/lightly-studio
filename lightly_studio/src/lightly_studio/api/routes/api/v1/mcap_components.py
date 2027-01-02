@@ -1,4 +1,4 @@
-"""v1 routes to create and read the MCAP components of a group collection."""
+"""v1 routes to create, read, and update the MCAP components of a group collection."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from lightly_studio.models.collection import SampleType
 from lightly_studio.models.mcap_group_component_definition import (
     McapComponentsCreateRequest,
     McapComponentView,
+    McapDefinitionUpdateRequest,
 )
 from lightly_studio.resolvers import mcap_group_component_definition_resolver
 
@@ -53,4 +54,25 @@ def v1_read_mcap_components(session: SessionDep, collection_id: UUID) -> list[Mc
         raise ValueError("Can only get group components for collections of type GROUP.")
     return mcap_group_component_definition_resolver.get_components_by_group_collection_id(
         session=session, group_collection_id=collection_id
+    )
+
+
+@mcap_components_router.post(
+    "/collections/{collection_id}:updateMcapDefinition",
+    status_code=HTTP_STATUS_NO_CONTENT,
+    dependencies=[Depends(authorization.require(action=Action.COLLECTION_UPDATE))],
+)
+def v1_update_mcap_definition(
+    session: SessionDep, collection_id: UUID, request: McapDefinitionUpdateRequest
+) -> None:
+    """Fill the channel and the frame of an MCAP component collection, first write wins.
+
+    A value that is already set does not change. A collection without an MCAP definition gives
+    status 400.
+    """
+    mcap_group_component_definition_resolver.update(
+        session=session,
+        collection_id=collection_id,
+        channel_id=request.channel_id,
+        frame_id=request.frame_id,
     )

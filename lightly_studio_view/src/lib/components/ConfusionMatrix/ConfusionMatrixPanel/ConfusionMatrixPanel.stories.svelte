@@ -14,7 +14,7 @@
 </script>
 
 <script lang="ts">
-    import { coco80Classes } from '../fixtures';
+    import { coco80Classes } from '../ConfusionMatrix.testHelpers';
 </script>
 
 <Story name="Default">

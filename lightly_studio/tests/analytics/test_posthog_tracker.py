@@ -51,8 +51,7 @@ def test_init(mocker: MockerFixture) -> None:
         host=POSTHOG_HOST,
         max_retries=posthog_tracker.MAX_RETRIES,
         timeout=posthog_tracker.REQUEST_TIMEOUT_SECONDS,
-        enable_exception_autocapture=True,
-        before_send=posthog_tracker._redact_sqlalchemy_parameters,
+        enable_exception_autocapture=False,
     )
 
 
@@ -86,14 +85,6 @@ def test_init__leaves_a_handler_the_caller_attached_working(mocker: MockerFixtur
     assert len(own.records) == 1
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "PostHog's thread_exception_handler never calls the original threading.excepthook, so "
-        "thread-crash tracebacks are silenced for anyone who imports lightly_studio with analytics "
-        "enabled."
-    ),
-)
 def test_init__does_not_replace_threading_excepthook(mocker: MockerFixture) -> None:
     mocker.patch.object(install_id, "get_install_id", return_value=INSTALL_ID)
     original = threading.excepthook
@@ -107,14 +98,6 @@ def test_init__does_not_replace_threading_excepthook(mocker: MockerFixture) -> N
             tracker.shutdown()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "PostHog's exception autocapture installs a sys.excepthook that sends all unhandled "
-        "exceptions — including those from unrelated user code — to PostHog. A script raising "
-        "FileNotFoundError('/home/alice/secret.csv') would send that path to our servers."
-    ),
-)
 def test_init__does_not_replace_sys_excepthook(mocker: MockerFixture) -> None:
     mocker.patch.object(install_id, "get_install_id", return_value=INSTALL_ID)
     original = sys.excepthook
@@ -174,18 +157,61 @@ def test_track(mocker: MockerFixture) -> None:
 
 
 def test_track_exception(mocker: MockerFixture) -> None:
+    """Only the type and the frames inside the package are sent, no message and no full paths."""
     mocker.patch.object(install_id, "get_install_id", return_value=INSTALL_ID)
     mocker.patch.object(posthog_tracker, "_common_properties", return_value={"os": "Linux"})
     client = mocker.patch.object(posthog_tracker, "Posthog").return_value
-    exc = ValueError("something went wrong")
-
-    PostHogTracker(project_api_key="phc_test", host=POSTHOG_HOST).track_exception(exc=exc)
-
-    client.capture_exception.assert_called_once_with(
-        exception=exc,
-        distinct_id=str(INSTALL_ID),
-        properties={"os": "Linux"},
+    # A function that seems to come from a file inside the package.
+    namespace: dict[str, object] = {"__name__": "lightly_studio.fake_module"}
+    exec(
+        compile(
+            "def fail(message):\n    raise ValueError(message)\n",
+            str(posthog_tracker._PACKAGE_DIR / "fake_module.py"),
+            "exec",
+        ),
+        namespace,
     )
+    fail = namespace["fail"]
+    assert callable(fail)
+    try:
+        fail("/home/user/secret/image.png not found")
+    except ValueError as exc:
+        caught = exc
+
+    PostHogTracker(project_api_key="phc_test", host=POSTHOG_HOST).track_exception(exc=caught)
+
+    client.capture_exception.assert_not_called()
+    client.capture.assert_called_once_with(
+        event="$exception",
+        distinct_id=str(INSTALL_ID),
+        properties={
+            "os": "Linux",
+            "$exception_type": "ValueError",
+            "$exception_list": [
+                {
+                    "type": "ValueError",
+                    "value": "",
+                    "mechanism": {"type": "generic", "handled": True},
+                    "stacktrace": {
+                        "type": "raw",
+                        "frames": [
+                            {
+                                "platform": "python",
+                                "module": "lightly_studio.fake_module",
+                                "filename": "lightly_studio/fake_module.py",
+                                "function": "fail",
+                                "lineno": 2,
+                                "in_app": True,
+                            }
+                        ],
+                    },
+                }
+            ],
+        },
+    )
+    sent = str(client.capture.call_args)
+    assert "secret" not in sent
+    assert __file__ not in sent
 
 
 def test_shutdown(mocker: MockerFixture) -> None:
@@ -195,85 +221,6 @@ def test_shutdown(mocker: MockerFixture) -> None:
     PostHogTracker(project_api_key="phc_test", host=POSTHOG_HOST).shutdown()
 
     client.shutdown.assert_called_once_with()
-
-
-def test_redact_sqlalchemy_parameters__redacts_exception_list_value() -> None:
-    event: dict[str, object] = {
-        "properties": {
-            "$exception_message": "error [parameters: {'col': 'secret'}]",
-            "$exception_list": [
-                {"type": "OperationalError", "value": "error [parameters: {'col': 'secret'}]"},
-            ],
-        }
-    }
-
-    result = posthog_tracker._redact_sqlalchemy_parameters(event)
-
-    properties = result["properties"]
-    assert isinstance(properties, dict)
-    assert properties["$exception_message"] == "error [parameters: <redacted>]"
-    exception_list = properties["$exception_list"]
-    assert isinstance(exception_list, list)
-    assert exception_list[0]["value"] == "error [parameters: <redacted>]"
-
-
-def test_redact_sqlalchemy_parameters__redacts_nested_brackets_in_values() -> None:
-    """Parameter values containing ] (e.g. list literals) must not cause early truncation."""
-    event: dict[str, object] = {
-        "properties": {
-            "$exception_message": "error [parameters: {'ids': [1, 2, 3]}]",
-            "$exception_list": [
-                {"type": "OperationalError", "value": "error [parameters: {'ids': [1, 2, 3]}]"},
-            ],
-        }
-    }
-
-    result = posthog_tracker._redact_sqlalchemy_parameters(event)
-
-    properties = result["properties"]
-    assert isinstance(properties, dict)
-    assert properties["$exception_message"] == "error [parameters: <redacted>]"
-    exception_list = properties["$exception_list"]
-    assert isinstance(exception_list, list)
-    assert exception_list[0]["value"] == "error [parameters: <redacted>]"
-
-
-def test_redact_sqlalchemy_parameters__preserves_exception_type_and_frames() -> None:
-    event: dict[str, object] = {
-        "properties": {
-            "$exception_message": "error [parameters: {'x': 1}]",
-            "$exception_list": [
-                {
-                    "type": "OperationalError",
-                    "value": "error [parameters: {'x': 1}]",
-                    "stacktrace": {"frames": [{"filename": "db.py", "lineno": 42}]},
-                },
-            ],
-        }
-    }
-
-    result = posthog_tracker._redact_sqlalchemy_parameters(event)
-
-    properties = result["properties"]
-    assert isinstance(properties, dict)
-    exception_list = properties["$exception_list"]
-    assert isinstance(exception_list, list)
-    assert exception_list[0]["type"] == "OperationalError"
-    assert exception_list[0]["stacktrace"] == {"frames": [{"filename": "db.py", "lineno": 42}]}
-
-
-def test_redact_sqlalchemy_parameters__passes_through_non_exception_event() -> None:
-    event: dict[str, object] = {
-        "event": "app_launched",
-        "properties": {"os": "Linux", "lightly_studio_version": "1.0.0"},
-    }
-
-    result = posthog_tracker._redact_sqlalchemy_parameters(event)
-
-    assert result == {
-        "event": "app_launched",
-        "properties": {"os": "Linux", "lightly_studio_version": "1.0.0"},
-    }
 
 
 def test_common_properties(mocker: MockerFixture) -> None:

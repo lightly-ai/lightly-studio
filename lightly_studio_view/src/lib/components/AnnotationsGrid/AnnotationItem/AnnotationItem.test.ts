@@ -1,13 +1,13 @@
 import { render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import { useAnnotationClassVisibility } from '$lib/hooks';
-import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
-import { useHideAnnotations } from '$lib/hooks/useHideAnnotations';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import { useAnnotationClassVisibility } from '#lib/hooks/index.ts';
+import { useCustomLabelColors } from '#lib/hooks/useCustomLabelColors.ts';
+import { useHideAnnotations } from '#lib/hooks/useHideAnnotations.ts';
 import AnnotationItem from './AnnotationItem.svelte';
 
-vi.mock('$lib/components', async () => {
-    const module = await import('./AnnotationCanvas.mock.svelte');
+vi.mock('#lib/components/index.ts', async () => {
+    const module = await import('./AnnotationCanvasMock.test.svelte');
     return { AnnotationCanvas: module.default };
 });
 

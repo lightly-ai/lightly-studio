@@ -1,10 +1,14 @@
 import { tick } from 'svelte';
-import type { TrackWithClassNameView } from '$lib/api/lightly_studio_local';
+import type { TrackWithClassNameView } from '#lib/api/lightly_studio_local/index.ts';
 import { createTrackEditingState } from './createTrackEditingState';
-import { useTracks, useUpdateAnnotationsMutation, useUpdateTrackMutation } from '$lib/hooks';
-import { usePointCloudWorkspaceLayoutContext } from '$lib/components/PointCloudLabelingWorkspace/pointCloudWorkspaceLayoutContext.svelte';
+import {
+    useTracks,
+    useUpdateAnnotationsMutation,
+    useUpdateTrackMutation
+} from '#lib/hooks/index.ts';
+import { usePointCloudWorkspaceLayoutContext } from '#lib/components/PointCloudLabelingWorkspace/pointCloudWorkspaceLayoutContext.svelte.ts';
 import { getParentTrackChoices } from './getParentTrackChoices';
-import { filterTracksByAnnotationClass } from '$lib/components/TrackSelect/filterTracksByAnnotationClass';
+import { filterTracksByAnnotationClass } from '#lib/components/TrackSelect/filterTracksByAnnotationClass.ts';
 
 interface Params {
     getAnnotation: () => {
@@ -49,10 +53,17 @@ export function useAnnotationTrackEditing({
 
     const state = createTrackEditingState({ refresh });
 
+    // A new cuboid in a track changes the interpolated cuboids of the track.
+    const isTrackLocked = ({ object_track_number }: TrackWithClassNameView) =>
+        getLayoutState().isTrackLocked({
+            object_track_number,
+            annotation_source_id: annotation.annotationSourceId
+        });
     const availableTracks = $derived(
         filterTracksByAnnotationClass(tracks, annotation.annotationClassName).filter(
             (t) =>
-                !occupiedTrackIds.has(t.object_track_id) || t.object_track_id === annotation.trackId
+                t.object_track_id === annotation.trackId ||
+                (!occupiedTrackIds.has(t.object_track_id) && !isTrackLocked(t))
         )
     );
     const currentTrack = $derived(

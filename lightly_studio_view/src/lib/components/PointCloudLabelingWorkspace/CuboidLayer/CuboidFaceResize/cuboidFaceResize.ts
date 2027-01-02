@@ -2,7 +2,7 @@ import type {
     CameraMode,
     Quaternion,
     Vector3
-} from '$lib/components/PointCloudLabelingWorkspace/domain';
+} from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
 
 /** Minimum allowed cuboid dimension in meters. */
 export const MIN_CUBOID_SIZE = 0.01;

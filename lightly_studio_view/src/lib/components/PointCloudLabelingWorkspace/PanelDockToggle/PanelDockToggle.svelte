@@ -6,7 +6,7 @@
 <script lang="ts">
     import PanelBottom from '@lucide/svelte/icons/panel-bottom';
     import PanelRight from '@lucide/svelte/icons/panel-right';
-    import { Button } from '$lib/components';
+    import { Button } from '#lib/components/index.ts';
 
     /** Moves a panel between the bottom and the right of the scene; the icon shows the target. */
     interface Props {

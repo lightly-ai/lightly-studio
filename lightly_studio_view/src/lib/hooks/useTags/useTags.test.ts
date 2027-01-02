@@ -1,13 +1,13 @@
 const { trackEvent } = vi.hoisted(() => ({ trackEvent: vi.fn() }));
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     usePostHog: () => ({ trackEvent })
 }));
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useTags } from './useTags';
 import { get } from 'svelte/store';
-import type { TagView } from '$lib/services/types';
-import * as lightly_studio_local from '$lib/api/lightly_studio_local';
+import type { TagView } from '#lib/services/types.ts';
+import * as lightly_studio_local from '#lib/api/lightly_studio_local/index.ts';
 import { waitFor } from '@testing-library/svelte';
 import { useGlobalStorage } from '../useGlobalStorage';
 
@@ -242,6 +242,17 @@ describe('useTags Hook', () => {
         setTagsSelected(['2', '3']);
 
         expect(get(tagsSelected)).toEqual(new Set(['2', '3']));
+    });
+
+    it('filters to one tag without tracking individual toggles for a shortcut', () => {
+        const { tagsSelected, setTagsSelected, filterToTag } = useTags({
+            collection_id: 'shortcut'
+        });
+        setTagsSelected(['1', '2']);
+        trackEvent.mockClear();
+        filterToTag('3');
+        expect(get(tagsSelected)).toEqual(new Set(['3']));
+        expect(trackEvent).not.toHaveBeenCalled();
     });
 
     it('fires grid_filter_toggled for each tag changed by setTagsSelected', async () => {

@@ -1,7 +1,7 @@
 import type { QueryStatus } from '@tanstack/svelte-query';
 import type { Meta, StoryObj } from '@storybook/sveltekit';
 import { fn } from 'storybook/test';
-import { createStrategyInstance } from '$lib/hooks';
+import { createStrategyInstance } from '#lib/hooks/index.ts';
 import StrategyMenu from './StrategyMenu.svelte';
 
 function fields(status: QueryStatus) {

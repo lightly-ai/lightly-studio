@@ -59,4 +59,32 @@ describe('createLabelIdLookup', () => {
 
         await expect(getLabelId('dog')).resolves.toBe('dog-id-of-dataset-2');
     });
+
+    it('creates the class again after the created class got another name', async () => {
+        let labels = [{ annotation_label_name: 'cat', annotation_label_id: 'cat-id' }];
+        const createLabel = vi
+            .fn()
+            .mockResolvedValueOnce('dog-id')
+            .mockResolvedValueOnce('new-dog-id');
+        const getLabelId = createLabelIdLookup({
+            getLabels: async () => labels,
+            createLabel,
+            getDatasetId: () => 'dataset-1'
+        });
+
+        await expect(getLabelId('dog')).resolves.toBe('dog-id');
+        labels = [{ annotation_label_name: 'wolf', annotation_label_id: 'dog-id' }];
+
+        await expect(getLabelId('dog')).resolves.toBe('new-dog-id');
+    });
+
+    it('reuses a created class that the class list does not show yet', async () => {
+        const createLabel = vi.fn().mockResolvedValueOnce('dog-id');
+        const getLabelId = setup(createLabel);
+
+        await expect(getLabelId('dog')).resolves.toBe('dog-id');
+
+        await expect(getLabelId('dog')).resolves.toBe('dog-id');
+        expect(createLabel).toHaveBeenCalledOnce();
+    });
 });

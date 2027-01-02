@@ -12,8 +12,8 @@ work for the Lightly-hosted deployment. If you use Lightly-hosted, use
 
 ## How It Works
 
-When you call `ls.connect()`, LightlyStudio stores file references in the
-shared PostgreSQL database. It does **not** upload files into LightlyStudio,
+When you call `ls.connect()`, LightlyStudio stores file references on the
+server. It does **not** upload files into LightlyStudio,
 copy them into the container, or rewrite their paths. It reads images and videos
 directly from your storage when the GUI needs them. The database stores metadata and
 file paths, not the media itself.

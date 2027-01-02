@@ -70,7 +70,7 @@ describe('createCanvasMaskManager', () => {
         expect(Array.from(mask ?? [])).toEqual([0, 1, 0, 1]);
     });
 
-    it('recreates the canvas mask canvas when dimensions change', () => {
+    it('recreates the mask and stroke canvases when dimensions change', () => {
         const createElementSpy = vi.spyOn(document, 'createElement');
         const manager = createCanvasMaskManager();
 
@@ -81,6 +81,6 @@ describe('createCanvasMaskManager', () => {
             (call) => call[0] === 'canvas'
         ).length;
 
-        expect(createdCanvasCount).toBe(2);
+        expect(createdCanvasCount).toBe(4);
     });
 });

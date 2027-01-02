@@ -4,11 +4,11 @@
     import type {
         AnnotationView,
         CameraProjectionView
-    } from '$lib/api/lightly_studio_local/types.gen';
-    import type { PointBatch } from '$lib/components/PointCloudViewer';
+    } from '#lib/api/lightly_studio_local/types.gen.ts';
+    import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
     import type { ProjectionSettings } from '../projectionSettings';
     import type { AnnotationClassColor } from '../projectionOverlay';
-    import type { SourceStylesById } from '$lib/components/PointCloudLabelingWorkspace/useSourceStyles';
+    import type { SourceStylesById } from '#lib/components/PointCloudLabelingWorkspace/useSourceStyles/index.ts';
     import { useCameraFrame } from './useCameraFrame/useCameraFrame.svelte';
     interface Props {
         datasetId: string;

@@ -36,6 +36,6 @@ test-coverage:
 	uv run pytest --cov=src/lightly_studio_serve \
 	  --cov-report=json:coverage.json \
 	  --cov-report=term-missing:skip-covered
-	$(CHECK_COVERAGE) --report coverage.json --allowlist coverage_allowlist.toml $(COVERAGE_CHECK_ARGS)
+	$(CHECK_COVERAGE) --report coverage.json
 
 include ../make/python.mk

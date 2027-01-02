@@ -3,10 +3,10 @@
     import ChevronsUpDownIcon from '@lucide/svelte/icons/chevrons-up-down';
     import Loader2Icon from '@lucide/svelte/icons/loader-circle';
     import { tick, untrack, type Snippet } from 'svelte';
-    import * as Command from '$lib/components/ui/command/index.js';
-    import * as Popover from '$lib/components/ui/popover/index.js';
-    import { Button } from '$lib/components';
-    import { cn } from '$lib/utils';
+    import * as Command from '#lib/components/ui/command/index.js';
+    import * as Popover from '#lib/components/ui/popover/index.js';
+    import { Button } from '#lib/components/index.ts';
+    import { cn } from '#lib/utils/index.ts';
     import type { ListItem } from './types';
 
     let triggerRef = $state<HTMLButtonElement>(null!);

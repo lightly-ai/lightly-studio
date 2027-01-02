@@ -23,11 +23,12 @@ from lightly_studio.dataset.env import (
 logger = logging.getLogger(__name__)
 
 APP_LAUNCHED = "app_launched"
+ATTRIBUTE_CREATED = "attribute_created"
+ATTRIBUTE_UPDATED = "attribute_updated"
 EMBEDDINGS_ADDED = "embeddings_added"
-ENTERPRISE_CONNECTION_ATTEMPTED = "enterprise_connection_attempted"
-ENTERPRISE_CONNECTION_ESTABLISHED = "enterprise_connection_established"
 EXPORT_TRIGGERED = "export_triggered"
 LABELING_MODEL_REGISTERED = "labeling_model_registered"
+REMOTE_EMBEDDER_REGISTERED = "remote_embedder_registered"
 SAMPLES_INGESTED = "samples_ingested"
 
 
@@ -85,7 +86,7 @@ def track(event: str, properties: Mapping[str, object]) -> None:
 
 
 def track_exception(exc: BaseException) -> None:
-    """Report an exception with its full stack trace.
+    """Report the type of an exception and where it happened in LightlyStudio.
 
     Never raises. Tracking is best effort and must not be able to break the caller.
 

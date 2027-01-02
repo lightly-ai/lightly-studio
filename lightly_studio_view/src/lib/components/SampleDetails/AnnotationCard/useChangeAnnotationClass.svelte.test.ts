@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import { HISTORY_REQUEST, type ReversibleAction } from '$lib/hooks/useReversibleActions';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import { HISTORY_REQUEST, type ReversibleAction } from '#lib/hooks/useReversibleActions.ts';
 import { useChangeAnnotationClass } from './useChangeAnnotationClass.svelte';
 
 const mocks = vi.hoisted(() => ({
@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
     error: vi.fn(),
     undoActions: [] as ReversibleAction[]
 }));
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     useAnnotation: () => ({ refetch: mocks.refetchAnnotation }),
     useGlobalStorage: () => ({
         addReversibleAction: (action: ReversibleAction) => mocks.undoActions.push(action)
@@ -19,7 +19,7 @@ vi.mock('$lib/hooks', () => ({
     useStickyClass: () => ({ pickClass: mocks.pickClass }),
     useUpdateAnnotationsMutation: () => ({ updateAnnotations: mocks.updateAnnotations })
 }));
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', () => ({
     useAnnotationLabelContext: () => ({ setAnnotationLabel: mocks.setAnnotationLabel })
 }));
 vi.mock('svelte-sonner', () => ({ toast: { success: vi.fn(), error: mocks.error } }));

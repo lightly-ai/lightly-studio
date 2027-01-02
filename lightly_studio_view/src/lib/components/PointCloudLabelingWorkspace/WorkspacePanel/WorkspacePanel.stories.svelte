@@ -1,7 +1,7 @@
 <script module lang="ts">
     import { defineMeta } from '@storybook/addon-svelte-csf';
     import Settings2 from '@lucide/svelte/icons/settings-2';
-    import { Button } from '$lib/components';
+    import { Button } from '#lib/components/index.ts';
     import WorkspacePanel from './WorkspacePanel.svelte';
 
     const { Story } = defineMeta({

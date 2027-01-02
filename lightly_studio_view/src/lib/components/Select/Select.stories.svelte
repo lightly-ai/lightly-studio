@@ -6,7 +6,7 @@
     import Sigma from '@lucide/svelte/icons/sigma';
     import Target from '@lucide/svelte/icons/target';
     import TrendingUp from '@lucide/svelte/icons/trending-up';
-    import { Button } from '$lib/components';
+    import { Button } from '#lib/components/index.ts';
     import Select from './Select.svelte';
 
     const DEMO_ITEMS = [

@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { Checkbox } from '$lib/components/ui/checkbox';
-    import { Label } from '$lib/components/ui/label';
-    import { Tooltip } from '$lib/components/ui/tooltip';
+    import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
+    import { Label } from '#lib/components/ui/label/index.ts';
+    import { Tooltip } from '#lib/components/ui/tooltip/index.ts';
 
     interface Props {
         checked: boolean;

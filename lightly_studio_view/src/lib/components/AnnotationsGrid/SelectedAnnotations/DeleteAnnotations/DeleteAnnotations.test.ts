@@ -17,7 +17,7 @@ const mocks = await vi.hoisted(async () => {
 
 vi.mock('$app/state', () => ({ page: { params: { dataset_id: 'root-1' } } }));
 
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     useBulkDeleteAnnotations: () => ({
         deleteAnnotations: mocks.deleteAnnotations,
         isPending: readable(false)
@@ -30,11 +30,11 @@ vi.mock('$lib/hooks', () => ({
     })
 }));
 
-vi.mock('$lib/hooks/useAuth/useAuth', () => ({
+vi.mock('#lib/hooks/useAuth/useAuth.ts', () => ({
     default: () => ({ user: { role: 'labeler' } })
 }));
 
-vi.mock('$lib/hooks/useAuth/hasMinimumRole', () => ({ hasMinimumRole: mocks.hasMinimumRole }));
+vi.mock('#lib/hooks/useAuth/hasMinimumRole.ts', () => ({ hasMinimumRole: mocks.hasMinimumRole }));
 
 vi.mock('svelte-sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 

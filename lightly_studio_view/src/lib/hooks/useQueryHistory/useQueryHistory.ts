@@ -1,6 +1,6 @@
 import { readonly, type Readable } from 'svelte/store';
-import { useLocalStorage } from '$lib/hooks/useLocalStorage/useLocalStorage';
-import { pushRecent } from '$lib/hooks/useRecentClasses/pushRecent';
+import { useLocalStorage } from '#lib/hooks/useLocalStorage/useLocalStorage.ts';
+import { pushRecent } from '#lib/hooks/useRecentClasses/pushRecent.ts';
 
 const MAX_QUERIES_PER_COLLECTION = 10;
 

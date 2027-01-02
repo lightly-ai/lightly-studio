@@ -2,14 +2,14 @@
     import BookOpen from '@lucide/svelte/icons/book-open';
     import Mail from '@lucide/svelte/icons/mail';
     import { page } from '$app/state';
-    import { version, git_sha, is_tagged_commit } from '$lib/version.json';
+    import { version, git_sha, is_tagged_commit } from '#lib/version.json';
     import {
         isAnnotationsRoute,
         isCaptionsRoute,
         isMcapSequencesRoute,
         isVideoFramesRoute,
         isVideosRoute
-    } from '$lib/routes';
+    } from '#lib/routes.ts';
 
     type FooterProps = {
         totalSamples?: number;

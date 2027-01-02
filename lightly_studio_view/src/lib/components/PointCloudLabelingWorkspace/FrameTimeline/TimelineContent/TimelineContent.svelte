@@ -3,12 +3,13 @@
         SequenceTrackView,
         TickTagView,
         TickView
-    } from '$lib/api/lightly_studio_local/types.gen';
+    } from '#lib/api/lightly_studio_local/types.gen.ts';
     import TimelineTracks from '../TimelineTracks/TimelineTracks.svelte';
     import TrackTimelineRows from '../TrackTimelineRows/TrackTimelineRows.svelte';
     import { getTimelineViewport } from '../TimelineViewport';
     import { useTrackRowsHeight } from '../TrackTimelineRows/TrackRowsResizer';
     import { untrack } from 'svelte';
+    import type { SequenceWorkspaceProps } from '#lib/extensions/index.ts';
 
     interface Props {
         ticks: TickView[];
@@ -22,6 +23,8 @@
         onAddTrack?: () => void;
         isAddingTrack?: boolean;
         onDeleteTrack?: (track: SequenceTrackView) => Promise<unknown>;
+        /** Whether a track is locked; its row then has no extend and delete controls. */
+        isTrackLocked?: (track: SequenceTrackView) => boolean;
         sequenceId?: string;
         onExtendTrack?: (
             track: SequenceTrackView,
@@ -35,6 +38,7 @@
         showFrameTags?: boolean;
         onHideFrameTags?: () => void;
         frameTags?: TickTagView[];
+        sequenceWorkspace?: SequenceWorkspaceProps;
     }
 
     let {
@@ -50,6 +54,7 @@
         isAddingTrack = false,
         onExtendTrack,
         onDeleteTrack,
+        isTrackLocked,
         sequenceId,
         onSeekStart,
         onSeekEnd,
@@ -57,7 +62,8 @@
         onHideObjectTracks,
         showFrameTags,
         onHideFrameTags,
-        frameTags
+        frameTags,
+        sequenceWorkspace
     }: Props = $props();
     const viewport = getTimelineViewport();
     const rowsHeight = useTrackRowsHeight();
@@ -161,6 +167,7 @@
             {isAddingTrack}
             {onExtendTrack}
             {onDeleteTrack}
+            {isTrackLocked}
             {sequenceId}
             onExtendStart={onSeekStart}
             onExtendEnd={onSeekEnd}
@@ -171,6 +178,7 @@
             {frameTags}
             {rowsHeight}
             {getRowsRenderedHeight}
+            {sequenceWorkspace}
         />
         {#if activeIndex >= 0 && ticks.length > 0}
             <div

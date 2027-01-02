@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { cn } from '$lib/utils/shadcn.js';
+    import { cn } from '#lib/utils/shadcn.js';
     import { Switch as SwitchPrimitive } from 'bits-ui';
 
     let {

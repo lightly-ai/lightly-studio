@@ -26,7 +26,7 @@ class Tracker(Protocol):
         ...
 
     def track_exception(self, exc: BaseException) -> None:
-        """Report an exception with its stack trace."""
+        """Report the type of an exception and where it happened in LightlyStudio."""
         ...
 
     def shutdown(self) -> None:

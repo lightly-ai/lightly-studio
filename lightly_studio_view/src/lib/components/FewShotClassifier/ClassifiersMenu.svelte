@@ -1,25 +1,25 @@
 <script lang="ts">
     import { page } from '$app/state';
     import { derived } from 'svelte/store';
-    import { Tooltip } from '$lib/components/ui/tooltip';
-    import { Button } from '$lib/components';
-    import { Checkbox, Alert } from '$lib/components';
-    import * as Dialog from '$lib/components/ui/dialog';
-    import { Tabs, TabsContent, TabsList, TabsTrigger } from '$lib/components/ui/tabs';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-    import { useCreateClassifiersPanel } from '$lib/hooks/useClassifiers/useCreateClassifiersPanel';
-    import { useRefineClassifiersPanel } from '$lib/hooks/useClassifiers/useRefineClassifiersPanel';
-    import { useClassifiers } from '$lib/hooks/useClassifiers/useClassifiers';
-    import { useClassifiersMenu } from '$lib/hooks/useClassifiers/useClassifiersMenu';
+    import { Tooltip } from '#lib/components/ui/tooltip/index.ts';
+    import { Button } from '#lib/components/index.ts';
+    import { Checkbox, Alert } from '#lib/components/index.ts';
+    import * as Dialog from '#lib/components/ui/dialog/index.ts';
+    import { Tabs, TabsContent, TabsList, TabsTrigger } from '#lib/components/ui/tabs/index.ts';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+    import { useCreateClassifiersPanel } from '#lib/hooks/useClassifiers/useCreateClassifiersPanel.ts';
+    import { useRefineClassifiersPanel } from '#lib/hooks/useClassifiers/useRefineClassifiersPanel.ts';
+    import { useClassifiers } from '#lib/hooks/useClassifiers/useClassifiers.ts';
+    import { useClassifiersMenu } from '#lib/hooks/useClassifiers/useClassifiersMenu.ts';
     import { useQueryClient } from '@tanstack/svelte-query';
-    import { readAnnotationLabelsOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+    import { readAnnotationLabelsOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
     import NetworkIcon from '@lucide/svelte/icons/network';
     import Pencil from '@lucide/svelte/icons/pencil';
     import Download from '@lucide/svelte/icons/download';
     import Upload from '@lucide/svelte/icons/upload';
     import Play from '@lucide/svelte/icons/play';
     import Info from '@lucide/svelte/icons/info';
-    import { useImageAnnotationCountsQueryKey } from '$lib/hooks/useImageAnnotationCounts/useImageAnnotationCounts';
+    import { useImageAnnotationCountsQueryKey } from '#lib/hooks/useImageAnnotationCounts/useImageAnnotationCounts.ts';
 
     // Subscribe to page params
     const collectionId = page.params.collection_id!;
@@ -140,7 +140,9 @@
 >
     <Dialog.Portal>
         <Dialog.Overlay />
+        <!-- bits-ui 1.8 can leave its page lock on when one dialog replaces another. -->
         <Dialog.Content
+            preventScroll={false}
             class="flex max-h-[85vh] w-[90vw] flex-col overflow-hidden border-border bg-background sm:w-[560px]"
         >
             <Dialog.Header>
@@ -213,7 +215,7 @@
                                 <input
                                     title="Load Classifier"
                                     type="file"
-                                    accept=".pkl"
+                                    accept=".json"
                                     class="hidden"
                                     bind:this={classifierFileInput}
                                     onchange={handleLoadClassifier}
@@ -225,7 +227,7 @@
                                         onclick: () => classifierFileInput?.click()
                                     }}
                                 >
-                                    Load Classifier (.pkl)
+                                    Load Classifier (.json)
                                 </Button>
                             </div>
                         </div>

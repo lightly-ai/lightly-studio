@@ -7,7 +7,7 @@
         FrameView,
         SampleView,
         VideoFrameView
-    } from '$lib/api/lightly_studio_local';
+    } from '#lib/api/lightly_studio_local/index.ts';
     import { SampleAnnotations } from '..';
     import VideoFrameAnnotationSvg from './VideoFrameAnnotationSvg/VideoFrameAnnotationSvg.svelte';
 

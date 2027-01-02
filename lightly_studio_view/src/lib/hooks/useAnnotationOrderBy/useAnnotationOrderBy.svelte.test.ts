@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import { get } from 'svelte/store';
-import type { EvaluationRunAnnotationMetricsInfoView } from '$lib/api/lightly_studio_local';
-import { useAnnotationSortBy } from '$lib/hooks/useAnnotationSortBy/useAnnotationSortBy';
+import type { EvaluationRunAnnotationMetricsInfoView } from '#lib/api/lightly_studio_local/index.ts';
+import { useAnnotationSortBy } from '#lib/hooks/useAnnotationSortBy/useAnnotationSortBy.ts';
 import { mapRunsToAnnotationSortFields, useAnnotationOrderBy } from './useAnnotationOrderBy.svelte';
 
 const RUN: EvaluationRunAnnotationMetricsInfoView = {
@@ -17,8 +17,8 @@ const { trackEventMock, metricsInfo } = vi.hoisted(() => ({
     metricsInfo: { data: [] as unknown[], dataUpdatedAt: 0 }
 }));
 
-vi.mock('$lib/hooks', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/hooks')>()),
+vi.mock('#lib/hooks/index.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/hooks/index.ts')>()),
     usePostHog: () => ({ trackEvent: trackEventMock }),
     useAnnotationEvaluationMetricsInfo: () => metricsInfo
 }));

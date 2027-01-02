@@ -1,8 +1,11 @@
 import { createQuery } from '@tanstack/svelte-query';
-import type { HistogramView, MetadataHistogramsRequest } from '$lib/api/lightly_studio_local';
-import { getMetadataHistogramsOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import { getMetadataHistograms } from '$lib/api/lightly_studio_local/sdk.gen';
-import type { HistogramData } from '$lib/components/Histogram';
+import type {
+    HistogramView,
+    MetadataHistogramsRequest
+} from '#lib/api/lightly_studio_local/index.ts';
+import { getMetadataHistogramsOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import { getMetadataHistograms } from '#lib/api/lightly_studio_local/sdk.gen.ts';
+import type { HistogramData } from '#lib/components/Histogram/index.ts';
 
 /**
  * Maps the endpoint response (metadata key → HistogramView) to the shape the

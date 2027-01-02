@@ -113,7 +113,6 @@ class WriteBatch:
         if self._annotation_ids_to_delete:
             transport.annotations.delete(annotation_ids=list(self._annotation_ids_to_delete))
         self._send_annotations(transport=transport)
-        # The HTTP transport cannot set fields yet, so the other writes go first.
         for sample_type, sample_fields in self._fields.items():
             transport.samples.update_fields(
                 sample_type=sample_type, sample_fields=list(sample_fields.items())

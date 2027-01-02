@@ -1,4 +1,4 @@
-import type { TagView as Tag } from '$lib/services/types';
+import type { TagView as Tag } from '#lib/services/types.ts';
 
 interface ToggleTagSelectionParams {
     /** The ID of the tag to toggle. */

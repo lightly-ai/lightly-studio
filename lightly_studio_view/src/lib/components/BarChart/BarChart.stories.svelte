@@ -13,7 +13,14 @@
 </script>
 
 <script lang="ts">
-    import { balanced, empty, longLabels, longTail, many80Classes, singleClass } from './fixtures';
+    import {
+        balanced,
+        empty,
+        longLabels,
+        longTail,
+        many80Classes,
+        singleClass
+    } from './BarChart.testHelpers';
 </script>
 
 <Story name="Balanced (5 classes)" args={{ data: balanced }} />

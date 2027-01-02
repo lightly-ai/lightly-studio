@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
-    import { Input } from '$lib/components/ui/input';
-    import { cn } from '$lib/utils';
+    import { Input } from '#lib/components/ui/input/index.ts';
+    import { cn } from '#lib/utils/index.ts';
     import FilterListActions from './FilterListActions/FilterListActions.svelte';
     import FilterListRows from './FilterListRows/FilterListRows.svelte';
     import { matchesSearch, selectAllMatching, type FilterListItem } from './filterList.helpers';

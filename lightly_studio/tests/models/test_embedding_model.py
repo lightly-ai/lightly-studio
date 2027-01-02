@@ -62,10 +62,18 @@ def test_embedding_model_table__api_key_absent_from_log_line(
 def test_embedding_model_table__api_key_absent_from_response_models(
     test_client: TestClient,
 ) -> None:
-    """No route may return the API key, so no response schema may declare it."""
-    schemas = test_client.get("/openapi.json").json()["components"]["schemas"]
+    """No route may return the API key, so no response schema may declare it.
 
-    leaking = [name for name, schema in schemas.items() if "api_key" in _properties(schema=schema)]
+    A request schema may declare it, because a client sends the key to register a server.
+    """
+    openapi = test_client.get("/openapi.json").json()
+    schemas = openapi["components"]["schemas"]
+    responses = [
+        operation["responses"] for path in openapi["paths"].values() for operation in path.values()
+    ]
+
+    response_schemas = _referenced_schemas(node=responses, schemas=schemas, found=set())
+    leaking = [name for name in response_schemas if "api_key" in _properties(schema=schemas[name])]
     assert leaking == []
 
 
@@ -75,3 +83,20 @@ def _properties(schema: dict[str, Any]) -> set[str]:
     for branch in schema.get("anyOf", []) + schema.get("allOf", []) + schema.get("oneOf", []):
         names |= _properties(schema=branch)
     return names
+
+
+def _referenced_schemas(node: Any, schemas: dict[str, Any], found: set[str]) -> set[str]:
+    """Collect the names of the component schemas that `node` refers to, also indirectly."""
+    if isinstance(node, dict):
+        ref = node.get("$ref")
+        if isinstance(ref, str) and ref.startswith("#/components/schemas/"):
+            name = ref.removeprefix("#/components/schemas/")
+            if name not in found:
+                found.add(name)
+                _referenced_schemas(node=schemas[name], schemas=schemas, found=found)
+        for value in node.values():
+            _referenced_schemas(node=value, schemas=schemas, found=found)
+    elif isinstance(node, list):
+        for value in node:
+            _referenced_schemas(node=value, schemas=schemas, found=found)
+    return found

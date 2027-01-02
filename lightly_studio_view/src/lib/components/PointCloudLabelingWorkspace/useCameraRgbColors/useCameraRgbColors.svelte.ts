@@ -1,4 +1,4 @@
-import type { ColorMode, PointBatch } from '$lib/components/PointCloudViewer';
+import type { ColorMode, PointBatch } from '#lib/components/PointCloudViewer/index.ts';
 import { createCameraRgbColorComputer, type CameraPair } from './createCameraRgbColorComputer';
 
 interface UseCameraRgbColorsParams {

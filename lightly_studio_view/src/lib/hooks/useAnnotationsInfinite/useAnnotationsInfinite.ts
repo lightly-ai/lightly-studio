@@ -1,9 +1,9 @@
 import { createInfiniteQuery, useQueryClient } from '@tanstack/svelte-query';
-import type { AnnotationUpdateInput } from '$lib/api/lightly_studio_local';
-import { useUpdateAnnotationsMutation } from '$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation';
+import type { AnnotationUpdateInput } from '#lib/api/lightly_studio_local/index.ts';
+import { useUpdateAnnotationsMutation } from '#lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation.ts';
 import { toast } from 'svelte-sonner';
 import { writable } from 'svelte/store';
-import { useImageAnnotationCountsQueryKey } from '$lib/hooks/useImageAnnotationCounts/useImageAnnotationCounts';
+import { useImageAnnotationCountsQueryKey } from '#lib/hooks/useImageAnnotationCounts/useImageAnnotationCounts.ts';
 import { createAnnotationsInfiniteOptions } from './createAnnotationsInfiniteOptions';
 import type { AnnotationsInfiniteParams } from './types';
 

@@ -1,10 +1,10 @@
 <script lang="ts">
-    import type { ImageView } from '$lib/api/lightly_studio_local';
-    import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
-    import { useAnnotationCollectionsFilter } from '$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter';
-    import { useCustomSourceColors, useSettings } from '$lib/hooks';
-    import { getColorByLabel, getColorBySource } from '$lib/utils';
-    import { getColorPair } from '$lib/utils/getColorPair';
+    import type { ImageView } from '#lib/api/lightly_studio_local/index.ts';
+    import { useCustomLabelColors } from '#lib/hooks/useCustomLabelColors.ts';
+    import { useAnnotationCollectionsFilter } from '#lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter.ts';
+    import { useCustomSourceColors, useSettings } from '#lib/hooks/index.ts';
+    import { getColorByLabel, getColorBySource } from '#lib/utils/index.ts';
+    import { getColorPair } from '#lib/utils/getColorPair.ts';
     import {
         getSampleClassificationPills,
         type SampleClassificationPill

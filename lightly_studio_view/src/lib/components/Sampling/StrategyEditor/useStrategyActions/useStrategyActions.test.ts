@@ -1,10 +1,10 @@
-import { useStrategyBuilder } from '$lib/hooks/useStrategyBuilder';
+import { useStrategyBuilder } from '#lib/hooks/useStrategyBuilder/index.ts';
 import { get } from 'svelte/store';
 import { expect, it, vi } from 'vitest';
 import { useStrategyActions } from '.';
 
 const { trackEvent } = vi.hoisted(() => ({ trackEvent: vi.fn() }));
-vi.mock('$lib/hooks', async (importOriginal) => ({
+vi.mock('#lib/hooks/index.ts', async (importOriginal) => ({
     ...((await importOriginal()) as object),
     usePostHog: () => ({ trackEvent })
 }));

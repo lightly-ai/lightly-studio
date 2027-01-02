@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
     computeFaceNormalWorld,
     computeResizedCuboid,
+    FACE_DEFINITIONS,
+    getCuboidFaceLayout,
     getEditableCuboidFaces,
     MIN_CUBOID_SIZE
 } from './cuboidFaceResize';
@@ -16,6 +18,26 @@ describe('projection resize handles', () => {
         expect(faces).toHaveLength(4);
         expect(faces.every((face) => face.axis !== depthAxis)).toBe(true);
     });
+
+    it('exposes all faces in perspective', () => {
+        expect(getEditableCuboidFaces('perspective')).toEqual(FACE_DEFINITIONS);
+    });
+});
+
+describe('getCuboidFaceLayout', () => {
+    it.each([
+        [0, 1, [2, 0, 0], [6, 2]],
+        [0, -1, [-2, 0, 0], [6, 2]],
+        [1, 1, [0, 1, 0], [4, 6]],
+        [2, -1, [0, 0, -3], [4, 2]]
+    ] as const)(
+        'places the face on axis %i with sign %i at the cuboid surface',
+        (axis, sign, position, planeSize) => {
+            const face = { axis, sign, euler: [0, 0, 0] } as const;
+
+            expect(getCuboidFaceLayout({ face, size: [4, 2, 6] })).toEqual({ position, planeSize });
+        }
+    );
 });
 
 describe('computeFaceNormalWorld', () => {

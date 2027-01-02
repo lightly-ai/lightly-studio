@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import ParameterTable from './ParameterTable.svelte';
 import type { ParameterTableRow } from '../parameterTypeConfig';
-import { column } from '../fixtures';
+import { column } from '../Operator.testHelpers';
 
 const defaultProps = {
     name: 'prompts',

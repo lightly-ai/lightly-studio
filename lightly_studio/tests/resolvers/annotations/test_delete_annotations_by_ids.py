@@ -14,6 +14,11 @@ from lightly_studio.models.annotation.cuboid_3d import Cuboid3DAnnotationTable
 from lightly_studio.models.annotation.object_detection import ObjectDetectionAnnotationTable
 from lightly_studio.models.annotation.polygon import PolygonAnnotationTable
 from lightly_studio.models.annotation.segmentation import SegmentationAnnotationTable
+from lightly_studio.models.attribute import (
+    AttributeOptionTable,
+    AttributeTable,
+    AttributeValueTable,
+)
 from lightly_studio.models.caption import CaptionTable
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.embedding_plot import EmbeddingPlotTable
@@ -202,6 +207,91 @@ def test_delete_annotations_by_ids__deletes_metadata(db_session: Session) -> Non
 
     assert sample_resolver.get_by_id(session=db_session, sample_id=annotation_id) is None
     assert metadata_resolver.get_by_sample_id(session=db_session, sample_id=annotation_id) is None
+
+
+def test_delete_annotations_by_ids__deletes_attribute_values(db_session: Session) -> None:
+    image = _create_image_in_new_collection(session=db_session)
+    label = create_annotation_label(
+        session=db_session, root_collection_id=image.sample.collection_id
+    )
+    to_delete, to_keep = create_annotations(
+        session=db_session,
+        collection_id=image.sample.collection_id,
+        annotations=[
+            AnnotationDetails(
+                sample_id=image.sample_id, annotation_label_id=label.annotation_label_id
+            ),
+            AnnotationDetails(
+                sample_id=image.sample_id, annotation_label_id=label.annotation_label_id
+            ),
+        ],
+    )
+    to_delete_id, to_keep_id = to_delete.sample_id, to_keep.sample_id
+    parked = AttributeTable(dataset_id=label.dataset_id, name="parked")
+    db_session.add(parked)
+    db_session.commit()
+    yes = AttributeOptionTable(attribute_id=parked.attribute_id, name="yes", position=0)
+    db_session.add(yes)
+    db_session.commit()
+    db_session.add(
+        AttributeValueTable(
+            sample_id=to_delete_id,
+            attribute_id=parked.attribute_id,
+            attribute_option_id=yes.attribute_option_id,
+        )
+    )
+    db_session.add(
+        AttributeValueTable(
+            sample_id=to_keep_id,
+            attribute_id=parked.attribute_id,
+            attribute_option_id=yes.attribute_option_id,
+        )
+    )
+    db_session.commit()
+
+    annotation_resolver.delete_annotations_by_ids(session=db_session, annotation_ids=[to_delete_id])
+
+    assert db_session.exec(select(AttributeValueTable.sample_id)).all() == [to_keep_id]
+    assert db_session.exec(select(AttributeOptionTable.name)).all() == ["yes"]
+
+
+def test_delete_annotations_by_ids__delete_samples_false_keeps_attribute_values(
+    db_session: Session,
+) -> None:
+    image = _create_image_in_new_collection(session=db_session)
+    label = create_annotation_label(
+        session=db_session, root_collection_id=image.sample.collection_id
+    )
+    (annotation,) = create_annotations(
+        session=db_session,
+        collection_id=image.sample.collection_id,
+        annotations=[
+            AnnotationDetails(
+                sample_id=image.sample_id, annotation_label_id=label.annotation_label_id
+            )
+        ],
+    )
+    annotation_id = annotation.sample_id
+    parked = AttributeTable(dataset_id=label.dataset_id, name="parked")
+    db_session.add(parked)
+    db_session.commit()
+    yes = AttributeOptionTable(attribute_id=parked.attribute_id, name="yes", position=0)
+    db_session.add(yes)
+    db_session.commit()
+    db_session.add(
+        AttributeValueTable(
+            sample_id=annotation_id,
+            attribute_id=parked.attribute_id,
+            attribute_option_id=yes.attribute_option_id,
+        )
+    )
+    db_session.commit()
+
+    annotation_resolver.delete_annotations_by_ids(
+        session=db_session, annotation_ids=[annotation_id], delete_samples=False
+    )
+
+    assert db_session.exec(select(AttributeValueTable.sample_id)).all() == [annotation_id]
 
 
 def test_delete_annotations_by_ids__deletes_captions(db_session: Session) -> None:

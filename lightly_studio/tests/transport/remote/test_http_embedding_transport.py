@@ -10,12 +10,19 @@ from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio.embed import embedding_arrow
+from lightly_studio.embed.remote.errors import RemoteEmbedderError
 from lightly_studio.errors import NotFoundError
 from lightly_studio.models.sample_query import SampleQueryRequest
-from lightly_studio.resolvers import collection_embedding_model_resolver, sample_embedding_resolver
+from lightly_studio.resolvers import (
+    collection_embedding_model_resolver,
+    embedding_model_resolver,
+    sample_embedding_resolver,
+)
 from lightly_studio.transport.embedding_transport import EmbeddingTransport
 from lightly_studio.transport.remote import http_embedding_transport, http_requests
 from lightly_studio.transport.remote.http_embedding_transport import HttpEmbeddingTransport
+from tests.embed.remote import served_embedder
+from tests.embed.remote.served_embedder import ServerTextEmbedder
 from tests.helpers_resolvers import (
     ImageStub,
     create_collection,
@@ -187,6 +194,53 @@ class TestHttpEmbeddingTransport:
         with pytest.raises(NotImplementedError, match=r"not supported"):
             transport.get_by_sample_ids(
                 collection_id=uuid4(), embedding_model_name=None, sample_ids=[uuid4()]
+            )
+
+    def test_register_remote_embedder(
+        self, test_client: TestClient, db_session: Session, mocker: MockerFixture
+    ) -> None:
+        collection = create_collection(session=db_session)
+        create_embedding_model(
+            session=db_session,
+            collection_id=collection.collection_id,
+            embedding_model_name="space_a",
+            embedding_dimension=3,
+        )
+        served_embedder.serve(
+            embedder=ServerTextEmbedder(space_key="space_a", dimension=3),
+            mocker=mocker,
+            api_key="key",
+        )
+        transport: EmbeddingTransport = HttpEmbeddingTransport(client=test_client)
+
+        transport.register_remote_embedder(
+            dataset_id=collection.dataset_id, url="http://embedder.test", api_key="key"
+        )
+
+        db_session.expire_all()
+        (embedding_model,) = embedding_model_resolver.get_all_by_dataset_id(
+            session=db_session, dataset_id=collection.dataset_id
+        )
+        assert embedding_model.remote_embedder_url == "http://embedder.test"
+        assert embedding_model.api_key == "key"
+
+    def test_register_remote_embedder__rejected(
+        self, test_client: TestClient, db_session: Session
+    ) -> None:
+        collection = create_collection(session=db_session)
+        transport: EmbeddingTransport = HttpEmbeddingTransport(client=test_client)
+
+        with pytest.raises(RemoteEmbedderError, match=r"not an http or https address"):
+            transport.register_remote_embedder(
+                dataset_id=collection.dataset_id, url="embedder.test", api_key=None
+            )
+
+    def test_register_remote_embedder__unknown_dataset(self, test_client: TestClient) -> None:
+        transport: EmbeddingTransport = HttpEmbeddingTransport(client=test_client)
+
+        with pytest.raises(httpx.HTTPStatusError, match=r"404"):
+            transport.register_remote_embedder(
+                dataset_id=uuid4(), url="http://embedder.test", api_key=None
             )
 
 

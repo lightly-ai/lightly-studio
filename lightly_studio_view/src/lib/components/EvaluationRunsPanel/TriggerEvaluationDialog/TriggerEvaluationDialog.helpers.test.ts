@@ -130,4 +130,16 @@ describe('sourceMatchesTask', () => {
             false
         );
     });
+
+    it('accepts polygon sources for segmentation tasks only', () => {
+        for (const types of [['polygon'], ['polygon', 'segmentation_mask']]) {
+            expect(sourceMatchesTask(types, 'instance_segmentation')).toBe(true);
+            expect(sourceMatchesTask(types, 'semantic_segmentation')).toBe(true);
+        }
+        expect(sourceMatchesTask(['polygon'], 'object_detection')).toBe(false);
+        expect(sourceMatchesTask(['polygon'], 'classification')).toBe(false);
+        expect(sourceMatchesTask(['polygon', 'object_detection'], 'instance_segmentation')).toBe(
+            false
+        );
+    });
 });

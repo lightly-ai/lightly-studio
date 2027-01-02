@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { Button } from '$lib/components/ui/button';
-    import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
+    import { Button } from '#lib/components/ui/button/index.ts';
+    import { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
 
     interface Props {
         isPending?: boolean;

@@ -1,12 +1,12 @@
 <script lang="ts">
-    import { useCanCreateAnnotationClass } from '$lib/hooks';
-    import { trackClassCreatedInPicker } from '$lib/utils';
-    import { Card, CardContent } from '$lib/components';
-    import { Segment } from '$lib/components';
-    import SelectList from '$lib/components/SelectList/SelectList.svelte';
-    import { useAnnotationLabels } from '$lib/hooks/useAnnotationLabels/useAnnotationLabels';
-    import LabelNotFound from '$lib/components/LabelNotFound/LabelNotFound.svelte';
-    import { getSelectionItems } from '$lib/components/SelectList/getSelectionItems';
+    import { useCanCreateAnnotationClass } from '#lib/hooks/index.ts';
+    import { trackClassCreatedInPicker } from '#lib/utils/index.ts';
+    import { Card, CardContent } from '#lib/components/index.ts';
+    import { Segment } from '#lib/components/index.ts';
+    import SelectList from '#lib/components/SelectList/SelectList.svelte';
+    import { useAnnotationLabels } from '#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts';
+    import LabelNotFound from '#lib/components/LabelNotFound/LabelNotFound.svelte';
+    import { getSelectionItems } from '#lib/components/SelectList/getSelectionItems.ts';
     import DeleteAnnotations from './DeleteAnnotations/DeleteAnnotations.svelte';
 
     type Props = {

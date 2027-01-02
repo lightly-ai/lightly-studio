@@ -1,13 +1,13 @@
 import { toast } from 'svelte-sonner';
 import { createMutation } from '@tanstack/svelte-query';
-import type { AnnotationPreview } from '$lib/api/lightly_studio_local';
-import { createInteractiveAnnotationPreviewMutation } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import { isAnnotationSourceBlocked, useSaveAnnotationPreviews } from '$lib/hooks';
+import type { AnnotationPreview } from '#lib/api/lightly_studio_local/index.ts';
+import { createInteractiveAnnotationPreviewMutation } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import { isAnnotationSourceBlocked, useSaveAnnotationPreviews } from '#lib/hooks/index.ts';
 import {
     getAnnotationPreviewErrorMessage,
     pickClassName
-} from '$lib/components/SampleDetails/AnnotationPreview/annotationPreview.helpers';
-import type { boxFromPoints } from '$lib/components/SampleDetails/useDragBox/useDragBox.helpers';
+} from '#lib/components/SampleDetails/AnnotationPreview/annotationPreview.helpers.ts';
+import type { boxFromPoints } from '#lib/components/SampleDetails/useDragBox/useDragBox.helpers.ts';
 import { page } from '$app/state';
 import { canInferFromPoints, type SmartSelectPoint } from './SmartSelectOverlay.helpers';
 

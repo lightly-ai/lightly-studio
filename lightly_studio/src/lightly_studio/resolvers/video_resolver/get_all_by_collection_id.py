@@ -139,26 +139,12 @@ def _get_all_with_similarity(  # noqa: PLR0913
     sample_ids: list[UUID] | None,
     filters: VideoFilter | None,
 ) -> VideoViewsWithCount:
-    """Get videos with similarity search - returns (VideoTable, VideoFrameTable, float) tuples."""
-    load_options = _get_load_options()
-    min_frame_subquery = _build_min_frame_subquery()
-
+    """Get videos with similarity search - returns (VideoTable, float) tuples."""
     samples_query = (
-        select(VideoTable, VideoFrameTable, distance_expr)
+        select(VideoTable, distance_expr)
         .join(VideoTable.sample)
-        .outerjoin(
-            min_frame_subquery,
-            min_frame_subquery.c.parent_sample_id == VideoTable.sample_id,
-        )
-        .outerjoin(
-            VideoFrameTable,
-            and_(
-                col(VideoFrameTable.parent_sample_id) == col(VideoTable.sample_id),
-                col(VideoFrameTable.frame_number) == min_frame_subquery.c.min_frame_number,
-            ),
-        )
         .where(SampleTable.collection_id == collection_id)
-        .options(*load_options)
+        .options(_get_video_load_options())
     )
     samples_query = apply_similarity_join(
         query=samples_query,
@@ -199,14 +185,17 @@ def _get_all_with_similarity(  # noqa: PLR0913
 
     total_count = session.exec(total_count_query).one()
     results = session.exec(samples_query).all()
+    first_frames = _get_first_frames(
+        session=session, video_ids=[video.sample_id for video, _ in results]
+    )
 
     video_views = [
         convert_video_table_to_view(
-            video=r[0],
-            first_frame=r[1],
-            similarity_score=distance_to_similarity(r[2]),
+            video=video,
+            first_frame=first_frames.get(video.sample_id),
+            similarity_score=distance_to_similarity(distance),
         )
-        for r in results
+        for video, distance in results
     ]
 
     return VideoViewsWithCount(
@@ -224,31 +213,17 @@ def _get_all_without_similarity(  # noqa: PLR0913
     filters: VideoFilter | None,
     order_by: list[OrderByExpression] | None,
 ) -> VideoViewsWithCount:
-    """Get videos without similarity search - returns (VideoTable, VideoFrameTable) tuples.
+    """Get videos without similarity search.
 
     Ordering, including the ``file_path_abs`` tiebreaker, is built by ``_apply_ordering``.
     The primary sort value is returned per row in ``VideoView.order_value``; non-numeric
     values (e.g. strings) become ``None``.
     """
-    load_options = _get_load_options()
-    min_frame_subquery = _build_min_frame_subquery()
-
     samples_query = (
-        select(VideoTable, VideoFrameTable)
+        select(VideoTable)
         .join(VideoTable.sample)
-        .outerjoin(
-            min_frame_subquery,
-            min_frame_subquery.c.parent_sample_id == VideoTable.sample_id,
-        )
-        .outerjoin(
-            VideoFrameTable,
-            and_(
-                col(VideoFrameTable.parent_sample_id) == col(VideoTable.sample_id),
-                col(VideoFrameTable.frame_number) == min_frame_subquery.c.min_frame_number,
-            ),
-        )
         .where(SampleTable.collection_id == collection_id)
-        .options(*load_options)
+        .options(_get_video_load_options())
     )
 
     total_count_query = (
@@ -276,13 +251,14 @@ def _get_all_without_similarity(  # noqa: PLR0913
         ordered_query = ordered_query.offset(pagination.offset).limit(pagination.limit)
 
     total_count = session.exec(total_count_query).one()
-    # Multi-column rows: VideoTable at index 0, VideoFrameTable at 1, sort value by label.
+    # Multi-column rows: VideoTable at index 0, sort value by label.
     rows = session.execute(ordered_query).all()
+    first_frames = _get_first_frames(session=session, video_ids=[row[0].sample_id for row in rows])
 
     video_views = [
         convert_video_table_to_view(
             video=row[0],
-            first_frame=row[1],
+            first_frame=first_frames.get(row[0].sample_id),
             order_value=_coerce_order_value(order_by_module.get_order_value(row=row)),
         )
         for row in rows
@@ -354,49 +330,77 @@ def _coerce_order_value(value: object) -> float | None:
     return None
 
 
-def _get_load_options() -> list[LoaderOption]:
-    """Get common load options for video and frame relationships."""
-    # Eagerly load annotations to avoid multiple queries.
-    return [
-        selectinload(VideoFrameTable.sample).options(
-            joinedload(SampleTable.tags),
-            # Ignore type checker error - false positive from TYPE_CHECKING.
-            joinedload(SampleTable.metadata_dict),  # type: ignore[arg-type]
-            selectinload(SampleTable.captions),
-            selectinload(SampleTable.annotations).options(
-                joinedload(AnnotationBaseTable.annotation_label),
-                joinedload(AnnotationBaseTable.object_detection_details),
-                joinedload(AnnotationBaseTable.segmentation_details),
-                joinedload(AnnotationBaseTable.polygon_details),
-                joinedload(AnnotationBaseTable.cuboid_3d_details),
-                selectinload(AnnotationBaseTable.sample).options(selectinload(SampleTable.tags)),
-            ),
-        ),
-        selectinload(VideoTable.sample).options(
-            joinedload(SampleTable.tags),
-            # Ignore type checker error - false positive from TYPE_CHECKING.
-            joinedload(SampleTable.metadata_dict),  # type: ignore[arg-type]
-            selectinload(SampleTable.captions),
-            # Videos only support classification annotations directly, so there is no need
-            # to join object_detection_details or segmentation_details here.
-            selectinload(SampleTable.annotations).options(
-                joinedload(AnnotationBaseTable.annotation_label),
-                joinedload(AnnotationBaseTable.cuboid_3d_details),
-                selectinload(AnnotationBaseTable.sample).options(selectinload(SampleTable.tags)),
-            ),
-        ),
-    ]
+def _get_first_frames(session: Session, video_ids: Sequence[UUID]) -> dict[UUID, VideoFrameTable]:
+    """Get the lowest-numbered frame of each video, by video ID.
 
+    This is a separate query that runs after pagination. If the paginated query joined the
+    frames, PostgreSQL would find the first frame of all videos before it applied the limit.
 
-def _build_min_frame_subquery() -> Any:
-    """Build subquery to get minimum frame number per video."""
-    return (
+    Args:
+        session: The database session.
+        video_ids: The videos to get the first frame of.
+
+    Returns:
+        The first frame by video ID. Videos without frames are not in the result.
+    """
+    if not video_ids:
+        return {}
+
+    min_frame_subquery = (
         select(
             VideoFrameTable.parent_sample_id,
             func.min(col(VideoFrameTable.frame_number)).label("min_frame_number"),
         )
+        .where(db_array.in_array(column=col(VideoFrameTable.parent_sample_id), values=video_ids))
         .group_by(col(VideoFrameTable.parent_sample_id))
         .subquery()
+    )
+    frames_query = (
+        select(VideoFrameTable)
+        .join(
+            min_frame_subquery,
+            and_(
+                col(VideoFrameTable.parent_sample_id) == min_frame_subquery.c.parent_sample_id,
+                col(VideoFrameTable.frame_number) == min_frame_subquery.c.min_frame_number,
+            ),
+        )
+        .options(_get_frame_load_options())
+    )
+    return {frame.parent_sample_id: frame for frame in session.exec(frames_query).all()}
+
+
+def _get_frame_load_options() -> LoaderOption:
+    """Get the load options that prevent one query per frame."""
+    return selectinload(VideoFrameTable.sample).options(
+        joinedload(SampleTable.tags),
+        # Ignore type checker error - false positive from TYPE_CHECKING.
+        joinedload(SampleTable.metadata_dict),  # type: ignore[arg-type]
+        selectinload(SampleTable.captions),
+        selectinload(SampleTable.annotations).options(
+            joinedload(AnnotationBaseTable.annotation_label),
+            joinedload(AnnotationBaseTable.object_detection_details),
+            joinedload(AnnotationBaseTable.segmentation_details),
+            joinedload(AnnotationBaseTable.polygon_details),
+            joinedload(AnnotationBaseTable.cuboid_3d_details),
+            selectinload(AnnotationBaseTable.sample).options(selectinload(SampleTable.tags)),
+        ),
+    )
+
+
+def _get_video_load_options() -> LoaderOption:
+    """Get the load options that prevent one query per video."""
+    return selectinload(VideoTable.sample).options(
+        joinedload(SampleTable.tags),
+        # Ignore type checker error - false positive from TYPE_CHECKING.
+        joinedload(SampleTable.metadata_dict),  # type: ignore[arg-type]
+        selectinload(SampleTable.captions),
+        # Videos only support classification annotations directly, so there is no need
+        # to join object_detection_details or segmentation_details here.
+        selectinload(SampleTable.annotations).options(
+            joinedload(AnnotationBaseTable.annotation_label),
+            joinedload(AnnotationBaseTable.cuboid_3d_details),
+            selectinload(AnnotationBaseTable.sample).options(selectinload(SampleTable.tags)),
+        ),
     )
 
 

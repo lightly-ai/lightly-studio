@@ -111,15 +111,20 @@ it('offers only event fields and boolean operators inside event()', async () => 
     ]);
 });
 
-it('offers timestamp, annotations and boolean operators inside frame()', async () => {
+it('offers frame fields, tags, annotations and boolean operators inside frame()', async () => {
     const { buildSchemaCompletions } = await import('./completionAdapterBuildSchemaCompletions');
     const range = { startLineNumber: 1, endLineNumber: 1, startColumn: 1, endColumn: 1 };
     const items = buildSchemaCompletions({ scope: 'frame', range });
     expect(items.map((item) => item.label)).toEqual([
         'frame_timestamp_s',
+        'frame_number',
+        'frame_timestamp_pts',
+        'rotation_deg',
         'AND',
         'OR',
         'NOT',
+        'IN',
+        'tags',
         'object_detection',
         'classification',
         'segmentation_mask'

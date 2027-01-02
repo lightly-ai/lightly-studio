@@ -1,11 +1,11 @@
-import { type AnnotationUpdateInput } from '$lib/api/lightly_studio_local';
-import { updateAnnotationsMutation } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import { type AnnotationUpdateInput } from '#lib/api/lightly_studio_local/index.ts';
+import { updateAnnotationsMutation } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import { createMutation, useQueryClient } from '@tanstack/svelte-query';
-import { useImageAnnotationCountsQueryKey } from '$lib/hooks/useImageAnnotationCounts/useImageAnnotationCounts';
-import { usePostHog } from '$lib/hooks';
-import { useInvalidateAnnotationGridQueries } from '$lib/hooks/useInvalidateAnnotationGridQueries';
-import { useInvalidateEvaluationRunsQueries } from '$lib/hooks/useEvaluationRuns/useEvaluationRuns';
-import { useReversibleActions, type EditRequestOptions } from '$lib/hooks/useReversibleActions';
+import { useImageAnnotationCountsQueryKey } from '#lib/hooks/useImageAnnotationCounts/useImageAnnotationCounts.ts';
+import { usePostHog } from '#lib/hooks/index.ts';
+import { useInvalidateAnnotationGridQueries } from '#lib/hooks/useInvalidateAnnotationGridQueries/index.ts';
+import { useInvalidateEvaluationRunsQueries } from '#lib/hooks/useEvaluationRuns/useEvaluationRuns.ts';
+import { useReversibleActions, type EditRequestOptions } from '#lib/hooks/useReversibleActions.ts';
 
 export const useUpdateAnnotationsMutation = ({
     getCollectionId

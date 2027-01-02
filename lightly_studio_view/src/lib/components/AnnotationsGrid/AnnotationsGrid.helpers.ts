@@ -1,5 +1,5 @@
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import type { GridItemDragData } from '$lib/components/GridItem';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import type { GridItemDragData } from '#lib/components/GridItem/index.ts';
 import type { CropWindow } from './AnnotationItem/renderCropObjectUrl';
 
 interface AnnotationDragDataParams {

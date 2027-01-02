@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import logging
 import platform
-import re
+import traceback
 from collections.abc import Mapping
 from importlib import metadata
+from pathlib import Path
 
 from posthog import Posthog
 
@@ -18,10 +19,9 @@ from lightly_studio.analytics.tracker import Tracker
 MAX_RETRIES = 1
 REQUEST_TIMEOUT_SECONDS = 3
 
-# SQLAlchemy appends "[parameters: ...]" to exception messages when a query fails. These values
-# can contain user data. The pattern anchors at end-of-string to handle nested brackets inside
-# parameter values (e.g. list literals).
-_SQLALCHEMY_PARAMETERS = re.compile(r"\[parameters:.*\Z", re.DOTALL)
+# Only frames from files in this folder are reported. Other frames are the code of the user or of
+# libraries, and their paths can identify the user.
+_PACKAGE_DIR = Path(__file__).resolve().parent.parent
 
 # PostHog reports delivery failures at ERROR, and the retries around them at INFO, straight to the
 # user's terminal. An unreachable analytics endpoint is not the user's problem. Both names are
@@ -56,8 +56,9 @@ class PostHogTracker(Tracker):
             host=host,
             max_retries=MAX_RETRIES,
             timeout=REQUEST_TIMEOUT_SECONDS,
-            enable_exception_autocapture=True,
-            before_send=_redact_sqlalchemy_parameters,
+            # Autocapture replaces `sys.excepthook`, so it would report errors in the user's own
+            # script, with absolute paths and source lines.
+            enable_exception_autocapture=False,
         )
         _silence_delivery_logging()
         self._distinct_id = str(install_id.get_install_id())
@@ -90,15 +91,31 @@ class PostHogTracker(Tracker):
         )
 
     def track_exception(self, exc: BaseException) -> None:
-        """Queue an exception for delivery with its full stack trace.
+        """Queue an exception for delivery, without its message and without paths.
+
+        The event has the exception type and the frames inside the ``lightly_studio`` package. The
+        message is left out, because it can contain file paths, URIs or search text.
 
         Args:
             exc: The exception to report.
         """
-        self._client.capture_exception(
-            exception=exc,
+        exception_type = type(exc).__name__
+        self._client.capture(
+            event="$exception",
             distinct_id=self._distinct_id,
-            properties=self._common_properties,
+            properties={
+                **self._common_properties,
+                "$exception_type": exception_type,
+                "$exception_list": [
+                    {
+                        "type": exception_type,
+                        # Empty on purpose: the message can contain paths or search text.
+                        "value": "",
+                        "mechanism": {"type": "generic", "handled": True},
+                        "stacktrace": {"type": "raw", "frames": _package_frames(exc=exc)},
+                    }
+                ],
+            },
         )
 
     def shutdown(self) -> None:
@@ -106,47 +123,29 @@ class PostHogTracker(Tracker):
         self._client.shutdown()
 
 
-def _redact_sqlalchemy_parameters(event: dict[str, object]) -> dict[str, object]:
-    """Strip SQLAlchemy parameter values from exception messages before delivery.
+def _package_frames(exc: BaseException) -> list[dict[str, object]]:
+    """Return the traceback frames of the exception that are inside the package.
 
-    SQLAlchemy appends "[parameters: ...]" to exception messages when a query fails. These values
-    can contain user-supplied data. Both the per-exception ``value`` fields in ``$exception_list``
-    and the top-level ``$exception_message`` convenience copy are redacted.
-
-    Args:
-        event: The PostHog event dict passed by the ``before_send`` hook.
-
-    Returns:
-        The same dict with parameter values replaced by ``[parameters: <redacted>]``.
+    A frame has the module, the file name relative to the package, the function and the line, and
+    no absolute path, source lines or variables.
     """
-    properties = event.get("properties")
-    if not isinstance(properties, dict):
-        return event
-
-    _redact_exception_values(properties.get("$exception_list"))
-
-    exception_message = properties.get("$exception_message")
-    if isinstance(exception_message, str):
-        properties["$exception_message"] = _redact_message(exception_message)
-
-    return event
-
-
-def _redact_exception_values(exception_list: object) -> None:
-    if not isinstance(exception_list, list):
-        return
-
-    for exception in exception_list:
-        if not isinstance(exception, dict):
+    frames: list[dict[str, object]] = []
+    for frame, lineno in traceback.walk_tb(exc.__traceback__):
+        try:
+            filename = Path(frame.f_code.co_filename).resolve().relative_to(_PACKAGE_DIR)
+        except ValueError:
             continue
-        value = exception.get("value")
-        if not isinstance(value, str):
-            continue
-        exception["value"] = _redact_message(value)
-
-
-def _redact_message(message: str) -> str:
-    return _SQLALCHEMY_PARAMETERS.sub("[parameters: <redacted>]", message)
+        frames.append(
+            {
+                "platform": "python",
+                "module": frame.f_globals.get("__name__"),
+                "filename": (Path(_PACKAGE_DIR.name) / filename).as_posix(),
+                "function": frame.f_code.co_name,
+                "lineno": lineno,
+                "in_app": True,
+            }
+        )
+    return frames
 
 
 def _silence_delivery_logging() -> None:

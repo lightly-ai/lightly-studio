@@ -1,5 +1,5 @@
 import { derived, writable, type Readable } from 'svelte/store';
-import type { EmbeddingRegion } from '$lib/api/lightly_studio_local';
+import type { EmbeddingRegion } from '#lib/api/lightly_studio_local/index.ts';
 
 // The plot narrows the grid with a drawn region or with single picked samples, never both.
 export interface PlotSelection {

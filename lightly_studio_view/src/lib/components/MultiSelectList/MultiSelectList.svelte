@@ -1,8 +1,8 @@
 <script lang="ts">
     import CheckIcon from '@lucide/svelte/icons/check';
-    import { Button } from '$lib/components';
-    import * as Command from '$lib/components/ui/command';
-    import { cn } from '$lib/utils';
+    import { Button } from '#lib/components/index.ts';
+    import * as Command from '#lib/components/ui/command/index.ts';
+    import { cn } from '#lib/utils/index.ts';
 
     interface MultiSelectItem {
         /** Unique identifier used as the selection key. */

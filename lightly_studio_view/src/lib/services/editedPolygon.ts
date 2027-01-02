@@ -1,5 +1,5 @@
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import { getPartsBox, type PolygonParts } from '$lib/utils';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import { getPartsBox, type PolygonParts } from '#lib/utils/index.ts';
 
 /** `displayed` is `base` with the parts and their box, built once per write, so the displayed list keeps one object per entry. */
 export interface EditedPolygon {

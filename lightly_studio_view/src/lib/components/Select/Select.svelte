@@ -2,8 +2,8 @@
     import type { Component, Snippet } from 'svelte';
     import { Select as SelectBits, type WithoutChild } from 'bits-ui';
     import type { IconProps } from '@lucide/svelte';
-    import * as SelectPrimitive from '$lib/components/ui/select';
-    import { cn } from '$lib/utils/shadcn';
+    import * as SelectPrimitive from '#lib/components/ui/select/index.ts';
+    import { cn } from '#lib/utils/shadcn.ts';
 
     type SelectTriggerProps = Omit<
         WithoutChild<SelectBits.TriggerProps>,

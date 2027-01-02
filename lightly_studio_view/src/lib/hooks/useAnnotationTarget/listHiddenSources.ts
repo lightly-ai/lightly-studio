@@ -1,4 +1,4 @@
-import { AnnotationType, type AnnotationView } from '$lib/api/lightly_studio_local';
+import { AnnotationType, type AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 
 /**
  * The names of the sources whose annotations on the sample are all hidden. Classifications are

@@ -24,6 +24,7 @@ const TEST_FILE_PATTERNS: RegExp[] = [
     /^lightly_studio_view\/e2e\//,
     /^lightly_studio\/e2e-tests\//,
     /\.(test|spec)\.[^/]+$/,
+    /\.testHelpers\.(svelte\.)?ts$/,
     /(^|\/)test_[^/]*\.py$/,
     /_test\.py$/,
     /(^|\/)conftest\.py$/

@@ -1,8 +1,8 @@
 <script lang="ts">
-    import { Button } from '$lib/components';
-    import * as Dialog from '$lib/components/ui/dialog';
-    import { useSettings } from '$lib/hooks/useSettings';
-    import { useSettingsDialog } from '$lib/hooks/useSettingsDialog/useSettingsDialog';
+    import { Button } from '#lib/components/index.ts';
+    import * as Dialog from '#lib/components/ui/dialog/index.ts';
+    import { useSettings } from '#lib/hooks/useSettings.ts';
+    import { useSettingsDialog } from '#lib/hooks/useSettingsDialog/useSettingsDialog.ts';
     import { SettingsDialogState } from './settingsDialogState.svelte';
     import { SettingsTabs } from './SettingsTabs';
 
@@ -47,15 +47,14 @@
     }
 </script>
 
-<!--
-    Keep keys from the app shortcuts on window. Let Escape through unless it cancels
-    recording: Svelte skips the Bits UI listener that closes the dialog after stopPropagation.
--->
+<!-- Record in the capture phase, so that Escape stops before Bits UI closes the dialog. -->
 <svelte:document
+    onkeydowncapture={(e) => {
+        if ($isSettingsDialogOpen) dialogState.handleKeyDown(e);
+    }}
     onkeydown={(e) => {
-        if (!$isSettingsDialogOpen) return;
-        dialogState.handleKeyDown(e);
-        if (e.key !== 'Escape') e.stopPropagation();
+        // Keep keys from the app shortcuts on window.
+        if ($isSettingsDialogOpen && e.key !== 'Escape') e.stopPropagation();
     }}
 />
 

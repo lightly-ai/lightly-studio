@@ -22,7 +22,7 @@ from lightly_studio.models.collection import (
     CollectionWithoutChildrenView,
     SampleType,
 )
-from lightly_studio.models.sample_query import SampleQueryRequest
+from lightly_studio.models.sample_query import SampleQueryRequest, SampleRecord
 from lightly_studio.sampling.sample import SampleIdSnapshot, Sampling
 from lightly_studio.services.sample_services.dataset_query_service import SqlSampleQuery
 from lightly_studio.transport import active_transport
@@ -328,13 +328,22 @@ class DatasetQuery(Generic[T]):
             Iterator of Sample objects from the database.
         """
         request = self._transport_request()
-        if request is not None:
-            samples = transport_query.iter_samples(
+        pages: Iterator[Sequence[SampleRecord]]
+        if request is None:
+            pages = active_transport.get_transport().samples.iter_sql_records(
+                collection_id=self.dataset.collection_id,
+                sample_type=self.dataset.sample_type,
+                query=self._sql_query(),
+                include=transport_query.ITER_INCLUDE,
+            )
+        else:
+            pages = transport_query.iter_record_pages(
                 collection_id=self.dataset.collection_id, request=request, limit=self.slice_limit
             )
-            yield from cast(Iterator[T], samples)
-            return
-        yield from self._iter_sql_samples()
+        for records in pages:
+            page_annotations = PageAnnotations(sample_ids=[record.sample_id for record in records])
+            for record in records:
+                yield self._sample_class(record=record, page_annotations=page_annotations)
 
     def iter_sample_ids(self) -> Iterator[UUID]:
         """Iterate over the IDs of the query results, without the data of the samples."""
@@ -346,13 +355,13 @@ class DatasetQuery(Generic[T]):
                 query=self._sql_query(),
             )
             return
-        samples = transport_query.iter_samples(
+        pages = transport_query.iter_record_pages(
             collection_id=self.dataset.collection_id,
             request=request.model_copy(update={"include": []}),
             limit=self.slice_limit,
         )
-        for sample in samples:
-            yield sample.sample_id
+        for records in pages:
+            yield from (record.sample_id for record in records)
 
     def _transport_request(self) -> SampleQueryRequest | None:
         """Get the request for the transport, or None to use SQL."""
@@ -364,18 +373,6 @@ class DatasetQuery(Generic[T]):
             offset=self._offset,
         )
 
-    def _iter_sql_samples(self) -> Iterator[T]:
-        pages = active_transport.get_transport().samples.iter_sql_records(
-            collection_id=self.dataset.collection_id,
-            sample_type=self.dataset.sample_type,
-            query=self._sql_query(),
-            include=transport_query.ITER_INCLUDE,
-        )
-        for records in pages:
-            page_annotations = PageAnnotations(sample_ids=[record.sample_id for record in records])
-            for record in records:
-                yield self._sample_class(record=record, page_annotations=page_annotations)
-
     def _build_request(self, order_by: Sequence[OrderByExpression]) -> SampleQueryRequest | None:
         return transport_query.build_export_request(
             sample_type=self.dataset.sample_type,
@@ -385,13 +382,13 @@ class DatasetQuery(Generic[T]):
             offset=self._offset,
         )
 
-    def _build_embedding_request(self) -> SampleQueryRequest | None:
-        """Build the request of an embedding download through the transport. None means SQL.
+    def _build_download_request(self) -> SampleQueryRequest | None:
+        """Build the request of an embedding or metadata download. None means SQL.
 
         Raises:
             UnsupportedQueryError: If the transport is remote and cannot send the query.
         """
-        return transport_query.build_embedding_request(
+        return transport_query.build_download_request(
             sample_type=self.dataset.sample_type,
             match_expression=self.match_expression,
             order_by=self.order_by_expressions or [],
@@ -439,8 +436,8 @@ class DatasetQuery(Generic[T]):
 
         Raises:
             ValueError: If the dataset has no such embedding model.
-            UnsupportedQueryError: In remote mode, for a group query or a query with
-                `filter_by_sample_ids`.
+            UnsupportedQueryError: In remote mode, for a query with `filter_by_sample_ids`, or with
+                a filter or an order that the request cannot express.
 
         Example:
             ```python
@@ -449,7 +446,7 @@ class DatasetQuery(Generic[T]):
         """
         return transport_query.get_embeddings(
             query=self,
-            request=self._build_embedding_request(),
+            request=self._build_download_request(),
             embedding_model_name=embedding_model_name,
         )
 
@@ -464,8 +461,8 @@ class DatasetQuery(Generic[T]):
             The metadata values for each sample ID.
 
         Raises:
-            UnsupportedQueryError: In remote mode, for a video query, a group query, or a query
-                with `filter_by_sample_ids`.
+            UnsupportedQueryError: In remote mode, for a query with `filter_by_sample_ids`, or with
+                a filter or an order that the request cannot express.
 
         Example:
             ```python
@@ -475,7 +472,7 @@ class DatasetQuery(Generic[T]):
             df = pd.DataFrame.from_dict(metadata, orient="index")
             ```
         """
-        return transport_query.get_metadata(query=self)
+        return transport_query.get_metadata(query=self, request=self._build_download_request())
 
     def add_tag(self, tag_name: str) -> None:
         """Add a tag to all samples returned by this query.
@@ -521,13 +518,14 @@ class DatasetQuery(Generic[T]):
 
         Mutating the query after calling this method does not affect the returned
         Sampling. With the SQL path, the Sampling takes the matching samples now. With the
-        transport, it finds the matching samples when each sampling strategy runs.
+        transport, it finds the matching samples when each sampling strategy runs. Only
+        image queries use the transport.
 
         Returns:
             Sampling interface for the samples that match the current query.
         """
         request = self._transport_request()
-        if request is not None:
+        if request is not None and self.dataset.sample_type == SampleType.IMAGE:
             return Sampling(
                 dataset_id=self.dataset.collection_id, samples=request, limit=self.slice_limit
             )

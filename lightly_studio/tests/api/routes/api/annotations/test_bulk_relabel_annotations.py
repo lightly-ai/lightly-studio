@@ -10,6 +10,8 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
 from lightly_studio.resolvers import annotation_resolver
+from lightly_studio.write_recorder.action_type import ActionType
+from lightly_studio.write_recorder.entity_type import EntityType
 from tests.helpers_resolvers import (
     AnnotationDetails,
     create_annotation_label,
@@ -17,6 +19,7 @@ from tests.helpers_resolvers import (
     create_collection,
     create_image,
 )
+from tests.write_recorder.helpers import ListRecorder
 
 
 def test_bulk_relabel_annotations(db_session: Session, test_client: TestClient) -> None:
@@ -44,6 +47,27 @@ def test_bulk_relabel_annotations(db_session: Session, test_client: TestClient) 
         "cat",
         "bird",
     ]
+
+
+def test_bulk_relabel_annotations__is_one_action(
+    db_session: Session, test_client: TestClient, list_recorder: ListRecorder
+) -> None:
+    annotation_collection_id, _, annotation_ids = _create_cat_cat_dog_annotations(
+        session=db_session
+    )
+
+    response = test_client.post(
+        f"/api/collections/{annotation_collection_id}/annotations/bulk_relabel",
+        json={
+            "annotation_ids": [str(annotation_ids[0]), str(annotation_ids[2])],
+            "label_name": "bird",
+        },
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    [action] = list_recorder.actions
+    assert action.action_type == ActionType.ANNOTATION_UPDATE_CLASS
+    assert action.changed_ids == {EntityType.ANNOTATION: {annotation_ids[0], annotation_ids[2]}}
 
 
 def test_bulk_relabel_annotations__ignores_missing_id(

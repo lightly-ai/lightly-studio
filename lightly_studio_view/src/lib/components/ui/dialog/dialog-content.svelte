@@ -3,8 +3,8 @@
     import X from '@lucide/svelte/icons/x';
     import type { Snippet } from 'svelte';
     import * as Dialog from './index.js';
-    import { cn } from '$lib/utils/shadcn.js';
-    import { usePortalTarget } from '$lib/contexts/PortalTarget';
+    import { cn } from '#lib/utils/shadcn.js';
+    import { usePortalTarget } from '#lib/contexts/PortalTarget.ts';
 
     let {
         ref = $bindable(null),

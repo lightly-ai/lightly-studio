@@ -1,8 +1,8 @@
 import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 import { get, writable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
-import { splitDatasetMutation } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import { useGlobalStorage, useImageFilters, useTags, useVideoFilters } from '$lib/hooks';
+import { splitDatasetMutation } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import { useGlobalStorage, useImageFilters, useTags, useVideoFilters } from '#lib/hooks/index.ts';
 
 interface Options {
     collectionId: string;

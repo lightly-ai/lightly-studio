@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { readAnnotationLabelsQueryKey } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import { readAnnotationLabelsQueryKey } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import {
     HISTORY_REQUEST,
     useReversibleActions,
     type ReversibleAction
-} from '$lib/hooks/useReversibleActions';
+} from '#lib/hooks/useReversibleActions.ts';
 import { useSaveAnnotationPreviews } from './useSaveAnnotationPreviews';
 
 const mocks = vi.hoisted(() => ({
@@ -25,8 +25,8 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) => ({
         invalidateQueries: mocks.invalidateQueries
     })
 }));
-vi.mock('$lib/hooks', async () => {
-    const { useReversibleActions } = await import('$lib/hooks/useReversibleActions');
+vi.mock('#lib/hooks/index.ts', async () => {
+    const { useReversibleActions } = await import('#lib/hooks/useReversibleActions.ts');
     return {
         useCreateAnnotation: () => ({
             createAnnotation: mocks.createAnnotation,

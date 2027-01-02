@@ -2,13 +2,15 @@ import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { QueryClient } from '@tanstack/svelte-query';
 import type { ComponentProps } from 'svelte';
-import { getTracksQueryKey } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import { getTracksQueryKey } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { TrackWithClassNameView } from '$lib/api/lightly_studio_local';
-import { createAnnotationFixture } from '$lib/components/PointCloudLabelingWorkspace/domain/fixtures';
-import TrackEditingHarness from './TrackEditingHarness.svelte';
+import type { TrackWithClassNameView } from '#lib/api/lightly_studio_local/index.ts';
+import { createAnnotationFixture } from '#lib/components/PointCloudLabelingWorkspace/domain/domain.testHelpers.ts';
+import TrackEditingHarness from './TrackEditingHarness.test.svelte';
 
-const { updateAnnotations, updateParentTrack, refetchTracks } = vi.hoisted(() => ({
+const { updateAnnotations, updateParentTrack, refetchTracks, isTrackLocked } = vi.hoisted(() => ({
+    isTrackLocked:
+        vi.fn<(track: { object_track_number: number; annotation_source_id: string }) => boolean>(),
     updateAnnotations: vi.fn(),
     updateParentTrack: vi.fn(),
     refetchTracks: vi.fn()
@@ -18,7 +20,7 @@ let queryClient: QueryClient;
 function setServerTracks(data: TrackWithClassNameView[]) {
     serverTracks = data;
 }
-vi.mock('$lib/hooks/useUpdateTrackMutation/useUpdateTrackMutation.svelte', () => ({
+vi.mock('#lib/hooks/useUpdateTrackMutation/useUpdateTrackMutation.svelte.ts', () => ({
     useUpdateTrackMutation: () => ({
         updateParentTrack: async (trackId: string, parentTrackId: string | null) => {
             await updateParentTrack({
@@ -31,8 +33,8 @@ vi.mock('$lib/hooks/useUpdateTrackMutation/useUpdateTrackMutation.svelte', () =>
         }
     })
 }));
-vi.mock('$lib/api/lightly_studio_local/sdk.gen', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/api/lightly_studio_local/sdk.gen')>()),
+vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/api/lightly_studio_local/sdk.gen.ts')>()),
     getTracks: async (...args: unknown[]) => {
         await refetchTracks(...args);
         return { data: serverTracks };
@@ -49,8 +51,10 @@ vi.mock('$lib/api/lightly_studio_local/sdk.gen', async (importOriginal) => ({
     getAnalyticsConfig: async () => ({ data: undefined })
 }));
 vi.mock(
-    '$lib/components/PointCloudLabelingWorkspace/pointCloudWorkspaceLayoutContext.svelte',
-    () => ({ usePointCloudWorkspaceLayoutContext: () => () => ({ datasetId: 'ds-1' }) })
+    '#lib/components/PointCloudLabelingWorkspace/pointCloudWorkspaceLayoutContext.svelte.ts',
+    () => ({
+        usePointCloudWorkspaceLayoutContext: () => () => ({ datasetId: 'ds-1', isTrackLocked })
+    })
 );
 
 const currentTrack = {
@@ -304,6 +308,21 @@ describe('track editing refresh lifecycle', () => {
                 .map((option) => option.textContent?.trim());
             expect(parents).toEqual(['No parent', 'car - 1']);
         });
+    });
+
+    it('does not offer the locked tracks of the source for assignment', async () => {
+        const sourceId = defaultProps.annotation.annotationSourceId;
+        isTrackLocked.mockImplementation(
+            (track) => track.object_track_number === 1 && track.annotation_source_id === sourceId
+        );
+        renderDetails({ props: defaultProps });
+
+        await userEvent.setup().click(screen.getAllByRole('combobox')[0]);
+
+        const assignments = screen
+            .getAllByRole('option')
+            .map((option) => option.textContent?.trim());
+        expect(assignments).toEqual(['No track', 'car - 7', '+ New track']);
     });
 
     it('filters available tracks by annotation class name', async () => {

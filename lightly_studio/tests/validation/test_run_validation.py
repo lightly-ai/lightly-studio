@@ -8,6 +8,7 @@ import pytest
 
 from lightly_studio.core.image.image_dataset import ImageDataset
 from lightly_studio.database import db_manager
+from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.collection import SampleType
 from tests.helpers_resolvers import (
     create_annotation,
@@ -17,9 +18,8 @@ from tests.helpers_resolvers import (
 )
 
 
-def test_validate_annotations__flags_degenerate_and_out_of_bounds_boxes(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_validate_annotations__flags_degenerate_and_out_of_bounds_boxes() -> None:
     """Flags boxes with a bad size or outside the image, and leaves valid boxes alone."""
     dataset = ImageDataset.create(name="test_dataset")
     session = db_manager.persistent_session()
@@ -57,9 +57,8 @@ def test_validate_annotations__flags_degenerate_and_out_of_bounds_boxes(
     assert all(issue.sample_id == image.sample_id for issue in flagged)
 
 
-def test_validate_annotations__clean_dataset_has_no_issues(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_validate_annotations__clean_dataset_has_no_issues() -> None:
     """A dataset with only valid boxes produces an empty report."""
     dataset = ImageDataset.create(name="test_dataset")
     session = db_manager.persistent_session()
@@ -88,9 +87,39 @@ def test_validate_annotations__clean_dataset_has_no_issues(
     assert report.out_of_bounds_boxes == []
 
 
-def test_validate_annotations__unknown_source_raises(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_validate_object_detection__raises_on_polygon_source() -> None:
+    """A box source that also has a polygon is not an object-detection source."""
+    dataset = ImageDataset.create(name="test_dataset")
+    session = db_manager.persistent_session()
+    label = create_annotation_label(session=session, root_collection_id=dataset.collection_id)
+    image = create_image(
+        session=session, collection_id=dataset.collection_id, width=100, height=100
+    )
+    create_annotation(
+        session=session,
+        collection_id=dataset.collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_data={"x": 0, "y": 0, "width": 10, "height": 10},
+        annotation_collection_name="predictions",
+    )
+    create_annotation(
+        session=session,
+        collection_id=dataset.collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_type=AnnotationType.POLYGON,
+        annotation_collection_name="predictions",
+        polygons=[[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0)]],
+    )
+
+    with pytest.raises(ValueError, match="'object_detection'"):
+        dataset.validate_annotations(annotation_source="predictions")
+
+
+@pytest.mark.usefixtures("patch_collection")
+def test_validate_annotations__unknown_source_raises() -> None:
     """Raises ValueError when the annotation source does not exist."""
     dataset = ImageDataset.create(name="test_dataset")
 
@@ -98,9 +127,8 @@ def test_validate_annotations__unknown_source_raises(
         dataset.validate_annotations(annotation_source="missing")
 
 
-def test_validate_annotations__query_from_other_dataset_raises(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_validate_annotations__query_from_other_dataset_raises() -> None:
     """Raises ValueError when the query belongs to another dataset."""
     dataset = ImageDataset.create(name="test_dataset")
     other_dataset = ImageDataset.create(name="other_dataset")

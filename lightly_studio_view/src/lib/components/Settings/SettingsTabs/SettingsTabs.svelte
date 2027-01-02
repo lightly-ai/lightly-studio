@@ -1,6 +1,6 @@
 <script lang="ts">
-    import * as Tabs from '$lib/components/ui/tabs';
-    import { usePostHog } from '$lib/hooks';
+    import * as Tabs from '#lib/components/ui/tabs/index.ts';
+    import { usePostHog } from '#lib/hooks/index.ts';
     import type { SettingsDialogState } from '../settingsDialogState.svelte';
     import { AnnotationClassesTab } from '../AnnotationClassesTab';
     import { AnnotationSourcesTab } from '../AnnotationSourcesTab';

@@ -3,12 +3,12 @@ import {
     buildSampleFilter,
     toMetadataFilters,
     toRange
-} from '$lib/utils/gridFilter';
+} from '#lib/utils/gridFilter/index.ts';
 import type {
     VideoFrameFilter,
     VideoFrameFieldsBoundsView
-} from '$lib/api/lightly_studio_local/types.gen';
-import type { CategoricalMetadataValues } from '$lib/services/types';
+} from '#lib/api/lightly_studio_local/types.gen.ts';
+import type { CategoricalMetadataValues } from '#lib/services/types.ts';
 type MetadataValues = Record<string, { min: number; max: number }>;
 
 export type VideoFrameFilterParams = {

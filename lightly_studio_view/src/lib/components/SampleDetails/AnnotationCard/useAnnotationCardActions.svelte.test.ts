@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import { usePolygonSelection } from '$lib/hooks';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import { usePolygonSelection } from '#lib/hooks/index.ts';
 import { useAnnotationCardActions } from './useAnnotationCardActions.svelte';
 
 const mocks = vi.hoisted(() => ({
@@ -14,43 +14,44 @@ const mocks = vi.hoisted(() => ({
     refetch: vi.fn()
 }));
 
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', () => ({
     useAnnotationLabelContext: () => ({
         setAnnotationId: mocks.setAnnotationId,
         setAnnotationLabel: vi.fn()
     })
 }));
-vi.mock('$lib/hooks/useAnnotationCollections/useAnnotationCollections', () => ({
+vi.mock('#lib/hooks/useAnnotationCollections/useAnnotationCollections.ts', () => ({
     useAnnotationCollections: () => ({ data: [] })
 }));
-vi.mock('$lib/hooks', async () => ({
+vi.mock('#lib/hooks/index.ts', async () => ({
     useAnnotation: () => ({ refetch: vi.fn() }),
     useGlobalStorage: () => ({ addReversibleAction: vi.fn() }),
     useUpdateAnnotationsMutation: () => ({ updateAnnotations: mocks.updateAnnotations }),
     useAnnotationCollections: () => ({ data: [] }),
     useStickyClass: () => ({ pickClass: mocks.pickClass }),
-    usePolygonSelection: (await import('$lib/hooks/usePolygonSelection/usePolygonSelection'))
+    usePolygonSelection: (await import('#lib/hooks/usePolygonSelection/usePolygonSelection.ts'))
         .usePolygonSelection,
     useDeleteAnnotationWithUndo: (
-        await import('$lib/hooks/useDeleteAnnotationWithUndo/useDeleteAnnotationWithUndo.svelte')
+        await import('#lib/hooks/useDeleteAnnotationWithUndo/useDeleteAnnotationWithUndo.svelte.ts')
     ).useDeleteAnnotationWithUndo
 }));
-vi.mock('$lib/hooks/useAnnotationLabels/useAnnotationLabels', () => ({
+vi.mock('#lib/contexts/maskEditStore.ts', () => ({ useMaskEditStore: () => undefined }));
+vi.mock('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts', () => ({
     useAnnotationLabels: () => ({ data: [] })
 }));
-vi.mock('$lib/hooks/useCreateAnnotation/useCreateAnnotation', () => ({
+vi.mock('#lib/hooks/useCreateAnnotation/useCreateAnnotation.ts', () => ({
     useCreateAnnotation: () => ({ createAnnotation: vi.fn() })
 }));
-vi.mock('$lib/hooks/useDeleteAnnotation/useDeleteAnnotation', () => ({
+vi.mock('#lib/hooks/useDeleteAnnotation/useDeleteAnnotation.ts', () => ({
     useDeleteAnnotation: () => ({ deleteAnnotation: mocks.deleteAnnotation })
 }));
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => ({ addReversibleAction: vi.fn() })
 }));
-vi.mock('$lib/services/addAnnotationDeleteToUndoStack', () => ({
+vi.mock('#lib/services/addAnnotationDeleteToUndoStack.ts', () => ({
     addAnnotationDeleteToUndoStack: mocks.addDeleteToUndoStack
 }));
-vi.mock('$lib/services/addAnnotationLabelChangeToUndoStack', () => ({
+vi.mock('#lib/services/addAnnotationLabelChangeToUndoStack.ts', () => ({
     addAnnotationLabelChangeToUndoStack: mocks.addLabelChangeToUndoStack
 }));
 vi.mock('./useMoveAnnotationByCopy.svelte', () => ({

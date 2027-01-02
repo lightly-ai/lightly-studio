@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -31,12 +32,8 @@ def assume_referenced_files_exist(mocker: MockerFixture) -> None:
 
 class TestDataset:
     @pytest.mark.parametrize("with_confidence", [True, False])
-    def test_from_labelformat(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        assume_referenced_files_exist: None,  # noqa: ARG002
-        with_confidence: bool,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection", "assume_referenced_files_exist")
+    def test_from_labelformat(self, with_confidence: bool) -> None:
         # Arrange
         dataset_name = f"test_dataset_{with_confidence}"
         image_folder_path = f"/fake/path/images_{with_confidence}"
@@ -98,12 +95,26 @@ class TestDataset:
         assert cat_details.height == pytest.approx(20.0)  # 80 - 60 = 20
         assert cat_annotation.confidence == (pytest.approx(0.8) if with_confidence else None)
 
-    def test_from_labelformat__duplication(
+    @pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
+    @pytest.mark.usefixtures("patch_collection", "assume_referenced_files_exist")
+    def test_from_labelformat__cloud_images_path(
         self,
-        patch_collection: None,  # noqa: ARG002
-        assume_referenced_files_exist: None,  # noqa: ARG002
-        caplog: pytest.LogCaptureFixture,
+        connect_transport: Callable[[], None],
     ) -> None:
+        dataset = ImageDataset.create(name="test_dataset")
+        connect_transport()
+        dataset.add_samples_from_labelformat(
+            input_labels=_get_input(filename="image.jpg"),
+            images_path="s3://bucket/images",
+            embed=False,
+            embed_annotations=False,
+        )
+
+        samples = dataset.query().to_list()
+        assert [sample.file_path_abs for sample in samples] == ["s3://bucket/images/image.jpg"]
+
+    @pytest.mark.usefixtures("patch_collection", "assume_referenced_files_exist")
+    def test_from_labelformat__duplication(self, caplog: pytest.LogCaptureFixture) -> None:
         # Arrange
         dataset_name = "test_dataset"
         image_folder_path = "/fake/path/images"
@@ -140,11 +151,8 @@ class TestDataset:
         assert "Examples 'already_present':" in log_text
         assert "/fake/path/images/image.jpg" in log_text
 
-    def test_from_labelformat__annotations_synced_images(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        assume_referenced_files_exist: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection", "assume_referenced_files_exist")
+    def test_from_labelformat__annotations_synced_images(self) -> None:
         # This test is to ensure that the images and annotations stay in sync while loading.
         # In the past, the image file paths got processed separately causing non matching pairs
 
@@ -174,11 +182,8 @@ class TestDataset:
         assert samples[1].file_name == "020.jpg"
         assert annotation.class_name == "cat"
 
-    def test_from_labelformat__limit(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        assume_referenced_files_exist: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection", "assume_referenced_files_exist")
+    def test_from_labelformat__limit(self) -> None:
         label_input = _get_input_multi()  # two images
 
         dataset = ImageDataset.create(name="test_dataset")
@@ -191,11 +196,8 @@ class TestDataset:
         assert len(list(dataset)) == 1
 
     @pytest.mark.parametrize("limit", [0, -1])
-    def test_from_labelformat__invalid_limit(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        limit: int,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_from_labelformat__invalid_limit(self, limit: int) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         with pytest.raises(ValueError, match=r"limit must be greater than 0"):
             dataset.add_samples_from_labelformat(
@@ -204,11 +206,8 @@ class TestDataset:
                 limit=limit,
             )
 
-    def test_from_labelformat__dont_embed(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        assume_referenced_files_exist: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection", "assume_referenced_files_exist")
+    def test_from_labelformat__dont_embed(self) -> None:
         dataset_name = "test_dataset"
         image_folder_path = "/fake/path/images"
         label_input = _get_input(filename="image.jpg")

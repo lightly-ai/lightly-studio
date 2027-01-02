@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { get, writable } from 'svelte/store';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PlotColorByPopover from './PlotColorByPopover.svelte';
 import { usePlotColorByType } from './usePlotColorByType/usePlotColorByType';
 
@@ -13,20 +13,13 @@ const metadataInfoStore = writable([
     { name: 'object', type: 'object' }
 ]);
 
-vi.mock('$lib/hooks/useMetadataFilters/useMetadataFilters', () => ({
+vi.mock('#lib/hooks/useMetadataFilters/useMetadataFilters.ts', () => ({
     useMetadataFilters: () => ({
         metadataInfo: metadataInfoStore
     })
 }));
 
 describe('PlotColorByPopover', () => {
-    beforeAll(() => {
-        Element.prototype.hasPointerCapture = vi.fn(() => false);
-        Element.prototype.setPointerCapture = vi.fn();
-        Element.prototype.releasePointerCapture = vi.fn();
-        Element.prototype.scrollIntoView = vi.fn();
-    });
-
     beforeEach(() => {
         metadataInfoStore.set([
             { name: 'split', type: 'string' },

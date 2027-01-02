@@ -231,6 +231,14 @@ def test_get_sample_embeddings_by_sample_ids(db_session: Session) -> None:
     assert len(embeddings) == 0
 
 
+def test_get_sample_embeddings_by_sample_ids__empty(db_session: Session) -> None:
+    embeddings = sample_embedding_resolver.get_by_sample_ids(
+        session=db_session, sample_ids=[], embedding_model_id=uuid4()
+    )
+
+    assert embeddings == []
+
+
 def test_get_embedded_sample_ids(db_session: Session) -> None:
     collection_id = create_collection(session=db_session).collection_id
     model_a = create_embedding_model(

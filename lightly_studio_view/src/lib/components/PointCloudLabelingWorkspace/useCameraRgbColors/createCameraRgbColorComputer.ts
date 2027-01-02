@@ -1,5 +1,5 @@
-import type { CameraProjectionView } from '$lib/api/lightly_studio_local/types.gen';
-import type { PointBatch } from '$lib/components/PointCloudViewer';
+import type { CameraProjectionView } from '#lib/api/lightly_studio_local/types.gen.ts';
+import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
 import type { CameraInput } from './cameraRgbWorker';
 
 /** A camera's projection metadata paired with its (still encoded) image for one tick. */

@@ -1,7 +1,7 @@
 <script module>
     import { defineMeta } from '@storybook/addon-svelte-csf';
     import VideoPlayer from './VideoPlayer.svelte';
-    import { toVideoEvents } from '$lib/utils';
+    import { toVideoEvents } from '#lib/utils/index.ts';
 
     const { Story } = defineMeta({
         title: 'Components/VideoPlayer',

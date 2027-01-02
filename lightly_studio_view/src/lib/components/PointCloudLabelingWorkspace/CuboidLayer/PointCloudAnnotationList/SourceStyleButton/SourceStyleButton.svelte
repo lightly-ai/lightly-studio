@@ -1,16 +1,16 @@
 <script lang="ts">
     import Paintbrush from '@lucide/svelte/icons/paintbrush';
     import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
-    import { Button } from '$lib/components/ui/button';
-    import { Popover, PopoverContent, PopoverTrigger } from '$lib/components/ui/popover';
-    import { Tooltip } from '$lib/components/ui/tooltip';
-    import { AdjustmentSlider } from '$lib/components/DisplayAdjustmentsPopover';
+    import { Button } from '#lib/components/ui/button/index.ts';
+    import { Popover, PopoverContent, PopoverTrigger } from '#lib/components/ui/popover/index.ts';
+    import { Tooltip } from '#lib/components/ui/tooltip/index.ts';
+    import { AdjustmentSlider } from '#lib/components/DisplayAdjustmentsPopover/index.ts';
     import {
         DEFAULT_SOURCE_STYLE,
         MIN_SOURCE_OPACITY,
         useSourceStyles,
         type SourceLineStyle
-    } from '$lib/components/PointCloudLabelingWorkspace/useSourceStyles';
+    } from '#lib/components/PointCloudLabelingWorkspace/useSourceStyles/index.ts';
 
     interface Props {
         /** The annotation source whose style the button edits. */

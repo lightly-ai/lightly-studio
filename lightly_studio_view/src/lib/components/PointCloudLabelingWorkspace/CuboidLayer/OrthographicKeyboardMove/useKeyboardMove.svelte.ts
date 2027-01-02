@@ -1,6 +1,6 @@
 import { useParentObject3D, useThrelte } from '@threlte/core';
 import { onMount } from 'svelte';
-import { isOverlayTarget, isTextInputTarget } from '$lib/utils';
+import { isOverlayTarget, isTextInputTarget } from '#lib/utils/index.ts';
 import { captureTransformSnapshot } from '../cuboidTransform';
 import type { useOrthographicDrag } from '../useOrthographicDrag.svelte';
 import {

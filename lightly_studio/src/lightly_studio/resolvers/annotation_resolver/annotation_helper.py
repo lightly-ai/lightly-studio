@@ -202,6 +202,8 @@ def _copy_detail_rows(
                 sample_id=annotation.sample_id,
                 start_time_s=temporal_span_row.start_time_s,
                 end_time_s=temporal_span_row.end_time_s,
+                start_time_ns=temporal_span_row.start_time_ns,
+                end_time_ns=temporal_span_row.end_time_ns,
             )
         )
 

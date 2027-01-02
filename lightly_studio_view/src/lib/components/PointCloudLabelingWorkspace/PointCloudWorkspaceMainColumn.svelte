@@ -1,6 +1,6 @@
 <script lang="ts">
     import { Pane, PaneGroup, PaneResizer } from 'paneforge';
-    import { cn } from '$lib/utils';
+    import { cn } from '#lib/utils/index.ts';
     import CameraProjectionStrip from './CameraProjectionStrip/CameraProjectionStrip.svelte';
     import FrameTimeline from './FrameTimeline/FrameTimeline.svelte';
     import PointCloudWorkspaceScene from './PointCloudWorkspaceScene/PointCloudWorkspaceScene.svelte';
@@ -8,8 +8,9 @@
         usePointCloudWorkspaceLayoutContext,
         useWorkspaceControllerContext
     } from './pointCloudWorkspaceLayoutContext.svelte';
-    import { useTickDetails, useTickCameraFrames } from '$lib/hooks';
+    import { useTickDetails, useTickCameraFrames } from '#lib/hooks/index.ts';
     import { useCameraRgbColors, provideCameraRgbColors } from './useCameraRgbColors';
+    import { getStartableCuboidId } from './getStartableCuboidId';
     import { useSequenceTracks } from './FrameTimeline/useSequenceTracks.svelte';
     import { useSequenceTickTags } from './FrameTimeline/useSequenceTickTags.svelte';
 
@@ -28,14 +29,14 @@
         enabled: tagTracksPanel.visible
     }));
 
-    // Only an untracked cuboid of the loaded tick can start a track, and only while editing.
-    const startableCuboidId = $derived.by(() => {
-        if (!layout.isEditingMode) return null;
-        const cuboid = layout.snapshotAnnotations.find(
-            ({ sample_id }) => sample_id === layout.selectedCuboidId
-        );
-        return cuboid?.cuboid_3d_details && !cuboid.object_track_id ? cuboid.sample_id : null;
-    });
+    const startableCuboidId = $derived(
+        getStartableCuboidId({
+            annotations: layout.snapshotAnnotations,
+            selectedCuboidId: layout.selectedCuboidId,
+            isEditingMode: layout.isEditingMode,
+            isLocked: layout.isTickAnnotationLocked
+        })
+    );
 
     const { tickDetails } = useTickDetails({
         getDatasetId: () => layout.datasetId,
@@ -175,6 +176,7 @@
                       endSeqNumber
                   })
             : undefined}
+        isTrackLocked={layout.isTrackLocked}
         onStartTrack={startableCuboidId ? () => layout.onStartTrack(startableCuboidId) : undefined}
         onSeekStart={layout.onSeekStart}
         onSeekEnd={layout.onSeekEnd}
@@ -185,5 +187,13 @@
         showFrameTags={tagTracksPanel.visible}
         onHideFrameTags={tagTracksPanel.toggle}
         frameTags={tickTagsQuery.query.data?.tags ?? []}
+        sequenceWorkspace={{
+            datasetId: layout.datasetId,
+            sequenceId: layout.sequenceId,
+            ticks: layout.workspace.ticks,
+            currentTick: layout.workspace.currentTick,
+            isEditing: layout.isEditingMode,
+            onSelectTick: layout.onSelectTick
+        }}
     />
 </div>

@@ -5,7 +5,7 @@
     import { CuboidFaceResize } from '../CuboidFaceResize';
     import { useCuboidLayerContext } from '../cuboidLayerContext';
     import { highlightCuboidColor, resolveCuboidColor } from '../cuboidColors';
-    import { getSourceStyle } from '$lib/components/PointCloudLabelingWorkspace/useSourceStyles';
+    import { getSourceStyle } from '#lib/components/PointCloudLabelingWorkspace/useSourceStyles/index.ts';
     import { getCuboidEditModes, buildCuboidTransformPayload } from '../cuboidTransform';
     import type { createCuboidRenderItems } from '../cuboidRenderItems';
     /** Geometry and annotation metadata for one cuboid instance. */
@@ -27,7 +27,8 @@
     const editModes = $derived(
         getCuboidEditModes({
             tool: layer.activeTool,
-            isEditingMode: layer.isEditingMode
+            isEditingMode: layer.isEditingMode,
+            isLocked: layer.isCuboidLocked(item.annotation)
         })
     );
     const gizmoModes = $derived(

@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import AnnotationCanvas from './AnnotationCanvas.svelte';
-import { setAnnotationClasses } from '$lib/hooks/useCustomLabelColors';
+import { setAnnotationClasses } from '#lib/hooks/useCustomLabelColors.ts';
 
-vi.mock('$lib/utils', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/utils')>()),
+vi.mock('#lib/utils/index.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/utils/index.ts')>()),
     getColorByLabel: vi.fn(() => ({
         color: 'rgba(10, 20, 30, 0.5)',
         contrastColor: 'rgba(245, 235, 225, 1)'
@@ -146,7 +146,7 @@ describe('AnnotationCanvas', () => {
     });
 
     afterEach(async () => {
-        const { shutdownMaskRendererPool } = await import('$lib/workers/maskRendererPool');
+        const { shutdownMaskRendererPool } = await import('#lib/workers/maskRendererPool.ts');
         shutdownMaskRendererPool();
     });
 
@@ -698,7 +698,7 @@ describe('AnnotationCanvas', () => {
             expect(context?.moveTo).toHaveBeenCalledWith(20, 20);
             expect(context?.lineTo).toHaveBeenCalledWith(100, 20);
             expect(context?.lineTo).toHaveBeenCalledWith(100, 80);
-            expect(context?.fill).toHaveBeenCalledWith('nonzero');
+            expect(context?.fill).toHaveBeenCalledWith('evenodd');
             expect(context?.strokeRect).not.toHaveBeenCalled();
         });
 
@@ -831,7 +831,7 @@ describe('AnnotationCanvas', () => {
             expect(context?.clip).toHaveBeenCalled();
             expect(context?.rect).toHaveBeenCalledWith(0, 0, 4, 4);
             expect(context?.moveTo).toHaveBeenCalledWith(0, 0);
-            expect(context?.fill).toHaveBeenCalledWith('nonzero');
+            expect(context?.fill).toHaveBeenCalledWith('evenodd');
             expect(context?.putImageData.mock.invocationCallOrder[0]).toBeLessThan(
                 context?.fill.mock.invocationCallOrder[0] as number
             );

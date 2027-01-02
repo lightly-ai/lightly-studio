@@ -1,4 +1,4 @@
-import type { PanelType } from '$lib/hooks/useGlobalStorage';
+import type { PanelType } from '#lib/hooks/useGlobalStorage.ts';
 
 interface PanelVisibilityOptions {
     isImages: boolean;
@@ -20,7 +20,7 @@ export function isPanelVisible(
 ): boolean {
     return {
         none: false,
-        sampling: isImages && supportsSampling,
+        sampling: supportsSampling,
         evaluationRuns: isImages,
         embeddingPlot: hasMediaWithEmbeddings,
         queryEditor: supportsQuery,

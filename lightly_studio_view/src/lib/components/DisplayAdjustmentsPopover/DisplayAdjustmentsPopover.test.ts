@@ -6,7 +6,7 @@ const imageBrightness = writable(1);
 const imageContrast = writable(1);
 const maskOpacity = writable(0.6);
 
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => ({
         imageBrightness,
         imageContrast,

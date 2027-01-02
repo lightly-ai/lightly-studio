@@ -1,4 +1,4 @@
-import { CHART_EMPHASIS } from '$lib/utils';
+import { CHART_EMPHASIS } from '#lib/utils/index.ts';
 import type { CategoryCount } from '../types';
 
 // Same accent as Histogram (the Lightly primary green, --color-lightly-primary #3bd99f).

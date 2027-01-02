@@ -1,5 +1,5 @@
-import type { AnnotationType } from '$lib/api/lightly_studio_local';
-import type { BoundingBox } from '$lib/types';
+import type { AnnotationType } from '#lib/api/lightly_studio_local/index.ts';
+import type { BoundingBox } from '#lib/types.ts';
 import { getContext, setContext } from 'svelte';
 
 export type AnnotationLabelContext = {

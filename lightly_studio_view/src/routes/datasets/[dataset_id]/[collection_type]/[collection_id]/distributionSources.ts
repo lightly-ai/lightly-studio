@@ -1,4 +1,4 @@
-import type { DistributionSource } from '$lib/components/DatasetDistributionPanel';
+import type { DistributionSource } from '#lib/components/DatasetDistributionPanel/index.ts';
 
 interface BuildDistributionSourcesParams {
     /** The annotation-classes source, built regardless of whether classes exist. */

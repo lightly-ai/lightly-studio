@@ -14,7 +14,7 @@ describe('isPanelVisible', () => {
         );
     });
 
-    it('shows sampling only on an image grid with sampling access', () => {
+    it('shows sampling on supported grids with sampling access', () => {
         expect(isPanelVisible('sampling', { ...defaultOptions, supportsSampling: true })).toBe(
             true
         );
@@ -25,7 +25,7 @@ describe('isPanelVisible', () => {
                 isImages: false,
                 supportsSampling: true
             })
-        ).toBe(false);
+        ).toBe(true);
     });
 
     it('evaluationRuns panel is visible on images route', () => {

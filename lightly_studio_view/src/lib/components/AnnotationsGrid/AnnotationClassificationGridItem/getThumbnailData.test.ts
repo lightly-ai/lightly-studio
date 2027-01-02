@@ -5,11 +5,11 @@ import {
     type AnnotationWithPayloadView,
     type ImageAnnotationView,
     type VideoFrameAnnotationView
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 
 import { getThumbnailUrl, getSampleDimensions } from './getThumbnailData';
 
-vi.mock('$env/static/public', () => ({
+vi.mock('$app/env/public', () => ({
     PUBLIC_LIGHTLY_STUDIO_API_URL: 'https://example.com/',
     PUBLIC_SAMPLES_URL: 'https://example.com/images',
     PUBLIC_VIDEOS_FRAMES_MEDIA_URL: 'https://example.com/frames'

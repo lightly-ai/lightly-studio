@@ -4,7 +4,7 @@ import {
     GRID_IMAGE_SEARCH_DROP_TARGET_SELECTOR,
     DRAG_START_THRESHOLD_PX,
     type GridItemDragData
-} from '$lib/components/GridItem/GridItem.constants';
+} from '#lib/components/GridItem/GridItem.constants.ts';
 
 export function useGridItemDrag(
     getDragData: () => GridItemDragData | undefined,

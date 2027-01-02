@@ -1,6 +1,10 @@
-import type { DimensionBounds } from '$lib/services/loadDimensionBounds';
-import type { AnnotationsFilter, ImageFilter, SampleFilter } from '$lib/api/lightly_studio_local';
-import { dimensionRanges, withFilterOverrides } from '$lib/utils';
+import type { DimensionBounds } from '#lib/services/loadDimensionBounds.ts';
+import type {
+    AnnotationsFilter,
+    ImageFilter,
+    SampleFilter
+} from '#lib/api/lightly_studio_local/index.ts';
+import { dimensionRanges, withFilterOverrides } from '#lib/utils/index.ts';
 
 interface ImageAnnotationCountsFilter extends ImageFilter {
     filter_type: 'image';

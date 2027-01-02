@@ -2,29 +2,33 @@
 
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from fastapi.responses import FileResponse
 
-from .api.status import HTTP_STATUS_NOT_FOUND
+from lightly_studio.errors import WebappFileNotFoundError
 
 app_router = APIRouter()
 
 # Get the current project root directory
 project_root = Path(__file__).resolve().parent.parent.parent
 
-webapp_dir = project_root / "dist_lightly_studio_view_app"
+webapp_dir = (project_root / "dist_lightly_studio_view_app").resolve()
 
-# Check if the webapp directory exists and raise an error if it doesn't
-if not webapp_dir.exists():
-    raise RuntimeError(f"Directory '{webapp_dir}' does not exist in '{project_root}'")
-
-# Ensure the path is absolute
-webapp_dir = webapp_dir.resolve()
-
-# ensure the webapp index.html file exists
 index_file = webapp_dir / "index.html"
-if not index_file.exists():
-    raise RuntimeError("No index file. Did you forget to build the webapp?")
+
+NO_CACHE_HEADERS = {
+    "Cache-Control": "no-cache, no-store, must-revalidate",
+    "Pragma": "no-cache",
+    "Expires": "0",
+}
+
+# The browser must get the current version of these files after an upgrade
+NO_CACHE_FILE_NAMES = {"index.html", "version.json"}
+
+# Static assets have content hashes in their names, so they are immutable
+IMMUTABLE_CACHE_HEADERS = {
+    "Cache-Control": "public, max-age=604800, immutable",
+}
 
 
 @app_router.get("/{path:path}", include_in_schema=False)
@@ -35,39 +39,40 @@ async def serve_static_webapp_files_or_default_index_file(
 
     Try to serve static files with file extensions or return 404.
     If no file extension, return the main webapp index.html.
+    A path outside the webapp folder gives 404.
     """
-    file_path = webapp_dir / path
+    file_path = _resolve_inside_webapp_dir(path=path)
+    if not file_path.suffix:
+        return FileResponse(_get_index_file(), headers=NO_CACHE_HEADERS)
+    if not file_path.is_file():
+        raise WebappFileNotFoundError(f"File '{path}' not found.")
 
-    no_cache_headers = {
-        "Cache-Control": "no-cache, no-store, must-revalidate",
-        "Pragma": "no-cache",
-        "Expires": "0",
-    }
-    # if file has an extension, try to return the file
-    if file_path.suffix:
-        if not file_path.exists() or not file_path.is_file():
-            raise HTTPException(
-                status_code=HTTP_STATUS_NOT_FOUND,
-                detail=f"File '{path}' not found",
-            )
+    if file_path.name in NO_CACHE_FILE_NAMES:
+        return FileResponse(file_path, headers=NO_CACHE_HEADERS)
+    return FileResponse(file_path, headers=IMMUTABLE_CACHE_HEADERS)
 
-        # Special handling for version.json: never cache it
-        if path.endswith("version.json"):
-            return FileResponse(
-                file_path,
-                headers=no_cache_headers,
-            )
 
-        # Cache static assets (JS, CSS, fonts, images) for 1 week
-        # These files have content hashes in their names, so they're immutable
-        cache_headers = {
-            "Cache-Control": "public, max-age=604800, immutable",
-        }
-        return FileResponse(file_path, headers=cache_headers)
+def _resolve_inside_webapp_dir(path: str) -> Path:
+    """Resolve the request path in the webapp folder.
 
-    # if file has no extension, return the index.html file regardless of path
-    # Special handling for index.html (root path "/"): never cache it
-    return FileResponse(
-        index_file,
-        headers=no_cache_headers,
-    )
+    Raises:
+        WebappFileNotFoundError: The path is outside the webapp folder or is not a valid path.
+    """
+    try:
+        file_path = (webapp_dir / path).resolve()
+    except ValueError as error:
+        # A null byte in the path
+        raise WebappFileNotFoundError(f"File '{path}' not found.") from error
+    if not file_path.is_relative_to(webapp_dir):
+        raise WebappFileNotFoundError(f"File '{path}' not found.")
+    return file_path
+
+
+def _get_index_file() -> Path:
+    """Return the index.html file of the webapp build.
+
+    The file is checked at request time, so that the package imports without a webapp build.
+    """
+    if not index_file.is_file():
+        raise RuntimeError(f"No index file '{index_file}'. Did you forget to build the webapp?")
+    return index_file

@@ -3,7 +3,7 @@ import type {
     AnnotationsFilter,
     FilterDimensions,
     ImageFilter
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 import { withFilterOverrides } from './withFilterOverrides';
 
 const region = {

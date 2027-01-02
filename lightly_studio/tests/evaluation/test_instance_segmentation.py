@@ -170,6 +170,31 @@ def test_to_instance_masks__decodes_fields(db_session: Session) -> None:
     assert masks[0].mask.all()
 
 
+def test_to_instance_masks__decodes_polygon(db_session: Session) -> None:
+    collection = create_collection(session=db_session)
+    label = create_annotation_label(session=db_session, root_collection_id=collection.collection_id)
+    image = create_image(
+        session=db_session, collection_id=collection.collection_id, width=4, height=2
+    )
+    annotation = create_annotation(
+        session=db_session,
+        collection_id=collection.collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_type=AnnotationType.POLYGON,
+        annotation_data={"confidence": 0.7},
+        polygons=[[(0.0, 0.0), (2.0, 0.0), (2.0, 2.0), (0.0, 2.0)]],
+    )
+
+    masks = instance_segmentation_metric._to_instance_masks(annotations=[annotation], image=image)
+
+    assert len(masks) == 1
+    assert masks[0].annotation_id == annotation.sample_id
+    assert masks[0].label_id == label.annotation_label_id
+    assert masks[0].confidence == pytest.approx(0.7)
+    assert masks[0].mask.sum() == 4
+
+
 def test_to_instance_masks__skips_missing_segmentation_details(db_session: Session) -> None:
     collection = create_collection(session=db_session)
     label = create_annotation_label(session=db_session, root_collection_id=collection.collection_id)

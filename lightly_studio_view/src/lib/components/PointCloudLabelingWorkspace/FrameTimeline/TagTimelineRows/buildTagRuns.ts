@@ -1,4 +1,4 @@
-import type { TickView } from '$lib/api/lightly_studio_local/types.gen';
+import type { TickView } from '#lib/api/lightly_studio_local/types.gen.ts';
 
 /** Consecutive tagged ticks, as inclusive tick indices. */
 export interface TagRun {

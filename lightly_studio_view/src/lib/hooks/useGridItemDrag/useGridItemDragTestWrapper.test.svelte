@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { GridItemDragData } from '$lib/components/GridItem/GridItem.constants';
+    import type { GridItemDragData } from '#lib/components/GridItem/GridItem.constants.ts';
     import { useGridItemDrag } from './useGridItemDrag.svelte';
 
     let { dragData }: { dragData?: GridItemDragData } = $props();

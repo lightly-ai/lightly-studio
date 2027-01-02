@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { Image, VideoPreview } from '$lib/components';
-    import { Badge } from '$lib/components/ui/badge/index.js';
+    import { Image, VideoPreview } from '#lib/components/index.ts';
+    import { Badge } from '#lib/components/ui/badge/index.js';
 
     const {
         src,

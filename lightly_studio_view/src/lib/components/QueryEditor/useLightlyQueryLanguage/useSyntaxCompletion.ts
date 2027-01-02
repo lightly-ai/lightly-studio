@@ -6,7 +6,7 @@ import {
     type LightlyQueryServicesBundle
 } from '../language/lightly-query-module';
 import { detectScopeAt } from '../language/lightly-query-schema';
-import { getMetadataQueryContext } from '$lib/components/QueryEditor/language';
+import { getMetadataQueryContext } from '#lib/components/QueryEditor/language/index.ts';
 import { getEvaluationCompletionContext } from './getEvaluationCompletionContext';
 import { getModelQuerySource } from './modelQueryScope';
 import { getQuotedMetricRange } from './getQuotedMetricRange';

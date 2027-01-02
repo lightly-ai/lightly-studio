@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -13,11 +14,13 @@ from lightly_studio.models.annotation.cuboid_3d import Cuboid3DCreate
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.models.dynamic_transform import DynamicTransformCoverage, DynamicTransformCreate
 from lightly_studio.models.sequence import SampleSequenceLinkTable
+from lightly_studio.models.static_transform import StaticTransformCreate
 from lightly_studio.resolvers import (
     annotation_resolver,
     dynamic_transform_resolver,
     group_resolver,
     object_track_resolver,
+    static_transform_resolver,
 )
 from lightly_studio.services import recording_service
 from lightly_studio.services.recording_service.get_sequence_tracks import (
@@ -25,6 +28,7 @@ from lightly_studio.services.recording_service.get_sequence_tracks import (
     _FrameMappingCheck,
     _is_covered,
 )
+from tests.core.mcap import helpers as mcap_helpers
 from tests.helpers_resolvers import create_annotation_label, cuboid_create
 from tests.resolvers.mcap_group_sequence_resolver import helpers
 from tests.resolvers.mcap_group_sequence_resolver.helpers import McapSequenceFixture
@@ -87,6 +91,51 @@ def test_get_sequence_tracks__keeps_sensor_frame_cuboids_without_transform(
     # visible while an "odom" one does not.
     fixture = _create_tracked_sequence(
         session=db_session, timestamps_ns=[None], frame_id="livox_front_left"
+    )
+
+    result = recording_service.get_sequence_tracks(
+        session=db_session,
+        dataset_id=fixture.sequence_collection.dataset_id,
+        sequence_id=fixture.sample_id,
+        target_frame_id="base_link",
+    )
+
+    assert result is not None
+    assert [annotation.seq_number for annotation in result.tracks[0].annotations] == [0]
+
+
+def test_get_sequence_tracks__hides_ticks_without_transform_to_target_frame(
+    db_session: Session, tmp_path: Path
+) -> None:
+    # "odom" is fixed in "map". The pose of "base_link" in "map" is known only near tick 0.
+    mcap_path = mcap_helpers.write_mcap(path=tmp_path / "recording.mcap")
+    fixture = _create_tracked_sequence(
+        session=db_session,
+        timestamps_ns=[1_000_000_000, 5_000_000_000],
+        frame_id="odom",
+        uri=str(mcap_path),
+    )
+    static_transform_resolver.create_many(
+        session=db_session,
+        rows=[
+            StaticTransformCreate(
+                recording_id=fixture.recording_id,
+                parent="map",
+                child="odom",
+                qx=0.0,
+                qy=0.0,
+                qz=0.0,
+                qw=1.0,
+                tx=0.0,
+                ty=0.0,
+                tz=0.0,
+            )
+        ],
+    )
+    _store_edges(
+        session=db_session,
+        recording_id=fixture.recording_id,
+        edges=[("map", "base_link", 1_000_000_000)],
     )
 
     result = recording_service.get_sequence_tracks(
@@ -278,10 +327,13 @@ def _store_edges(
 
 
 def _create_tracked_sequence(
-    session: Session, timestamps_ns: list[int | None], frame_id: str = "odom"
+    session: Session,
+    timestamps_ns: list[int | None],
+    frame_id: str = "odom",
+    uri: str = "/data/perception.mcap",
 ) -> McapSequenceFixture:
-    """Creates a sequence with one tracked "odom" cuboid per tick."""
-    fixture = helpers.create_mcap_sequence(session=session)
+    """Creates a sequence with one tracked cuboid in `frame_id` per tick."""
+    fixture = helpers.create_mcap_sequence(session=session, uri=uri)
     group_ids = group_resolver.create_many(
         session=session,
         collection_id=fixture.group_collection.collection_id,

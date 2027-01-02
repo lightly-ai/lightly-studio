@@ -1,12 +1,12 @@
 <script lang="ts">
     import DistributionPlotContainer from '../DistributionPlotContainer/DistributionPlotContainer.svelte';
-    import * as Dialog from '$lib/components/ui/dialog';
+    import * as Dialog from '#lib/components/ui/dialog/index.ts';
     import {
         Histogram,
         type HistogramData,
         type HistogramRange,
         type HistogramSeries
-    } from '$lib/components/Histogram';
+    } from '#lib/components/Histogram/index.ts';
     import type { ValueMode } from '../PanelHeader/ValueModeSelect';
     import HistogramExpandToolbar from './HistogramExpandToolbar/HistogramExpandToolbar.svelte';
 

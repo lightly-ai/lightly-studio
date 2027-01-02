@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
-import type { CuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/domain';
+import type { CuboidAnnotation } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
 import { createCuboidTransformState } from './cuboidTransformState';
 
 const ANNOTATION_A: CuboidAnnotation = {
@@ -43,6 +43,14 @@ const ANNOTATION_B: CuboidAnnotation = {
     rotation: [0, 0, 0, 1]
 };
 
+const TRANSFORM_A = {
+    annotationId: ANNOTATION_A.id,
+    frameId: ANNOTATION_A.frameId,
+    center: [1, 2, 3],
+    rotation: [0, 0, 0, 1],
+    size: [10, 20, 30]
+} as const;
+
 describe('createCuboidTransformState', () => {
     it('emits source annotations after reconcile', () => {
         const state = createCuboidTransformState({ onTransform: () => undefined });
@@ -69,6 +77,41 @@ describe('createCuboidTransformState', () => {
         expect(result[0].center).toEqual([1, 2, 3]);
         expect(result[0].size).toEqual([10, 20, 30]);
         expect(result[0].annotationClassId).toBe('class-1');
+    });
+
+    it('keeps the attribute values while a transform is saved', async () => {
+        const state = createCuboidTransformState({ onTransform: () => Promise.resolve(true) });
+        state.reconcile([
+            {
+                ...ANNOTATION_A,
+                attributeValues: [
+                    {
+                        attribute: { attribute_id: 'parked', name: 'parked' },
+                        option: { attribute_option_id: 'yes', name: 'yes' },
+                        source: 'set'
+                    }
+                ]
+            }
+        ]);
+
+        await state.commit({
+            annotationId: 'ann-a',
+            frameId: 'frame-1',
+            center: [1, 2, 3],
+            rotation: [0, 0, 0, 1],
+            size: [10, 20, 30]
+        });
+
+        expect(get(state.annotations)[0]).toMatchObject({
+            center: [1, 2, 3],
+            attributeValues: [
+                {
+                    attribute: { attribute_id: 'parked', name: 'parked' },
+                    option: { attribute_option_id: 'yes', name: 'yes' },
+                    source: 'set'
+                }
+            ]
+        });
     });
 
     it('clears overlay once source catches up to the committed values', async () => {
@@ -270,6 +313,36 @@ describe('createCuboidTransformState', () => {
         state.reconcile([{ ...ANNOTATION_A, center: [9, 9, 9] }]);
 
         expect(get(state.annotations)[0].center).toEqual([0, 0, 0]);
+    });
+
+    it('previews a transform only while the cuboid is dragged', () => {
+        const state = createCuboidTransformState({ onTransform: () => undefined });
+        state.reconcile([ANNOTATION_A]);
+
+        state.preview(TRANSFORM_A);
+        expect(get(state.annotations)).toEqual([ANNOTATION_A]);
+
+        state.begin(ANNOTATION_A);
+        state.preview(TRANSFORM_A);
+        expect(get(state.annotations)[0]).toMatchObject({
+            center: [1, 2, 3],
+            size: [10, 20, 30]
+        });
+
+        state.cancel('ann-a');
+        state.preview(TRANSFORM_A);
+        expect(get(state.annotations)).toEqual([ANNOTATION_A]);
+    });
+
+    it('keeps a saved transform on display when a new drag begins before the refetch', async () => {
+        const state = createCuboidTransformState({ onTransform: vi.fn().mockResolvedValue(true) });
+        state.reconcile([ANNOTATION_A]);
+        await state.commit(TRANSFORM_A);
+
+        state.begin(get(state.annotations)[0]);
+        state.reconcile([{ ...ANNOTATION_A, center: [7, 8, 9] }]);
+
+        expect(get(state.annotations)[0].center).toEqual([1, 2, 3]);
     });
 
     it('handles multiple annotations independently', async () => {

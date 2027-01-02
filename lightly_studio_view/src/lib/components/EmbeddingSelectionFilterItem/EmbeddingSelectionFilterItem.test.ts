@@ -11,21 +11,21 @@ const mocks = vi.hoisted(() => ({
     useEmbeddingFilterForAnnotations: vi.fn()
 }));
 
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => ({
         setRangeSelectionForCollection: mocks.setRangeSelectionForCollection
     })
 }));
 
-vi.mock('$lib/hooks/useEmbeddingFilter/useEmbeddingFilterForImages', () => ({
+vi.mock('#lib/hooks/useEmbeddingFilter/useEmbeddingFilterForImages.ts', () => ({
     useEmbeddingFilterForImages: mocks.useEmbeddingFilterForImages
 }));
 
-vi.mock('$lib/hooks/useEmbeddingFilter/useEmbeddingFilterForVideos', () => ({
+vi.mock('#lib/hooks/useEmbeddingFilter/useEmbeddingFilterForVideos.ts', () => ({
     useEmbeddingFilterForVideos: mocks.useEmbeddingFilterForVideos
 }));
 
-vi.mock('$lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations', () => ({
+vi.mock('#lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations.ts', () => ({
     useEmbeddingFilterForAnnotations: mocks.useEmbeddingFilterForAnnotations
 }));
 

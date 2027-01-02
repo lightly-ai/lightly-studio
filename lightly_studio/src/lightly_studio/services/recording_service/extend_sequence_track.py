@@ -6,12 +6,11 @@ import threading
 from collections.abc import Collection
 from uuid import UUID
 
-from sqlmodel import Session, col, select
+from sqlmodel import Session
 
 from lightly_studio.core.mcap.errors import TransformNotFoundError
 from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationType
 from lightly_studio.models.annotation.cuboid_3d import Cuboid3DAnnotationTable, Cuboid3DCreate
-from lightly_studio.models.dataset import DatasetTable
 from lightly_studio.models.mcap_sequence_tracks import SequenceTrackView, TrackAnnotationView
 from lightly_studio.models.sequence import SampleSequenceLinkTable
 from lightly_studio.resolvers import (
@@ -21,12 +20,16 @@ from lightly_studio.resolvers import (
     sample_resolver,
     sequence_resolver,
 )
-from lightly_studio.services import object_track_service
+from lightly_studio.services import annotations_service, object_track_service
 from lightly_studio.services.recording_service import world_poses
 from lightly_studio.services.recording_service.get_ticks import get_ticks
 from lightly_studio.services.recording_service.world_poses import Pose, WorldPoses
+from lightly_studio.write_recorder import recorder
+from lightly_studio.write_recorder.action_type import ActionType
+from lightly_studio.write_recorder.entity_type import EntityType
 
-# Serializes extent updates so a retry cannot add the same tick twice.
+# Serializes extent updates so a retry cannot add the same tick twice. The lock of the cuboids
+# serializes several server processes sharing one PostgreSQL database.
 _EXTEND_LOCK = threading.Lock()
 
 
@@ -46,6 +49,10 @@ def extend_sequence_track(  # noqa: PLR0913
     A new edge cuboid is manual, the copies before it are interpolated. An edge that
     moves inward onto an interpolated cuboid makes it manual. The track is then
     interpolated around the new manual cuboids.
+
+    The update is one write block, and the function commits it. The block names
+    the deleted and the new manual cuboids. It does not name the interpolated cuboids that the
+    update creates or replaces.
 
     Args:
         session: The database session.
@@ -73,14 +80,13 @@ def extend_sequence_track(  # noqa: PLR0913
     if start_seq_number not in known or end_seq_number not in known:
         raise ValueError("The requested ticks do not exist in this sequence.")
 
-    dataset_query = select(DatasetTable).where(col(DatasetTable.dataset_id) == dataset_id)
-    if session.get_bind().dialect.name == "postgresql":
-        dataset_query = dataset_query.with_for_update()
-    dataset = session.exec(dataset_query).first()
-    if dataset is None:
-        return None
-
-    with _EXTEND_LOCK:
+    with (
+        _EXTEND_LOCK,
+        recorder.record_writes(
+            session=session, action_type=ActionType.ANNOTATION_UPDATE_TRACK_EXTENT
+        ) as writes,
+    ):
+        annotation_resolver.lock_by_object_track_id(session=session, object_track_id=track_id)
         track = find_sequence_track(
             session=session,
             dataset_id=dataset_id,
@@ -114,7 +120,7 @@ def extend_sequence_track(  # noqa: PLR0913
             for seq_number in (start_seq_number, end_seq_number)
             if seq_number < first or seq_number > last
         }
-        created = (
+        copy_ids = (
             create_boundary_copies(
                 session=session,
                 sequence_id=sequence_id,
@@ -127,6 +133,14 @@ def extend_sequence_track(  # noqa: PLR0913
             if targets
             else []
         )
+        writes.did_create(
+            entity_type=EntityType.ANNOTATION,
+            entity_ids=[
+                copy_id
+                for (seq_number, _), copy_id in zip(targets, copy_ids)
+                if seq_number in manual_seq_numbers
+            ],
+        )
         inward_edges = {
             edge
             for edge, moved_inward in (
@@ -135,13 +149,13 @@ def extend_sequence_track(  # noqa: PLR0913
             )
             if moved_inward and edge in by_seq and by_seq[edge].interpolated
         }
-        for edge in inward_edges:
-            make_cuboid_manual(session=session, annotation_id=by_seq[edge].annotation_id)
-        if removed:
-            annotation_resolver.delete_annotations_by_ids(
-                session=session,
-                annotation_ids=[annotation.annotation_id for annotation in removed],
-            )
+        inward_edge_ids = [by_seq[edge].annotation_id for edge in inward_edges]
+        writes.will_change(entity_type=EntityType.ANNOTATION, entity_ids=inward_edge_ids)
+        for annotation_id in inward_edge_ids:
+            make_cuboid_manual(session=session, annotation_id=annotation_id)
+        annotations_service.delete_existing_annotations(
+            session=session, annotation_ids=[annotation.annotation_id for annotation in removed]
+        )
         interpolate_around_ticks(
             session=session,
             dataset_id=dataset_id,
@@ -150,7 +164,7 @@ def extend_sequence_track(  # noqa: PLR0913
             annotation_source_id=annotation_source_id,
             seq_numbers=manual_seq_numbers | inward_edges,
         )
-        return created
+        return [seq_number for seq_number, _ in targets]
 
 
 def find_sequence_track(
@@ -224,7 +238,7 @@ def create_boundary_copies(  # noqa: PLR0913
     targets: list[tuple[int, int]],
     manual_seq_numbers: set[int],
     annotation_source_id: UUID,
-) -> list[int]:
+) -> list[UUID]:
     """Copy a boundary cuboid onto each target tick, standing still in the world frame.
 
     Args:
@@ -237,7 +251,7 @@ def create_boundary_copies(  # noqa: PLR0913
         annotation_source_id: The annotation source of the new cuboids.
 
     Returns:
-        The target ticks, in the order of `targets`.
+        The IDs of the new cuboids, in the order of `targets`.
     """
     links = {
         link.seq_number: link
@@ -286,7 +300,7 @@ def create_boundary_copies(  # noqa: PLR0913
         if timestamps
         else None
     )
-    annotation_resolver.create_many(
+    return annotation_resolver.create_many(
         session=session,
         parent_collection_id=parent_collection_id,
         collection_name=source.name,
@@ -306,7 +320,6 @@ def create_boundary_copies(  # noqa: PLR0913
             for seq_number, boundary in targets
         ],
     )
-    return [seq_number for seq_number, _ in targets]
 
 
 def _held_in_world(

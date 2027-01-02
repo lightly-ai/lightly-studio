@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { AnnotationView, Cuboid3dAnnotationView } from '$lib/api/lightly_studio_local';
+import type {
+    AnnotationView,
+    Cuboid3dAnnotationView
+} from '#lib/api/lightly_studio_local/index.ts';
 import { buildAnnotationShapeInput } from './buildAnnotationShapeInput';
 
 const baseAnnotation: AnnotationView = {

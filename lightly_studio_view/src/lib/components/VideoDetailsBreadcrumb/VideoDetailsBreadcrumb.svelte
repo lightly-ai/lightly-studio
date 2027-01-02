@@ -1,7 +1,7 @@
 <script lang="ts">
-    import type { CollectionView } from '$lib/api/lightly_studio_local';
-    import { useAdjacentVideos } from '$lib/hooks/useAdjacentVideos/useAdjacentVideos';
-    import { routeHelpers } from '$lib/routes';
+    import type { CollectionView } from '#lib/api/lightly_studio_local/index.ts';
+    import { useAdjacentVideos } from '#lib/hooks/useAdjacentVideos/useAdjacentVideos.ts';
+    import { routeHelpers } from '#lib/routes.ts';
     import DetailsBreadcrumb from '../DetailsBreadcrumb/DetailsBreadcrumb.svelte';
 
     const {
@@ -16,12 +16,10 @@
         sampleId: string;
     } = $props();
 
-    const { query: sampleAdjacentQuery } = $derived(
-        useAdjacentVideos({
-            sampleId,
-            collectionId: rootCollection.collection_id
-        })
-    );
+    const { query: sampleAdjacentQuery } = useAdjacentVideos(() => ({
+        sampleId,
+        collectionId: rootCollection.collection_id
+    }));
 </script>
 
 <DetailsBreadcrumb

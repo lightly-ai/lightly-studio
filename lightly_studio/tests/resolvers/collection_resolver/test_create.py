@@ -3,6 +3,8 @@ from __future__ import annotations
 import uuid
 
 import pytest
+from pytest_mock import MockerFixture
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session
 
 from lightly_studio.models.collection import CollectionCreate, SampleType
@@ -130,3 +132,40 @@ def test_create__with_existing_dataset_id(db_session: Session) -> None:
 
     assert collection.dataset_id != dataset_id
     assert collection.dataset_id is not None
+
+
+def test_create__unknown_parent_fails(db_session: Session) -> None:
+    parent_collection_id = uuid.uuid4()
+
+    with pytest.raises(
+        ValueError, match=rf"Parent collection with id {parent_collection_id} not found"
+    ):
+        collection_resolver.create(
+            session=db_session,
+            collection=CollectionCreate(
+                name="child",
+                sample_type=SampleType.ANNOTATION,
+                parent_collection_id=parent_collection_id,
+            ),
+        )
+
+
+def test_create__concurrent_duplicate_rolls_back(
+    db_session: Session, mocker: MockerFixture
+) -> None:
+    root = collection_resolver.create(
+        session=db_session,
+        collection=CollectionCreate(name="root", sample_type=SampleType.IMAGE),
+    )
+    child = CollectionCreate(
+        name="child", sample_type=SampleType.ANNOTATION, parent_collection_id=root.collection_id
+    )
+    collection_resolver.create(session=db_session, collection=child)
+    # A concurrent insert is invisible to the name check, only the unique constraint sees it.
+    mocker.patch.object(collection_resolver, "get_by_name", return_value=None)
+
+    with pytest.raises(IntegrityError):
+        collection_resolver.create(session=db_session, collection=child)
+
+    # The rollback keeps the session usable.
+    assert collection_resolver.get_by_id(session=db_session, collection_id=root.collection_id)

@@ -13,9 +13,15 @@ from lightly_studio.models.evaluation_run import EvaluationRunView
 from lightly_studio.models.evaluation_sample_metric import EvaluationSampleMetricView
 from lightly_studio.models.evaluation_task import EvaluationResult, EvaluationTask
 from lightly_studio.models.sample_query import SampleQueryRequest
+from lightly_studio.models.validation_report import ValidationReport
 from lightly_studio.sampling import sampling_via_db
 from lightly_studio.sampling.sampling_config import SamplingConfig
-from lightly_studio.services import compute_metadata_service, evaluation_service, sampling_service
+from lightly_studio.services import (
+    compute_metadata_service,
+    evaluation_service,
+    sampling_service,
+    validation_service,
+)
 
 
 class LocalComputeTransport:
@@ -91,6 +97,28 @@ class LocalComputeTransport:
             request=request,
             limit=limit,
             task=task,
+        )
+
+    def validate_annotations(
+        self,
+        collection_id: UUID,
+        request: SampleQueryRequest,
+        limit: int | None,
+        annotation_source: str,
+    ) -> ValidationReport:
+        """Check the object-detection annotations of the matching image samples.
+
+        Raises:
+            ValueError: If the collection is not an image collection, or the annotation source
+                is not valid.
+            QueryExprError: If the filter or the sort uses an unknown field.
+        """
+        return validation_service.validate_matching_images(
+            session=db_manager.persistent_session(),
+            collection_id=collection_id,
+            request=request,
+            limit=limit,
+            annotation_source=annotation_source,
         )
 
     def list_evaluation_runs(self, collection_id: UUID) -> list[EvaluationRunView]:

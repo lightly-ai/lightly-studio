@@ -3,8 +3,8 @@ import {
     addCaptionDeleteToUndoStack,
     CAPTION_DELETE_GROUP_ID
 } from './addCaptionDeleteToUndoStack';
-import type { CreateCaptionResponse } from '$lib/api/lightly_studio_local';
-import { HISTORY_REQUEST, type ReversibleAction } from '$lib/hooks/useReversibleActions';
+import type { CreateCaptionResponse } from '#lib/api/lightly_studio_local/index.ts';
+import { HISTORY_REQUEST, type ReversibleAction } from '#lib/hooks/useReversibleActions.ts';
 
 describe('addCaptionDeleteToUndoStack', () => {
     it('should add a reversible action to the undo stack', () => {

@@ -3,10 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { get, writable, type Writable } from 'svelte/store';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import LabelsMenu from './LabelsMenu.svelte';
-import type { Annotation } from '$lib/types';
-import { useUnannotatedSamplesFilter } from '$lib/hooks';
+import type { Annotation } from '#lib/types.ts';
+import { useUnannotatedSamplesFilter } from '#lib/hooks/index.ts';
 
-vi.mock('$lib/hooks/useSaveAnnotationClassColor/useSaveAnnotationClassColor.svelte', () => ({
+vi.mock('#lib/hooks/useSaveAnnotationClassColor/useSaveAnnotationClassColor.svelte.ts', () => ({
     useSaveAnnotationClassColor: () => ({ saveClassColor: vi.fn().mockResolvedValue(undefined) })
 }));
 
@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
     toggleClassVisibility: vi.fn()
 }));
 
-vi.mock('$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter', async () => {
+vi.mock('#lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter.ts', async () => {
     const { derived, writable } = await import('svelte/store');
     mocks.selectedCollectionIds = writable<string[]>([]);
     mocks.allSourcesHidden = writable<boolean>(false);
@@ -32,7 +32,7 @@ vi.mock('$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilte
     };
 });
 
-vi.mock('$lib/hooks/useSettings', async () => {
+vi.mock('#lib/hooks/useSettings.ts', async () => {
     const { writable } = await import('svelte/store');
     mocks.enforceColoringByClassStore = writable<boolean>(false);
     return {
@@ -42,7 +42,7 @@ vi.mock('$lib/hooks/useSettings', async () => {
     };
 });
 
-vi.mock('$lib/hooks/useCustomLabelColors', async () => {
+vi.mock('#lib/hooks/useCustomLabelColors.ts', async () => {
     const { writable } = await import('svelte/store');
     return {
         useCustomLabelColors: () => ({
@@ -58,7 +58,7 @@ vi.mock('$lib/hooks/useCustomLabelColors', async () => {
     };
 });
 
-vi.mock('$lib/hooks/useAnnotationClassVisibility/useAnnotationClassVisibility', async () => {
+vi.mock('#lib/hooks/useAnnotationClassVisibility/useAnnotationClassVisibility.ts', async () => {
     const { writable } = await import('svelte/store');
     mocks.hiddenClassNamesStore = writable<string[]>([]);
     return {

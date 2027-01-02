@@ -186,11 +186,8 @@ def _get_sequence_frames(
 ) -> dict[UUID, McapSequenceFrame]:
     """Get the first camera keyframe locator for each sequence.
 
-    Only frames where ``keyframe_log_time_ns == log_time_ns`` are considered —
-    these are self-contained keyframes decodable by the /camera-frame endpoint
-    without any preceding reference frame. The camera slot is resolved once for
-    the whole collection (lowest ``group_component_index`` VIDEO_FRAME slot);
-    sequences whose resolved slot has no such frame are absent from the dict.
+    Uses the first camera slot of the collection. Sequences without a decodable frame
+    in that slot are absent from the dict.
 
     Args:
         session: Database session for executing queries.
@@ -256,12 +253,9 @@ def _get_first_keyframe_per_sequence(
     sequence_sample_ids: Sequence[UUID],
     collection_id: UUID,
 ) -> Sequence[tuple[UUID, int, int]]:
-    """Get the first independently decodable MCAP keyframe for each sequence.
+    """Get the keyframe of the first decodable MCAP frame for each sequence.
 
-    A ``ROW_NUMBER`` window function partitioned by ``sequence_sample_id`` and
-    ordered by ``log_time_ns ASC`` selects the first keyframe per sequence in SQL,
-    avoiding full materialisation of all keyframe rows. Only frames belonging to the
-    component slot identified by ``collection_id`` are considered.
+    The keyframe itself is not always a frame of the sequence.
 
     Args:
         session: Database session for executing queries.
@@ -269,14 +263,14 @@ def _get_first_keyframe_per_sequence(
         collection_id: The component-slot collection_id to filter frames by.
 
     Returns:
-        One ``(sequence_sample_id, channel_id, log_time_ns)`` tuple per sequence
-        that has at least one independently decodable keyframe in ``collection_id``.
+        One ``(sequence_sample_id, channel_id, keyframe_log_time_ns)`` tuple per sequence
+        that has at least one decodable frame in ``collection_id``.
     """
     ranked = (
         select(
             SampleSequenceLinkTable.sequence_sample_id,
             McapTable.channel_id,
-            McapTable.log_time_ns,
+            McapTable.keyframe_log_time_ns,
             func.row_number()
             .over(
                 partition_by=col(SampleSequenceLinkTable.sequence_sample_id),
@@ -301,13 +295,13 @@ def _get_first_keyframe_per_sequence(
             )
         )
         .where(col(McapGroupComponentDefinitionTable.collection_id) == collection_id)
-        .where(col(McapTable.keyframe_log_time_ns) == col(McapTable.log_time_ns))
+        .where(col(McapTable.keyframe_log_time_ns).is_not(None))
     ).subquery()
 
     query = select(
         ranked.c.sequence_sample_id,
         ranked.c.channel_id,
-        ranked.c.log_time_ns,
+        ranked.c.keyframe_log_time_ns,
     ).where(ranked.c.rn == 1)
 
     return session.exec(query).all()
@@ -324,9 +318,9 @@ def _create_sequence_frames(
             dataset_id=dataset_id_by_recording_id[recording_id_by_sample_id[sequence_sample_id]],
             recording_id=recording_id_by_sample_id[sequence_sample_id],
             channel_id=channel_id,
-            keyframe_log_time_ns=str(log_time_ns),
+            keyframe_log_time_ns=str(keyframe_log_time_ns),
         )
-        for sequence_sample_id, channel_id, log_time_ns in keyframe_rows
+        for sequence_sample_id, channel_id, keyframe_log_time_ns in keyframe_rows
     }
 
 

@@ -1,13 +1,14 @@
 <script lang="ts">
     import { page } from '$app/state';
-    import { exportCollectionPrepare } from '$lib/api/lightly_studio_local';
-    import { useImageFilters } from '$lib/hooks';
+    import { exportCollectionPrepare } from '#lib/api/lightly_studio_local/index.ts';
+    import { useImageFilters } from '#lib/hooks/index.ts';
     import { useExportDownload, triggerDownload } from '../useExportDownload';
     import ExportDownloadButton from '../ExportDownloadButton/ExportDownloadButton.svelte';
-    import { PUBLIC_LIGHTLY_STUDIO_API_URL } from '$env/static/public';
+    import { PUBLIC_LIGHTLY_STUDIO_API_URL } from '$app/env/public';
 
     interface Props {
-        onDownloadClick?: () => void;
+        /** Optional callback invoked when the download button is clicked. Returns the callback that reports the result. */
+        onDownloadClick?: () => (success: boolean) => void;
     }
 
     let { onDownloadClick }: Props = $props();
@@ -39,9 +40,10 @@
     <ExportDownloadButton
         isLoading={$exportIsLoading}
         errorMessage={$errorMessage}
-        onclick={() => {
-            onDownloadClick?.();
-            handleExport();
+        onclick={async () => {
+            const reportResult = onDownloadClick?.();
+            const success = await handleExport();
+            reportResult?.(success);
         }}
         testId="submit-button-samples"
     />

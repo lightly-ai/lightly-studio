@@ -7,7 +7,7 @@ import {
     getCuboidGizmoOptions,
     restoreTransformSnapshot
 } from './cuboidTransform';
-import type { CuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/domain';
+import type { CuboidAnnotation } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
 
 function fakeObj(
     position: [number, number, number] = [0, 0, 0],
@@ -125,17 +125,24 @@ describe('getCuboidGizmoOptions', () => {
 
 describe('getCuboidEditModes', () => {
     it('shows all handles for the select tool while editing', () => {
-        expect(getCuboidEditModes({ tool: 'select', isEditingMode: true })).toEqual([
-            'translate',
-            'rotate',
-            'resize'
-        ]);
+        expect(
+            getCuboidEditModes({ tool: 'select', isEditingMode: true, isLocked: false })
+        ).toEqual(['translate', 'rotate', 'resize']);
     });
     it('shows no handles while creating a cuboid', () => {
-        expect(getCuboidEditModes({ tool: 'create-cuboid', isEditingMode: true })).toEqual([]);
+        expect(
+            getCuboidEditModes({ tool: 'create-cuboid', isEditingMode: true, isLocked: false })
+        ).toEqual([]);
+    });
+    it('shows no handles for a locked cuboid', () => {
+        expect(getCuboidEditModes({ tool: 'select', isEditingMode: true, isLocked: true })).toEqual(
+            []
+        );
     });
     it('shows no handles outside editing mode', () => {
-        expect(getCuboidEditModes({ tool: 'select', isEditingMode: false })).toEqual([]);
+        expect(
+            getCuboidEditModes({ tool: 'select', isEditingMode: false, isLocked: false })
+        ).toEqual([]);
     });
 });
 

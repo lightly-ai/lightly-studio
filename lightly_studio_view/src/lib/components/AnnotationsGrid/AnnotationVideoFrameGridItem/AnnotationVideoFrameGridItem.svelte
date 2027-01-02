@@ -1,8 +1,11 @@
 <script lang="ts">
-    import type { AnnotationView, VideoFrameAnnotationView } from '$lib/api/lightly_studio_local';
-    import SampleValueBadge from '$lib/components/SampleValueBadge/SampleValueBadge.svelte';
-    import { useSettings } from '$lib/hooks/useSettings';
-    import { getGridFrameURL, getGridThumbnailRequestSize } from '$lib/utils';
+    import type {
+        AnnotationView,
+        VideoFrameAnnotationView
+    } from '#lib/api/lightly_studio_local/index.ts';
+    import SampleValueBadge from '#lib/components/SampleValueBadge/SampleValueBadge.svelte';
+    import { useSettings } from '#lib/hooks/useSettings.ts';
+    import { getGridFrameURL, getGridThumbnailRequestSize } from '#lib/utils/index.ts';
     import AnnotationItem from '../AnnotationItem/AnnotationItem.svelte';
 
     type Props = {

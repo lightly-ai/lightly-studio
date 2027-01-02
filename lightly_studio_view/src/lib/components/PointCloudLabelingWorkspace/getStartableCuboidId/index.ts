@@ -1,0 +1,1 @@
+export { getStartableCuboidId } from './getStartableCuboidId';

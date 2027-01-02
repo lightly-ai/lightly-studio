@@ -1,4 +1,4 @@
-import { useSessionStorage } from '$lib/hooks/useSessionStorage/useSessionStorage';
+import { useSessionStorage } from '#lib/hooks/useSessionStorage/useSessionStorage.ts';
 import { DEFAULT_PROJECTION_SETTINGS, type ProjectionSettings } from '../projectionSettings';
 
 const PROJECTION_COLOR_MODES = new Set<ProjectionSettings['colorMode']>([

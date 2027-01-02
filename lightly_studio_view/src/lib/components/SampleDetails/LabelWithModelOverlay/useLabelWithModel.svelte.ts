@@ -1,10 +1,10 @@
 import { untrack } from 'svelte';
 import { toast } from 'svelte-sonner';
 import { createMutation } from '@tanstack/svelte-query';
-import type { ModelAnnotationPreview } from '$lib/api/lightly_studio_local';
-import { createModelAnnotationPreviewMutation } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import { isAnnotationSourceBlocked, useSaveAnnotationPreviews } from '$lib/hooks';
-import { getAnnotationPreviewErrorMessage } from '$lib/components/SampleDetails/AnnotationPreview/annotationPreview.helpers';
+import type { ModelAnnotationPreview } from '#lib/api/lightly_studio_local/index.ts';
+import { createModelAnnotationPreviewMutation } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import { isAnnotationSourceBlocked, useSaveAnnotationPreviews } from '#lib/hooks/index.ts';
+import { getAnnotationPreviewErrorMessage } from '#lib/components/SampleDetails/AnnotationPreview/annotationPreview.helpers.ts';
 import { page } from '$app/state';
 
 type SaveAs = Parameters<

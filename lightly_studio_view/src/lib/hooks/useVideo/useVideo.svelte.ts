@@ -1,5 +1,5 @@
-import { getVideoByIdOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import type { VideoView } from '$lib/api/lightly_studio_local/types.gen';
+import { getVideoByIdOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import type { VideoView } from '#lib/api/lightly_studio_local/types.gen.ts';
 import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 import { writable, type Writable } from 'svelte/store';
 

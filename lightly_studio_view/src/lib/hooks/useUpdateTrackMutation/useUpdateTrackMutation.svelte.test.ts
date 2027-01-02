@@ -9,10 +9,10 @@ const { mutateAsync, invalidateRedo } = vi.hoisted(() => ({
 vi.mock('@tanstack/svelte-query', () => ({
     createMutation: () => ({ mutateAsync })
 }));
-vi.mock('$lib/api/lightly_studio_local/@tanstack/svelte-query.gen', () => ({
+vi.mock('#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts', () => ({
     updateParentTrackMutation: () => ({})
 }));
-vi.mock('$lib/hooks/useReversibleActions', () => ({
+vi.mock('#lib/hooks/useReversibleActions.ts', () => ({
     useReversibleActions: () => ({ invalidateRedo })
 }));
 

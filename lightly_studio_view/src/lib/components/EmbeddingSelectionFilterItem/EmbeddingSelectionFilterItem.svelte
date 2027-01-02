@@ -1,11 +1,11 @@
 <script lang="ts">
-    import FilterChip from '$lib/components/FilterChip/FilterChip.svelte';
-    import Segment from '$lib/components/Segment/Segment.svelte';
-    import { useEmbeddingFilterForAnnotations } from '$lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations';
-    import { useEmbeddingFilterForImages } from '$lib/hooks/useEmbeddingFilter/useEmbeddingFilterForImages';
-    import { useEmbeddingFilterForMcapSequences } from '$lib/hooks/useEmbeddingFilter/useEmbeddingFilterForMcapSequences';
-    import { useEmbeddingFilterForVideos } from '$lib/hooks/useEmbeddingFilter/useEmbeddingFilterForVideos';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+    import FilterChip from '#lib/components/FilterChip/FilterChip.svelte';
+    import Segment from '#lib/components/Segment/Segment.svelte';
+    import { useEmbeddingFilterForAnnotations } from '#lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations.ts';
+    import { useEmbeddingFilterForImages } from '#lib/hooks/useEmbeddingFilter/useEmbeddingFilterForImages.ts';
+    import { useEmbeddingFilterForMcapSequences } from '#lib/hooks/useEmbeddingFilter/useEmbeddingFilterForMcapSequences.ts';
+    import { useEmbeddingFilterForVideos } from '#lib/hooks/useEmbeddingFilter/useEmbeddingFilterForVideos.ts';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
     import type { Readable } from 'svelte/store';
 
     type Props = {

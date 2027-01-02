@@ -1,9 +1,9 @@
 # Cloud Storage
 
 LightlyStudio Enterprise lets admins configure cloud storage credentials centrally.
-Once set up, every Python client that calls `ls.connect()` receives the credentials
-automatically, no per-user setup is needed. Cloud storage is read-only, LightlyStudio
-will not write any data to your buckets or need write permissions.
+The server uses them to read your buckets, also for files that Python clients add after
+`ls.connect()`. No per-user setup is needed. Read access is enough, except to export MCAP
+annotations to a bucket: the server writes them, so this needs write access.
 
 Currently supported: **AWS S3**, **Google Cloud Storage (GCS)**, and
 **Azure Blob Storage**.
@@ -13,7 +13,7 @@ Currently supported: **AWS S3**, **Google Cloud Storage (GCS)**, and
 1. **Admin creates cloud provider credentials** with read access to the storage bucket.
    See the provider-specific setup guides below for step-by-step instructions.
 2. **Admin saves the credentials** in the LightlyStudio Enterprise GUI.
-3. **Python clients call `ls.connect()`** and receive the credentials automatically.
+3. **Python clients call `ls.connect()`** and add files from the bucket. The server reads them.
 
 ## Step 1: Get Your Cloud Credentials
 
@@ -33,16 +33,19 @@ Follow the guide for your cloud provider to create credentials with the required
    Storage, enter the storage account name and a read-only container SAS token.
 5. Click **Save Credentials**.
 
-The credentials are now stored on the server and shared with all Python client connections.
-Saving replacement credentials also refreshes the active server configuration. Existing Python
-clients should call `ls.connect()` again to receive rotated credentials.
+The credentials are now stored on the server. Saving replacement credentials also refreshes
+the active server configuration. Python clients do not need to connect again.
 
 ## Step 3: Use Cloud Storage from Python
 
 If you have not set up Python access yet, start with
-[Connect from Python](../connect.md). After calling `ls.connect()`, cloud credentials are
-injected into your local environment automatically, so you can use remote paths directly
-without any extra client-side setup.
+[Connect from Python](../connect.md). After calling `ls.connect()`, the server reads images,
+videos and MCAP files from remote paths, so the client needs no credentials for them.
+Label files are read by your script. If they are in a bucket, the client needs its own read
+access. This applies to the COCO JSON of `add_samples_from_coco`, `add_annotations_from_coco`
+and `add_samples_from_coco_caption`, to labelformat input files, and to the annotation MCAPs
+of `McapDataset.add_labels_from_folder`. For YOLO and Pascal VOC, the script also reads the
+images, and for YouTube-VIS it lists the video folder.
 
 ```python title="enterprise_cloud_storage.py"
 import lightly_studio as ls
@@ -76,7 +79,8 @@ dataset.add_images_from_path(path="abfs://my-container/images/")
 ```
 
 !!! note
-    The Python client must have the cloud storage dependencies installed:
+    To read label files from a bucket, the Python client needs the cloud storage
+    dependencies:
     ```shell
     pip install "lightly-studio[cloud-storage]"
     ```

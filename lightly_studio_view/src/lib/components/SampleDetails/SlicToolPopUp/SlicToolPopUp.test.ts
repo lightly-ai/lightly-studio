@@ -6,7 +6,7 @@ const { setSlicLevel, context } = vi.hoisted(() => ({
     setSlicLevel: vi.fn(),
     context: { slic: { level: 'medium', status: 'ready' } }
 }));
-vi.mock('$lib/contexts/SampleDetailsToolbar.svelte', () => ({
+vi.mock('#lib/contexts/SampleDetailsToolbar.svelte.ts', () => ({
     useSampleDetailsToolbarContext: () => ({ context, setSlicLevel })
 }));
 
@@ -17,7 +17,7 @@ const annotationContext = {
 };
 const setAnnotationId = vi.fn();
 const setLastCreatedAnnotationId = vi.fn();
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', () => ({
     useAnnotationLabelContext: () => ({
         context: annotationContext,
         setAnnotationId,

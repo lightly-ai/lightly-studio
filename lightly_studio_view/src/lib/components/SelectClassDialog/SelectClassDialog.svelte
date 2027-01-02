@@ -1,14 +1,14 @@
 <script lang="ts">
-    import { trackClassCreatedInPicker } from '$lib/utils';
-    import { useCanCreateAnnotationClass } from '$lib/hooks';
-    import { LabelNotFound } from '$lib/components/LabelNotFound';
-    import * as Dialog from '$lib/components/ui/dialog/index.js';
-    import { Button } from '$lib/components';
-    import { SelectList } from '$lib/components/SelectList';
+    import { trackClassCreatedInPicker } from '#lib/utils/index.ts';
+    import { useCanCreateAnnotationClass } from '#lib/hooks/index.ts';
+    import { LabelNotFound } from '#lib/components/LabelNotFound/index.ts';
+    import * as Dialog from '#lib/components/ui/dialog/index.js';
+    import { Button } from '#lib/components/index.ts';
+    import { SelectList } from '#lib/components/SelectList/index.ts';
     import type { ComponentProps, Snippet } from 'svelte';
-    import type { TrackWithClassNameView } from '$lib/api/lightly_studio_local';
-    import { TrackSelect } from '$lib/components/TrackSelect';
-    import { filterTracksByAnnotationClass } from '$lib/components/TrackSelect/filterTracksByAnnotationClass';
+    import type { TrackWithClassNameView } from '#lib/api/lightly_studio_local/index.ts';
+    import { TrackSelect } from '#lib/components/TrackSelect/index.ts';
+    import { filterTracksByAnnotationClass } from '#lib/components/TrackSelect/filterTracksByAnnotationClass.ts';
     import { useClassDialogForm } from './useClassDialogForm/useClassDialogForm';
 
     interface Props {

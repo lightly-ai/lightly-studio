@@ -12,12 +12,13 @@ from labelformat.formats import (
 
 from lightly_studio.analytics import ingest_tracking
 from lightly_studio.analytics.ingest_tracking import IngestFormat
+from lightly_studio.core import path_utils
 from lightly_studio.core.dataset import BaseSampleDataset
 from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
 from lightly_studio.core.video import add_annotations, add_videos
+from lightly_studio.core.video.transport_video_dataset_export import TransportVideoDatasetExport
 from lightly_studio.core.video.video_frame_dataset import VideoFrameDataset
 from lightly_studio.core.video.video_sample import VideoSample
-from lightly_studio.database import db_manager
 from lightly_studio.dataset import fsspec_lister
 from lightly_studio.export.video_dataset_export import VideoDatasetExport
 from lightly_studio.models.annotation.annotation_base import AnnotationType
@@ -75,7 +76,7 @@ class VideoDataset(BaseSampleDataset[VideoSample]):
         """Return an export interface for the (optionally filtered) video dataset."""
         if query is None:
             query = self.query()
-        return VideoDatasetExport(session=db_manager.persistent_session(), samples=query)
+        return TransportVideoDatasetExport(query=query)
 
     def frames(self) -> VideoFrameDataset:
         """Return a dataset over the individual frames of this dataset's videos.
@@ -112,7 +113,8 @@ class VideoDataset(BaseSampleDataset[VideoSample]):
                 uses default VIDEO_EXTENSIONS.
             num_decode_threads: Optional override for the number of CPU decode threads.
                 If omitted, the available CPU cores - 1 (max 16) are used.
-            embed: If True, generate embeddings for the newly added videos.
+            embed: If True, generate embeddings for the newly added videos and for the
+                videos of the dataset without an embedding of the default model.
             embed_frames: If True, generate image embeddings for the extracted video frames
                 during decoding.
             target_fps: Optional target frame rate for subsampling. When set below the source
@@ -125,7 +127,8 @@ class VideoDataset(BaseSampleDataset[VideoSample]):
         source = ingest_tracking.get_source(path=path)
         active_transport.get_transport().ingestion.add_videos_from_path(
             collection_id=self.collection_id,
-            path=str(path),
+            # The server can have another working directory than the client.
+            path=path_utils.normalize_path_root(path=path),
             allowed_extensions=None if allowed_extensions is None else list(allowed_extensions),
             num_decode_threads=num_decode_threads,
             use_hardware_decoder=use_hardware_decoder,
@@ -162,7 +165,8 @@ class VideoDataset(BaseSampleDataset[VideoSample]):
                 Note: This is used when a path in YouTube-VIS does not contain the file extension.
             annotation_type: The type of annotation to be loaded (e.g., 'ObjectDetection',
                 'InstanceSegmentation').
-            embed: If True, generate embeddings for the newly added videos.
+            embed: If True, generate embeddings for the newly added videos and for the
+                videos of the dataset without an embedding of the default model.
             embed_frames: If True, generate image embeddings for the extracted video frames
                 during decoding.
             limit: Maximum number of samples to load. By default, all samples are loaded.
@@ -194,8 +198,6 @@ class VideoDataset(BaseSampleDataset[VideoSample]):
         )
 
         created_sample_ids = add_videos.load_video_annotations_from_labelformat(
-            session=db_manager.persistent_session(),
-            ingestion=active_transport.get_transport().ingestion,
             collection_id=self.collection_id,
             dataset_id=self.dataset_id,
             video_paths=video_paths,

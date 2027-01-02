@@ -1,14 +1,14 @@
 import { derived, get, type Readable } from 'svelte/store';
-import { SortDirection } from '$lib/api/lightly_studio_local';
-import { useImageFilters } from '$lib/hooks/useImageFilters/useImageFilters';
-import { usePostHog } from '$lib/hooks';
+import { SortDirection } from '#lib/api/lightly_studio_local/index.ts';
+import { useImageFilters } from '#lib/hooks/useImageFilters/useImageFilters.ts';
+import { usePostHog } from '#lib/hooks/index.ts';
 import {
     formatEvaluationMetricLabel,
     useImageSortFields,
     type ColumnSortField,
     type SortField
-} from '$lib/hooks/useImageSortFields/useImageSortFields.svelte';
-import type { ImageSortExpr } from '$lib/hooks/useImagesInfinite/types';
+} from '#lib/hooks/useImageSortFields/useImageSortFields.svelte.ts';
+import type { ImageSortExpr } from '#lib/hooks/useImagesInfinite/types.d.ts';
 
 interface UseImageOrderByParams {
     collectionId: () => string;

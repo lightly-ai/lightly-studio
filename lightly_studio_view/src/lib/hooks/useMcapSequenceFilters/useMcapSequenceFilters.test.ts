@@ -77,4 +77,25 @@ describe('useMcapSequenceFilters', () => {
         setCollectionId('collection-2');
         expect(get(mcapSequenceFilter)).toEqual({ filter_type: 'mcap_sequence' });
     });
+
+    it('sets, replaces and removes named filters and drops them for another collection', () => {
+        const { mcapSequenceFilter, setCollectionId, updateNamedFilter } = useMcapSequenceFilters();
+        const namedFilters = () => get(mcapSequenceFilter)?.sample_filter?.named_filters;
+
+        setCollectionId('collection-1');
+        updateNamedFilter('parity', ['even']);
+        updateNamedFilter('size', ['small']);
+        expect(namedFilters()).toEqual({ parity: ['even'], size: ['small'] });
+
+        updateNamedFilter('parity', ['even', 'odd']);
+        updateNamedFilter('size', []);
+        expect(namedFilters()).toEqual({ parity: ['even', 'odd'] });
+
+        updateNamedFilter('parity', []);
+        expect(get(mcapSequenceFilter)).toEqual({ filter_type: 'mcap_sequence' });
+
+        updateNamedFilter('parity', ['even']);
+        setCollectionId('collection-2');
+        expect(get(mcapSequenceFilter)).toEqual({ filter_type: 'mcap_sequence' });
+    });
 });

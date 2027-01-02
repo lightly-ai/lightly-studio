@@ -3,7 +3,7 @@ import {
     isStrategyInstanceValid,
     type StrategyInstance,
     type StrategySummaryTag
-} from '$lib/hooks/useStrategyBuilder';
+} from '#lib/hooks/useStrategyBuilder/index.ts';
 import type { useStrategyFields } from '../../useSamplingCombinationDialog/useStrategyOptions.svelte';
 
 type Fields = ReturnType<typeof useStrategyFields>;

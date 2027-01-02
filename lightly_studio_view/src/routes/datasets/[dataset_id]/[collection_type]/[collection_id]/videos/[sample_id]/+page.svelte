@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { useCollectionWithChildren, useVideo } from '$lib/hooks';
+    import { useCollectionWithChildren, useVideo } from '#lib/hooks/index.ts';
     import type { PageData } from './$types';
     import {
         LayoutCard,
@@ -8,10 +8,10 @@
         Alert,
         Spinner,
         Separator
-    } from '$lib/components';
-    import VideoDetailsBreadcrumb from '$lib/components/VideoDetailsBreadcrumb/VideoDetailsBreadcrumb.svelte';
-    import { useTrackSampleInspected } from '$lib/hooks';
-    import { isVideosRoute } from '$lib/routes';
+    } from '#lib/components/index.ts';
+    import VideoDetailsBreadcrumb from '#lib/components/VideoDetailsBreadcrumb/VideoDetailsBreadcrumb.svelte';
+    import { useTrackSampleInspected } from '#lib/hooks/index.ts';
+    import { isVideosRoute } from '#lib/routes.ts';
 
     const { data }: { data: PageData } = $props();
 

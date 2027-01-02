@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { formatConfidence, getColorByLabel } from '$lib/utils';
+    import { formatConfidence, getColorByLabel } from '#lib/utils/index.ts';
 
     interface Props {
         coordinates: [number, number];

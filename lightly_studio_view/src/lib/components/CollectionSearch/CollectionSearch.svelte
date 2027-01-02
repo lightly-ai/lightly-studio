@@ -6,8 +6,8 @@
 -->
 <script lang="ts">
     import { untrack } from 'svelte';
-    import { useFileDrop } from '$lib/hooks';
-    import { CollectionSearchInput, CollectionSearchImage } from '$lib/components';
+    import { useFileDrop } from '#lib/hooks/index.ts';
+    import { CollectionSearchInput, CollectionSearchImage } from '#lib/components/index.ts';
 
     type ImageState = {
         name: string;

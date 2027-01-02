@@ -1,11 +1,12 @@
 import { render } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import { describe, expect, it, vi } from 'vitest';
-import type { PointBatch } from '$lib/components/PointCloudViewer';
-import { createAnnotationFixture } from '$lib/components/PointCloudLabelingWorkspace/domain/fixtures';
-import { createCuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/domain';
+import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
+import { createAnnotationFixture } from '#lib/components/PointCloudLabelingWorkspace/domain/domain.testHelpers.ts';
+import { createCuboidAnnotation } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
 import { createCuboidTransformState } from './cuboidTransformState';
 import { createCuboidRenderItems } from './cuboidRenderItems';
+import type { SprayCuboid } from '#lib/components/PointCloudLabelingWorkspace/SprayCuboid/index.ts';
 import CuboidLayer from './CuboidLayer.svelte';
 
 vi.mock('@threlte/core', () => ({
@@ -21,6 +22,12 @@ const draftTarget = vi.hoisted(() => ({ props: null as Record<string, unknown> |
 vi.mock('../CuboidDraft', () => ({
     CuboidDraftTarget: (_anchor: unknown, props: Record<string, unknown>) => {
         draftTarget.props = props;
+    }
+}));
+const brushTarget = vi.hoisted(() => ({ props: null as Record<string, unknown> | null }));
+vi.mock('../SprayCuboid', () => ({
+    SprayBrushTarget: (_anchor: unknown, props: Record<string, unknown>) => {
+        brushTarget.props = props;
     }
 }));
 
@@ -102,6 +109,32 @@ describe('CuboidLayer draft target', () => {
         };
         forward(box);
         expect(onCreateCuboid).toHaveBeenCalledExactlyOnceWith(box);
+    });
+});
+
+describe('CuboidLayer spray target', () => {
+    const transforms = createCuboidTransformState({ onTransform: async () => true });
+    const spray = { brushRadius: 30 } as unknown as SprayCuboid;
+    const props = { ...defaultProps, transforms, cuboids: [], spray };
+
+    it('mounts the brush target instead of the draft target for the spray tool', () => {
+        draftTarget.props = null;
+        brushTarget.props = null;
+
+        render(CuboidLayer, { props: { ...props, activeTool: 'spray-cuboid' } });
+
+        expect(brushTarget.props).toMatchObject({ spray });
+        expect(draftTarget.props).toBeNull();
+    });
+
+    it('mounts no target for the select tool', () => {
+        draftTarget.props = null;
+        brushTarget.props = null;
+
+        render(CuboidLayer, { props: { ...props, activeTool: 'select' } });
+
+        expect(brushTarget.props).toBeNull();
+        expect(draftTarget.props).toBeNull();
     });
 });
 

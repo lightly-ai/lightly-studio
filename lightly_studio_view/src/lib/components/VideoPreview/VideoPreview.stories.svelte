@@ -1,6 +1,6 @@
 <script module>
     import { defineMeta } from '@storybook/addon-svelte-csf';
-    import { VideoPreview } from './';
+    import VideoPreview from './VideoPreview.svelte';
 
     const { Story } = defineMeta({
         title: 'Components/VideoPreview',

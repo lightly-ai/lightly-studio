@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { Button } from '$lib/components/ui/button';
-    import { Select, type SelectItem } from '$lib/components/Select';
+    import { Button } from '#lib/components/ui/button/index.ts';
+    import { Select, type SelectItem } from '#lib/components/Select/index.ts';
     import type { MetadataGoal, MetadataSettings } from './metadataGoals';
 
     interface Props {

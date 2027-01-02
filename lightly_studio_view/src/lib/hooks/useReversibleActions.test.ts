@@ -1,6 +1,6 @@
 import { get } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { annotationIds } from '$lib/services/annotationIdMap';
+import { annotationIds } from '#lib/services/annotationIdMap.ts';
 import { useReversibleActions, type ReversibleAction } from './useReversibleActions';
 
 describe('useReversibleActions', () => {
@@ -314,6 +314,59 @@ describe('useReversibleActions', () => {
             expect(get(storage.redoableActions)).toEqual([actionA]);
         });
 
+        it('an invalidation while an undo runs clears the redo stack also when the undo fails', async () => {
+            const actionA = createAction('A');
+            const actionB = createAction('B');
+            actionA.execute.mockImplementation(() => {
+                storage.invalidateRedo();
+                return Promise.reject(new Error('failed'));
+            });
+            storage.addReversibleAction(actionA);
+            storage.addReversibleAction(actionB);
+            await storage.undo();
+
+            await expect(storage.undo()).rejects.toThrow('failed');
+
+            expect(get(storage.reversibleActions)).toEqual([actionA]);
+            expect(get(storage.redoableActions)).toEqual([]);
+        });
+
+        it('an edit added during a failed undo leaves nothing to redo', async () => {
+            const actionA = createAction('A');
+            const actionB = createAction('B');
+            const edit = createAction('edit');
+            actionA.execute.mockImplementation(() => {
+                storage.addReversibleAction(edit);
+                return Promise.reject(new Error('failed'));
+            });
+            storage.addReversibleAction(actionA);
+            storage.addReversibleAction(actionB);
+            await storage.undo();
+
+            await expect(storage.undo()).rejects.toThrow('failed');
+
+            expect(get(storage.reversibleActions)).toEqual([edit, actionA]);
+            expect(get(storage.redoableActions)).toEqual([]);
+        });
+
+        it('an invalidation while a redo runs clears the redo stack also when the redo fails', async () => {
+            const actionA = createAction('A');
+            const actionB = createAction('B');
+            actionA.redo.mockImplementation(() => {
+                storage.invalidateRedo();
+                return Promise.reject(new Error('failed'));
+            });
+            storage.addReversibleAction(actionA);
+            storage.addReversibleAction(actionB);
+            await storage.undo();
+            await storage.undo();
+
+            await expect(storage.redo()).rejects.toThrow('failed');
+
+            expect(get(storage.reversibleActions)).toEqual([]);
+            expect(get(storage.redoableActions)).toEqual([]);
+        });
+
         it('invalidateRedo clears the redo stack', async () => {
             const actionA = createAction('A');
             const actionB = createAction('B');
@@ -477,6 +530,25 @@ describe('useReversibleActions', () => {
             await storage.undo();
 
             storage.clearReversibleActionsByGroupId('test-group');
+
+            expect(get(storage.reversibleActions)).toEqual([undoneKept]);
+            expect(get(storage.redoableActions)).toEqual([keptOnUndo]);
+        });
+
+        it('removes the given entries from both stacks', async () => {
+            const undoneKept = createAction('undone-kept');
+            const undoneRemoved = createAction('undone-removed');
+            const keptOnUndo = createAction('kept-on-undo');
+            const removedOnUndo = createAction('removed-on-undo');
+            storage.addReversibleAction(undoneKept);
+            storage.addReversibleAction(undoneRemoved);
+            storage.addReversibleAction(keptOnUndo);
+            storage.addReversibleAction(removedOnUndo);
+            // The redo stack gets the last two entries, the undo stack keeps the first two.
+            await storage.undo();
+            await storage.undo();
+
+            storage.removeReversibleActions(['undone-removed', 'removed-on-undo', 'unknown']);
 
             expect(get(storage.reversibleActions)).toEqual([undoneKept]);
             expect(get(storage.redoableActions)).toEqual([keptOnUndo]);

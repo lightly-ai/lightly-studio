@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildEchartsOption } from './buildEchartsOption';
-import { empty, singleClass, small3Classes } from './fixtures';
+import { empty, singleClass, small3Classes } from './ConfusionMatrix.testHelpers';
 import { NO_GROUND_TRUTH_ROW_LABEL, NO_PREDICTION_COL_LABEL, type ConfusionMatrix } from './types';
 
 type Cell = [string, string, number, number];

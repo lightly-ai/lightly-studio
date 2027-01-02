@@ -2,8 +2,8 @@ import { render } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { usePendingBoxClass } from '$lib/hooks';
-import type { PolygonPoint } from '$lib/utils';
+import { usePendingBoxClass } from '#lib/hooks/index.ts';
+import type { PolygonPoint } from '#lib/utils/index.ts';
 import UsePolygonCreateHarness from './UsePolygonCreateHarness.test.svelte';
 import type { usePolygonCreate } from './usePolygonCreate.svelte';
 
@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('svelte-sonner', () => ({ toast: { success: vi.fn(), error: mocks.toastError } }));
 vi.mock('$app/state', () => ({ page: { params: { dataset_id: 'dataset-1' } } }));
-vi.mock('$lib/hooks', async (importOriginal) => ({
+vi.mock('#lib/hooks/index.ts', async (importOriginal) => ({
     ...((await importOriginal()) as object),
     useAnnotationLabelContext: () => ({
         context: { isDrawing: false },

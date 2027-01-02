@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { GridItem } from '$lib/components/GridItem';
+    import { GridItem } from '#lib/components/GridItem/index.ts';
     import { TileFieldChips, type TileChip } from './index';
 
     interface Props {

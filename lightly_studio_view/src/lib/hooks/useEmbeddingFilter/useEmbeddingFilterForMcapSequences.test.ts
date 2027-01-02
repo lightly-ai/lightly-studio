@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { get, writable } from 'svelte/store';
-import { useMcapSequenceFilters } from '$lib/hooks/useMcapSequenceFilters/useMcapSequenceFilters';
+import { useMcapSequenceFilters } from '#lib/hooks/useMcapSequenceFilters/useMcapSequenceFilters.ts';
 import { clearPlotSelectionCount, setPlotSelectionCount } from './useEmbeddingPlotSelection';
 import { useEmbeddingFilterForMcapSequences } from './useEmbeddingFilterForMcapSequences';
 

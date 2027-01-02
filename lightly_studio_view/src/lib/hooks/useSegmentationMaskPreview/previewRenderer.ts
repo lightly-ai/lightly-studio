@@ -1,4 +1,4 @@
-import { rgbaFromBytes } from '$lib/utils';
+import { rgbaFromBytes } from '#lib/utils/index.ts';
 import type { ParsedColor } from './types';
 
 interface PreviewRendererParams {

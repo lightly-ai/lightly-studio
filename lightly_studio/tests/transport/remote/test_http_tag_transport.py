@@ -1,8 +1,5 @@
 from __future__ import annotations
 
-from uuid import uuid4
-
-import pytest
 from fastapi.testclient import TestClient
 from pytest_mock import MockerFixture
 from sqlmodel import Session
@@ -87,10 +84,20 @@ class TestHttpTagTransport:
             (remove_path, [c]),
         ]
 
-    def test_split_samples(self, test_client: TestClient) -> None:
+    def test_split_samples(self, test_client: TestClient, db_session: Session) -> None:
+        collection_id = create_collection(session=db_session).collection_id
+        sample_ids = [
+            create_image(
+                session=db_session, collection_id=collection_id, file_path_abs=path
+            ).sample_id
+            for path in ["/a.png", "/b.png", "/c.png"]
+        ]
         transport: TagTransport = HttpTagTransport(client=test_client)
 
-        with pytest.raises(NotImplementedError):
-            transport.split_samples(
-                collection_id=uuid4(), sample_ids=[], tag_sizes={"train": 1}, seed=None
-            )
+        counts = transport.split_samples(
+            collection_id=collection_id, sample_ids=sample_ids, tag_sizes={"b": 1, "a": 2}, seed=7
+        )
+
+        assert list(counts.items()) == [("b", 1), ("a", 2)]
+        tag_names = transport.get_names_by_sample_ids(sample_ids=sample_ids)
+        assert sorted(names[0] for names in tag_names.values()) == ["a", "a", "b"]

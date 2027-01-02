@@ -6,15 +6,15 @@
         BreadcrumbList,
         BreadcrumbPage,
         BreadcrumbSeparator
-    } from '$lib/components/ui/breadcrumb/index.js';
-    import { routeHelpers } from '$lib/routes';
+    } from '#lib/components/ui/breadcrumb/index.js';
+    import { routeHelpers } from '#lib/routes.ts';
     import Home from '@lucide/svelte/icons/home';
     import Database from '@lucide/svelte/icons/database';
     import Images from '@lucide/svelte/icons/images';
     import FileImage from '@lucide/svelte/icons/file-image';
-    import type { Collection } from '$lib/services/types';
+    import type { Collection } from '#lib/services/types.ts';
     import { page } from '$app/state';
-    import { useAdjacentImages } from '$lib/hooks/useAdjacentImages/useAdjacentImages';
+    import { useAdjacentImages } from '#lib/hooks/useAdjacentImages/useAdjacentImages.ts';
 
     const {
         rootCollection
@@ -27,12 +27,10 @@
     const collectionType = $derived(page.params.collection_type!);
     const collectionId = $derived(page.params.collection_id!);
 
-    const { query: sampleAdjacentQuery } = $derived(
-        useAdjacentImages({
-            sampleId: page.params.sampleId!,
-            collectionId
-        })
-    );
+    const { query: sampleAdjacentQuery } = useAdjacentImages(() => ({
+        sampleId: page.params.sampleId!,
+        collectionId
+    }));
 
     const samplePosition = $derived(sampleAdjacentQuery.data?.current_sample_position ?? 0);
     const totalCount = $derived(sampleAdjacentQuery.data?.total_count ?? 0);

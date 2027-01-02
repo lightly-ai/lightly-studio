@@ -1,6 +1,6 @@
 import type { Object3D } from 'three';
-import type * as Domain from '$lib/components/PointCloudLabelingWorkspace/domain';
-import type { useUpdateCuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/useUpdateCuboidAnnotation';
+import type * as Domain from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
+import type { useUpdateCuboidAnnotation } from '#lib/components/PointCloudLabelingWorkspace/useUpdateCuboidAnnotation/index.ts';
 import { MIN_CUBOID_SIZE } from './CuboidFaceResize/cuboidFaceResize';
 
 export function captureTransformSnapshot(obj: Object3D) {
@@ -24,16 +24,19 @@ const EDIT_MODES = ['translate', 'rotate', 'resize'] as const;
 
 /**
  * Returns the edit handles to show on a selected cuboid. Every view shows all handles, so a
- * selected cuboid is editable without a tool change.
+ * selected cuboid is editable without a tool change. A locked cuboid has no handles.
  */
 export function getCuboidEditModes({
     tool,
-    isEditingMode
+    isEditingMode,
+    isLocked
 }: {
     tool: Domain.WorkspaceTool;
     isEditingMode: boolean;
+    isLocked: boolean;
 }): (typeof EDIT_MODES)[number][] {
-    if (!isEditingMode || tool === 'create-cuboid') return [];
+    const isDrawingTool = tool === 'create-cuboid' || tool === 'spray-cuboid';
+    if (!isEditingMode || isLocked || isDrawingTool) return [];
     return [...EDIT_MODES];
 }
 

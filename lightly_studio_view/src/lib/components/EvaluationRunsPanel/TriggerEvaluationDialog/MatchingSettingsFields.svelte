@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { Slider } from '$lib/components/ui/slider/index.js';
-    import { Switch } from '$lib/components/ui/switch';
-    import { Label } from '$lib/components/ui/label';
+    import { Slider } from '#lib/components/ui/slider/index.js';
+    import { Switch } from '#lib/components/ui/switch/index.ts';
+    import { Label } from '#lib/components/ui/label/index.ts';
 
     interface Props {
         /** IoU threshold used to match predictions to ground truth (0–1). */

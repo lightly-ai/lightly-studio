@@ -1,5 +1,5 @@
 import * as monaco from 'monaco-editor';
-import { getMetadataQueryContext } from '$lib/components/QueryEditor/language';
+import { getMetadataQueryContext } from '#lib/components/QueryEditor/language/index.ts';
 import { findKeyword } from '../../language/lightly-query-schema';
 import { buildKeywordHover } from './buildKeywordHover';
 import { getWordRange } from './getWordRange';

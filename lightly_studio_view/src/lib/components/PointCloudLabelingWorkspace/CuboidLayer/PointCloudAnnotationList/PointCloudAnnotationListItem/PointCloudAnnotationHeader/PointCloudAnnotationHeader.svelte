@@ -1,12 +1,13 @@
 <script lang="ts">
     import ChevronDown from '@lucide/svelte/icons/chevron-down';
     import Trash2 from '@lucide/svelte/icons/trash-2';
-    import PointCloudAnnotationLabel from '$lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationDetails/PointCloudAnnotationLabel';
+    import PointCloudAnnotationLabel from '#lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationDetails/PointCloudAnnotationLabel/index.ts';
+    import AnnotationLockButton from '#lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationList/AnnotationLockButton/index.ts';
     import AnnotationVisibilityButton from '../../AnnotationVisibilityButton';
-    import { Typography } from '$lib/components/Typography';
-    import { Tooltip } from '$lib/components/ui/tooltip';
-    import { Button } from '$lib/components/ui/button';
-    import { cn } from '$lib/utils';
+    import { Typography } from '#lib/components/Typography/index.ts';
+    import { Tooltip } from '#lib/components/ui/tooltip/index.ts';
+    import { Button } from '#lib/components/ui/button/index.ts';
+    import { cn } from '#lib/utils/index.ts';
 
     interface Props {
         collectionId: string;
@@ -22,6 +23,9 @@
         /** True while the source is hidden; only the source toggle shows the row again. */
         isVisibilityLocked?: boolean;
         onToggleVisibility?: () => void;
+        isLocked?: boolean;
+        /** Locks or unlocks the annotation; the lock button is omitted without it. */
+        onToggleLock?: () => void;
     }
 
     let {
@@ -36,7 +40,9 @@
         onDelete,
         isHidden = false,
         isVisibilityLocked = false,
-        onToggleVisibility
+        onToggleVisibility,
+        isLocked = false,
+        onToggleLock
     }: Props = $props();
 </script>
 
@@ -96,6 +102,9 @@
             disabled={isVisibilityLocked}
             onToggle={onToggleVisibility}
         />
+    {/if}
+    {#if onToggleLock}
+        <AnnotationLockButton {isLocked} onToggle={onToggleLock} />
     {/if}
     {#if onDelete}
         <Tooltip content="Delete annotation">

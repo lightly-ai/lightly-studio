@@ -1,4 +1,4 @@
-import type { SequenceTrackView, TickView } from '$lib/api/lightly_studio_local/types.gen';
+import type { SequenceTrackView, TickView } from '#lib/api/lightly_studio_local/types.gen.ts';
 
 /** Consecutive ticks of a track with annotations of one kind, as inclusive tick indices. */
 export interface TrackRun {

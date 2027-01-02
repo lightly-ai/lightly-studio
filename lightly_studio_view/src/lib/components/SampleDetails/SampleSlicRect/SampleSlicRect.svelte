@@ -1,26 +1,20 @@
 <script lang="ts">
-    import SelectClassDialog from '$lib/components/SelectClassDialog/SelectClassDialog.svelte';
+    import SelectClassDialog from '#lib/components/SelectClassDialog/SelectClassDialog.svelte';
     import SampleAnnotationRect from '../SampleAnnotationRect/SampleAnnotationRect.svelte';
     import { useSlicInteraction } from './useSlicInteraction.svelte';
 
     let {
         interactionRect = $bindable<SVGRectElement>(),
         sample,
-        sampleId,
         collectionId,
         drawerStrokeColor,
-        imageUrl,
-        refetch,
-        onFinishBrushPendingChange
+        imageUrl
     }: ReturnType<Parameters<typeof useSlicInteraction>[0]> = $props();
     const interaction = useSlicInteraction(() => ({
         sample,
-        sampleId,
         collectionId,
         drawerStrokeColor,
         imageUrl,
-        refetch,
-        onFinishBrushPendingChange,
         interactionRect
     }));
     const { selectClassDialogOpen } = interaction;

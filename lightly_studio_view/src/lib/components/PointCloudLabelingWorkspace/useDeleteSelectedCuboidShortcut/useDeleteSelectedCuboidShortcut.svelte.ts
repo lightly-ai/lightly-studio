@@ -1,5 +1,5 @@
 import { toast } from 'svelte-sonner';
-import { isTextInputTarget } from '$lib/utils';
+import { isOverlayTarget, isTextInputTarget } from '#lib/utils/index.ts';
 
 const DELETE_KEYS = new Set(['Delete', 'Backspace']);
 
@@ -8,6 +8,7 @@ interface Params {
     getIsEditingMode: () => boolean;
     /** While the next tick loads, the selection can still point at a cuboid of the last tick. */
     getIsTickStale: () => boolean;
+    getIsLocked: (cuboidId: string) => boolean;
     deleteCuboid: (cuboidId: string) => Promise<void>;
 }
 
@@ -16,6 +17,7 @@ export function useDeleteSelectedCuboidShortcut({
     getSelectedCuboidId,
     getIsEditingMode,
     getIsTickStale,
+    getIsLocked,
     deleteCuboid
 }: Params): void {
     function onKeyDown(event: KeyboardEvent): void {
@@ -23,6 +25,10 @@ export function useDeleteSelectedCuboidShortcut({
         const selectedCuboidId = getSelectedCuboidId();
         if (!getIsEditingMode() || getIsTickStale() || !selectedCuboidId) return;
         event.preventDefault();
+        if (getIsLocked(selectedCuboidId)) {
+            toast.info('This annotation is locked. Unlock it to delete it.');
+            return;
+        }
         // The delete rejects only when the refresh after a successful delete fails.
         deleteCuboid(selectedCuboidId).catch(() => {
             toast.error('The cuboid is deleted, but the workspace did not refresh.');
@@ -38,9 +44,5 @@ export function useDeleteSelectedCuboidShortcut({
 function isDeleteShortcut(event: KeyboardEvent): boolean {
     if (!DELETE_KEYS.has(event.key) || event.repeat) return false;
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return false;
-    return !isTextInputTarget(event.target) && !isInDialog(event.target);
-}
-
-function isInDialog(target: EventTarget | null): boolean {
-    return target instanceof Element && target.closest('[role="dialog"]') !== null;
+    return !isTextInputTarget(event.target) && !isOverlayTarget(event.target);
 }

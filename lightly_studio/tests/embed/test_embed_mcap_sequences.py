@@ -44,11 +44,8 @@ POINT_CLOUD_SPEC = McapComponentSpec(
 )
 
 
-def test_embed_mcap_sequences(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-    mocker: MockerFixture,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_embed_mcap_sequences(tmp_path: Path, mocker: MockerFixture) -> None:
     components = [VIDEO_SPEC, POINT_CLOUD_SPEC]
     dataset = McapDataset.create(components=components, name="perception")
     # Every video frame is a tick, so the sequence holds both keyframes of the recording.
@@ -86,10 +83,9 @@ def test_embed_mcap_sequences(
     assert [row.sample_id for row in rows] == [sequence_sample_id]
 
 
+@pytest.mark.usefixtures("patch_collection")
 def test_embed_mcap_sequences__compressed_image_camera(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-    mocker: MockerFixture,
+    tmp_path: Path, mocker: MockerFixture
 ) -> None:
     components = [IMAGE_SPEC]
     dataset = McapDataset.create(components=components, name="perception")
@@ -130,10 +126,9 @@ def test_embed_mcap_sequences__compressed_image_camera(
     assert [row.sample_id for row in rows] == [sequence_sample_id]
 
 
+@pytest.mark.usefixtures("patch_collection")
 def test_embed_mcap_sequences__samples_frames_per_sequence(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-    mocker: MockerFixture,
+    tmp_path: Path, mocker: MockerFixture
 ) -> None:
     components = [VIDEO_SPEC, POINT_CLOUD_SPEC]
     dataset = McapDataset.create(components=components, name="perception")
@@ -160,10 +155,9 @@ def test_embed_mcap_sequences__samples_frames_per_sequence(
     assert to_image.call_count == 1
 
 
+@pytest.mark.usefixtures("patch_collection")
 def test_embed_mcap_sequences__no_camera_component(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-    caplog: pytest.LogCaptureFixture,
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     components = [POINT_CLOUD_SPEC]
     dataset = McapDataset.create(components=components, name="perception")
@@ -192,10 +186,8 @@ def test_embed_mcap_sequences__no_camera_component(
     )
 
 
-def test_embed_mcap_sequences__undecodable_frames_store_no_embedding(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_embed_mcap_sequences__undecodable_frames_store_no_embedding(tmp_path: Path) -> None:
     components = [VIDEO_SPEC, POINT_CLOUD_SPEC]
     dataset = McapDataset.create(components=components, name="perception")
     # The test recording holds no decodable video.

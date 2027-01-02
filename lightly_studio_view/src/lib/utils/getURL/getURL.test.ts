@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getURL } from '$lib/utils';
+import { getURL } from '#lib/utils/index.ts';
 
 describe('getURL', () => {
     it('should return base path when no params provided', () => {

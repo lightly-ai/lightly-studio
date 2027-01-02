@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { cn } from '$lib/utils';
+    import { cn } from '#lib/utils/index.ts';
     import Play from '@lucide/svelte/icons/play';
     import type { HTMLVideoAttributes } from 'svelte/elements';
 

@@ -1,5 +1,5 @@
-import { getErrorMessage } from '$lib/api/ApiError';
-import { getImageDimensions } from '$lib/api/lightly_studio_local';
+import { getErrorMessage } from '#lib/api/ApiError.ts';
+import { getImageDimensions } from '#lib/api/lightly_studio_local/index.ts';
 import type { LoadResult } from './types';
 
 export type DimensionBounds = {

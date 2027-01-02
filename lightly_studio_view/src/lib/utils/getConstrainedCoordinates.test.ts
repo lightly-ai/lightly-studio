@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { getConstrainedCoordinates } from './getConstrainedCoordinates';
-import type { BoundingBox } from '$lib/types';
+import type { BoundingBox } from '#lib/types.ts';
 
 describe('getConstrainedCoordinates', () => {
     const constraintBox: BoundingBox = {

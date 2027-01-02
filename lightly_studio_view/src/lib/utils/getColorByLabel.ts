@@ -1,4 +1,4 @@
-import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
+import { useCustomLabelColors } from '#lib/hooks/useCustomLabelColors.ts';
 import { hexToRgb, oklchHueWheelColor } from './colorConvert';
 import { getColorPair } from './getColorPair';
 

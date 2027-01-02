@@ -13,7 +13,7 @@ from lightly_studio.resolvers.sample_resolver import sample_dependent_tables
 def delete_caption_samples(session: Session, collection_id: UUID) -> None:
     """Delete the samples of a caption collection with their captions and dependent rows.
 
-    Also deletes samples without a caption, which ``caption_resolver.delete_caption`` keeps.
+    Also deletes samples without a caption, which ``caption_resolver.delete_many`` keeps.
     Commits twice, because DuckDB rejects the delete of a sample in the transaction that
     deleted its referencing rows.
 

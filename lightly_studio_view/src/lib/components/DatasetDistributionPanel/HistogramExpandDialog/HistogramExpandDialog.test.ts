@@ -1,8 +1,8 @@
 import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import HistogramExpandDialog from './HistogramExpandDialog.svelte';
-import type { HistogramData } from '$lib/components/Histogram';
+import type { HistogramData } from '#lib/components/Histogram/index.ts';
 
 const echartsMock = vi.hoisted(() => {
     const instance = {
@@ -53,16 +53,8 @@ const renderDialog = (overrides = {}) => {
 };
 
 describe('HistogramExpandDialog', () => {
-    beforeAll(() => {
-        Element.prototype.scrollIntoView = vi.fn();
-        Element.prototype.hasPointerCapture = vi.fn(() => false);
-        Element.prototype.setPointerCapture = vi.fn();
-        Element.prototype.releasePointerCapture = vi.fn();
-    });
-
     afterEach(() => {
         document.body.innerHTML = '';
-        document.body.style.pointerEvents = '';
     });
 
     it('shows the shared spinner while keeping histogram controls available', () => {

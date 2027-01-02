@@ -1,15 +1,17 @@
 import type { CuboidTarget } from './useCuboidTargetSource';
-import type { CuboidBox } from '$lib/components/PointCloudLabelingWorkspace/CuboidDraft';
+import type { CuboidBox } from '#lib/components/PointCloudLabelingWorkspace/CuboidDraft/index.ts';
 import { getContext, setContext } from 'svelte';
-import type { TickDetailView } from '$lib/api/lightly_studio_local/types.gen';
-import type { ColorMode } from '$lib/components/PointCloudViewer';
+import type { TickDetailView } from '#lib/api/lightly_studio_local/types.gen.ts';
+import type { ColorMode } from '#lib/components/PointCloudViewer/index.ts';
 import type { PointCloudWorkspaceContext } from './provider/types';
 import type { AnnotationClass, AnnotationSource, CuboidAnnotation, WorkspaceTool } from './domain';
 import type { createCuboidTransformState } from './CuboidLayer/cuboidTransformState';
 import type { createWorkspaceController } from './createWorkspaceController.svelte';
 import type { HistoryMode } from './workspaceOptions';
 import type { PanelDock } from './PanelDockToggle';
+import type { SprayCuboid } from '#lib/components/PointCloudLabelingWorkspace/SprayCuboid/index.ts';
 import type { SourceStylesById } from './useSourceStyles';
+import type { useCuboidLocks } from './useCuboidLocks';
 
 /** Inclusive range of timeline ticks already available for playback. */
 interface BufferRange {
@@ -30,7 +32,7 @@ export interface PointCloudWorkspaceLayoutState {
     /** Last complete point-cloud frame retained during tick transitions. */
     sceneFrame?: NonNullable<PointCloudWorkspaceContext['cloudPointFrame']['data']>;
     /** Current tick cloud for camera overlays; omitted while the tick is stale. */
-    cameraBatch?: import('$lib/components/PointCloudViewer').PointBatch;
+    cameraBatch?: import('#lib/components/PointCloudViewer/index.ts').PointBatch;
     /** Changes when the sequence or coordinate frame requires a new camera fit. */
     fitKey?: string;
     /** Cuboids filtered to the visible cloud coordinate frame. */
@@ -51,6 +53,12 @@ export interface PointCloudWorkspaceLayoutState {
     isCuboidHidden: (cuboid: CuboidAnnotation) => boolean;
     /** True when the user hid the source or the track of the tick annotation. */
     isTickAnnotationHidden: (annotation: TickDetailView['annotations'][number]) => boolean;
+    /** True when the user locked the track of the cuboid against edits. */
+    isCuboidLocked: ReturnType<typeof useCuboidLocks>['isCuboidLocked'];
+    /** True when the user locked the track of the tick annotation against edits. */
+    isTickAnnotationLocked: ReturnType<typeof useCuboidLocks>['isTickAnnotationLocked'];
+    /** True when the user locked the track against edits. */
+    isTrackLocked: ReturnType<typeof useCuboidLocks>['isTrackLocked'];
     /** Tool selected in the main scene toolbar. */
     activeTool: WorkspaceTool;
     /** Selected tool constrained by current editing permissions. */
@@ -87,6 +95,8 @@ export interface PointCloudWorkspaceLayoutState {
     hoveredCuboidId: string | null;
     /** Region of the cuboid being drawn, or null; its points are highlighted in every viewport. */
     draftCuboid: CuboidBox | null;
+    /** Spray state shared by every viewport; present only while the spray tool is in use. */
+    spray?: SprayCuboid;
     /** Camera channels currently visible in the strip. */
     selectedCameraChannelIds: number[];
     /** Toggles a camera channel by its `channel_id`. */

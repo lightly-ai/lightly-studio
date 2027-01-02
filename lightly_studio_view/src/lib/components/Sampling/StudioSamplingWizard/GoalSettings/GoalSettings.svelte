@@ -1,10 +1,11 @@
 <script lang="ts">
-    import { Select } from '$lib/components/Select';
+    import { Select } from '#lib/components/Select/index.ts';
     import type { PanelGoal } from '../../samplingGoals';
-    import { MinimumDistanceField } from '$lib/components/Sampling/forms/MinimumDistanceField';
+    import { MinimumDistanceField } from '#lib/components/Sampling/forms/MinimumDistanceField/index.ts';
     import GoalPicker from '../GoalPicker/GoalPicker.svelte';
 
     interface Props {
+        sampleType: 'image' | 'video';
         goal: PanelGoal;
         custom?: boolean;
         unavailable?: Partial<Record<PanelGoal, string>>;
@@ -15,6 +16,7 @@
         onchange: () => void;
     }
     let {
+        sampleType,
         goal = $bindable(),
         custom = false,
         minimumDistance = $bindable(),
@@ -45,7 +47,7 @@
         onchange();
     }}
 />
-{#if !custom && goal === 'diverse'}
+{#if sampleType === 'image' && !custom && goal === 'diverse'}
     <fieldset {disabled} class="min-w-0 space-y-2 text-sm">
         <legend class="font-medium">Diversity based on</legend>
         <div class="flex flex-wrap gap-x-4 gap-y-1">

@@ -1,5 +1,5 @@
 import { get, writable } from 'svelte/store';
-import { usePostHog } from '$lib/hooks';
+import { usePostHog } from '#lib/hooks/index.ts';
 
 // Module-level stores are intentional: multiple invocations of useSamplingDialog()
 // (e.g. from SamplingCombinationDialog and useSamplingCombinationDialog) must share

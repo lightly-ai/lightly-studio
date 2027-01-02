@@ -1,4 +1,4 @@
-import type { StrategyInstance } from '$lib/hooks/useStrategyBuilder';
+import type { StrategyInstance } from '#lib/hooks/useStrategyBuilder/index.ts';
 import {
     exampleTagIds,
     numericFieldNames,
@@ -8,13 +8,12 @@ import {
 import { getAbortSignal, untrack } from 'svelte';
 import { fromStore } from 'svelte/store';
 import { useSelectionExtension } from './useSelectionExtension/useSelectionExtension';
-import { buildSamplingRequest, useTags } from '$lib/hooks';
-import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
+import { buildSamplingRequest, useTags } from '#lib/hooks/index.ts';
 import type { PanelGoal } from '../samplingGoals';
 import { useExampleImages } from './useExampleImages';
 import { useExampleTag } from './ExampleTagField/useExampleTag';
 import { createSamplingPresets } from './createSamplingPresets';
-import { samplingScope } from './samplingScope';
+import { samplingScope, type SamplingView } from './samplingScope';
 import { observeSamplingGrid } from './samplingViewCounts';
 import { useNumericCoverage } from './useNumericCoverage';
 import {
@@ -72,7 +71,7 @@ function totalCapacity(remaining: number | undefined, kept = 0) {
 
 export function useSamplingRequest(
     collection: () => string,
-    view: () => ImagesInfiniteParams,
+    view: () => SamplingView,
     settings: PresetSettings
 ) {
     let custom = $state.raw<StrategyInstance[]>();
@@ -101,9 +100,11 @@ export function useSamplingRequest(
     const reference = useExampleImages({ collection, getIds: () => exampleIds });
     const referenceProblem = $derived.by(() => {
         if (!exampleIds.length || reference.status === 'ready') return;
-        if (reference.status === 'loading-images') return 'Checking example images…';
-        if (reference.status === 'images-error') return 'Could not load the example images.';
-        return 'Choose an example tag with embeddings for at least one image.';
+        const sampleType = view().mode === 'video' ? 'video' : 'image';
+        if (reference.status === 'loading-images') return `Checking example ${sampleType}s…`;
+        if (reference.status === 'images-error')
+            return `Could not load the example ${sampleType}s.`;
+        return `Choose an example tag with embeddings for at least one ${sampleType}.`;
     });
     const isMaximum = $derived(hasMaximum(instances));
     const grid = observeSamplingGrid(view);
@@ -167,7 +168,7 @@ export function useSamplingRequest(
         if (!valid(draft)) return 'Check the settings for each strategy.';
         if (hasMaximum(draft) === isMaximum || extension.value === undefined) return;
         if (extension.availability.status === 'loading')
-            return 'Checking the retained image count…';
+            return `Checking the retained ${view().mode === 'video' ? 'video' : 'image'} count…`;
         if (extension.availability.status !== 'eligible')
             return 'Choose an eligible tag before changing deduplication.';
     }

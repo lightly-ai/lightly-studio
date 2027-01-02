@@ -96,3 +96,5 @@ def test_rename_tag__returns_conflict_if_name_is_already_used_by_another_tag(
     )
 
     assert response.status_code == HTTP_STATUS_CONFLICT
+    message = f"Tag with name tag_2 already exists in the collection {collection.collection_id}."
+    assert response.json()["error"] == message

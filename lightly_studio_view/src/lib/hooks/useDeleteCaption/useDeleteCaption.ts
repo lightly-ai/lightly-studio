@@ -1,6 +1,6 @@
-import { deleteCaptionMutation } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import { deleteCaptionMutation } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import { createMutation } from '@tanstack/svelte-query';
-import { useReversibleActions, type EditRequestOptions } from '$lib/hooks/useReversibleActions';
+import { useReversibleActions, type EditRequestOptions } from '#lib/hooks/useReversibleActions.ts';
 
 export const useDeleteCaption = () => {
     const mutation = createMutation(() => deleteCaptionMutation());

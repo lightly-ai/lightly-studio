@@ -1,10 +1,10 @@
 import { render, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { CollectionView } from '$lib/api/lightly_studio_local';
-import { useSettingsDialog } from '$lib/hooks/useSettingsDialog/useSettingsDialog';
+import type { CollectionView } from '#lib/api/lightly_studio_local/index.ts';
+import { useSettingsDialog } from '#lib/hooks/useSettingsDialog/useSettingsDialog.ts';
 import MenuDialogHost from './MenuDialogHost.svelte';
 
-vi.mock('$lib/components/Settings/SettingsDialog.svelte', async () => ({
+vi.mock('#lib/components/Settings/SettingsDialog.svelte', async () => ({
     default: (await import('./MenuDialogHostStub.test.svelte')).default
 }));
 

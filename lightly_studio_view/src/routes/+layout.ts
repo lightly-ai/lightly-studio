@@ -1,4 +1,4 @@
-import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
 
 // Initialize the global storage hook
 const globalStorage = useGlobalStorage();

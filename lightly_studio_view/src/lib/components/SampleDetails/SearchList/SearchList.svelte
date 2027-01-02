@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onMount, type ComponentProps } from 'svelte';
-    import * as Command from '$lib/components/ui/command/index.js';
-    import { Kbd } from '$lib/components/ui/kbd';
+    import * as Command from '#lib/components/ui/command/index.js';
+    import { Kbd } from '#lib/components/ui/kbd/index.ts';
     import { SearchListItem } from './SearchListItem';
 
     interface Props {

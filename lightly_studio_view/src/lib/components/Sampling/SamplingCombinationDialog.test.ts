@@ -1,12 +1,15 @@
 import { QueryClient, type QueryStatus } from '@tanstack/svelte-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { readable, writable, type Writable } from 'svelte/store';
-import type { MetadataInfoView } from '$lib/api/lightly_studio_local';
+import type { MetadataInfoView } from '#lib/api/lightly_studio_local/index.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import SamplingCombinationDialog from './SamplingDialogHarness.test.svelte';
-import { countSamplingPreselection, getMetadataInfo } from '$lib/api/lightly_studio_local/sdk.gen';
+import {
+    countSamplingPreselection,
+    getMetadataInfo
+} from '#lib/api/lightly_studio_local/sdk.gen.ts';
 
-vi.mock('$lib/api/lightly_studio_local/sdk.gen', { spy: true });
+vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', { spy: true });
 
 type MockTag = {
     tag_id: string;
@@ -26,7 +29,7 @@ let tagsStore: Writable<MockTag[]>;
 const loadTagsMock = vi.fn();
 const setTagSelectedMock = vi.fn();
 
-vi.mock('$lib/hooks/useTags/useTags', () => ({
+vi.mock('#lib/hooks/useTags/useTags.ts', () => ({
     useTags: () => ({
         tags: tagsStore,
         isLoading: readable(false),
@@ -36,7 +39,7 @@ vi.mock('$lib/hooks/useTags/useTags', () => ({
     })
 }));
 
-vi.mock('$lib/hooks/useSamplingDialog/useSamplingDialog', () => ({
+vi.mock('#lib/hooks/useSamplingDialog/useSamplingDialog.ts', () => ({
     useSamplingDialog: () => ({
         isSamplingDialogOpen: readable(true),
         openSamplingDialog: vi.fn(),
@@ -49,19 +52,19 @@ let videoFilterStore: Writable<Record<string, unknown> | null>;
 const searchStore = writable<{ queryText: string; embedding: number[] } | undefined>();
 let filteredSampleCountStore: Writable<number>;
 
-vi.mock('$lib/hooks/useImageFilters/useImageFilters', () => ({
+vi.mock('#lib/hooks/useImageFilters/useImageFilters.ts', () => ({
     useImageFilters: () => ({
         imageFilter: imageFilterStore
     })
 }));
 
-vi.mock('$lib/hooks/useVideoFilters/useVideoFilters', () => ({
+vi.mock('#lib/hooks/useVideoFilters/useVideoFilters.ts', () => ({
     useVideoFilters: () => ({
         videoFilter: videoFilterStore
     })
 }));
 
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => ({
         textEmbedding: searchStore,
         filteredSampleCount: filteredSampleCountStore
@@ -71,7 +74,7 @@ vi.mock('$lib/hooks/useGlobalStorage', () => ({
 let classesStatus: QueryStatus;
 let annotationLabelsData: { annotation_label_name: string }[] = [];
 
-vi.mock('$lib/hooks/useAnnotationLabels/useAnnotationLabels', () => ({
+vi.mock('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts', () => ({
     useAnnotationLabels: () => ({
         status: classesStatus,
         isError: classesStatus === 'error',
@@ -86,7 +89,7 @@ let annotationCollectionsData: {
 }[] = [];
 
 let sourcesStatus: QueryStatus;
-vi.mock('$lib/hooks/useAnnotationCollections/useAnnotationCollections', () => ({
+vi.mock('#lib/hooks/useAnnotationCollections/useAnnotationCollections.ts', () => ({
     useAnnotationCollections: () => ({
         status: sourcesStatus,
         data: annotationCollectionsData
@@ -97,7 +100,7 @@ let categoricalMetadataData: Record<string, { kind: string; value?: string }[]> 
     undefined;
 
 vi.mock(
-    '$lib/hooks/useCategoricalMetadataDistribution/useCategoricalMetadataDistribution.svelte',
+    '#lib/hooks/useCategoricalMetadataDistribution/useCategoricalMetadataDistribution.svelte.ts',
     () => ({
         useCategoricalMetadataDistribution: () => ({
             get data() {
@@ -123,7 +126,7 @@ const submitMock = vi.fn();
 let isSubmittingStore: Writable<boolean>;
 let loadingMessageStore: Writable<string>;
 
-vi.mock('$lib/hooks/useSubmitCombinationSelection/useSubmitCombinationSelection', () => ({
+vi.mock('#lib/hooks/useSubmitCombinationSelection/useSubmitCombinationSelection.ts', () => ({
     useSubmitCombinationSelection: () => ({
         isSubmitting: isSubmittingStore,
         loadingMessage: loadingMessageStore,
@@ -397,7 +400,6 @@ describe('SamplingCombinationDialog', () => {
             expect(submitMock).toHaveBeenCalledWith(
                 expect.objectContaining({
                     collectionId: 'test-collection-id',
-                    isVideoCollection: false,
                     nSamplesToSelect: 25,
                     selectionResultTagName: 'my-tag',
                     selectionFilter: expect.objectContaining({ filter_type: 'image' }),
@@ -428,7 +430,6 @@ describe('SamplingCombinationDialog', () => {
         await waitFor(() => {
             expect(submitMock).toHaveBeenCalledWith(
                 expect.objectContaining({
-                    isVideoCollection: true,
                     selectionFilter: expect.objectContaining({ filter_type: 'video' })
                 })
             );

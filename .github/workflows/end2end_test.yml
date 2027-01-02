@@ -25,6 +25,10 @@ env:
   # `python-version` is part of the uv cache key: 3.11 shares `unit_test.yml`'s entry.
   UV_SAVE_CACHE: ${{ github.ref == 'refs/heads/main' }}
 
+# Jobs run code from the pull request, so the token can only read.
+permissions:
+  contents: read
+
 jobs:
   # Success markers are keyed by `<file-hash>`, so the hash has to cover every input the run
   # depends on. `e2e-success-all-<file-hash>` skips the whole run, `e2e-success-<name>-<file-hash>`
@@ -48,6 +52,8 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Compute cache key file hash
         id: file-hash
@@ -78,7 +84,6 @@ jobs:
             'lightly_studio_view/public/**/*',
             'lightly_studio_view/src/**/*',
             'lightly_studio_view/static/**/*',
-            'lightly_studio_view/svelte.config.js',
             'lightly_studio_view/tailwind.config.ts',
             'lightly_studio_view/tsconfig.json',
             'lightly_studio_view/vite.config.ts',
@@ -126,6 +131,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v7
         with:
+          persist-credentials: false
           fetch-tags: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
           submodules: recursive
 
@@ -213,6 +219,8 @@ jobs:
       artifact: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Check General DuckDB snapshot cache
         uses: actions/cache/restore@v6
         id: general
@@ -318,6 +326,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v7
         with:
+          persist-credentials: false
           submodules: recursive
 
       - name: Log runner hardware

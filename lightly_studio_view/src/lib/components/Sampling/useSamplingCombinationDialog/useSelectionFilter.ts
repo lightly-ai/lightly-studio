@@ -1,8 +1,8 @@
 import { fromStore } from 'svelte/store';
-import type { SamplingRequest } from '$lib/api/lightly_studio_local/types.gen';
-import { useImageFilters } from '$lib/hooks/useImageFilters/useImageFilters';
-import { useMcapSequenceFilters } from '$lib/hooks/useMcapSequenceFilters/useMcapSequenceFilters';
-import { useVideoFilters } from '$lib/hooks/useVideoFilters/useVideoFilters';
+import type { SamplingRequest } from '#lib/api/lightly_studio_local/types.gen.ts';
+import { useImageFilters } from '#lib/hooks/useImageFilters/useImageFilters.ts';
+import { useMcapSequenceFilters } from '#lib/hooks/useMcapSequenceFilters/useMcapSequenceFilters.ts';
+import { useVideoFilters } from '#lib/hooks/useVideoFilters/useVideoFilters.ts';
 
 export function useSelectionFilter(
     getIsVideoCollection: () => boolean,

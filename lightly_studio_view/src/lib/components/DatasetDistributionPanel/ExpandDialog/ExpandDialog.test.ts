@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ExpandDialog from './ExpandDialog.svelte';
-import { longTail } from '../../BarChart/fixtures';
+import { longTail } from '../../BarChart/BarChart.testHelpers';
 import type { DistributionConfig } from '../types';
 
 const echartsMock = vi.hoisted(() => {
@@ -52,9 +52,8 @@ const renderDialog = (overrides = {}) => {
 
 describe('ExpandDialog', () => {
     afterEach(() => {
-        // bits-ui dialogs portal into the body and can leave styles behind.
+        // bits-ui dialogs portal into the body.
         document.body.innerHTML = '';
-        document.body.style.pointerEvents = '';
     });
 
     it('renders the title and a top-N summary from the applied config', () => {

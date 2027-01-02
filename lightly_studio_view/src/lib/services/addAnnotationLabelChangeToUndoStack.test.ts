@@ -1,6 +1,6 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { addAnnotationLabelChangeToUndoStack } from './addAnnotationLabelChangeToUndoStack';
-import { HISTORY_REQUEST, type ReversibleAction } from '$lib/hooks/useReversibleActions';
+import { HISTORY_REQUEST, type ReversibleAction } from '#lib/hooks/useReversibleActions.ts';
 import { annotationIds } from './annotationIdMap';
 
 describe('addAnnotationLabelChangeToUndoStack', () => {

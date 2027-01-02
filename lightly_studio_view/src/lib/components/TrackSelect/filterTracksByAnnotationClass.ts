@@ -1,4 +1,4 @@
-import type { TrackWithClassNameView } from '$lib/api/lightly_studio_local';
+import type { TrackWithClassNameView } from '#lib/api/lightly_studio_local/index.ts';
 
 /** Keeps tracks whose class matches the annotation's class, plus classless tracks. */
 export function filterTracksByAnnotationClass(

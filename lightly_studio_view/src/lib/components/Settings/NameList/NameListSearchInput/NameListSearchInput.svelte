@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Input } from '$lib/components/ui/input';
+    import { Input } from '#lib/components/ui/input/index.ts';
     import Search from '@lucide/svelte/icons/search';
 
     interface Props {

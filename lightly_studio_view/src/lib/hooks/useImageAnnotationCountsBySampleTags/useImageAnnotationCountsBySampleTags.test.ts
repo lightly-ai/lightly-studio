@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CreateQueryOptions, CreateQueryResult } from '@tanstack/svelte-query';
 import * as tanstackQuery from '@tanstack/svelte-query';
-import { countImageAnnotationsBySampleTags } from '$lib/api/lightly_studio_local/sdk.gen';
-import { AnnotationCountMode, AnnotationType } from '$lib/api/lightly_studio_local/types.gen';
+import { countImageAnnotationsBySampleTags } from '#lib/api/lightly_studio_local/sdk.gen.ts';
+import { AnnotationCountMode, AnnotationType } from '#lib/api/lightly_studio_local/types.gen.ts';
 import { buildImageAnnotationCountsBySampleTagsRequest } from './buildImageAnnotationCountsBySampleTagsRequest';
 import { useImageAnnotationCountsBySampleTags } from './useImageAnnotationCountsBySampleTags.svelte';
 
-vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({
+vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', () => ({
     countImageAnnotationsBySampleTags: vi.fn()
 }));
 

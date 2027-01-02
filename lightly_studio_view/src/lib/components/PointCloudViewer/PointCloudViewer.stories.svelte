@@ -1,7 +1,7 @@
 <script module>
     import { defineMeta } from '@storybook/addon-svelte-csf';
     import PointCloudViewer from './PointCloudViewer.svelte';
-    import { generateCube } from './mockPointCloud';
+    import { generateCube } from './mockPointCloud.testHelpers';
 
     const cloud = generateCube(10, 150_000);
 

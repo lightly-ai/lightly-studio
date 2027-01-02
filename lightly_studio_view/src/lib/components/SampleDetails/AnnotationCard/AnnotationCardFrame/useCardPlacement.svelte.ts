@@ -1,4 +1,4 @@
-import type { BoundingBox } from '$lib/types';
+import type { BoundingBox } from '#lib/types.ts';
 import { isSamePlacement, placeCard } from './cardPlacement';
 import { followLayer } from './followLayer';
 

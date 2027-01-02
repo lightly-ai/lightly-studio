@@ -1,5 +1,5 @@
 import { fromStore } from 'svelte/store';
-import { useAnnotationLabels } from '$lib/hooks/useAnnotationLabels/useAnnotationLabels';
+import { useAnnotationLabels } from '#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts';
 import { resolveStickyClass, useStickyClass } from './useStickyClass';
 
 /**

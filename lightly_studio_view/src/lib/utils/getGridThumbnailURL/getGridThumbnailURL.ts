@@ -1,4 +1,4 @@
-import { PUBLIC_SAMPLES_URL, PUBLIC_VIDEOS_FRAMES_MEDIA_URL } from '$env/static/public';
+import { PUBLIC_SAMPLES_URL, PUBLIC_VIDEOS_FRAMES_MEDIA_URL } from '$app/env/public';
 
 export type GridThumbnailQuality = 'raw' | 'high';
 

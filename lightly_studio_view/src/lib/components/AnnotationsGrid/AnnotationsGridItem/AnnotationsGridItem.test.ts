@@ -6,19 +6,19 @@ import {
     type AnnotationWithPayloadView,
     type ImageAnnotationView,
     type VideoFrameAnnotationView
-} from '$lib/api/lightly_studio_local';
-import { getSimilarityColor } from '$lib/utils';
+} from '#lib/api/lightly_studio_local/index.ts';
+import { getSimilarityColor } from '#lib/utils/index.ts';
 import AnnotationsGridItem from './AnnotationsGridItem.svelte';
 
 // Stub the heavy child components so the test exercises only the dispatch and
 // similarity-badge logic that lives in AnnotationsGridItem itself.
 vi.mock('../AnnotationImageGridItem/AnnotationImageGridItem.svelte', async () => {
-    const module = await import('./AnnotationImageGridItem.mock.svelte');
+    const module = await import('./AnnotationImageGridItemMock.test.svelte');
     return { default: module.default };
 });
 
 vi.mock('../AnnotationVideoFrameGridItem/AnnotationVideoFrameGridItem.svelte', async () => {
-    const module = await import('./AnnotationVideoFrameGridItem.mock.svelte');
+    const module = await import('./AnnotationVideoFrameGridItemMock.test.svelte');
     return { default: module.default };
 });
 

@@ -1,10 +1,10 @@
 <script lang="ts">
-    import * as Dialog from '$lib/components/ui/dialog';
-    import { Input } from '$lib/components/ui/input';
-    import { Label } from '$lib/components/ui/label';
-    import Select from '$lib/components/Select/Select.svelte';
-    import { Button } from '$lib/components';
-    import { useAnnotationCollections } from '$lib/hooks/useAnnotationCollections/useAnnotationCollections';
+    import * as Dialog from '#lib/components/ui/dialog/index.ts';
+    import { Input } from '#lib/components/ui/input/index.ts';
+    import { Label } from '#lib/components/ui/label/index.ts';
+    import Select from '#lib/components/Select/Select.svelte';
+    import { Button } from '#lib/components/index.ts';
+    import { useAnnotationCollections } from '#lib/hooks/useAnnotationCollections/useAnnotationCollections.ts';
     import MatchingSettingsFields from './MatchingSettingsFields.svelte';
     import { useTriggerEvaluation } from './useTriggerEvaluation.svelte';
     import {

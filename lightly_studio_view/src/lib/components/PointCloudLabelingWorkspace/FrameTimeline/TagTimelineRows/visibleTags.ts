@@ -1,4 +1,4 @@
-import type { TickTagView } from '$lib/api/lightly_studio_local/types.gen';
+import type { TickTagView } from '#lib/api/lightly_studio_local/types.gen.ts';
 
 /** How many frame tags show before the user picks their own. */
 export const DEFAULT_VISIBLE_TAG_COUNT = 3;

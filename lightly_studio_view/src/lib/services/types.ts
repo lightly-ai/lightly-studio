@@ -12,7 +12,7 @@ import type {
     EmbeddingClassifier,
     UpdateAnnotationsRequest,
     MetadataInfoView
-} from '$lib/api/lightly_studio_local/types.gen';
+} from '#lib/api/lightly_studio_local/types.gen.ts';
 import type { Readable } from 'svelte/store';
 
 export type Collection = CollectionTable;

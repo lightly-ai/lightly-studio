@@ -4,11 +4,11 @@ import { useExportDialog } from './useExportDialog';
 
 const mockTrackEvent = vi.fn();
 
-vi.mock('$lib/hooks/usePostHog', () => ({
+vi.mock('#lib/hooks/usePostHog.ts', () => ({
     usePostHog: () => ({ trackEvent: mockTrackEvent })
 }));
 
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => ({ filteredSampleCount: writable(42) })
 }));
 

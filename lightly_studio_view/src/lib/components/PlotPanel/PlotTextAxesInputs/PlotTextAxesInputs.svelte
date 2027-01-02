@@ -1,8 +1,8 @@
 <script lang="ts">
-    import { Input } from '$lib/components/ui/input';
-    import { Button } from '$lib/components/ui/button';
+    import { Input } from '#lib/components/ui/input/index.ts';
+    import { Button } from '#lib/components/ui/button/index.ts';
     import ArrowRight from '@lucide/svelte/icons/arrow-right';
-    import { cn } from '$lib/utils';
+    import { cn } from '#lib/utils/index.ts';
     import { createEmptyTextAxesDraft, toTextAxes } from './textAxesDraft';
 
     type TextAxesDraft = ReturnType<typeof createEmptyTextAxesDraft>;

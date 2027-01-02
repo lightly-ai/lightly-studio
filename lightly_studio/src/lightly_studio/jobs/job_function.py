@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Protocol
+from uuid import UUID
 
 from pydantic import JsonValue
 
@@ -21,3 +22,8 @@ class JobFunction(Protocol):
 
     def __call__(self, job_input: JobInput, report_progress: ProgressCallback, /) -> JsonValue:
         """Run the job and return its JSON result."""
+
+
+def get_collection_id(job_input: JobInput) -> UUID:
+    """Return the collection ID that each job input has."""
+    return UUID(str(job_input["collection_id"]))

@@ -1,4 +1,4 @@
-import type { Embeddings2dStatus } from '$lib/api/lightly_studio_local';
+import type { Embeddings2dStatus } from '#lib/api/lightly_studio_local/index.ts';
 
 // A first PaCMAP compute above this many embeddings can run for minutes, so the panel asks first.
 const PLOT_COMPUTE_CONFIRM_THRESHOLD = 250_000;

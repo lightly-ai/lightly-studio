@@ -7,6 +7,23 @@ from typing import Any
 from lightly_studio.api.app import app
 
 
+def main() -> None:
+    """Write the OpenAPI schema of the app to the file given by `--output`."""
+    parser = argparse.ArgumentParser(description="Export OpenAPI schema to a file.")
+    parser.add_argument(
+        "--output",
+        type=str,
+        default="openapi.json",
+        help="The output file path for the OpenAPI schema (default: openapi.json).",
+    )
+    args = parser.parse_args()
+
+    openapi_schema = app.openapi()
+    _mark_file_uploads_as_binary(schema=openapi_schema)
+    with open(args.output, "w") as f:
+        json.dump(openapi_schema, f, indent=2)
+
+
 def _mark_file_uploads_as_binary(schema: Any) -> None:
     """Replaces `contentMediaType` of file uploads with `format: binary` in place.
 
@@ -24,16 +41,5 @@ def _mark_file_uploads_as_binary(schema: Any) -> None:
             _mark_file_uploads_as_binary(schema=value)
 
 
-parser = argparse.ArgumentParser(description="Export OpenAPI schema to a file.")
-parser.add_argument(
-    "--output",
-    type=str,
-    default="openapi.json",
-    help="The output file path for the OpenAPI schema (default: openapi.json).",
-)
-args = parser.parse_args()
-
-openapi_schema = app.openapi()
-_mark_file_uploads_as_binary(schema=openapi_schema)
-with open(args.output, "w") as f:
-    json.dump(openapi_schema, f, indent=2)
+if __name__ == "__main__":
+    main()

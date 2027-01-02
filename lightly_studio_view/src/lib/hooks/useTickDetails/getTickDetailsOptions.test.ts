@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getTickDetails } from '$lib/api/lightly_studio_local/sdk.gen';
+import { getTickDetails } from '#lib/api/lightly_studio_local/sdk.gen.ts';
 import { getTickDetailsOptions } from './getTickDetailsOptions';
-import { ApiError } from '$lib/api/ApiError';
+import { ApiError } from '#lib/api/ApiError.ts';
 
-vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({
+vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', () => ({
     getTickDetails: vi.fn()
 }));
 

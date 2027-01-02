@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { PICK_SOURCE_MESSAGE } from '$lib/hooks';
+    import { PICK_SOURCE_MESSAGE } from '#lib/hooks/index.ts';
 
     // Asks for a source before the first annotation instead of a toast after. Render it only
     // where the target can be picked.

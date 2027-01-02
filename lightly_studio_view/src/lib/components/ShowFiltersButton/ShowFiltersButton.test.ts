@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import '@testing-library/jest-dom';
-import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
 import ShowFiltersButton from './ShowFiltersButton.svelte';
 
 const STORAGE_KEY = 'lightlyStudio_filterPanelCollapsed';

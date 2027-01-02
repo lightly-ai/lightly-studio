@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { StrategyInstance } from '$lib/hooks/useStrategyBuilder';
+import type { StrategyInstance } from '#lib/hooks/useStrategyBuilder/index.ts';
 import { getMetadataKey, toApiStrategy } from './strategyApiMapping';
 
 const defaultDiversity: StrategyInstance = {

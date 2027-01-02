@@ -2,7 +2,7 @@
     import WorkspaceViewport from '../WorkspaceViewport/WorkspaceViewport.svelte';
     import { useWorkspaceSceneLayout } from '../workspaceSceneLayoutContext.svelte';
     import { usePointCloudWorkspaceLayoutContext } from '../pointCloudWorkspaceLayoutContext.svelte';
-    import { cn } from '$lib/utils';
+    import { cn } from '#lib/utils/index.ts';
     import { PanelDockToggle } from '../PanelDockToggle';
     import { WorkspacePanel } from '../WorkspacePanel';
     const scene = useWorkspaceSceneLayout();

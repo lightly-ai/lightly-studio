@@ -1,5 +1,5 @@
 import { Euler, Quaternion } from 'three';
-import type { CuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/domain';
+import type { CuboidAnnotation } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
 
 type AnnotationDetailsAnnotation = Pick<
     CuboidAnnotation,

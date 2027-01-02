@@ -8,14 +8,15 @@ import { useWorkspacePresentation } from './useWorkspacePresentation/useWorkspac
 import { useWorkspacePlayback } from './useWorkspacePlayback/useWorkspacePlayback.svelte';
 import { useWorkspaceSceneData } from './useWorkspaceSceneData/useWorkspaceSceneData.svelte';
 import { useWorkspaceEditing } from './useWorkspaceEditing/useWorkspaceEditing.svelte';
-import { useWorkspaceFullscreen } from './useWorkspaceFullscreen/useWorkspaceFullscreen.svelte';
 import { usePanelVisibility } from './usePanelVisibility/usePanelVisibility.svelte';
 import { useCollapsiblePane } from './useCollapsiblePane/useCollapsiblePane.svelte';
 import { useCuboidTargetSource } from './useCuboidTargetSource';
 import { useDeleteSelectedCuboidShortcut } from './useDeleteSelectedCuboidShortcut';
+import { useSprayCuboidShortcuts } from './useSprayCuboidShortcuts';
 import { useOpenCameraState } from './useOpenCameraState';
-import { useSessionStorage } from '$lib/hooks/useSessionStorage/useSessionStorage';
+import { useSessionStorage } from '#lib/hooks/useSessionStorage/useSessionStorage.ts';
 import { isSelectedCuboidHidden, useAnnotationVisibility } from './useAnnotationVisibility';
+import { useCuboidLocks } from './useCuboidLocks';
 import { useEgoRange } from './EgoRange';
 
 /** Composes focused workspace controllers and projects their state for scene consumers. */
@@ -57,7 +58,6 @@ export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
     }));
 
     const presentation = useWorkspacePresentation();
-    const fullscreen = useWorkspaceFullscreen();
     const cameraPane = useCollapsiblePane('lightlyStudio_pointCloudCameraStripCollapsed');
     const detailsPane = useCollapsiblePane('lightlyStudio_pointCloudDetailsCollapsed');
     const objectTracksPanel = usePanelVisibility('lightlyStudio_pointCloudObjectTracksShown', true);
@@ -73,18 +73,43 @@ export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
         getSourceNames: () => data.annotationSourceNames,
         getIsError: () => data.annotationSourcesError
     });
+    const locks = useCuboidLocks({
+        getResetKey: () => getOptions().sequenceId,
+        getCollectionId: () => getOptions().annotationSourceCollectionId
+    });
+    const isTrackLockedInSource = (trackNumber: number, sourceName: string) => {
+        const source = data.annotationSources.find(({ name }) => name === sourceName);
+        return (
+            source !== undefined &&
+            locks.isTrackLocked({
+                object_track_number: trackNumber,
+                annotation_source_id: source.id
+            })
+        );
+    };
     const editing = useWorkspaceEditing(
         () => workspace,
         getOptions,
         () => data,
         () => presentation.isEditingMode,
-        () => targetSource
+        () => targetSource,
+        isTrackLockedInSource
     );
     useDeleteSelectedCuboidShortcut({
         getSelectedCuboidId: () => editing.selectedCuboidId,
         getIsTickStale: () => data.tick?.isStale ?? false,
         getIsEditingMode: () => presentation.isEditingMode,
+        // The same annotations as the delete uses: the scene shows them later, or not at all.
+        getIsLocked: (cuboidId) =>
+            (workspace.tickDetails.data?.annotations ?? []).some(
+                (annotation) =>
+                    annotation.sample_id === cuboidId && locks.isTickAnnotationLocked(annotation)
+            ),
         deleteCuboid: editing.handleDeleteCuboid
+    });
+    useSprayCuboidShortcuts({
+        getIsActive: () => editing.effectiveTool === 'spray-cuboid',
+        spray: editing.spray
     });
     const visibility = useAnnotationVisibility(() => getOptions().sequenceId);
     const egoRange = useEgoRange(() => ({
@@ -120,6 +145,9 @@ export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
         transforms: editing.transforms,
         isCuboidHidden: visibility.isCuboidHidden,
         isTickAnnotationHidden: visibility.isTickAnnotationHidden,
+        isCuboidLocked: locks.isCuboidLocked,
+        isTickAnnotationLocked: locks.isTickAnnotationLocked,
+        isTrackLocked: locks.isTrackLocked,
         activeTool: editing.activeTool,
         effectiveTool: editing.effectiveTool,
         isEditingMode: presentation.isEditingMode,
@@ -139,6 +167,7 @@ export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
         hoveredCuboidId: editing.hoveredCuboidId,
         // The draft target does not clear its highlight on teardown, so it ends with the tool.
         draftCuboid: editing.effectiveTool === 'create-cuboid' ? editing.draftCuboid : null,
+        spray: editing.effectiveTool === 'spray-cuboid' ? editing.spray : undefined,
         selectedCameraChannelIds: cameraSelection.selectedChannelIds,
         onToggleCameraChannel: cameraSelection.toggleChannel,
         onSetCameraChannels: cameraSelection.setChannels,
@@ -199,7 +228,6 @@ export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
             return workspace;
         },
         presentation,
-        fullscreen,
         cameraPane,
         detailsPane,
         objectTracksPanel,
@@ -209,6 +237,8 @@ export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
         targetSource,
         editing,
         visibility,
+        locks,
+        isTrackLockedInSource,
         accumulation,
         egoRange,
         lidarSelection,

@@ -11,6 +11,7 @@ describe('useInvalidateAnnotationGridQueries', () => {
     it('builds the collection-scoped grid and preview count query-key prefixes', () => {
         expect(getAnnotationGridQueryKeyPrefixes('col-1')).toEqual([
             ['readImagesInfinite', 'col-1'],
+            [{ _id: 'getAllVideos', _infinite: true, path: { collection_id: 'col-1' } }],
             [
                 {
                     _id: 'getAllFrames',

@@ -56,7 +56,7 @@ def test_add_annotation_classification() -> None:
     assert annotation.annotation_source == "model-v1"
 
 
-@pytest.mark.usefixtures("patch_collection")
+@pytest.mark.usefixtures("both_transports")
 @pytest.mark.parametrize(
     ("field", "value"),
     [
@@ -68,20 +68,19 @@ def test_add_annotation_classification() -> None:
         ("fps", 25.0),
     ],
 )
-def test_set_field(field: str, value: Any) -> None:
-    session = db_manager.persistent_session()
-    collection = create_collection(session=session, sample_type=SampleType.VIDEO)
+def test_set_field(db_session: Session, field: str, value: Any) -> None:
+    collection = create_collection(session=db_session, sample_type=SampleType.VIDEO)
     video_table = create_video(
-        session=session,
+        session=db_session,
         collection_id=collection.collection_id,
         video=VideoStub(path="/path/to/sample.mp4", width=640, height=480, fps=30.0),
     )
-    video = to_sample(session=session, row=video_table, sample_class=VideoSample)
+    video = to_sample(session=db_session, row=video_table, sample_class=VideoSample)
 
     setattr(video, field, value)
 
     assert getattr(video, field) == value
-    session.expire_all()
-    video_in_db = video_resolver.get_by_id(session=session, sample_id=video.sample_id)
+    db_session.expire_all()
+    video_in_db = video_resolver.get_by_id(session=db_session, sample_id=video.sample_id)
     assert video_in_db is not None
     assert getattr(video_in_db, field) == value

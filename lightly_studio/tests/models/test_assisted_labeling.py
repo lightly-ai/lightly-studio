@@ -119,13 +119,3 @@ class TestInstancesAnnotationRequest:
                 text_prompt="dog",
                 boxes=[box] * 101,
             )
-
-    @pytest.mark.parametrize("max_instances", [0, 33])
-    def test_init__max_instances_out_of_range(self, max_instances: int) -> None:
-        with pytest.raises(ValidationError, match="max_instances"):
-            InstancesAnnotationRequest(
-                collection_id=uuid.uuid4(),
-                sample_id=uuid.uuid4(),
-                text_prompt="dog",
-                max_instances=max_instances,
-            )

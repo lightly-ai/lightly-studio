@@ -1,13 +1,13 @@
-import { type AnnotationUpdateInput } from '$lib/api/lightly_studio_local';
+import { type AnnotationUpdateInput } from '#lib/api/lightly_studio_local/index.ts';
 import {
     getAnnotationOptions,
     readAnnotationLabelsOptions
-} from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+} from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 import { toast } from 'svelte-sonner';
 import { useUpdateAnnotationsMutation } from '../useUpdateAnnotationsMutation/useUpdateAnnotationsMutation';
 import { useImageAnnotationCountsQueryKey } from '../useImageAnnotationCounts/useImageAnnotationCounts';
-import type { EditRequestOptions } from '$lib/hooks/useReversibleActions';
+import type { EditRequestOptions } from '#lib/hooks/useReversibleActions.ts';
 
 export const useAnnotation = (
     getParams: () => {
