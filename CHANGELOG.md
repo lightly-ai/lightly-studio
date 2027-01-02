@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python SDK: `McapDataset.add_labels_from_folder` now also adds the attribute values of the cuboids, from metadata such as `attribute.visibility: fair`. It skips a file with an attribute or option that the dataset does not have, and logs the reason.
 - The MCAP export now writes the attribute values of each cuboid as metadata, such as `attribute.visibility: fair`. A cuboid also has the values that come from an earlier frame of its track.
 - Python SDK: Define the attributes of annotations, such as `visibility` with the options `poor`, `fair` and `good`, with `dataset.add_attributes` and `ls.SingleChoiceAttribute`. The call adds only what is missing. List them with `dataset.get_attributes`.
+- Draw segmentation masks with the Polygon tool: select Save as Mask, then click the vertices.
 
 ### Changed
 

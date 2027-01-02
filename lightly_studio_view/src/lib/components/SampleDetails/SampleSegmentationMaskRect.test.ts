@@ -7,6 +7,8 @@ import SampleSegmentationMaskRect from './SampleSegmentationMaskRect/SampleSegme
 import { usePixelCanvases } from '#lib/testing/mockPixelCanvas.testHelpers.ts';
 import type { useCommitMaskStroke } from './useCommitMaskStroke';
 import { mockAnnotationContext } from './maskTool.testHelpers.svelte';
+import { clickPolygonPoint, drawPolygon } from './MaskPolygonDrawer/MaskPolygonDrawer.testHelpers';
+import type { MaskShape } from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
 
 type UseCommitMaskStrokeParams = Parameters<typeof useCommitMaskStroke>[0];
 
@@ -15,7 +17,8 @@ const {
     useCommitMaskStrokeMock,
     getImageCoordsFromMouseMock,
     withAlphaMock,
-    trackEventMock
+    trackEventMock,
+    isAnnotationLockedMock
 } = vi.hoisted(() => {
     const commitStrokeMock = {
         begin: vi.fn(),
@@ -29,7 +32,8 @@ const {
         >(() => commitStrokeMock),
         getImageCoordsFromMouseMock: vi.fn(() => ({ x: 10, y: 12 })),
         withAlphaMock: vi.fn(() => 'rgba(0, 0, 255, 0.25)'),
-        trackEventMock: vi.fn()
+        trackEventMock: vi.fn(),
+        isAnnotationLockedMock: vi.fn<(annotationId?: string | null) => boolean>(() => false)
     };
 });
 
@@ -68,7 +72,8 @@ vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', async () => {
         useAnnotationLabelContext: () => ({
             context: fixtures.mockAnnotationContext,
             setIsDrawing: fixtures.setIsDrawing,
-            setAnnotationId: fixtures.setAnnotationId
+            setAnnotationId: fixtures.setAnnotationId,
+            isAnnotationLocked: isAnnotationLockedMock
         })
     };
 });
@@ -90,6 +95,10 @@ vi.mock('#lib/hooks/useAnnotationCollections/useAnnotationCollections.ts', () =>
 }));
 
 const baseProps = {
+    sampleId: 'sample-1',
+    shape: 'freehand' as MaskShape,
+    scale: 1,
+    isPanning: false,
     collectionId: 'collection-1',
     brushSize: 10,
     drawerStrokeColor: 'rgb(0, 0, 255)',
@@ -186,7 +195,7 @@ const createMaskAnnotation = (): AnnotationView => ({
     }
 });
 
-const renderWithMask = () => {
+const renderWithMask = (shape: MaskShape = 'freehand') => {
     mockAnnotationContext.annotationId = 'annotation-1';
     commitStroke.currentMask.mockImplementation((annotationId: string | null) =>
         annotationId === 'annotation-1' ? ORIGINAL_MASK : null
@@ -194,6 +203,7 @@ const renderWithMask = () => {
     const props = {
         ...baseProps,
         brushSize: 1,
+        shape,
         sample: { width: MASK_SIZE, height: MASK_SIZE, annotations: [createMaskAnnotation()] }
     };
     return { ...render(SampleSegmentationMaskRect, { props }), props };
@@ -210,6 +220,7 @@ describe('SampleSegmentationMaskRect', () => {
         commitStroke.begin.mockImplementation(() => ({ handle: ++handleCount }));
         commitStroke.commit.mockReturnValue({ kind: 'applied', annotationId: 'annotation-1' });
         commitStroke.currentMask.mockReturnValue(null);
+        isAnnotationLockedMock.mockReturnValue(false);
         nextFrameId = 1;
         scheduledFrames = [];
 
@@ -633,5 +644,65 @@ describe('SampleSegmentationMaskRect', () => {
             ([eventName]) => eventName === 'annotation_draw_started'
         );
         expect(drawStartEvents).toHaveLength(2);
+    });
+
+    describe('with the polygon shape', () => {
+        // Wider than the close radius, so only the click on the first vertex closes it.
+        const SQUARE: [number, number][] = [
+            [2, 2],
+            [15, 2],
+            [15, 15],
+            [2, 15]
+        ];
+
+        it('hands the pixels of a closed polygon to the store as a brush stroke', () => {
+            const { container } = renderWithMask('polygon');
+
+            drawPolygon(getDrawingRect(container), SQUARE);
+
+            expect(handedStrokes()).toEqual([
+                {
+                    stroke: { tool: 'brush', mode: 'add', pixels: expect.any(Uint8Array) },
+                    handle: { handle: 1 },
+                    targetId: 'annotation-1'
+                }
+            ]);
+            const { pixels } = handedStrokes()[0].stroke;
+            const insidePixel = pixelIndex({ x: 3, y: 3 });
+            const outsidePixel = pixelIndex({ x: 18, y: 18 });
+            // The stroke holds only the polygon; the store adds it to the mask.
+            expect([pixels[ORIGINAL_PIXEL], pixels[insidePixel], pixels[outsidePixel]]).toEqual([
+                0, 1, 0
+            ]);
+            expect(mockAnnotationContext.isDrawing).toBe(false);
+            expect(trackEventMock).toHaveBeenCalledWith(
+                'annotation_draw_started',
+                expect.objectContaining({ tool: 'polygon', annotation_type: 'segmentation_mask' })
+            );
+        });
+
+        it('does not draw a polygon on a locked mask', () => {
+            isAnnotationLockedMock.mockReturnValue(true);
+            const { container } = renderWithMask('polygon');
+
+            drawPolygon(getDrawingRect(container), SQUARE);
+
+            expect(commitStroke.begin).not.toHaveBeenCalled();
+            expect(commitStroke.commit).not.toHaveBeenCalled();
+            expect(isAnnotationLockedMock).toHaveBeenCalledWith('annotation-1');
+        });
+
+        it('hands nothing over when the mask is removed during the draft', async () => {
+            const { container, props, rerender } = renderWithMask('polygon');
+            const rect = getDrawingRect(container);
+            SQUARE.slice(0, 3).forEach((point) => clickPolygonPoint(rect, point));
+
+            commitStroke.currentMask.mockReturnValue(null);
+            await rerender({ ...props, sample: { ...props.sample, annotations: [] } });
+            await fireEvent.keyDown(window, { key: 'Enter' });
+
+            expect(commitStroke.commit).not.toHaveBeenCalled();
+            expect(mockAnnotationContext.isDrawing).toBe(false);
+        });
     });
 });

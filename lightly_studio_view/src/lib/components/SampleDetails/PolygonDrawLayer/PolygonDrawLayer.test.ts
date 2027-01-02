@@ -236,6 +236,7 @@ describe('PolygonDrawLayer', () => {
         expect(mocks.trackEvent).toHaveBeenCalledWith('annotation_draw_started', {
             collection_id: 'collection-1',
             tool: 'polygon',
+            annotation_type: 'polygon',
             parent_sample_type: 'images'
         });
 
