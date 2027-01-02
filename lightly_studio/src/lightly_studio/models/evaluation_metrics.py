@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from uuid import UUID
+
 from pydantic import BaseModel
 
 
@@ -62,3 +64,15 @@ class EvaluationMetrics(BaseModel):
     accuracy: float | None
     mean_average_precision: float | None = None
     mean_average_precision_by_iou_threshold: dict[float, float] | None = None
+
+
+class EvaluationRunMetricsView(BaseModel):
+    """API view of the aggregate metrics of one evaluation run.
+
+    Attributes:
+        evaluation_run_id: ID of the evaluation run.
+        metrics: Aggregate metrics of the run.
+    """
+
+    evaluation_run_id: UUID
+    metrics: EvaluationMetrics
