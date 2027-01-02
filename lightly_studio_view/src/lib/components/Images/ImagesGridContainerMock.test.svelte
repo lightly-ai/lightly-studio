@@ -12,9 +12,12 @@
     let { children, status, loader, itemCount }: Props = $props();
 </script>
 
-{#snippet footer()}{/snippet}
+{#snippet footer()}
+    <button type="button" data-testid="images-load-more" onclick={loader.loadMore}>
+        Load more
+    </button>
+{/snippet}
 
-<button type="button" data-testid="images-load-more" onclick={loader.loadMore}>Load more</button>
 {#if status.success}
     <span data-testid="images-grid-ready">{itemCount} images</span>
     {@render children({ footer })}

@@ -66,6 +66,7 @@
         return undefined;
     }
 
+    // Focusable parts of the tile, such as the "+N" chip, have no key action, so their keys act on the tile.
     function handleKeyDown(event: KeyboardEvent) {
         const keyAction = getKeyAction(event.key);
         if (!keyAction) return;

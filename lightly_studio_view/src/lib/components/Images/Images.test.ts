@@ -444,7 +444,7 @@ describe('Images', () => {
 
     it('loads the next page when there is one', async () => {
         mocks.hasNextPage = true;
-        renderImages();
+        await renderReadyImages();
 
         await fireEvent.click(screen.getByTestId('images-load-more'));
 
