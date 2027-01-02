@@ -55,6 +55,7 @@ export {
     useEvaluationRuns,
     useInvalidateEvaluationRunsQueries
 } from '#lib/hooks/useEvaluationRuns/useEvaluationRuns.ts';
+export { useEvaluationRunsMetrics } from '#lib/hooks/useEvaluationRunsMetrics/useEvaluationRunsMetrics.ts';
 export { useEvaluationConfusionMatrix } from '#lib/hooks/useEvaluationConfusionMatrix/useEvaluationConfusionMatrix.svelte.ts';
 export { useImageOrderBy } from '#lib/hooks/useImageOrderBy/useImageOrderBy.ts';
 export {
