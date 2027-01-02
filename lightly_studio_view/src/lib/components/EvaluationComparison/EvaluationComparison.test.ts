@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
     runsError: null as Error | null,
     metrics: undefined as EvaluationRunMetricsView[] | undefined,
     metricsError: null as Error | null,
+    metricsLoading: false,
     metricsEnabled: undefined as boolean | undefined
 }));
 
@@ -36,7 +37,9 @@ vi.mock('#lib/hooks/index.ts', () => {
                 get error() {
                     return state.metricsError;
                 },
-                isLoading: false
+                get isLoading() {
+                    return state.metricsLoading;
+                }
             };
         }
     };
@@ -56,7 +59,18 @@ describe('EvaluationComparison', () => {
         ];
         state.metrics = [makeMetricsView('run-a'), makeMetricsView('run-b')];
         state.metricsError = null;
+        state.metricsLoading = false;
         state.runsError = null;
+    });
+
+    it('shows a spinner while the metrics load', () => {
+        state.metrics = undefined;
+        state.metricsLoading = true;
+
+        render(EvaluationComparison, { props: defaultProps });
+
+        expect(screen.getByRole('status')).toBeInTheDocument();
+        expect(screen.queryByTestId('evaluation-leaderboard')).not.toBeInTheDocument();
     });
 
     it('shows the error when the runs request fails', () => {

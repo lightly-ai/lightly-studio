@@ -1,39 +1,53 @@
+import { render, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CreateQueryOptions, CreateQueryResult } from '@tanstack/svelte-query';
-import * as tanstackQuery from '@tanstack/svelte-query';
-import { getEvaluationRunsMetricsOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
-import type { EvaluationRunMetricsView } from '#lib/api/lightly_studio_local/index.ts';
+import QueryHarness from '#lib/testing/QueryHarness.test.svelte';
 import { useEvaluationRunsMetrics } from './useEvaluationRunsMetrics';
+
+const { getEvaluationRunsMetrics } = vi.hoisted(() => ({ getEvaluationRunsMetrics: vi.fn() }));
+vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    getEvaluationRunsMetrics
+}));
+
+const metrics = [{ evaluation_run_id: 'run-1' }, { evaluation_run_id: 'run-2' }];
+
+const renderHook = (params: { enabled?: boolean } = {}) => {
+    let query!: ReturnType<typeof useEvaluationRunsMetrics>;
+    render(QueryHarness, {
+        props: {
+            setup: () => {
+                query = useEvaluationRunsMetrics(() => ({
+                    datasetId: 'dataset-1',
+                    runIds: ['run-1', 'run-2'],
+                    ...params
+                }));
+            }
+        }
+    });
+    return query;
+};
 
 describe('useEvaluationRunsMetrics', () => {
     beforeEach(() => {
-        vi.restoreAllMocks();
-        vi.spyOn(tanstackQuery, 'createQuery').mockReturnValue({
-            data: []
-        } as unknown as CreateQueryResult<EvaluationRunMetricsView[], Error>);
+        getEvaluationRunsMetrics.mockReset().mockResolvedValue({ data: metrics });
     });
 
-    it('queries the metrics of the given runs', () => {
-        const createQuerySpy = vi.spyOn(tanstackQuery, 'createQuery');
+    it('returns the metrics of the given runs', async () => {
+        const query = renderHook();
 
-        useEvaluationRunsMetrics(() => ({ datasetId: 'dataset-1', runIds: ['run-1', 'run-2'] }));
-
-        const options = createQuerySpy.mock.calls[0][0]() as CreateQueryOptions;
-        expect(options.queryKey).toEqual(
-            getEvaluationRunsMetricsOptions({
+        await waitFor(() => expect(query.data).toEqual(metrics));
+        expect(getEvaluationRunsMetrics).toHaveBeenCalledWith(
+            expect.objectContaining({
                 path: { dataset_id: 'dataset-1' },
                 query: { run_ids: ['run-1', 'run-2'] }
-            }).queryKey
+            })
         );
-        expect(options.enabled).toBe(true);
     });
 
-    it('disables the query when enabled is false', () => {
-        const createQuerySpy = vi.spyOn(tanstackQuery, 'createQuery');
+    it('sends no request when it is disabled', () => {
+        const query = renderHook({ enabled: false });
 
-        useEvaluationRunsMetrics(() => ({ datasetId: 'dataset-1', runIds: [], enabled: false }));
-
-        const options = createQuerySpy.mock.calls[0][0]() as CreateQueryOptions;
-        expect(options.enabled).toBe(false);
+        expect(query.fetchStatus).toBe('idle');
+        expect(getEvaluationRunsMetrics).not.toHaveBeenCalled();
     });
 });

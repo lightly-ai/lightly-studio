@@ -4,11 +4,17 @@
     import { routeHelpers } from '#lib/routes.ts';
     import type { PageData } from './$types';
 
-    const { data }: { data: PageData } = $props();
+    interface Props {
+        data: PageData;
+    }
+
+    const { data }: Props = $props();
 
     // The dataset slot of the route holds the root collection ID. The API needs the dataset ID.
     const datasetId = $derived(data.collection.dataset_id);
-    const runIds = $derived((page.url.searchParams.get('runs') ?? '').split(',').filter(Boolean));
+    const runIds = $derived([
+        ...new Set((page.url.searchParams.get('runs') ?? '').split(',').filter(Boolean))
+    ]);
     const imagesHref = $derived(
         routeHelpers.toImages(
             page.params.dataset_id!,
