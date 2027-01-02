@@ -1,13 +1,13 @@
 import { fireEvent, render } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PolygonOutput } from '$lib/contexts/SampleDetailsToolbar.svelte';
+import type { PolygonOutput } from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
 import PolygonToolPopUp from './PolygonToolPopUp.svelte';
 
 const mockContext = $state({
     polygon: { output: 'polygon' as PolygonOutput }
 });
 
-vi.mock('$lib/contexts/SampleDetailsToolbar.svelte', async (importOriginal) => ({
+vi.mock('#lib/contexts/SampleDetailsToolbar.svelte.ts', async (importOriginal) => ({
     ...(await importOriginal<object>()),
     useSampleDetailsToolbarContext: () => ({
         context: mockContext,
@@ -17,7 +17,7 @@ vi.mock('$lib/contexts/SampleDetailsToolbar.svelte', async (importOriginal) => (
     })
 }));
 
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', () => ({
     useAnnotationLabelContext: () => ({
         context: { annotationId: 'mask-1', isDrawing: false, isOnAnnotationDetailsView: false },
         setAnnotationId: vi.fn(),

@@ -13,11 +13,8 @@ from tests.resolvers.video.helpers import VideoStub, create_video, create_video_
 
 
 class TestVideoDatasetQuery:
-    def test_match_query(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_match_query(self, tmp_path: Path) -> None:
         create_video_file(
             output_path=tmp_path / "test_video_1.mp4",
             width=640,
@@ -76,11 +73,9 @@ class TestVideoDatasetQuery:
             (NOT(VideoSampleField.metadata["camera"] == "front"), {"b.mp4", "c.mp4"}),
         ],
     )
+    @pytest.mark.usefixtures("patch_collection")
     def test_match_query__metadata(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        expression: MatchExpression,
-        expected_names: set[str],
+        self, expression: MatchExpression, expected_names: set[str]
     ) -> None:
         dataset = VideoDataset.create(name="test_dataset")
         videos = [
@@ -116,11 +111,8 @@ class TestVideoDatasetQuery:
 
         assert {sample.file_name for sample in samples} == expected_names
 
-    def test_ordering(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_ordering(self, tmp_path: Path) -> None:
         create_video_file(
             output_path=tmp_path / "test_video_1.mp4",
             width=640,

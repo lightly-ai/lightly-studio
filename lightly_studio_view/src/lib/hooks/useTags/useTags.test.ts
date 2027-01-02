@@ -1,13 +1,13 @@
 const { trackEvent } = vi.hoisted(() => ({ trackEvent: vi.fn() }));
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     usePostHog: () => ({ trackEvent })
 }));
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useTags } from './useTags';
 import { get } from 'svelte/store';
-import type { TagView } from '$lib/services/types';
-import * as lightly_studio_local from '$lib/api/lightly_studio_local';
+import type { TagView } from '#lib/services/types.ts';
+import * as lightly_studio_local from '#lib/api/lightly_studio_local/index.ts';
 import { waitFor } from '@testing-library/svelte';
 import { useGlobalStorage } from '../useGlobalStorage';
 

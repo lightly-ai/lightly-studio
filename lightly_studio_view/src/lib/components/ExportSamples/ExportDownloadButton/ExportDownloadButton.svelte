@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { Button } from '$lib/components';
-    import * as Alert from '$lib/components/ui/alert/index.js';
+    import { Button } from '#lib/components/index.ts';
+    import * as Alert from '#lib/components/ui/alert/index.js';
     import { fade } from 'svelte/transition';
 
     interface Props {

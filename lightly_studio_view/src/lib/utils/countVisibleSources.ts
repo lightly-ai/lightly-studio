@@ -1,4 +1,4 @@
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 
 /**
  * Counts the distinct annotation sources that have at least one visible (not hidden)

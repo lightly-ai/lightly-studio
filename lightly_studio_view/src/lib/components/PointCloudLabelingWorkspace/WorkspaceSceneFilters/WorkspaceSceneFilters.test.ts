@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
-import type { ChannelSummaryView } from '$lib/api/lightly_studio_local/types.gen';
+import { describe, expect, it, vi } from 'vitest';
+import type { ChannelSummaryView } from '#lib/api/lightly_studio_local/types.gen.ts';
 import WorkspaceSceneFilters from './WorkspaceSceneFilters.svelte';
 
 const lidarChannels: ChannelSummaryView[] = [
@@ -26,13 +26,6 @@ const defaultProps = {
 };
 
 describe('WorkspaceSceneFilters', () => {
-    beforeAll(() => {
-        Element.prototype.scrollIntoView = vi.fn();
-        Element.prototype.hasPointerCapture = vi.fn(() => false);
-        Element.prototype.setPointerCapture = vi.fn();
-        Element.prototype.releasePointerCapture = vi.fn();
-    });
-
     it('summarizes the lidar selection in the trigger', () => {
         render(WorkspaceSceneFilters, {
             props: { ...defaultProps, selectedLidarChannels: [1] }

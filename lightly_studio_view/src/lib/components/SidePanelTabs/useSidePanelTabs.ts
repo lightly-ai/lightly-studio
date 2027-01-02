@@ -1,5 +1,5 @@
 import { get } from 'svelte/store';
-import { useGlobalStorage, usePostHog } from '$lib/hooks';
+import { useGlobalStorage, usePostHog } from '#lib/hooks/index.ts';
 
 type PanelType = Parameters<ReturnType<typeof useGlobalStorage>['setActivePanel']>[0];
 

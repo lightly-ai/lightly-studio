@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { rankClassesByConfusion } from './rankClassesByConfusion';
-import { small3Classes } from '../../fixtures';
+import { small3Classes } from '../../ConfusionMatrix.testHelpers';
 
 describe('rankClassesByConfusion', () => {
     it('ranks classes by off-diagonal involvement, descending', () => {

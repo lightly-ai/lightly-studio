@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { AnnotationPreview } from '$lib/api/lightly_studio_local';
+    import type { AnnotationPreview } from '#lib/api/lightly_studio_local/index.ts';
     import Trash2 from '@lucide/svelte/icons/trash-2';
 
     const SIZE = 24;

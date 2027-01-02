@@ -48,8 +48,14 @@ def _get_server_version(client: httpx.Client) -> _ServerVersion:
         ) from error
     if response.status_code in (httpx.codes.UNAUTHORIZED, httpx.codes.FORBIDDEN):
         raise PermissionError("Authentication failed. The server rejects the credentials.")
-    if response.status_code != httpx.codes.NOT_FOUND:
-        response.raise_for_status()
+    if response.has_redirect_location:
+        # Not followed: a proxy can redirect a rejected token to its login page.
+        raise RuntimeError(_redirect_message(client=client, response=response))
+    if not response.is_success and response.status_code != httpx.codes.NOT_FOUND:
+        raise RuntimeError(
+            f"Unexpected response from LightlyStudio at {client.base_url} "
+            f"({response.status_code}). Verify the URL and that the server is healthy."
+        )
     try:
         return _ServerVersion.model_validate_json(response.content)
     except ValidationError:
@@ -57,6 +63,18 @@ def _get_server_version(client: httpx.Client) -> _ServerVersion:
             f"The server at {client.base_url} does not report a valid API version. It is too "
             "old for this client or not a LightlyStudio server. Verify the URL or upgrade it."
         ) from None
+
+
+def _redirect_message(client: httpx.Client, response: httpx.Response) -> str:
+    url = response.request.url
+    target = url.join(response.headers["Location"])
+    message = f"LightlyStudio at {url} redirects to {target}."
+    if "login" in target.path.lower():
+        return f"{message} The server rejected the credentials."
+    if (url.scheme, target.scheme) == ("http", "https") and target.copy_with(scheme="http") == url:
+        https_url = str(client.base_url.copy_with(scheme="https")).rstrip("/")
+        return f"{message} Use the https URL: {https_url}"
+    return f"{message} Verify the URL."
 
 
 def _check_client_version(min_client_version: str) -> None:

@@ -1,14 +1,14 @@
 <script lang="ts">
-    import * as Popover from '$lib/components/ui/popover';
-    import { Button } from '$lib/components';
+    import * as Popover from '#lib/components/ui/popover/index.ts';
+    import { Button } from '#lib/components/index.ts';
     import KeyRound from '@lucide/svelte/icons/key-round';
     import LogOut from '@lucide/svelte/icons/log-out';
     import Users from '@lucide/svelte/icons/users';
-    import { cn } from '$lib/utils/shadcn';
-    import { useLogout } from '$lib/hooks/useLogout/useLogout';
+    import { cn } from '#lib/utils/shadcn.ts';
+    import { useLogout } from '#lib/hooks/useLogout/useLogout.ts';
     import { Separator } from '../ui/separator';
-    import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
-    import type { Role } from '$lib/hooks/useAuth/getLightlyEnterpriseSession/getLightlyEnterpriseSession';
+    import { hasMinimumRole } from '#lib/hooks/useAuth/hasMinimumRole.ts';
+    import type { Role } from '#lib/hooks/useAuth/getLightlyEnterpriseSession/getLightlyEnterpriseSession.ts';
 
     const { logout } = useLogout();
 

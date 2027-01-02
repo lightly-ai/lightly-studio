@@ -70,7 +70,7 @@ def _delete_collection(session: Session, collection_id: UUID) -> int:
 def _delete_samples(session: Session, collection_id: UUID) -> int:
     """Delete the samples of one collection, and return the deleted annotation count.
 
-    Also deletes a sample without a caption, which ``caption_resolver.delete_caption`` keeps.
+    Also deletes a sample without a caption, which ``caption_resolver.delete_many`` keeps.
     """
     annotation_ids = annotation_resolver.get_sample_ids(
         session=session, collection_id=collection_id

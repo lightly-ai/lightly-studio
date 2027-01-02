@@ -1,24 +1,31 @@
 from __future__ import annotations
 
 import json
+import uuid
+from collections.abc import Sequence
 from pathlib import Path
 from uuid import UUID
 
 import av
+import fsspec
 import pytest
 from lightly_studio_serve.embedder import Capability
 from pytest_mock import MockerFixture
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from lightly_studio.analytics import tracking
+from lightly_studio.core.dataset_query import transport_query
 from lightly_studio.core.video import add_videos, video_reader
 from lightly_studio.core.video.video_dataset import VideoDataset
 from lightly_studio.database import db_manager
+from lightly_studio.dataset import media_path
 from lightly_studio.embed import embedder_registry
 from lightly_studio.embed.embedder_registry import EmbedderRegistry
 from lightly_studio.embed.random_embedder import RandomEmbedder
 from lightly_studio.models.annotation.annotation_base import AnnotationType
+from lightly_studio.models.annotation.object_track import ObjectTrackTable
 from lightly_studio.models.collection import SampleType
+from lightly_studio.models.video import VideoFrameTable
 from lightly_studio.resolvers import (
     annotation_resolver,
     collection_embedding_model_resolver,
@@ -251,6 +258,49 @@ class TestDataset:
         )
 
     @pytest.mark.usefixtures("both_transports")
+    def test_dataset_add_videos_from_path__rerun_embeds_videos_without_embedding(
+        self,
+        db_session: Session,
+        tmp_path: Path,
+    ) -> None:
+        create_video_file(output_path=tmp_path / "a.mp4", width=16, height=16, num_frames=2)
+        create_video_file(output_path=tmp_path / "b.mp4", width=16, height=16, num_frames=2)
+        dataset = VideoDataset.create(name="test_dataset")
+        # A run with embed=False leaves the videos as an ingestion interrupted before embedding
+        dataset.add_videos_from_path(path=tmp_path, embed=False, embed_frames=False)
+
+        dataset.add_videos_from_path(path=tmp_path, embed=True, embed_frames=False)
+        dataset.add_videos_from_path(path=tmp_path, embed=True, embed_frames=False)
+
+        videos = video_resolver.get_all_by_collection_id(
+            session=db_session, collection_id=dataset.collection_id
+        ).samples
+        assert len(videos) == 2
+        for video in videos:
+            assert count_sample_embeddings(session=db_session, sample_id=video.sample_id) == 1
+
+    @pytest.mark.usefixtures("both_transports")
+    def test_dataset_add_videos_from_path__rerun_embeds_videos_with_existing_default_model(
+        self,
+        db_session: Session,
+        tmp_path: Path,
+    ) -> None:
+        create_video_file(output_path=tmp_path / "a.mp4", width=16, height=16, num_frames=2)
+        dataset = VideoDataset.create(name="test_dataset")
+        dataset.add_videos_from_path(path=tmp_path, embed=True, embed_frames=False)
+        create_video_file(output_path=tmp_path / "b.mp4", width=16, height=16, num_frames=2)
+        dataset.add_videos_from_path(path=tmp_path, embed=False, embed_frames=False)
+
+        dataset.add_videos_from_path(path=tmp_path, embed=True, embed_frames=False)
+
+        videos = video_resolver.get_all_by_collection_id(
+            session=db_session, collection_id=dataset.collection_id
+        ).samples
+        assert len(videos) == 2
+        for video in videos:
+            assert count_sample_embeddings(session=db_session, sample_id=video.sample_id) == 1
+
+    @pytest.mark.usefixtures("both_transports")
     def test_dataset_add_videos_from_path__frames_added_later_use_the_video_space(
         self,
         db_session: Session,
@@ -370,9 +420,10 @@ class TestDataset:
         with pytest.raises(ValueError, match="target_fps must be greater than 0"):
             dataset.add_videos_from_path(path=tmp_path, target_fps=target_fps)
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_videos_from_youtube_vis__object_detection(
         self,
-        patch_collection: None,  # noqa: ARG002
+        db_session: Session,
         tmp_path: Path,
     ) -> None:
         # Create a video file.
@@ -424,20 +475,32 @@ class TestDataset:
 
         # Verify videos are in the database.
         videos = video_resolver.get_all_by_collection_id(
-            session=db_manager.persistent_session(),
+            session=db_session,
             collection_id=dataset.collection_id,
         ).samples
         assert len(videos) == 1
         assert videos[0].file_name == "video_001.mp4"
 
         # Verify annotations were created.
-        all_annotations = annotation_resolver.get_all(db_manager.persistent_session()).annotations
+        all_annotations = annotation_resolver.get_all(db_session).annotations
         assert len(all_annotations) == 2
         assert all(a.annotation_type == "object_detection" for a in all_annotations)
+        frame_numbers = _frame_numbers(session=db_session)
+        boxes = {
+            frame_numbers[a.parent_sample_id]: (d.x, d.y, d.width, d.height)
+            for a in all_annotations
+            if (d := a.object_detection_details) is not None
+        }
+        assert boxes == {0: (10, 20, 30, 40), 1: (15, 25, 35, 45)}
 
+        [track] = db_session.exec(select(ObjectTrackTable)).all()
+        assert (track.object_track_number, track.dataset_id) == (1, dataset.dataset_id)
+        assert {a.object_track_id for a in all_annotations} == {track.object_track_id}
+
+    @pytest.mark.usefixtures("both_transports")
     def test_add_videos_from_youtube_vis__limit(
         self,
-        patch_collection: None,  # noqa: ARG002
+        db_session: Session,
         tmp_path: Path,
     ) -> None:
         for video_name in ["video_001", "video_002"]:
@@ -488,19 +551,20 @@ class TestDataset:
 
         # Only the first video from the annotations file is loaded.
         videos = video_resolver.get_all_by_collection_id(
-            session=db_manager.persistent_session(),
+            session=db_session,
             collection_id=dataset.collection_id,
         ).samples
         assert len(videos) == 1
         assert videos[0].file_name == "video_001.mp4"
 
         # Annotations of the video beyond the limit are skipped.
-        all_annotations = annotation_resolver.get_all(db_manager.persistent_session()).annotations
+        all_annotations = annotation_resolver.get_all(db_session).annotations
         assert len(all_annotations) == 2
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_videos_from_youtube_vis__segmentation_mask(
         self,
-        patch_collection: None,  # noqa: ARG002
+        db_session: Session,
         tmp_path: Path,
     ) -> None:
         # Create a video file.
@@ -534,7 +598,7 @@ class TestDataset:
                     "category_id": 1,
                     "segmentations": [
                         [[0, 0, 1, 1, 2, 1]],
-                        [[0, 0, 1, 1, 2, 1]],
+                        {"counts": [0, 1, 15], "size": [4, 4]},
                     ],
                     "bboxes": [[1.0, 1.0, 1.0, 1.0], [2.0, 2.0, 2.0, 2.0]],
                     "areas": [4.0, 4.0],
@@ -555,21 +619,123 @@ class TestDataset:
 
         # Verify videos are in the database.
         videos = video_resolver.get_all_by_collection_id(
-            session=db_manager.persistent_session(),
+            session=db_session,
             collection_id=dataset.collection_id,
         ).samples
         assert len(videos) == 1
 
         # Verify annotations were created.
-        all_annotations = annotation_resolver.get_all(db_manager.persistent_session()).annotations
+        all_annotations = annotation_resolver.get_all(db_session).annotations
         assert len(all_annotations) == 2
         assert all(a.annotation_type == "segmentation_mask" for a in all_annotations)
+        frame_numbers = _frame_numbers(session=db_session)
+        masks = {
+            frame_numbers[a.parent_sample_id]: d.segmentation_mask
+            for a in all_annotations
+            if (d := a.segmentation_details) is not None
+        }
+        # A polygon has only a bounding box.
+        assert masks == {0: None, 1: [0, 1, 15]}
 
-    def test_add_videos_from_youtube_vis__multiple_videos_same_stem(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
+        [track] = db_session.exec(select(ObjectTrackTable)).all()
+        assert (track.object_track_number, track.dataset_id) == (1, dataset.dataset_id)
+        assert {a.object_track_id for a in all_annotations} == {track.object_track_id}
+
+    @pytest.mark.usefixtures("both_transports")
+    def test_add_videos_from_youtube_vis__more_frames_than_one_page(
+        self, db_session: Session, tmp_path: Path, mocker: MockerFixture
     ) -> None:
+        mocker.patch.object(transport_query, "DEFAULT_PAGE_SIZE", 2)
+        create_video_file(output_path=tmp_path / "video_001.mp4", num_frames=5, fps=1)
+        annotations_path = tmp_path / "annotations.json"
+        _write_boxes(path=annotations_path, video_name="video_001", x_by_frame=[1, 2, 3, 4, 5])
+
+        dataset = VideoDataset.create(name="test_dataset")
+        dataset.add_videos_from_youtube_vis(
+            annotations_json=annotations_path,
+            videos_path=tmp_path,
+            embed=False,
+            embed_frames=False,
+        )
+
+        frame_numbers = _frame_numbers(session=db_session)
+        annotations = annotation_resolver.get_all(db_session).annotations
+        assert sorted(
+            (frame_numbers[a.parent_sample_id], d.x)
+            for a in annotations
+            if (d := a.object_detection_details) is not None
+        ) == [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5)]
+
+    @pytest.mark.usefixtures("both_transports")
+    def test_add_videos_from_youtube_vis__relative_path(
+        self,
+        db_session: Session,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        mocker: MockerFixture,
+    ) -> None:
+        (tmp_path / "videos").mkdir()
+        video_path = tmp_path / "videos" / "video_001.mp4"
+        create_video_file(output_path=video_path, num_frames=2, fps=1)
+        _write_boxes(path=tmp_path / "annotations.json", video_name="video_001", x_by_frame=[1, 2])
+        monkeypatch.chdir(tmp_path)
+        add_videos_spy = mocker.spy(active_transport.get_transport().ingestion, "add_videos")
+
+        dataset = VideoDataset.create(name="test_dataset")
+        dataset.add_videos_from_youtube_vis(
+            annotations_json="annotations.json",
+            videos_path="videos",
+            embed=False,
+            embed_frames=False,
+        )
+
+        # The server can have a different working directory, so the client sends absolute paths.
+        assert add_videos_spy.call_args.kwargs["paths"] == [str(video_path)]
+        [video] = video_resolver.get_all_by_collection_id(
+            session=db_session, collection_id=dataset.collection_id
+        ).samples
+        assert add_videos_spy.spy_return == {video.file_path_abs: video.sample_id}
+        assert len(annotation_resolver.get_all(db_session).annotations) == 2
+
+    @pytest.mark.usefixtures("both_transports")
+    def test_add_videos_from_youtube_vis__cloud_path(
+        self,
+        db_session: Session,
+        tmp_path: Path,
+        mocker: MockerFixture,
+    ) -> None:
+        local_video_path = tmp_path / "video_001.mp4"
+        create_video_file(output_path=local_video_path, num_frames=2, fps=1)
+        videos_path = f"memory://videos_{uuid.uuid4().hex}"
+        video_path = f"{videos_path}/video_001.mp4"
+        filesystem, filesystem_path = fsspec.core.url_to_fs(url=video_path)
+        filesystem.pipe_file(path=filesystem_path, value=local_video_path.read_bytes())
+        _write_boxes(path=tmp_path / "annotations.json", video_name="video_001", x_by_frame=[1, 2])
+        # The memory filesystem lists paths without the protocol, a cloud filesystem keeps it.
+        mocker.patch.object(add_videos, "collect_video_file_paths", return_value=[video_path])
+        mocker.patch.object(
+            media_path, "_ALLOWED_PROTOCOLS", {*media_path._ALLOWED_PROTOCOLS, "memory"}
+        )
+
+        dataset = VideoDataset.create(name="test_dataset")
+        dataset.add_videos_from_youtube_vis(
+            annotations_json=tmp_path / "annotations.json",
+            videos_path=videos_path,
+            embed=False,
+            embed_frames=False,
+        )
+
+        [video] = video_resolver.get_all_by_collection_id(
+            session=db_session, collection_id=dataset.collection_id
+        ).samples
+        assert video.file_path_abs == video_path
+        all_annotations = annotation_resolver.get_all(db_session).annotations
+        assert sorted(
+            d.x for a in all_annotations if (d := a.object_detection_details) is not None
+        ) == [1, 2]
+
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_videos_from_youtube_vis__multiple_videos_same_stem(self, tmp_path: Path) -> None:
         # Create two video files with the same stem but different extensions,
         # plus one additional video with a different stem.
         create_video_file(
@@ -633,9 +799,10 @@ class TestDataset:
                 embed_frames=False,
             )
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_videos_from_youtube_vis__with_embedding(
         self,
-        patch_collection: None,  # noqa: ARG002
+        db_session: Session,
         tmp_path: Path,
     ) -> None:
         # Create a video file.
@@ -682,19 +849,52 @@ class TestDataset:
         )
 
         # Verify embeddings were created
-        videos = list(dataset)
-        assert (
-            count_sample_embeddings(
-                session=db_manager.persistent_session(), sample_id=videos[0].sample_id
-            )
-            == 1
-        )
+        [video] = video_resolver.get_all_by_collection_id(
+            session=db_session, collection_id=dataset.collection_id
+        ).samples
+        assert count_sample_embeddings(session=db_session, sample_id=video.sample_id) == 1
 
-    def test_add_videos_from_youtube_vis__invalid_file(
+    @pytest.mark.usefixtures("both_transports")
+    def test_add_videos_from_youtube_vis__rerun_embeds_videos_without_embedding(
         self,
-        patch_collection: None,  # noqa: ARG002
+        db_session: Session,
         tmp_path: Path,
     ) -> None:
+        create_video_file(
+            output_path=tmp_path / "video_001.mp4", width=16, height=16, num_frames=2, fps=1
+        )
+        annotations = {
+            "categories": [{"id": 1, "name": "cat"}],
+            "videos": [
+                {
+                    "id": 1,
+                    "file_names": ["video_001/00000.jpg", "video_001/00001.jpg"],
+                    "width": 16,
+                    "height": 16,
+                    "length": 2,
+                }
+            ],
+            "annotations": [],
+        }
+        annotations_path = tmp_path / "annotations.json"
+        annotations_path.write_text(json.dumps(annotations))
+        dataset = VideoDataset.create(name="test_dataset")
+        # A run with embed=False leaves the video as an ingestion interrupted before embedding
+        for embed in [False, True, True]:
+            dataset.add_videos_from_youtube_vis(
+                annotations_json=annotations_path,
+                videos_path=tmp_path,
+                embed=embed,
+                embed_frames=False,
+            )
+
+        [video] = video_resolver.get_all_by_collection_id(
+            session=db_session, collection_id=dataset.collection_id
+        ).samples
+        assert count_sample_embeddings(session=db_session, sample_id=video.sample_id) == 1
+
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_videos_from_youtube_vis__invalid_file(self, tmp_path: Path) -> None:
         dataset = VideoDataset.create(name="test_dataset")
 
         # Test with non-existent file.
@@ -713,11 +913,8 @@ class TestDataset:
                 videos_path=tmp_path,
             )
 
-    def test_add_videos_from_youtube_vis__invalid_annotation_type(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        tmp_path: Path,
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_videos_from_youtube_vis__invalid_annotation_type(self, tmp_path: Path) -> None:
         # Create a minimal JSON file.
         annotations_path = tmp_path / "annotations.json"
         annotations_path.write_text(
@@ -732,3 +929,35 @@ class TestDataset:
                 videos_path=tmp_path,
                 annotation_type=AnnotationType.CLASSIFICATION,
             )
+
+
+def _frame_numbers(session: Session) -> dict[UUID, int]:
+    """Get the frame number of each video frame by sample ID."""
+    return {frame.sample_id: frame.frame_number for frame in session.exec(select(VideoFrameTable))}
+
+
+def _write_boxes(path: Path, video_name: str, x_by_frame: Sequence[int]) -> None:
+    """Write a YouTube-VIS file with one object that has a box in each frame of one video."""
+    annotations = {
+        "info": {"description": "Test dataset"},
+        "categories": [{"id": 1, "name": "cat"}],
+        "videos": [
+            {
+                "id": 1,
+                "file_names": [f"{video_name}/{i:05d}.jpg" for i in range(len(x_by_frame))],
+                "width": 640,
+                "height": 480,
+                "length": len(x_by_frame),
+            }
+        ],
+        "annotations": [
+            {
+                "id": 1,
+                "video_id": 1,
+                "category_id": 1,
+                "bboxes": [[x, 20, 30, 40] for x in x_by_frame],
+                "areas": [1200] * len(x_by_frame),
+            }
+        ],
+    }
+    path.write_text(json.dumps(annotations))

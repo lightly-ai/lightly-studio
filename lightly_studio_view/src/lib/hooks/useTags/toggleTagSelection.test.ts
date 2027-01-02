@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { toggleTagSelection } from './toggleTagSelection';
-import type { TagView as Tag } from '$lib/services/types';
+import type { TagView as Tag } from '#lib/services/types.ts';
 
 const tags: Tag[] = [
     {

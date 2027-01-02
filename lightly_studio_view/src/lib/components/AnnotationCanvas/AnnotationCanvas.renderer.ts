@@ -1,7 +1,7 @@
 import {
     acquireMaskRendererWorker,
     releaseMaskRendererWorker
-} from '$lib/workers/maskRendererPool';
+} from '#lib/workers/maskRendererPool.ts';
 import {
     drawBoxesOnContext,
     drawPolygonsOnContext,
@@ -11,7 +11,7 @@ import {
     type CanvasRect,
     type PolygonInput,
     type RenderGeometry
-} from '$lib/workers/maskRendererUtils';
+} from '#lib/workers/maskRendererUtils.ts';
 import type { BoxPayload, RenderPayload } from './AnnotationCanvas.helpers';
 
 interface ContextOptions {

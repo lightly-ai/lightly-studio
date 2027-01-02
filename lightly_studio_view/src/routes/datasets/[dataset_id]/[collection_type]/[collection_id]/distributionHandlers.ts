@@ -1,9 +1,9 @@
-import type { CategoryCount } from '$lib/components/BarChart';
+import type { CategoryCount } from '#lib/components/BarChart/index.ts';
 import type {
     CategoricalMetadataValue,
     CategoricalMetadataValues,
     MetadataValues
-} from '$lib/services/types';
+} from '#lib/services/types.ts';
 
 type MetadataRange = MetadataValues[string];
 

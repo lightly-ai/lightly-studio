@@ -1,7 +1,7 @@
-import type { CustomColor } from '$lib/hooks/useCustomLabelColors';
-import type { BoundingBox } from '$lib/types';
-import { getColorByLabel, getColorBySource } from '$lib/utils';
-import type { PolygonInput } from '$lib/workers/maskRendererUtils';
+import type { CustomColor } from '#lib/hooks/useCustomLabelColors.ts';
+import type { BoundingBox } from '#lib/types.ts';
+import { getColorByLabel, getColorBySource } from '#lib/utils/index.ts';
+import type { PolygonInput } from '#lib/workers/maskRendererUtils.ts';
 
 type Rgba = [number, number, number, number];
 

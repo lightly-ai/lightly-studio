@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Segment } from '$lib/components';
+    import { Segment } from '#lib/components/index.ts';
 
     type Frame = {
         frame_number: number;

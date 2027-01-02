@@ -1,7 +1,7 @@
-import { deleteSequenceTrackMutation } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import { getTickDetailsSequenceQueryKey } from '$lib/hooks/useTickDetails/getTickDetailsOptions';
+import { deleteSequenceTrackMutation } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import { getTickDetailsSequenceQueryKey } from '#lib/hooks/useTickDetails/getTickDetailsOptions.ts';
 import { createMutation, useQueryClient } from '@tanstack/svelte-query';
-import { useReversibleActions } from '$lib/hooks/useReversibleActions';
+import { useReversibleActions } from '#lib/hooks/useReversibleActions.ts';
 import { toast } from 'svelte-sonner';
 import { getSequenceTracksSequenceQueryKey } from '../FrameTimeline/sequenceTracksQueryKey';
 

@@ -1,7 +1,7 @@
 <script module lang="ts">
     import { defineMeta } from '@storybook/addon-svelte-csf';
     import { fn } from 'storybook/test';
-    import type { EvaluationRunView } from '$lib/api/lightly_studio_local/types.gen';
+    import type { EvaluationRunView } from '#lib/api/lightly_studio_local/types.gen.ts';
     import EvaluationRunsPanel from './EvaluationRunsPanel.svelte';
 
     const sampleRuns: EvaluationRunView[] = [

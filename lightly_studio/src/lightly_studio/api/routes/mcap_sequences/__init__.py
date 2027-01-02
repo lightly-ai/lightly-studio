@@ -9,6 +9,9 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
+from lightly_studio.api.routes.mcap_sequences.apply_track_dimensions import (
+    apply_track_dimensions_router,
+)
 from lightly_studio.api.routes.mcap_sequences.delete_sequence_track import (
     delete_sequence_track_router,
 )
@@ -24,6 +27,9 @@ from lightly_studio.api.routes.mcap_sequences.get_tick_ego_position import (
 )
 from lightly_studio.api.routes.mcap_sequences.get_tick_tags import get_tick_tags_router
 from lightly_studio.api.routes.mcap_sequences.get_ticks import get_ticks_router
+from lightly_studio.api.routes.mcap_sequences.restore_track_cuboids import (
+    restore_track_cuboids_router,
+)
 from lightly_studio.api.routes.mcap_sequences.start_sequence_track import (
     start_sequence_track_router,
 )
@@ -42,5 +48,7 @@ mcap_sequences_router.include_router(get_sequence_tracks_router)
 mcap_sequences_router.include_router(start_sequence_track_router)
 mcap_sequences_router.include_router(extend_sequence_track_router)
 mcap_sequences_router.include_router(delete_sequence_track_router)
+mcap_sequences_router.include_router(apply_track_dimensions_router)
+mcap_sequences_router.include_router(restore_track_cuboids_router)
 
 __all__ = ["mcap_sequences_router"]

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import ParameterTableCell from './ParameterTableCell.svelte';
-import { column } from '../../fixtures';
+import { column } from '../../Operator.testHelpers';
 
 const defaultProps = {
     column: column(),

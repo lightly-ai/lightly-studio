@@ -2,11 +2,11 @@
     import Info from '@lucide/svelte/icons/info';
 
     import StrategyMenu from './StrategyMenu/StrategyMenu.svelte';
-    import StrategyCard from '$lib/components/Sampling/StrategyCard/StrategyCard.svelte';
-    import { Label } from '$lib/components/ui/label';
+    import StrategyCard from '#lib/components/Sampling/StrategyCard/StrategyCard.svelte';
+    import { Label } from '#lib/components/ui/label/index.ts';
     import { useStrategyOptions } from '../useSamplingCombinationDialog/useStrategyOptions.svelte';
-    import type { useTags } from '$lib/hooks';
-    import type { useStrategyBuilder } from '$lib/hooks/useStrategyBuilder';
+    import type { useTags } from '#lib/hooks/index.ts';
+    import type { useStrategyBuilder } from '#lib/hooks/useStrategyBuilder/index.ts';
     import { useStrategyActions } from './useStrategyActions';
     interface Props {
         collectionId: string;

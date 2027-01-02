@@ -9,8 +9,8 @@ import {
     transformPolygons,
     type BoundingBoxInput
 } from './maskRendererUtils';
-import { rgbaFromBytes } from '$lib/utils/colorConvert';
-import { createRenderGeometry as geometry } from './maskRenderer.testFixtures';
+import { rgbaFromBytes } from '#lib/utils/colorConvert.ts';
+import { createRenderGeometry as geometry } from './maskRenderer.testHelpers';
 
 const CLIP_RECT = { x: 0, y: 0, width: 200, height: 200 };
 

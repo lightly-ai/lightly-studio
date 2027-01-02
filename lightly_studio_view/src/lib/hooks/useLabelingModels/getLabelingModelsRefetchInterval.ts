@@ -1,4 +1,4 @@
-import type { LabelingModelsView } from '$lib/api/lightly_studio_local';
+import type { LabelingModelsView } from '#lib/api/lightly_studio_local/index.ts';
 
 const POLL_INTERVAL_MS = 5_000;
 

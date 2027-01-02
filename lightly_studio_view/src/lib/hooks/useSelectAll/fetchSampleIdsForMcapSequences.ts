@@ -1,5 +1,5 @@
-import { getMcapSequenceSampleIds } from '$lib/api/lightly_studio_local/sdk.gen';
-import type { McapSequenceFilter } from '$lib/api/lightly_studio_local/types.gen';
+import { getMcapSequenceSampleIds } from '#lib/api/lightly_studio_local/sdk.gen.ts';
+import type { McapSequenceFilter } from '#lib/api/lightly_studio_local/types.gen.ts';
 
 export async function fetchSampleIdsForMcapSequences(
     collectionId: string,

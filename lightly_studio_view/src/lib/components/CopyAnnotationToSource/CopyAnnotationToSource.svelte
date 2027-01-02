@@ -1,8 +1,8 @@
 <script lang="ts">
-    import { Tooltip } from '$lib/components/ui/tooltip';
-    import * as Command from '$lib/components/ui/command';
-    import * as Popover from '$lib/components/ui/popover';
-    import { useAnnotationCollections } from '$lib/hooks';
+    import { Tooltip } from '#lib/components/ui/tooltip/index.ts';
+    import * as Command from '#lib/components/ui/command/index.ts';
+    import * as Popover from '#lib/components/ui/popover/index.ts';
+    import { useAnnotationCollections } from '#lib/hooks/index.ts';
     import CopyPlus from '@lucide/svelte/icons/copy-plus';
     import { useCopyAnnotationToSource } from './useCopyAnnotationToSource.svelte';
 

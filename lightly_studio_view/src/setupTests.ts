@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { configure } from '@testing-library/dom';
-import { vi } from 'vitest';
-import { registerApiErrorInterceptor } from '$lib/api/registerApiErrorInterceptor';
+import { beforeEach, vi } from 'vitest';
+import { registerApiErrorInterceptor } from '#lib/api/registerApiErrorInterceptor.ts';
 
 // `waitFor`/`findBy*` default to a 1s timeout, independent of vitest's testTimeout.
 // Heavy tests (e.g. the point-cloud workspace lazy-loading a Three.js module ~1s)
@@ -22,13 +22,17 @@ Object.defineProperty(window, 'matchMedia', {
     }))
 });
 
-vi.mock('$env/static/public', () => ({
+vi.mock('$app/env/public', () => ({
     PUBLIC_SAMPLES_URL: 'http://mock-url.com',
     PUBLIC_LIGHTLY_STUDIO_API_URL: 'http://mock-url.com/api'
 }));
 
 // jsdom does not implement HTMLMediaElement playback methods. Stub them so
-// components that call pause()/play() in effects don't throw "Not implemented".
+// components that call pause()/play()/load() in effects don't throw "Not implemented".
+Object.defineProperty(window.HTMLMediaElement.prototype, 'load', {
+    writable: true,
+    value: vi.fn()
+});
 Object.defineProperty(window.HTMLMediaElement.prototype, 'pause', {
     writable: true,
     value: vi.fn()
@@ -65,6 +69,21 @@ vi.stubGlobal('ResizeObserver', MockResizeObserver);
 Object.defineProperty(Element.prototype, 'scrollIntoView', {
     writable: true,
     value: vi.fn()
+});
+
+// jsdom does not implement pointer capture, which bits-ui Select calls on pointer events.
+// Use plain functions, so that mock resets in a test cannot change them.
+Object.defineProperty(Element.prototype, 'hasPointerCapture', {
+    writable: true,
+    value: () => false
+});
+Object.defineProperty(Element.prototype, 'setPointerCapture', {
+    writable: true,
+    value: () => {}
+});
+Object.defineProperty(Element.prototype, 'releasePointerCapture', {
+    writable: true,
+    value: () => {}
 });
 
 Object.defineProperty(Element.prototype, 'animate', {
@@ -110,3 +129,8 @@ Object.defineProperty(Element.prototype, 'animate', {
 
 // Make API errors the same as in the app, which registers this in hooks.client.ts.
 registerApiErrorInterceptor();
+
+// bits-ui unlocks the body one frame after a dialog closes. A test can end before that.
+beforeEach(() => {
+    document.body.style.pointerEvents = '';
+});

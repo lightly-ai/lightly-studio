@@ -7,6 +7,12 @@ from typing import Any
 
 from lightly_studio.core.mcap.topic_kind import TopicKind
 
+RESERVED_FRAME_TAG_PREFIX: str = "lightly_"
+"""Frame tags with this prefix are written by an export for its readers.
+
+They are never imported as sample tags.
+"""
+
 
 @dataclass(frozen=True)
 class TopicInfo:
@@ -138,6 +144,7 @@ class CuboidLabel:
         position: The cuboid centre as (x, y, z) in metres.
         rotation: The orientation as a quaternion (x, y, z, w).
         size: The full extents as (length, width, height) in metres.
+        attributes: The (attribute name, value) pairs of the box, as spelled in the file.
     """
 
     timestamp_ns: int
@@ -149,6 +156,7 @@ class CuboidLabel:
     position: tuple[float, float, float]
     rotation: tuple[float, float, float, float]
     size: tuple[float, float, float]
+    attributes: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)

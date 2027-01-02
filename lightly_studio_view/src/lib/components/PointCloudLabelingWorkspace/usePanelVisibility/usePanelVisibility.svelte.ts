@@ -1,5 +1,5 @@
 import { fromStore } from 'svelte/store';
-import { useSessionStorage } from '$lib/hooks/useSessionStorage/useSessionStorage';
+import { useSessionStorage } from '#lib/hooks/useSessionStorage/useSessionStorage.ts';
 
 /** Remembers in the session whether a panel without its own pane is shown. */
 export function usePanelVisibility(storageKey: string, defaultVisible: boolean) {

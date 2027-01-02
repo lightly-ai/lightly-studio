@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -9,6 +10,7 @@ import fsspec
 import pytest
 from fsspec.implementations.memory import MemoryFileSystem
 from mcap.reader import make_reader
+from mcap_ros2.decoder import DecoderFactory
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
@@ -18,9 +20,13 @@ from lightly_studio.core.mcap.type_definitions import SceneUpdateLabels
 from lightly_studio.database import db_manager
 from lightly_studio.errors import ExportError
 from lightly_studio.export import mcap_scene_update_export
+from lightly_studio.export.frame_marker import FrameMarks
+from lightly_studio.models.collection import SampleType
 from lightly_studio.resolvers import recording_resolver
-from tests.core.mcap import helpers
+from tests.core.mcap import attribute_helpers, helpers
 from tests.export import mcap_helpers
+from tests.export.helpers import FakeFrameMarker
+from tests.helpers_resolvers import create_collection
 
 METADATA_RECORDS = (("rosbag2", {"serialized_metadata": "x"}),)
 
@@ -33,10 +39,8 @@ def _clear_memory_fs() -> Iterator[None]:
     fsspec.filesystem("memory").store.clear()
 
 
-def test_common_reference_frame_ids(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_common_reference_frame_ids(tmp_path: Path) -> None:
     _, sequence_a, _ = mcap_helpers.index_recording(
         tmp_path=tmp_path / "a", metadata_records=METADATA_RECORDS, dataset_name="perception_a"
     )
@@ -73,10 +77,8 @@ def test_common_reference_frame_ids__empty_input(db_session: Session) -> None:
     assert result == []
 
 
-def test_export_frame_ids(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_export_frame_ids(tmp_path: Path) -> None:
     dataset, sequence, _ = mcap_helpers.index_recording(
         tmp_path=tmp_path, metadata_records=METADATA_RECORDS
     )
@@ -114,10 +116,8 @@ def test_export_frame_ids(
     assert result == ["odom", "base_link"]
 
 
-def test_export_frame_ids__ordered_by_cuboid_count(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_export_frame_ids__ordered_by_cuboid_count(tmp_path: Path) -> None:
     dataset, sequence, _ = mcap_helpers.index_recording(
         tmp_path=tmp_path, metadata_records=METADATA_RECORDS
     )
@@ -169,10 +169,8 @@ def test_export_frame_ids__ordered_by_cuboid_count(
     assert result == ["base_link", "odom", "map"]
 
 
-def test_export_frame_ids__no_cuboids(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_export_frame_ids__no_cuboids(tmp_path: Path) -> None:
     _, sequence, _ = mcap_helpers.index_recording(
         tmp_path=tmp_path, metadata_records=METADATA_RECORDS
     )
@@ -188,12 +186,10 @@ def test_export_frame_ids__no_cuboids(
     assert result == ["map", "base_link"]
 
 
-def test_write_annotation_files__one_file_per_sequence(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_write_annotation_files__one_file_per_sequence(tmp_path: Path) -> None:
     dataset, sequence, _ = mcap_helpers.index_recording(
-        tmp_path=tmp_path, metadata_records=METADATA_RECORDS
+        tmp_path=tmp_path, metadata_records=METADATA_RECORDS, dataset_name="perception"
     )
     session = db_manager.persistent_session()
     timestamp_ns = helpers.LIDAR_LOG_TIMES_NS[0]
@@ -231,7 +227,254 @@ def test_write_annotation_files__one_file_per_sequence(
     with result[0].open("rb") as stream:
         reader = make_reader(stream)
         records = [(record.name, dict(record.metadata)) for record in reader.iter_metadata()]
-    assert records == list(METADATA_RECORDS)
+    assert records == [
+        *METADATA_RECORDS,
+        (
+            "lightly_metadata",
+            {
+                "dataset_name": "perception",
+                "dataset_id": str(dataset.dataset_id),
+                "annotation_source_name": add_labels.DEFAULT_ANNOTATION_SOURCE,
+                "annotation_source_id": str(ground_truth.collection_id),
+            },
+        ),
+    ]
+
+
+@pytest.mark.usefixtures("patch_collection")
+def test_write_annotation_files__frame_marker_records_and_marks(
+    tmp_path: Path,
+) -> None:
+    dataset, sequence, _ = mcap_helpers.index_recording(
+        tmp_path=tmp_path, metadata_records=METADATA_RECORDS
+    )
+    session = db_manager.persistent_session()
+    first_ns, second_ns = helpers.LIDAR_LOG_TIMES_NS
+    add_labels.write_sequence_labels(
+        dataset=dataset,
+        sequence=sequence,
+        annotation_mcap_uri="memory://marker_labeled.mcap",
+        messages=[
+            (
+                first_ns,
+                SceneUpdateLabels(
+                    cuboids=(mcap_helpers.cuboid(timestamp_ns=first_ns, track_id=7),)
+                ),
+            ),
+            (
+                second_ns,
+                SceneUpdateLabels(
+                    cuboids=(mcap_helpers.cuboid(timestamp_ns=second_ns, track_id=7),)
+                ),
+            ),
+        ],
+    )
+    ground_truth = mcap_helpers.annotation_collection(
+        session=session, dataset=dataset, name=add_labels.DEFAULT_ANNOTATION_SOURCE
+    )
+    local_dir = tmp_path / "out"
+    local_dir.mkdir()
+    marker = FakeFrameMarker(
+        marks_by_index={0: FrameMarks(extra_tags=("m",), writes_cuboids=False)},
+        records=[("extra", {"k": "v"})],
+    )
+
+    result = mcap_scene_update_export.write_annotation_files(
+        session=session,
+        sequence_ids=[sequence.sample_id],
+        annotation_collection_id=ground_truth.collection_id,
+        target_frame_id="odom",
+        local_dir=local_dir,
+        frame_marker=marker,
+    )
+
+    with result[0].open("rb") as stream:
+        reader = make_reader(stream)
+        records = [(record.name, dict(record.metadata)) for record in reader.iter_metadata()]
+    assert [name for name, _ in records] == [
+        *(name for name, _ in METADATA_RECORDS),
+        "lightly_metadata",
+        "extra",
+    ]
+    assert records[-1] == ("extra", {"k": "v"})
+    messages = add_labels.read_scene_updates(str(result[0]), DEFAULT_SCENE_UPDATE_TOPIC)
+    assert len(messages) == 2
+    _, labels_0 = messages[0]
+    assert labels_0.cuboids == ()
+    assert labels_0.frame_tags is not None
+    assert labels_0.frame_tags.tags == ("m",)
+    assert len(messages[1][1].cuboids) == 1
+
+
+@pytest.mark.usefixtures("patch_collection")
+def test_write_annotation_files__frame_marker_none_unchanged(
+    tmp_path: Path,
+) -> None:
+    dataset, sequence, _ = mcap_helpers.index_recording(
+        tmp_path=tmp_path, metadata_records=METADATA_RECORDS
+    )
+    session = db_manager.persistent_session()
+    timestamp_ns = helpers.LIDAR_LOG_TIMES_NS[0]
+    add_labels.write_sequence_labels(
+        dataset=dataset,
+        sequence=sequence,
+        annotation_mcap_uri="memory://marker_none_labeled.mcap",
+        messages=[
+            (
+                timestamp_ns,
+                SceneUpdateLabels(
+                    cuboids=(mcap_helpers.cuboid(timestamp_ns=timestamp_ns, track_id=7),)
+                ),
+            )
+        ],
+    )
+    ground_truth = mcap_helpers.annotation_collection(
+        session=session, dataset=dataset, name=add_labels.DEFAULT_ANNOTATION_SOURCE
+    )
+    without_argument_dir = tmp_path / "without_argument"
+    with_none_dir = tmp_path / "with_none"
+    without_argument_dir.mkdir()
+    with_none_dir.mkdir()
+
+    without_argument = mcap_scene_update_export.write_annotation_files(
+        session=session,
+        sequence_ids=[sequence.sample_id],
+        annotation_collection_id=ground_truth.collection_id,
+        target_frame_id="odom",
+        local_dir=without_argument_dir,
+    )
+    with_none = mcap_scene_update_export.write_annotation_files(
+        session=session,
+        sequence_ids=[sequence.sample_id],
+        annotation_collection_id=ground_truth.collection_id,
+        target_frame_id="odom",
+        local_dir=with_none_dir,
+        frame_marker=None,
+    )
+
+    assert with_none[0].read_bytes() == without_argument[0].read_bytes()
+
+
+@pytest.mark.usefixtures("patch_collection")
+def test_write_annotation_files__attribute_values(tmp_path: Path) -> None:
+    dataset, sequence, _ = mcap_helpers.index_recording(
+        tmp_path=tmp_path,
+        base_link_poses=(
+            (1_000_000_000, (10.0, 0.0, 0.0)),
+            (1_300_000_000, (10.0, 0.0, 0.0)),
+        ),
+    )
+    session = db_manager.persistent_session()
+    attribute_helpers.add_attribute(
+        session=session, dataset_id=dataset.dataset_id, name="parked", option_names=["yes", "no"]
+    )
+    attribute_helpers.add_attribute(
+        session=session,
+        dataset_id=dataset.dataset_id,
+        name="visibility",
+        option_names=["fair", "good"],
+    )
+    attribute_helpers.add_attribute(
+        session=session, dataset_id=dataset.dataset_id, name="towed", option_names=["yes", "no"]
+    )
+    first_ns, second_ns = helpers.LIDAR_LOG_TIMES_NS
+    first_cuboid = mcap_helpers.cuboid(
+        timestamp_ns=first_ns, track_id=7, frame_id=helpers.BASE_FRAME_ID
+    )
+    second_cuboid = mcap_helpers.cuboid(
+        timestamp_ns=second_ns, track_id=7, frame_id=helpers.BASE_FRAME_ID, interpolated=True
+    )
+    add_labels.write_sequence_labels(
+        dataset=dataset,
+        sequence=sequence,
+        annotation_mcap_uri="memory://attributes_labeled.mcap",
+        messages=attribute_helpers.messages(
+            replace(first_cuboid, attributes=(("parked", "yes"), ("visibility", "fair"))),
+            replace(second_cuboid, attributes=(("visibility", "good"),)),
+        ),
+    )
+    ground_truth = mcap_helpers.annotation_collection(
+        session=session, dataset=dataset, name=add_labels.DEFAULT_ANNOTATION_SOURCE
+    )
+    local_dir = tmp_path / "out"
+    local_dir.mkdir()
+
+    # The export maps the cuboids from the frame `base_link` to the frame `map`.
+    result = mcap_scene_update_export.write_annotation_files(
+        session=session,
+        sequence_ids=[sequence.sample_id],
+        annotation_collection_id=ground_truth.collection_id,
+        target_frame_id=helpers.WORLD_FRAME_ID,
+        local_dir=local_dir,
+    )
+
+    with result[0].open("rb") as stream:
+        reader = make_reader(stream, decoder_factories=[DecoderFactory()])
+        first_metadata, second_metadata = [
+            [(entry.key, entry.value) for entry in entity.metadata]
+            for _, _, _, message in reader.iter_decoded_messages()
+            for entity in message.entities
+            if entity.cubes
+        ]
+    # The attribute `towed` has no value, so it has no entry.
+    assert first_metadata == [
+        ("class", "truck"),
+        ("track_id", "1"),
+        ("parent_track_id", ""),
+        ("interpolated", "false"),
+        ("attribute.parked", "yes"),
+        ("attribute.visibility", "fair"),
+    ]
+    assert second_metadata == [
+        ("class", "truck"),
+        ("track_id", "1"),
+        ("parent_track_id", ""),
+        ("interpolated", "true"),
+        ("attribute.parked", "yes"),
+        ("attribute.visibility", "good"),
+    ]
+
+
+@pytest.mark.usefixtures("patch_collection")
+def test_write_annotation_files__no_attributes(tmp_path: Path) -> None:
+    dataset, sequence, _ = mcap_helpers.index_recording(tmp_path=tmp_path)
+    session = db_manager.persistent_session()
+    timestamp_ns = helpers.LIDAR_LOG_TIMES_NS[0]
+    add_labels.write_sequence_labels(
+        dataset=dataset,
+        sequence=sequence,
+        annotation_mcap_uri="memory://no_attributes_labeled.mcap",
+        messages=[
+            (
+                timestamp_ns,
+                SceneUpdateLabels(
+                    cuboids=(mcap_helpers.cuboid(timestamp_ns=timestamp_ns, track_id=7),)
+                ),
+            )
+        ],
+    )
+    ground_truth = mcap_helpers.annotation_collection(
+        session=session, dataset=dataset, name=add_labels.DEFAULT_ANNOTATION_SOURCE
+    )
+    local_dir = tmp_path / "out"
+    local_dir.mkdir()
+
+    result = mcap_scene_update_export.write_annotation_files(
+        session=session,
+        sequence_ids=[sequence.sample_id],
+        annotation_collection_id=ground_truth.collection_id,
+        target_frame_id="odom",
+        local_dir=local_dir,
+    )
+
+    with result[0].open("rb") as stream:
+        reader = make_reader(stream, decoder_factories=[DecoderFactory()])
+        assert [
+            [entry.key for entry in entity.metadata]
+            for _, _, _, message in reader.iter_decoded_messages()
+            for entity in message.entities
+            if entity.cubes
+        ] == [["class", "track_id", "parent_track_id", "interpolated"]]
 
 
 def test_write_annotation_files__no_sequences_fails(db_session: Session, tmp_path: Path) -> None:
@@ -245,10 +488,8 @@ def test_write_annotation_files__no_sequences_fails(db_session: Session, tmp_pat
         )
 
 
-def test_write_annotation_files__name_clash_fails(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_write_annotation_files__name_clash_fails(tmp_path: Path) -> None:
     session = db_manager.persistent_session()
     _, sequence_a, _ = mcap_helpers.index_recording(
         tmp_path=tmp_path / "a", metadata_records=METADATA_RECORDS, dataset_name="perception_a"
@@ -273,11 +514,9 @@ def test_write_annotation_files__name_clash_fails(
     assert list(local_dir.iterdir()) == []
 
 
-def test_write_annotation_files__missing_recording_file_fails(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
-    _, sequence, _ = mcap_helpers.index_recording(
+@pytest.mark.usefixtures("patch_collection")
+def test_write_annotation_files__missing_recording_file_fails(tmp_path: Path) -> None:
+    dataset, sequence, _ = mcap_helpers.index_recording(
         tmp_path=tmp_path, metadata_records=METADATA_RECORDS
     )
     session = db_manager.persistent_session()
@@ -287,6 +526,12 @@ def test_write_annotation_files__missing_recording_file_fails(
     recording.uri = missing_uri
     session.add(recording)
     session.commit()
+    annotation_collection = create_collection(
+        session=session,
+        collection_name="ground_truth",
+        parent_collection_id=dataset.group_dataset.collection_id,
+        sample_type=SampleType.ANNOTATION,
+    )
     local_dir = tmp_path / "out"
     local_dir.mkdir()
 
@@ -295,7 +540,7 @@ def test_write_annotation_files__missing_recording_file_fails(
         mcap_scene_update_export.write_annotation_files(
             session=session,
             sequence_ids=[sequence.sample_id],
-            annotation_collection_id=uuid4(),
+            annotation_collection_id=annotation_collection.collection_id,
             target_frame_id="odom",
             local_dir=local_dir,
         )
@@ -312,13 +557,8 @@ def test_write_annotation_files__missing_recording_file_fails(
         ("s3://bucket/recordings/foo.mcap", "_labeled", "s3://bucket/labels/foo_labeled.mcap"),
     ],
 )
-def test_label_uris(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-    recording_uri: str,
-    suffix: str,
-    expected: str,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_label_uris(tmp_path: Path, recording_uri: str, suffix: str, expected: str) -> None:
     _, sequence, _ = mcap_helpers.index_recording(
         tmp_path=tmp_path, metadata_records=METADATA_RECORDS
     )
@@ -382,11 +622,8 @@ def test_label_uris__unsafe_dataset_name_fails(tmp_path: Path, dataset_name: str
         "/local/recordings/foo.mcap",
     ],
 )
-def test_label_uris__not_in_recordings_folder_fails(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-    recording_uri: str,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_label_uris__not_in_recordings_folder_fails(tmp_path: Path, recording_uri: str) -> None:
     _, sequence, _ = mcap_helpers.index_recording(
         tmp_path=tmp_path, metadata_records=METADATA_RECORDS
     )

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { APP_ROUTES } from '$lib/routes';
-import { SampleType as SampleTypeValues } from '$lib/api/lightly_studio_local';
+import { APP_ROUTES } from '#lib/routes.ts';
+import { SampleType as SampleTypeValues } from '#lib/api/lightly_studio_local/index.ts';
 import {
     resolveIsDetailPage,
     resolveScopeLabel,

@@ -117,3 +117,10 @@ class EmbedSamplesBody(BaseModel):
     """
 
     sample_ids: Sequence[UUID]
+
+
+class EmbedAnnotationsBody(BaseModel):
+    """The body of a request to compute embeddings for the annotations of an annotation source.
+
+    It has no fields. The collection in the path is the annotation source.
+    """

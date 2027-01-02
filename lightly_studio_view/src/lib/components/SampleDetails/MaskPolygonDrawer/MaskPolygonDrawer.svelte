@@ -1,6 +1,11 @@
 <script lang="ts">
     import { pointer, select } from 'd3-selection';
-    import { clampPoint, isOverlayTarget, isTextInputTarget, type PolygonPoint } from '$lib/utils';
+    import {
+        clampPoint,
+        isOverlayTarget,
+        isTextInputTarget,
+        type PolygonPoint
+    } from '#lib/utils/index.ts';
     import SampleAnnotationRect from '../SampleAnnotationRect/SampleAnnotationRect.svelte';
     import PolygonDraftPreview from '../PolygonDrawLayer/PolygonDraftPreview/PolygonDraftPreview.svelte';
     import { createPolygonDrawDrag } from '../PolygonDrawLayer/createPolygonDrawDrag';

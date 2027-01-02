@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AnnotationsFilter, ImageFilter } from '$lib/api/lightly_studio_local';
+import type { AnnotationsFilter, ImageFilter } from '#lib/api/lightly_studio_local/index.ts';
 import { buildImageAnnotationCountsFilter } from './imageAnnotationCountsFilter';
 
 const region = {

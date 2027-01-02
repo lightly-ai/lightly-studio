@@ -7,10 +7,10 @@ from typing import Any
 
 from lightly_studio_serve.embedder import Capability, Embedder
 
+from lightly_studio.analytics import tracking
 from lightly_studio.core.dataset import Dataset
-from lightly_studio.database import db_manager
 from lightly_studio.embed import embedder_registry
-from lightly_studio.services import remote_embedder_service
+from lightly_studio.transport import active_transport
 
 
 def register_default_embedder(
@@ -65,7 +65,8 @@ def register_remote_embedder(dataset: Dataset[Any], url: str, api_key: str | Non
     later are embedded on the server too. An embedder registered in this process for the
     same space still serves the capabilities it implements. A server that embeds no images
     leaves the space without image search. The dataset stores ``url`` and ``api_key`` in
-    plain text.
+    plain text. With a client that is connected to a remote server, the remote server calls
+    ``url``, so ``url`` must be reachable from that server.
 
     A remote embedder that ``register_default_embedder`` registered before the import
     stores its server without this call. Call this function for a space that was filled
@@ -84,9 +85,7 @@ def register_remote_embedder(dataset: Dataset[Any], url: str, api_key: str | Non
             embedding space that the dataset does not hold with the same dimension.
             Nothing is stored then.
     """
-    remote_embedder_service.register_remote_embedder(
-        session=db_manager.persistent_session(),
-        dataset_id=dataset.dataset_id,
-        url=url,
-        api_key=api_key,
+    active_transport.get_transport().embeddings.register_remote_embedder(
+        dataset_id=dataset.dataset_id, url=url, api_key=api_key
     )
+    tracking.track(event=tracking.REMOTE_EMBEDDER_REGISTERED, properties={"source": "sdk"})

@@ -1,5 +1,5 @@
-import { browser } from '$app/environment';
-import { AUTHENTICATION_SESSION_STORAGE_KEY } from '$lib/constants';
+import { browser } from '$app/env';
+import { AUTHENTICATION_SESSION_STORAGE_KEY } from '#lib/constants.ts';
 
 export const AVAILABLE_ROLES = ['viewer', 'labeler', 'editor', 'admin'] as const;
 

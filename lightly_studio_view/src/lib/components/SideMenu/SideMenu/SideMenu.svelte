@@ -3,7 +3,7 @@
     import MenuItem from '../MenuItem/MenuItem.svelte';
     import { type MenuItemType } from '../types';
     import type { HTMLAttributes } from 'svelte/elements';
-    import { cn } from '$lib/utils/shadcn';
+    import { cn } from '#lib/utils/shadcn.ts';
 
     interface SideMenuProps {
         items: MenuItemType[];

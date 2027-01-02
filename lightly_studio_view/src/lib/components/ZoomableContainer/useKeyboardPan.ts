@@ -1,4 +1,4 @@
-import { isTextInputTarget } from '$lib/utils';
+import { isTextInputTarget } from '#lib/utils/index.ts';
 
 const MOVEMENT_KEY_CODES = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD']);
 const KEYBOARD_PAN_SPEED_PX_PER_SECOND = 600;

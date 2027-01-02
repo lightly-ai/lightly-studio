@@ -1,9 +1,9 @@
 <script module lang="ts">
     import { defineMeta } from '@storybook/addon-svelte-csf';
-    import { createAnnotationFixture } from '$lib/components/PointCloudLabelingWorkspace/domain/fixtures';
-    import { createCuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/domain';
+    import { createAnnotationFixture } from '#lib/components/PointCloudLabelingWorkspace/domain/domain.testHelpers.ts';
+    import { createCuboidAnnotation } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
     import PointCloudAnnotationList from './PointCloudAnnotationList.svelte';
-    import WorkspaceStoryProvider from '$lib/components/PointCloudLabelingWorkspace/WorkspaceStoryProvider';
+    import WorkspaceStoryProvider from '#lib/components/PointCloudLabelingWorkspace/WorkspaceStoryProvider/WorkspaceStoryProvider.test.svelte';
 
     const base = createAnnotationFixture();
 
@@ -32,6 +32,24 @@
         id: 'annotation-1',
         annotationClassId: 'pedestrian',
         annotationSourceId: 'ground-truth'
+    });
+    const cuboidWithAttributeValues = createCuboidAnnotation({
+        ...base,
+        id: 'with-attribute-values',
+        annotationClassId: 'vehicle',
+        annotationSourceId: 'ground-truth',
+        attributeValues: [
+            {
+                attribute: { attribute_id: 'parked', name: 'parked' },
+                option: { attribute_option_id: 'yes', name: 'yes' },
+                source: 'inherited'
+            },
+            {
+                attribute: { attribute_id: 'visibility', name: 'visibility' },
+                option: { attribute_option_id: 'good', name: 'good' },
+                source: 'set'
+            }
+        ]
     });
     const predCuboid = createCuboidAnnotation({
         ...base,
@@ -152,6 +170,24 @@
 <Story name="Single source" />
 
 <Story name="Single source — expanded" args={{ selectedCuboidId: 'annotation-0' }} />
+
+<Story
+    name="Locked and unlocked"
+    args={{
+        editable: true,
+        isCuboidLocked: ({ id }) => id === 'annotation-0',
+        onToggleLock: () => {},
+        selectedCuboidId: 'annotation-0'
+    }}
+/>
+
+<Story
+    name="Attribute values"
+    args={{
+        cuboids: [cuboidWithAttributeValues, gtCuboid2],
+        selectedCuboidId: 'with-attribute-values'
+    }}
+/>
 
 <Story
     name="Multiple sources"

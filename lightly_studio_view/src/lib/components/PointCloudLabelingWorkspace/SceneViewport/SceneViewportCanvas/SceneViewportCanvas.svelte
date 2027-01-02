@@ -1,6 +1,6 @@
 <script lang="ts">
     import { Canvas } from '@threlte/core';
-    import { PointCloudScene } from '$lib/components/PointCloudViewer';
+    import { PointCloudScene } from '#lib/components/PointCloudViewer/index.ts';
     import CuboidLayer from '../../CuboidLayer/CuboidLayer.svelte';
     import OriginAxes from '../../OriginAxes/OriginAxes.svelte';
     import EgoRangeRing from '../../EgoRange/EgoRangeRing.svelte';
@@ -92,10 +92,12 @@
         hoveredAnnotationId={props.hoveredAnnotationId}
         activeTool={props.activeTool}
         isEditingMode={props.isEditingMode}
+        isCuboidLocked={props.isCuboidLocked}
         onselect={props.onselect}
         onhover={props.onhover}
         onCreateCuboid={props.onCreateCuboid}
         onCuboidDraftChange={props.onCuboidDraftChange}
+        spray={props.spray}
         onCuboidTransform={props.onCuboidTransform}
     />
 </Canvas>

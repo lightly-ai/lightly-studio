@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { NavigationHrefs } from '$lib/extensions';
+    import type { NavigationHrefs } from '#lib/extensions/index.ts';
     import ExtensionSlot from './ExtensionSlot.svelte';
 </script>
 

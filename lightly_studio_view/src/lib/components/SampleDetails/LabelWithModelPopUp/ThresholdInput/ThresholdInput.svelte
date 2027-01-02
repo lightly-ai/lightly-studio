@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Slider } from '$lib/components/ui/slider';
+    import { Slider } from '#lib/components/ui/slider/index.ts';
 
     // A lower threshold can return hundreds of previews, e.g. every query of a DETR model.
     const MIN_THRESHOLD = 0.05;

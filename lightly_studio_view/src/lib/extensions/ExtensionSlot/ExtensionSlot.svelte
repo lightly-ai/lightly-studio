@@ -1,12 +1,12 @@
 <script lang="ts">
     import type { Component, Snippet } from 'svelte';
-    import { registry } from '$lib/extensions/registry';
+    import { registry } from '#lib/extensions/registry.ts';
     import type {
         AddSlotName,
         FallbackParams,
         SlotProps,
         WrapSlotName
-    } from '$lib/extensions/slots';
+    } from '#lib/extensions/slots.d.ts';
 
     // A union over all slots, so a call site can only pair a slot name with its own props. A
     // wrap slot takes its default content as children; an add slot has none.

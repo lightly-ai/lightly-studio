@@ -1,4 +1,4 @@
-import type { PointBatch } from '$lib/components/PointCloudViewer';
+import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
 
 /** Concatenates the active points of several batches into one packed batch. */
 export function mergePointBatches(batches: PointBatch[]): PointBatch {

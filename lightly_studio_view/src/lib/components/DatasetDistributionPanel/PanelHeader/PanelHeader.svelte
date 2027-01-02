@@ -3,7 +3,7 @@
     import SettingsIcon from '@lucide/svelte/icons/settings';
     import BarChart3Icon from '@lucide/svelte/icons/bar-chart-3';
     import BarChartHorizontalIcon from '@lucide/svelte/icons/bar-chart-horizontal';
-    import { Button } from '$lib/components';
+    import { Button } from '#lib/components/index.ts';
     import { DISTRIBUTION_SORT_LABELS, type DistributionConfig } from '../types';
     import { ValueModeSelect, type ValueMode } from './ValueModeSelect';
 

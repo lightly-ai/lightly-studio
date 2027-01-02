@@ -16,6 +16,7 @@ from lightly_studio.core.dataset_query.order_by import OrderByField
 from lightly_studio.core.dataset_query.query_expr_conversion import UnsupportedQueryError
 from lightly_studio.core.dataset_query.video_frame_sample_field import VideoFrameSampleField
 from lightly_studio.core.dataset_query.video_sample_field import VideoSampleField
+from lightly_studio.core.group.group_sample import GroupSample
 from lightly_studio.core.video.video_frame_sample import VideoFrameSample
 from lightly_studio.core.video.video_sample import VideoSample
 from lightly_studio.models.collection import SampleType
@@ -26,6 +27,7 @@ from tests.helpers_resolvers import (
     ImageStub,
     create_collection,
     create_embedding_model,
+    create_groups,
     create_sample_embedding,
     create_samples_with_embeddings,
 )
@@ -232,6 +234,33 @@ class TestDatasetQueryToEmbeddings:
         assert sample_ids == video.frame_sample_ids[1:]
         np.testing.assert_array_equal(embeddings, [[0.0, 1.0], [1.0, 1.0]])
 
+    def test_to_embeddings__groups(self, persistent_session: Session) -> None:
+        collection_id, group_ids = create_groups(session=persistent_session, count=2)
+        collection = collection_resolver.get_by_id(
+            session=persistent_session, collection_id=collection_id
+        )
+        assert collection is not None
+        embedding_model = create_embedding_model(
+            session=persistent_session,
+            collection_id=collection_id,
+            embedding_model_name="my_model",
+            embedding_dimension=2,
+        )
+        for sample_id, embedding in zip(group_ids, [[1.0, 0.0], [0.0, 1.0]]):
+            create_sample_embedding(
+                session=persistent_session,
+                sample_id=sample_id,
+                embedding_model_id=embedding_model.embedding_model_id,
+                embedding=embedding,
+            )
+        query = DatasetQuery(dataset=collection, sample_class=GroupSample)
+
+        sample_ids, embeddings = query.to_embeddings(embedding_model_name="my_model")
+
+        assert sample_ids == list(query.iter_sample_ids())
+        embedding_by_id = dict(zip(sample_ids, embeddings.tolist()))
+        assert embedding_by_id == {group_ids[0]: [1.0, 0.0], group_ids[1]: [0.0, 1.0]}
+
     @pytest.mark.filterwarnings("ignore:filter_by_sample_ids is deprecated:DeprecationWarning")
     def test_to_embeddings__filter_by_sample_ids(self, persistent_session: Session) -> None:
         collection = create_collection(session=persistent_session)
@@ -258,7 +287,7 @@ class TestDatasetQueryToEmbeddings:
         if active_transport.is_remote():
             with pytest.raises(
                 UnsupportedQueryError,
-                match=r"^Only image, video and video frame queries without sample IDs",
+                match=r"^Only image, video, video frame and group queries without sample IDs",
             ):
                 query.to_embeddings(embedding_model_name="my_model")
             return

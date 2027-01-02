@@ -1,7 +1,7 @@
 <script module lang="ts">
     import { defineMeta } from '@storybook/addon-svelte-csf';
     import { fn } from 'storybook/test';
-    import type { SequenceTrackView, TickView } from '$lib/api/lightly_studio_local/types.gen';
+    import type { SequenceTrackView, TickView } from '#lib/api/lightly_studio_local/types.gen.ts';
     import FrameTimeline from './FrameTimeline.svelte';
 
     // Placeholder ruler with no timestamps yet, mirroring the pre-frame-loading state.

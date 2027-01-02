@@ -30,6 +30,8 @@ def test_job_definitions() -> None:
         "add_videos": Action.SAMPLE_CREATE,
         "embed_images": Action.EMBEDDING_WRITE,
         "embed_videos": Action.EMBEDDING_WRITE,
+        "embed_annotations": Action.EMBEDDING_WRITE,
+        "export_mcap_annotations": Action.EXPORT_WRITE,
     }
     assert all(name == definition.name for name, definition in job_registry.JOB_DEFINITIONS.items())
 

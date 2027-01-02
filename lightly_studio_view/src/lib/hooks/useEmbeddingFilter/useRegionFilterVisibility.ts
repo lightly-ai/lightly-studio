@@ -2,9 +2,9 @@ import { derived, get, type Readable } from 'svelte/store';
 import { clearPlotSelectionCount, getPlotSelectionCount } from './useEmbeddingPlotSelection';
 
 // Visibility/count behaviour for embedding-plot selections that are sent to the backend as
-// geometry (images and annotations). Unlike the sample-id based `useFilterVisibility`, the
-// frontend no longer holds the resolved ids, so the chip count comes from the plot-propagated
-// count and the selection is toggled off by clearing the region entirely.
+// geometry (images and annotations). The frontend does not hold the resolved ids, so the chip
+// count comes from the plot-propagated count and the selection is toggled off by clearing the
+// region entirely.
 export function useRegionFilterVisibility(
     collectionId: Readable<string>,
     clearRegion: () => void,

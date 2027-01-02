@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import '@testing-library/jest-dom';
-import { useTileFields } from '$lib/hooks';
+import { useTileFields } from '#lib/hooks/index.ts';
 import {
     getImageTileFieldGroups,
     MCAP_TILE_FIELD_GRID,

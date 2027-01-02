@@ -1,4 +1,4 @@
-import type { AnnotationLabel } from '$lib/services/types';
+import type { AnnotationLabel } from '#lib/services/types.ts';
 import type { ListItem } from './types';
 
 export const getSelectionItems = (labels: AnnotationLabel[]): ListItem[] => {

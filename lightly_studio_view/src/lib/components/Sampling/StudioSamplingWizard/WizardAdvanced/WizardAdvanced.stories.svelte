@@ -4,7 +4,7 @@
     import type { ComponentProps } from 'svelte';
     import { readable } from 'svelte/store';
     import { fn } from 'storybook/test';
-    import { createStrategyInstance, isStrategyInstanceValid } from '$lib/hooks';
+    import { createStrategyInstance, isStrategyInstanceValid } from '#lib/hooks/index.ts';
     import WizardAdvanced from './WizardAdvanced.svelte';
 
     const tagList = {
@@ -17,6 +17,7 @@
         title: 'Components/Sampling/WizardAdvanced',
         component: WizardAdvanced,
         args: {
+            sampleType: 'image',
             collectionId: 'example',
             initial: [createStrategyInstance('diversity')],
             tagList,
@@ -53,3 +54,5 @@
     args={{ tagList: { ...tagList, error: readable(new Error('Offline')) } }}
     {template}
 />
+
+<Story name="Video strategies" args={{ sampleType: 'video' }} {template} />

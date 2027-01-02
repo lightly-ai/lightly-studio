@@ -1,10 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { writable } from 'svelte/store';
-import { IMAGE_ADJUSTMENT_DEFAULTS } from '$lib/constants';
-import { useGlobalStorage } from '$lib/hooks';
+import { IMAGE_ADJUSTMENT_DEFAULTS } from '#lib/constants.ts';
+import { useGlobalStorage } from '#lib/hooks/index.ts';
 import SampleDetailsAnnotation from './SampleDetailsAnnotation.svelte';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 
 const predictionAnnotation = {
     sample_id: 'prediction',
@@ -31,27 +31,27 @@ const mocks = vi.hoisted(() => ({
 }));
 const setIsMovingAnnotation = vi.hoisted(() => vi.fn());
 
-vi.mock('$lib/hooks/useSettings', () => ({
+vi.mock('#lib/hooks/useSettings.ts', () => ({
     useSettings: () => ({
         showAnnotationTextLabelsStore: writable(false),
         showBoundingBoxesForSegmentationStore: writable(true)
     })
 }));
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', () => ({
     useAnnotationLabelContext: () => ({
         setCurrentBoundingBox: vi.fn(),
         setIsMovingAnnotation,
         setMovedAnnotation: vi.fn()
     })
 }));
-vi.mock('$lib/hooks/useAnnotation/useAnnotation', () => ({
+vi.mock('#lib/hooks/useAnnotation/useAnnotation.ts', () => ({
     useAnnotation: mocks.useAnnotation
 }));
-vi.mock('$lib/services/addAnnotationUpdateToUndoStack', () => ({
+vi.mock('#lib/services/addAnnotationUpdateToUndoStack.ts', () => ({
     addAnnotationUpdateToUndoStack: mocks.addAnnotationUpdateToUndoStack
 }));
-vi.mock('$lib/components', async (importOriginal) => {
-    const original = await importOriginal<typeof import('$lib/components')>();
+vi.mock('#lib/components/index.ts', async (importOriginal) => {
+    const original = await importOriginal<typeof import('#lib/components/index.ts')>();
     const { default: SampleAnnotationStub } = await import('./SampleAnnotationStub.test.svelte');
     return {
         ...original,
@@ -62,7 +62,7 @@ vi.mock('$lib/components', async (importOriginal) => {
 });
 // The RLE rasterisation needs a real canvas; the mask tests only check the opacity.
 vi.mock(
-    '$lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/calculateBinaryMaskFromRLE',
+    '#lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/calculateBinaryMaskFromRLE.ts',
     () => ({ default: () => ({ dataUrl: 'data:image/png;base64,', height: 12 }) })
 );
 

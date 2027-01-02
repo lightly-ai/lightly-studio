@@ -31,6 +31,18 @@ class LabelingModelCreate(LabelingModelBase):
     """Model used for saving a labeling model on a remote server."""
 
 
+class LabelingModelRegisterRemoteRequest(SQLModel):
+    """Request body to save a labeling server in a dataset.
+
+    Attributes:
+        url: The base URL of the server.
+        api_key: The bearer token of the server, or None if the server needs none.
+    """
+
+    url: str
+    api_key: str | None = Field(default=None, repr=False)
+
+
 class LabelingModelTable(LabelingModelBase, table=True):
     """A labeling model on a remote server, saved in a dataset.
 

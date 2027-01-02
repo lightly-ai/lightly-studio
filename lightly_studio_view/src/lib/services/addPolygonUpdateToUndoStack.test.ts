@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
-import type { PolygonParts } from '$lib/utils';
+import type { ReversibleAction } from '#lib/hooks/useReversibleActions.ts';
+import type { PolygonParts } from '#lib/utils/index.ts';
 import { addPolygonUpdateToUndoStack, POLYGON_EDIT_GROUP_ID } from './addPolygonUpdateToUndoStack';
 
 const previous: PolygonParts = [

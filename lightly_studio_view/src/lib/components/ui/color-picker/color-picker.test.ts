@@ -16,8 +16,7 @@ afterEach(() => {
 
 describe('ColorPicker', () => {
     beforeAll(() => {
-        // jsdom has no pointer capture and no PointerEvent, so pointer coordinates would be lost.
-        HTMLElement.prototype.setPointerCapture = vi.fn();
+        // jsdom has no PointerEvent, so pointer coordinates would be lost.
         window.PointerEvent ??= class extends MouseEvent {
             pointerId: number;
             constructor(type: string, init: PointerEventInit = {}) {

@@ -1,8 +1,8 @@
 <script lang="ts">
     import Loader2 from '@lucide/svelte/icons/loader-2';
-    import { Button } from '$lib/components/ui/button';
-    import { Input } from '$lib/components/ui/input';
-    import type { useFindInstances } from '$lib/components/SampleDetails/FindInstancesOverlay/useFindInstances.svelte';
+    import { Button } from '#lib/components/ui/button/index.ts';
+    import { Input } from '#lib/components/ui/input/index.ts';
+    import type { useFindInstances } from '#lib/components/SampleDetails/FindInstancesOverlay/useFindInstances.svelte.ts';
     import ExampleBoxControls from '../ExampleBoxControls/ExampleBoxControls.svelte';
 
     interface Props {

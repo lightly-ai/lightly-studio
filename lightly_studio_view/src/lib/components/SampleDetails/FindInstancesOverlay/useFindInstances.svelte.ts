@@ -1,11 +1,11 @@
 import { untrack } from 'svelte';
 import { toast } from 'svelte-sonner';
 import { createMutation } from '@tanstack/svelte-query';
-import type { AnnotationPreview } from '$lib/api/lightly_studio_local';
-import { createInstancesAnnotationPreviewMutation } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import { isAnnotationSourceBlocked, useSaveAnnotationPreviews } from '$lib/hooks';
-import { getAnnotationPreviewErrorMessage } from '$lib/components/SampleDetails/AnnotationPreview/annotationPreview.helpers';
-import type { boxFromPoints } from '$lib/components/SampleDetails/useDragBox/useDragBox.helpers';
+import type { AnnotationPreview } from '#lib/api/lightly_studio_local/index.ts';
+import { createInstancesAnnotationPreviewMutation } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import { isAnnotationSourceBlocked, useSaveAnnotationPreviews } from '#lib/hooks/index.ts';
+import { getAnnotationPreviewErrorMessage } from '#lib/components/SampleDetails/AnnotationPreview/annotationPreview.helpers.ts';
+import type { boxFromPoints } from '#lib/components/SampleDetails/useDragBox/useDragBox.helpers.ts';
 import { page } from '$app/state';
 import { buildInstancesRequestBody, canGenerateInstances } from './FindInstancesOverlay.helpers';
 

@@ -1,6 +1,6 @@
-import type { DistributionSource } from '$lib/components/DatasetDistributionPanel';
-import { AnnotationType, type VideoFilter } from '$lib/api/lightly_studio_local';
-import { useVideoAnnotationCounts } from '$lib/hooks';
+import type { DistributionSource } from '#lib/components/DatasetDistributionPanel/index.ts';
+import { AnnotationType, type VideoFilter } from '#lib/api/lightly_studio_local/index.ts';
+import { useVideoAnnotationCounts } from '#lib/hooks/index.ts';
 import { toCategoryCounts } from '../distributionHandlers';
 
 interface UseVideoClassDistributionSourceParams {

@@ -1,5 +1,5 @@
 import { createQuery } from '@tanstack/svelte-query';
-import { getAssistedLabelingStatusOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import { getAssistedLabelingStatusOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import { getAssistedLabelingDisabledReason } from './getAssistedLabelingDisabledReason';
 
 interface UseAssistedLabelingStatusReturn {

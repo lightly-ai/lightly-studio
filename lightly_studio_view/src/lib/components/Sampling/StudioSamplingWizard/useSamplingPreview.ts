@@ -1,6 +1,6 @@
 import { createMutation } from '@tanstack/svelte-query';
-import { previewSamplingMutation } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import { useGlobalStorage, usePostHog } from '$lib/hooks';
+import { previewSamplingMutation } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import { useGlobalStorage, usePostHog } from '#lib/hooks/index.ts';
 import type { SamplingGoalSelection } from '../samplingGoals';
 
 export function useSamplingPreview(

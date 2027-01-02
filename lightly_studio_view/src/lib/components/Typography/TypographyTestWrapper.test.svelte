@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { HTMLAttributes } from 'svelte/elements';
     import Typography from './Typography.svelte';
-    import type { ComponentType, TypographyVariant } from './constants';
+    import type { ComponentType, TypographyVariant } from './types';
 
     let {
         variant,

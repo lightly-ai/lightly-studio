@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildEchartsOption, colorForSeries } from './buildEchartsOption';
 import type { CategoryCountSeries } from './types';
-import { balanced } from './fixtures';
+import { balanced } from './BarChart.testHelpers';
 
 const groupedSeries: CategoryCountSeries[] = [
     {

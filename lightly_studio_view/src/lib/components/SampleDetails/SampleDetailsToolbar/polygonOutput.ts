@@ -1,5 +1,5 @@
-import { AnnotationType } from '$lib/api/lightly_studio_local';
-import type { PolygonOutput } from '$lib/contexts/SampleDetailsToolbar.svelte';
+import { AnnotationType } from '#lib/api/lightly_studio_local/index.ts';
+import type { PolygonOutput } from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
 
 // A function, not a map: a module-level read of AnnotationType breaks the API mocks of tests
 // that import the toolbar indirectly.

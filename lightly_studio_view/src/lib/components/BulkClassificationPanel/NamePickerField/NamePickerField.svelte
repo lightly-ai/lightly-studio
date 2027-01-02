@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { ComponentProps } from 'svelte';
-    import { SelectList } from '$lib/components/SelectList';
-    import { LabelNotFound } from '$lib/components/LabelNotFound';
+    import { SelectList } from '#lib/components/SelectList/index.ts';
+    import { LabelNotFound } from '#lib/components/LabelNotFound/index.ts';
 
     type ListItem = ComponentProps<typeof SelectList>['items'][number];
 

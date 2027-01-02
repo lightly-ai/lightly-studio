@@ -1,11 +1,17 @@
 <script lang="ts">
-    import type { CuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/domain';
-    import type { useUpdateCuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/useUpdateCuboidAnnotation';
-    import PointCloudAnnotationDetails from '$lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationDetails';
-    import AnnotationEgoDistance from '$lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationDetails/AnnotationEgoDistance';
+    import type { ApplyParams } from '#lib/components/PointCloudLabelingWorkspace/useApplyTrackDimensions/index.ts';
+    import type { CuboidAnnotation } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
+    import type { useUpdateCuboidAnnotation } from '#lib/components/PointCloudLabelingWorkspace/useUpdateCuboidAnnotation/index.ts';
+    import PointCloudAnnotationDetails from '#lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationDetails/index.ts';
+    import AnnotationEgoDistance from '#lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationDetails/AnnotationEgoDistance/index.ts';
+    import { AttributeValues } from '#lib/components/AttributeValues/index.ts';
     import PointCloudAnnotationHeader from './PointCloudAnnotationHeader';
-    import { cn } from '$lib/utils';
+    import { cn } from '#lib/utils/index.ts';
     import type { ComponentProps } from 'svelte';
+    import {
+        countPointsInsideCuboid,
+        type PointBatch
+    } from '#lib/components/PointCloudViewer/index.ts';
 
     interface Props {
         /** Cuboid displayed by this row. */
@@ -34,6 +40,10 @@
         ) => void;
         /** Called after the annotation's track assignment changes. */
         onTrackChange?: () => Promise<void>;
+        /** Gives every cuboid of the track the dimensions of a cuboid. */
+        onApplyDimensions?: (params: ApplyParams) => void;
+        /** True while the dimensions of a track are applied. */
+        isApplyingDimensions?: boolean;
         /** Deletes this cuboid annotation. */
         onDelete?: (cuboidId: string) => void;
         /** Whether the cuboid is hidden in the scene. */
@@ -42,8 +52,14 @@
         isVisibilityLocked?: boolean;
         /** Hides or shows the track of this cuboid. */
         onToggleVisibility?: (cuboid: CuboidAnnotation) => void;
+        /** Whether the cuboid is locked: the row stays selectable, but is read-only. */
+        isLocked?: boolean;
+        /** Locks or unlocks the track of this cuboid. */
+        onToggleLock?: (cuboid: CuboidAnnotation) => void;
         /** Flat distance from the ego; omitted while the ego range is off. */
         distance?: ComponentProps<typeof AnnotationEgoDistance>;
+        /** Point cloud of the tick; the details show how many points lie inside the cuboid. */
+        pointBatch?: PointBatch;
     }
 
     let {
@@ -58,12 +74,24 @@
         onCuboidTransform,
         onLabelChange,
         onTrackChange,
+        onApplyDimensions,
+        isApplyingDimensions = false,
         onDelete,
         isHidden = false,
         isVisibilityLocked = false,
         onToggleVisibility,
-        distance
+        isLocked = false,
+        onToggleLock,
+        distance,
+        pointBatch
     }: Props = $props();
+
+    const canEdit = $derived(editable && !isLocked);
+
+    // Only the expanded row counts, because the count visits every point.
+    const pointCount = $derived(
+        isSelected && pointBatch ? countPointsInsideCuboid(pointBatch, cuboid) : undefined
+    );
 
     function handleAnnotationChange(
         updated: Pick<CuboidAnnotation, 'center' | 'size' | 'rotation'>
@@ -91,25 +119,40 @@
         {className}
         trackNumber={cuboid.trackNumber}
         {isSelected}
-        {editable}
+        editable={canEdit}
         onToggle={() => onToggle(cuboid.id)}
         onLabelChange={(className) =>
             onLabelChange?.(cuboid.id, className, cuboid.annotationSourceId)}
-        onDelete={onDelete ? () => onDelete(cuboid.id) : undefined}
+        onDelete={onDelete && !isLocked ? () => onDelete(cuboid.id) : undefined}
         {isHidden}
         {isVisibilityLocked}
         onToggleVisibility={onToggleVisibility ? () => onToggleVisibility(cuboid) : undefined}
+        {isLocked}
+        onToggleLock={editable && onToggleLock ? () => onToggleLock(cuboid) : undefined}
     />
     {#if isSelected}
         <div class="px-2 pb-3 pt-1">
             <PointCloudAnnotationDetails
                 {annotationSourceName}
                 annotation={{ ...cuboid, annotationClassName: className }}
-                {editable}
+                editable={canEdit}
+                {pointCount}
                 {occupiedTrackIds}
                 onAnnotationChange={handleAnnotationChange}
                 {onTrackChange}
+                onApplyDimensions={onApplyDimensions && cuboid.trackId
+                    ? () =>
+                          onApplyDimensions({
+                              annotationId: cuboid.id,
+                              trackId: cuboid.trackId!,
+                              annotationSourceId: cuboid.annotationSourceId
+                          })
+                    : undefined}
+                {isApplyingDimensions}
             />
+            <div class="mt-3 text-sm text-diffuse-foreground empty:hidden">
+                <AttributeValues values={cuboid.attributeValues} />
+            </div>
             {#if distance}
                 <dl class="mt-3 text-diffuse-foreground">
                     <AnnotationEgoDistance

@@ -1,70 +1,44 @@
 import { fireEvent, render } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import type { useSegmentationMaskBrush } from '$lib/hooks/useSegmentationMaskBrush';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import type { MaskStroke } from '#lib/services/maskEditStore/index.ts';
 import SampleSegmentationMaskRect from './SampleSegmentationMaskRect/SampleSegmentationMaskRect.svelte';
-import { usePixelCanvases } from './mockPixelCanvas';
-import { clickPolygonPoint, drawPolygon } from './MaskPolygonDrawer/mockPolygonClicks';
-import type { PolygonPoint } from '$lib/utils';
-import type { MaskShape } from '$lib/contexts/SampleDetailsToolbar.svelte';
+import { usePixelCanvases } from '#lib/testing/mockPixelCanvas.testHelpers.ts';
+import type { useCommitMaskStroke } from './useCommitMaskStroke';
+import { mockAnnotationContext } from './maskTool.testHelpers.svelte';
+import { clickPolygonPoint, drawPolygon } from './MaskPolygonDrawer/MaskPolygonDrawer.testHelpers';
+import type { MaskShape } from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
 
-type FinishBrush = ReturnType<typeof useSegmentationMaskBrush>['finishBrush'];
+type UseCommitMaskStrokeParams = Parameters<typeof useCommitMaskStroke>[0];
 
 const {
-    mockAnnotationContext,
-    isAnnotationLockedMock,
-    setAnnotationId,
-    setIsDrawing,
-    committedSampleIds,
-    useSegmentationMaskBrushMock,
-    decodeRLEToBinaryMaskMock,
+    commitStroke,
+    useCommitMaskStrokeMock,
     getImageCoordsFromMouseMock,
     withAlphaMock,
-    trackEventMock
+    trackEventMock,
+    isAnnotationLockedMock
 } = vi.hoisted(() => {
-    const context = {
-        annotationId: null as string | null,
-        isDrawing: false,
-        isOnAnnotationDetailsView: false
+    const commitStrokeMock = {
+        begin: vi.fn(),
+        commit: vi.fn(),
+        currentMask: vi.fn()
     };
-
-    const setAnnotationIdMock = vi.fn((id: string | null) => {
-        context.annotationId = id;
-    });
-    const setIsDrawingMock = vi.fn((value: boolean) => {
-        context.isDrawing = value;
-    });
-    const isAnnotationLocked = vi.fn<(annotationId?: string | null) => boolean>(() => false);
-
-    const sampleIds: string[] = [];
-    const brushHookMock = vi.fn((params: { sampleId: string }) => ({
-        finishBrush: vi.fn<FinishBrush>(async () => {
-            sampleIds.push(params.sampleId);
-            return true;
-        })
-    }));
-
-    const decodeRLEToBinaryMask = vi.fn();
-    const getImageCoordsFromMouse = vi.fn(() => ({ x: 10, y: 12 }));
-    const withAlpha = vi.fn(() => 'rgba(0, 0, 255, 0.25)');
-
     return {
-        mockAnnotationContext: context,
-        isAnnotationLockedMock: isAnnotationLocked,
-        setAnnotationId: setAnnotationIdMock,
-        setIsDrawing: setIsDrawingMock,
-        committedSampleIds: sampleIds,
-        useSegmentationMaskBrushMock: brushHookMock,
-        decodeRLEToBinaryMaskMock: decodeRLEToBinaryMask,
-        getImageCoordsFromMouseMock: getImageCoordsFromMouse,
-        withAlphaMock: withAlpha,
-        trackEventMock: vi.fn()
+        commitStroke: commitStrokeMock,
+        useCommitMaskStrokeMock: vi.fn<
+            (params: UseCommitMaskStrokeParams) => typeof commitStrokeMock
+        >(() => commitStrokeMock),
+        getImageCoordsFromMouseMock: vi.fn(() => ({ x: 10, y: 12 })),
+        withAlphaMock: vi.fn(() => 'rgba(0, 0, 255, 0.25)'),
+        trackEventMock: vi.fn(),
+        isAnnotationLockedMock: vi.fn<(annotationId?: string | null) => boolean>(() => false)
     };
 });
 
-vi.mock('$lib/hooks', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/hooks')>()),
+vi.mock('#lib/hooks/index.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/hooks/index.ts')>()),
     usePostHog: () => ({ trackEvent: trackEventMock })
 }));
 
@@ -76,79 +50,60 @@ vi.mock('$app/state', () => ({
     }
 }));
 
-vi.mock('$lib/components/SampleAnnotation/utils', () => ({
-    decodeRLEToBinaryMask: decodeRLEToBinaryMaskMock,
+vi.mock('#lib/components/SampleAnnotation/utils.ts', () => ({
     getImageCoordsFromMouse: getImageCoordsFromMouseMock
 }));
 
-vi.mock('$lib/utils/colorConvert', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/utils/colorConvert')>()),
+vi.mock('#lib/utils/colorConvert.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/utils/colorConvert.ts')>()),
     withAlpha: withAlphaMock
 }));
 
 vi.mock(
-    '$lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/parseColor',
+    '#lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/parseColor.ts',
     () => ({
         default: vi.fn(() => ({ r: 0, g: 0, b: 255, a: 255 }))
     })
 );
 
-const { updateAnnotationOrThrowMock } = vi.hoisted(() => ({
-    updateAnnotationOrThrowMock: vi.fn<() => Promise<void>>(async () => {})
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', async () => {
+    const fixtures = await import('./maskTool.testHelpers.svelte');
+    return {
+        useAnnotationLabelContext: () => ({
+            context: fixtures.mockAnnotationContext,
+            setIsDrawing: fixtures.setIsDrawing,
+            setAnnotationId: fixtures.setAnnotationId,
+            isAnnotationLocked: isAnnotationLockedMock
+        })
+    };
+});
+
+vi.mock('./useCommitMaskStroke', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('./useCommitMaskStroke')>()),
+    useCommitMaskStroke: useCommitMaskStrokeMock
 }));
 
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
-    useAnnotationLabelContext: () => ({
-        context: mockAnnotationContext,
-        setIsDrawing,
-        setAnnotationId,
-        isAnnotationLocked: isAnnotationLockedMock
-    })
-}));
-
-vi.mock('$lib/hooks/useAnnotation/useAnnotation', () => ({
-    useAnnotation: () => ({
-        updateAnnotationOrThrow: updateAnnotationOrThrowMock
-    })
-}));
-
-vi.mock('$lib/hooks/useAnnotationLabels/useAnnotationLabels', () => ({
+vi.mock('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts', () => ({
     useAnnotationLabels: () => ({
         data: [],
         refetch: vi.fn()
     })
 }));
 
-vi.mock('$lib/hooks/useAnnotationCollections/useAnnotationCollections', () => ({
+vi.mock('#lib/hooks/useAnnotationCollections/useAnnotationCollections.ts', () => ({
     useAnnotationCollections: () => ({ data: [] })
 }));
 
-vi.mock('$lib/hooks/useCollection/useCollection', () => ({
-    useCollectionWithChildren: () => ({
-        refetch: vi.fn()
-    })
-}));
-
-vi.mock('$lib/hooks/useSegmentationMaskBrush', () => ({
-    useSegmentationMaskBrush: useSegmentationMaskBrushMock
-}));
-
-vi.mock('$lib/hooks/useDeleteAnnotation/useDeleteAnnotation', () => ({
-    useDeleteAnnotation: () => ({
-        deleteAnnotation: vi.fn()
-    })
-}));
-
 const baseProps = {
-    collectionId: 'collection-1',
-    brushSize: 10,
-    shape: 'freehand' as const,
+    sampleId: 'sample-1',
+    shape: 'freehand' as MaskShape,
     scale: 1,
     isPanning: false,
+    collectionId: 'collection-1',
+    brushSize: 10,
     drawerStrokeColor: 'rgb(0, 0, 255)',
     previewOpacity: 0.4,
-    mousePosition: null,
-    refetch: vi.fn()
+    mousePosition: null
 };
 
 type ScheduledFrame = {
@@ -207,24 +162,22 @@ const MOVED_POINT = { x: 15, y: 12 };
 
 const pixelIndex = (point: { x: number; y: number }) => point.y * MASK_SIZE + point.x;
 
-interface SavedStroke {
-    mask: Uint8Array;
-    isDrawing: boolean;
+const ORIGINAL_MASK = new Uint8Array(MASK_SIZE * MASK_SIZE);
+ORIGINAL_MASK[ORIGINAL_PIXEL] = 1;
+
+interface HandedStroke {
+    stroke: MaskStroke;
+    handle: unknown;
+    targetId: string | null;
 }
 
-// Records each saved mask and whether the stroke was still in progress, as finishBrush
-// saves only then.
-const recordSavedStrokes = (): SavedStroke[] => {
-    const savedStrokes: SavedStroke[] = [];
-    useSegmentationMaskBrushMock.mockImplementationOnce(() => ({
-        finishBrush: vi.fn<FinishBrush>(async (mask) => {
-            if (!mask) return false;
-            savedStrokes.push({ mask, isDrawing: mockAnnotationContext.isDrawing });
-            return true;
-        })
+// The strokes the component handed to `commit`, in order.
+const handedStrokes = (): HandedStroke[] =>
+    commitStroke.commit.mock.calls.map(([stroke, handle, targetId]) => ({
+        stroke,
+        handle,
+        targetId
     }));
-    return savedStrokes;
-};
 
 const createMaskAnnotation = (): AnnotationView => ({
     parent_sample_id: 'parent-sample-1',
@@ -244,16 +197,13 @@ const createMaskAnnotation = (): AnnotationView => ({
 
 const renderWithMask = (shape: MaskShape = 'freehand') => {
     mockAnnotationContext.annotationId = 'annotation-1';
-    decodeRLEToBinaryMaskMock.mockImplementation(() => {
-        const mask = new Uint8Array(MASK_SIZE * MASK_SIZE);
-        mask[ORIGINAL_PIXEL] = 1;
-        return mask;
-    });
+    commitStroke.currentMask.mockImplementation((annotationId: string | null) =>
+        annotationId === 'annotation-1' ? ORIGINAL_MASK : null
+    );
     const props = {
         ...baseProps,
         brushSize: 1,
         shape,
-        sampleId: 'sample-1',
         sample: { width: MASK_SIZE, height: MASK_SIZE, annotations: [createMaskAnnotation()] }
     };
     return { ...render(SampleSegmentationMaskRect, { props }), props };
@@ -262,16 +212,17 @@ const renderWithMask = (shape: MaskShape = 'freehand') => {
 describe('SampleSegmentationMaskRect', () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        // The brush hook runs only on a save, so a test without one leaves its mock queued.
-        useSegmentationMaskBrushMock.mockReset();
-        isAnnotationLockedMock.mockReturnValue(false);
         mockAnnotationContext.annotationId = null;
         mockAnnotationContext.isDrawing = false;
         mockAnnotationContext.isOnAnnotationDetailsView = false;
-        committedSampleIds.length = 0;
+        mockAnnotationContext.lastCreatedAnnotationId = null;
+        let handleCount = 0;
+        commitStroke.begin.mockImplementation(() => ({ handle: ++handleCount }));
+        commitStroke.commit.mockReturnValue({ kind: 'applied', annotationId: 'annotation-1' });
+        commitStroke.currentMask.mockReturnValue(null);
+        isAnnotationLockedMock.mockReturnValue(false);
         nextFrameId = 1;
         scheduledFrames = [];
-        baseProps.refetch.mockReset();
 
         mockCanvasContext = {
             clearRect: vi.fn(),
@@ -339,7 +290,6 @@ describe('SampleSegmentationMaskRect', () => {
                 ...baseProps,
                 brushSize: 2,
                 mousePosition: { x: 3.7, y: 5.2 },
-                sampleId: 'sample-1',
                 sample: { width: 100, height: 100, annotations: [] }
             }
         });
@@ -353,7 +303,6 @@ describe('SampleSegmentationMaskRect', () => {
                 ...baseProps,
                 brushSize: 1,
                 mousePosition: { x: 3.7, y: 5.2 },
-                sampleId: 'sample-1',
                 sample: { width: 100, height: 100, annotations: [] }
             }
         });
@@ -367,7 +316,6 @@ describe('SampleSegmentationMaskRect', () => {
                 ...baseProps,
                 brushSize: 4,
                 mousePosition: { x: 10.4, y: 19.6 },
-                sampleId: 'sample-1',
                 sample: { width: 100, height: 100, annotations: [] }
             }
         });
@@ -380,38 +328,10 @@ describe('SampleSegmentationMaskRect', () => {
         ]).toEqual(['10', '20', '2']);
     });
 
-    it('uses the latest sample id for brush commit after rerender', async () => {
-        const { container, rerender } = render(SampleSegmentationMaskRect, {
-            props: {
-                ...baseProps,
-                sampleId: 'sample-1',
-                sample: { width: 100, height: 100, annotations: [] }
-            }
-        });
-
-        await rerender({
-            ...baseProps,
-            sampleId: 'sample-2',
-            sample: { width: 100, height: 100, annotations: [] }
-        });
-
-        const drawingRect = getDrawingRect(container);
-
-        await fireEvent.pointerDown(drawingRect, {
-            pointerId: 1,
-            clientX: 20,
-            clientY: 20
-        });
-        await fireEvent.pointerUp(drawingRect, { pointerId: 1 });
-
-        expect(committedSampleIds).toEqual(['sample-2']);
-    });
-
     it('renders preview only after the animation frame callback runs', async () => {
         const { container } = render(SampleSegmentationMaskRect, {
             props: {
                 ...baseProps,
-                sampleId: 'sample-1',
                 sample: { width: 100, height: 100, annotations: [] }
             }
         });
@@ -438,7 +358,6 @@ describe('SampleSegmentationMaskRect', () => {
         const { container } = render(SampleSegmentationMaskRect, {
             props: {
                 ...baseProps,
-                sampleId: 'sample-1',
                 sample: { width: 100, height: 100, annotations: [] }
             }
         });
@@ -466,7 +385,6 @@ describe('SampleSegmentationMaskRect', () => {
         const { container, unmount } = render(SampleSegmentationMaskRect, {
             props: {
                 ...baseProps,
-                sampleId: 'sample-1',
                 sample: { width: 100, height: 100, annotations: [] }
             }
         });
@@ -491,7 +409,6 @@ describe('SampleSegmentationMaskRect', () => {
         const { container, rerender } = render(SampleSegmentationMaskRect, {
             props: {
                 ...baseProps,
-                sampleId: 'sample-1',
                 sample: {
                     width: 100,
                     height: 100,
@@ -525,7 +442,6 @@ describe('SampleSegmentationMaskRect', () => {
 
         await rerender({
             ...baseProps,
-            sampleId: 'sample-1',
             sample: { width: 100, height: 100, annotations: [] }
         });
 
@@ -534,83 +450,149 @@ describe('SampleSegmentationMaskRect', () => {
         expect(scheduledFrames).toHaveLength(0);
     });
 
-    it('returns the same in-flight promise for concurrent requestLabel calls', async () => {
-        let capturedRequestLabel: (() => Promise<string | null>) | undefined;
-
-        useSegmentationMaskBrushMock.mockImplementation((params) => {
-            capturedRequestLabel = (params as { requestLabel?: () => Promise<string | null> })
-                .requestLabel;
-            return { finishBrush: vi.fn() };
+    it('returns the same in-flight promise for concurrent requestLabel calls', () => {
+        render(SampleSegmentationMaskRect, {
+            props: { ...baseProps, sample: { width: 100, height: 100, annotations: [] } }
         });
 
-        const { container } = render(SampleSegmentationMaskRect, {
-            props: {
-                ...baseProps,
-                sampleId: 'sample-1',
-                sample: { width: 100, height: 100, annotations: [] }
-            }
-        });
-
-        const drawingRect = getDrawingRect(container);
-        await fireEvent.pointerDown(drawingRect, {
-            pointerId: 1,
-            clientX: 20,
-            clientY: 20
-        });
-        await fireEvent.pointerUp(drawingRect, { pointerId: 1 });
-
-        expect(capturedRequestLabel).toBeDefined();
-
-        const first = capturedRequestLabel!();
-        const second = capturedRequestLabel!();
+        const { requestLabel } = useCommitMaskStrokeMock.mock.calls[0][0];
+        const first = requestLabel();
+        const second = requestLabel();
 
         expect(second).toBe(first);
     });
 
-    it('notifies pending state while finishBrush is in flight', async () => {
-        let resolveFinishBrush: ((isSaved: boolean) => void) | undefined;
-        const finishBrush = vi.fn(
-            () =>
-                new Promise<boolean>((resolve) => {
-                    resolveFinishBrush = resolve;
-                })
-        );
-        useSegmentationMaskBrushMock.mockReturnValueOnce({ finishBrush });
-        const onFinishBrushPendingChange = vi.fn();
+    it('draws the current mask from the store on pointer down', async () => {
+        const { container } = renderWithMask();
+        const changedPixel = ORIGINAL_PIXEL + 1;
+        const changedMask = new Uint8Array(MASK_SIZE * MASK_SIZE);
+        changedMask[changedPixel] = 1;
+        commitStroke.currentMask.mockReturnValue(changedMask);
 
-        const { container } = render(SampleSegmentationMaskRect, {
-            props: {
-                ...baseProps,
-                sampleId: 'sample-1',
-                sample: { width: 100, height: 100, annotations: [] },
-                onFinishBrushPendingChange
-            }
-        });
+        await fireEvent.pointerDown(getDrawingRect(container), { pointerId: 1 });
 
+        const drawnMask = mockCanvasContext.putImageData.mock.calls[0][0] as ImageData;
+        expect([
+            drawnMask.data[ORIGINAL_PIXEL * 4 + 3],
+            drawnMask.data[changedPixel * 4 + 3]
+        ]).toEqual([0, 255]);
+    });
+
+    it('hands only the stroke pixels to the store on pointer up', async () => {
+        usePixelCanvases();
+        const { container } = renderWithMask();
         const drawingRect = getDrawingRect(container);
-        await fireEvent.pointerDown(drawingRect, {
-            pointerId: 1,
-            clientX: 20,
-            clientY: 20
+
+        await fireEvent.pointerDown(drawingRect, { pointerId: 1 });
+        await fireEvent.pointerUp(drawingRect, { pointerId: 1 });
+
+        expect(handedStrokes()).toEqual([
+            {
+                stroke: { tool: 'brush', mode: 'add', pixels: expect.any(Uint8Array) },
+                handle: { handle: 1 },
+                targetId: 'annotation-1'
+            }
+        ]);
+        const { pixels } = handedStrokes()[0].stroke;
+        expect([pixels[ORIGINAL_PIXEL], pixels[pixelIndex(PRESSED_POINT)]]).toEqual([0, 1]);
+        expect(mockAnnotationContext.isDrawing).toBe(false);
+    });
+
+    it('starts the next stroke while the last one saves', async () => {
+        commitStroke.commit.mockReturnValue(new Promise(() => {}));
+        const { container } = render(SampleSegmentationMaskRect, {
+            props: { ...baseProps, sample: { width: 100, height: 100, annotations: [] } }
+        });
+        const drawingRect = getDrawingRect(container);
+
+        await fireEvent.pointerDown(drawingRect, { pointerId: 1 });
+        await fireEvent.pointerUp(drawingRect, { pointerId: 1 });
+        await fireEvent.pointerDown(drawingRect, { pointerId: 1 });
+        await fireEvent.pointerUp(drawingRect, { pointerId: 1 });
+
+        expect(handedStrokes().map(({ handle, targetId }) => ({ handle, targetId }))).toEqual([
+            { handle: { handle: 1 }, targetId: null },
+            { handle: { handle: 2 }, targetId: null }
+        ]);
+    });
+
+    it('keeps a stroke without a selection when a create selects its annotation mid-stroke', async () => {
+        const { container, rerender } = render(SampleSegmentationMaskRect, {
+            props: { ...baseProps, sample: { width: 100, height: 100, annotations: [] } }
+        });
+        const drawingRect = getDrawingRect(container);
+
+        await fireEvent.pointerDown(drawingRect, { pointerId: 1 });
+        mockAnnotationContext.annotationId = 'annotation-1';
+        mockAnnotationContext.lastCreatedAnnotationId = 'annotation-1';
+        await rerender({
+            ...baseProps,
+            sample: { width: 100, height: 100, annotations: [createMaskAnnotation()] }
         });
         await fireEvent.pointerUp(drawingRect, { pointerId: 1 });
 
-        expect(onFinishBrushPendingChange).toHaveBeenCalledWith({
-            operation: 'brush-1',
-            isPending: true
-        });
-
-        resolveFinishBrush?.(true);
-        await tick();
-
-        expect(onFinishBrushPendingChange).toHaveBeenLastCalledWith({
-            operation: 'brush-1',
-            isPending: false
-        });
+        expect(handedStrokes()).toMatchObject([{ handle: { handle: 1 }, targetId: null }]);
     });
+
+    it('cancels a stroke without a selection when the user selects an annotation', async () => {
+        const { container } = render(SampleSegmentationMaskRect, {
+            props: {
+                ...baseProps,
+                sample: { width: 100, height: 100, annotations: [createMaskAnnotation()] }
+            }
+        });
+        const drawingRect = getDrawingRect(container);
+
+        await fireEvent.pointerDown(drawingRect, { pointerId: 1 });
+        mockAnnotationContext.annotationId = 'annotation-1';
+        await tick();
+        await fireEvent.pointerUp(drawingRect, { pointerId: 1 });
+
+        expect(commitStroke.commit).not.toHaveBeenCalled();
+    });
+
+    it('keeps a stroke on a created annotation that the annotations lack yet', async () => {
+        mockAnnotationContext.annotationId = 'created-1';
+        commitStroke.currentMask.mockReturnValue(ORIGINAL_MASK);
+        const { container, rerender } = render(SampleSegmentationMaskRect, {
+            props: { ...baseProps, sample: { width: 100, height: 100, annotations: [] } }
+        });
+        const drawingRect = getDrawingRect(container);
+
+        await fireEvent.pointerDown(drawingRect, { pointerId: 1 });
+        // A refetch that started before the create returned.
+        await rerender({
+            ...baseProps,
+            sample: { width: 100, height: 100, annotations: [createMaskAnnotation()] }
+        });
+        await fireEvent.pointerUp(drawingRect, { pointerId: 1 });
+
+        expect(handedStrokes()).toMatchObject([{ handle: { handle: 1 }, targetId: 'created-1' }]);
+    });
+
+    it('cancels an open class picker when it unmounts', async () => {
+        const { unmount } = render(SampleSegmentationMaskRect, {
+            props: { ...baseProps, sample: { width: 100, height: 100, annotations: [] } }
+        });
+        const picking = useCommitMaskStrokeMock.mock.calls[0][0].requestLabel();
+
+        unmount();
+
+        expect(await picking).toBeNull();
+    });
+
+    it('sends nothing when it unmounts mid-stroke', async () => {
+        const { container, unmount } = renderWithMask();
+
+        await fireEvent.pointerDown(getDrawingRect(container), { pointerId: 1 });
+        unmount();
+
+        expect(commitStroke.commit).not.toHaveBeenCalled();
+        expect(mockAnnotationContext.isDrawing).toBe(false);
+    });
+
     it('keeps the mask when a pointer up comes without a pointer down', async () => {
         usePixelCanvases();
-        const savedStrokes = recordSavedStrokes();
         const { container } = renderWithMask();
         const drawingRect = getDrawingRect(container);
 
@@ -619,14 +601,13 @@ describe('SampleSegmentationMaskRect', () => {
         await fireEvent.pointerDown(drawingRect, { pointerId: 1 });
         await fireEvent.pointerUp(drawingRect, { pointerId: 1 });
 
-        const savedMask = savedStrokes.at(-1)!.mask;
-        expect([savedMask[ORIGINAL_PIXEL], savedMask[pixelIndex(PRESSED_POINT)]]).toEqual([1, 1]);
-        expect(savedStrokes).toHaveLength(1);
+        expect(handedStrokes()).toHaveLength(1);
+        const { pixels } = handedStrokes()[0].stroke;
+        expect(pixels[pixelIndex(PRESSED_POINT)]).toBe(1);
     });
 
     it('completes a stroke when the annotations refresh during the stroke', async () => {
         usePixelCanvases();
-        const savedStrokes = recordSavedStrokes();
         const { container, rerender, props } = renderWithMask();
         const drawingRect = getDrawingRect(container);
 
@@ -639,10 +620,13 @@ describe('SampleSegmentationMaskRect', () => {
         await fireEvent.pointerMove(drawingRect, { pointerId: 1 });
         await fireEvent.pointerUp(drawingRect, { pointerId: 1 });
 
-        expect(savedStrokes).toHaveLength(1);
-        const { mask, isDrawing } = savedStrokes[0];
-        expect(isDrawing).toBe(true);
-        expect([mask[ORIGINAL_PIXEL], mask[pixelIndex(MOVED_POINT)]]).toEqual([1, 1]);
+        expect(handedStrokes()).toHaveLength(1);
+        const { stroke, targetId } = handedStrokes()[0];
+        expect(targetId).toBe('annotation-1');
+        expect([
+            stroke.pixels[pixelIndex(PRESSED_POINT)],
+            stroke.pixels[pixelIndex(MOVED_POINT)]
+        ]).toEqual([1, 1]);
     });
 
     it('tracks the draw start of the stroke after a cancelled stroke', async () => {
@@ -651,6 +635,7 @@ describe('SampleSegmentationMaskRect', () => {
 
         await fireEvent.pointerDown(drawingRect, { pointerId: 1 });
         // The annotation is gone, so the stroke is cancelled.
+        commitStroke.currentMask.mockReturnValue(null);
         await rerender({ ...props, sample: { ...props.sample, annotations: [] } });
         await fireEvent.pointerUp(drawingRect, { pointerId: 1 });
         await fireEvent.pointerDown(drawingRect, { pointerId: 1 });
@@ -661,196 +646,63 @@ describe('SampleSegmentationMaskRect', () => {
         expect(drawStartEvents).toHaveLength(2);
     });
 
-    it('adds a closed polygon to the mask', () => {
-        usePixelCanvases();
-        const savedStrokes = recordSavedStrokes();
-        const { container } = renderWithMask('polygon');
-
-        drawPolygon(getDrawingRect(container), [
+    describe('with the polygon shape', () => {
+        // Wider than the close radius, so only the click on the first vertex closes it.
+        const SQUARE: [number, number][] = [
             [2, 2],
-            [6, 2],
-            [6, 6],
-            [2, 6]
-        ]);
+            [15, 2],
+            [15, 15],
+            [2, 15]
+        ];
 
-        expect(savedStrokes).toHaveLength(1);
-        const { mask, isDrawing } = savedStrokes[0];
-        expect(isDrawing).toBe(true);
-        const insidePixel = pixelIndex({ x: 3, y: 3 });
-        const outsidePixel = pixelIndex({ x: 8, y: 8 });
-        expect([mask[ORIGINAL_PIXEL], mask[insidePixel], mask[outsidePixel]]).toEqual([1, 1, 0]);
-        expect(trackEventMock).toHaveBeenCalledWith(
-            'annotation_draw_started',
-            expect.objectContaining({ tool: 'polygon', annotation_type: 'segmentation_mask' })
-        );
-    });
-
-    it('does not draw a polygon on a locked mask', () => {
-        usePixelCanvases();
-        const savedStrokes = recordSavedStrokes();
-        const { container } = renderWithMask('polygon');
-        isAnnotationLockedMock.mockReturnValue(true);
-
-        drawPolygon(getDrawingRect(container), [
-            [2, 2],
-            [6, 2],
-            [6, 6]
-        ]);
-
-        expect(savedStrokes).toHaveLength(0);
-        expect(isAnnotationLockedMock).toHaveBeenCalledWith('annotation-1');
-    });
-
-    describe('with an open polygon draft', () => {
-        const startDraft = (container: HTMLElement) => {
-            const rect = getDrawingRect(container);
-            (
-                [
-                    [2, 2],
-                    [6, 2],
-                    [6, 6]
-                ] as const
-            ).forEach((point) => clickPolygonPoint(rect, [...point]));
-        };
-
-        it('does not save when the mask gets locked', () => {
-            usePixelCanvases();
-            const savedStrokes = recordSavedStrokes();
+        it('hands the pixels of a closed polygon to the store as a brush stroke', () => {
             const { container } = renderWithMask('polygon');
-            startDraft(container);
+
+            drawPolygon(getDrawingRect(container), SQUARE);
+
+            expect(handedStrokes()).toEqual([
+                {
+                    stroke: { tool: 'brush', mode: 'add', pixels: expect.any(Uint8Array) },
+                    handle: { handle: 1 },
+                    targetId: 'annotation-1'
+                }
+            ]);
+            const { pixels } = handedStrokes()[0].stroke;
+            const insidePixel = pixelIndex({ x: 3, y: 3 });
+            const outsidePixel = pixelIndex({ x: 18, y: 18 });
+            // The stroke holds only the polygon; the store adds it to the mask.
+            expect([pixels[ORIGINAL_PIXEL], pixels[insidePixel], pixels[outsidePixel]]).toEqual([
+                0, 1, 0
+            ]);
+            expect(mockAnnotationContext.isDrawing).toBe(false);
+            expect(trackEventMock).toHaveBeenCalledWith(
+                'annotation_draw_started',
+                expect.objectContaining({ tool: 'polygon', annotation_type: 'segmentation_mask' })
+            );
+        });
+
+        it('does not draw a polygon on a locked mask', () => {
             isAnnotationLockedMock.mockReturnValue(true);
+            const { container } = renderWithMask('polygon');
 
-            fireEvent.keyDown(window, { key: 'Enter' });
+            drawPolygon(getDrawingRect(container), SQUARE);
 
-            expect(savedStrokes).toHaveLength(0);
-            expect(mockAnnotationContext.isDrawing).toBe(false);
+            expect(commitStroke.begin).not.toHaveBeenCalled();
+            expect(commitStroke.commit).not.toHaveBeenCalled();
+            expect(isAnnotationLockedMock).toHaveBeenCalledWith('annotation-1');
         });
 
-        it('does not save as a new mask when the mask is removed', async () => {
-            usePixelCanvases();
-            const savedStrokes = recordSavedStrokes();
+        it('hands nothing over when the mask is removed during the draft', async () => {
             const { container, props, rerender } = renderWithMask('polygon');
-            startDraft(container);
+            const rect = getDrawingRect(container);
+            SQUARE.slice(0, 3).forEach((point) => clickPolygonPoint(rect, point));
 
+            commitStroke.currentMask.mockReturnValue(null);
             await rerender({ ...props, sample: { ...props.sample, annotations: [] } });
-            fireEvent.keyDown(window, { key: 'Enter' });
+            await fireEvent.keyDown(window, { key: 'Enter' });
 
-            expect(savedStrokes).toHaveLength(0);
+            expect(commitStroke.commit).not.toHaveBeenCalled();
             expect(mockAnnotationContext.isDrawing).toBe(false);
         });
-    });
-
-    it('does not add a polygon to the next new mask when its class picker is cancelled', async () => {
-        usePixelCanvases();
-        const savedMasks: Uint8Array[] = [];
-        const saveResults = [false, true];
-        useSegmentationMaskBrushMock.mockImplementationOnce(() => ({
-            finishBrush: vi.fn<FinishBrush>(async (mask) => {
-                if (!mask) return false;
-                savedMasks.push(mask);
-                return saveResults[savedMasks.length - 1];
-            })
-        }));
-        const { container } = render(SampleSegmentationMaskRect, {
-            props: {
-                ...baseProps,
-                shape: 'polygon',
-                sampleId: 'sample-1',
-                sample: { width: MASK_SIZE, height: MASK_SIZE, annotations: [] }
-            }
-        });
-        const rect = getDrawingRect(container);
-
-        drawPolygon(rect, [
-            [1, 1],
-            [3, 1],
-            [3, 3],
-            [1, 3]
-        ]);
-        // Lets the cancelled save finish before the next polygon.
-        await new Promise((resolve) => setTimeout(resolve));
-        drawPolygon(rect, [
-            [6, 6],
-            [9, 6],
-            [9, 9],
-            [6, 9]
-        ]);
-
-        expect(savedMasks).toHaveLength(2);
-        const firstPolygonPixel = pixelIndex({ x: 2, y: 2 });
-        const secondPolygonPixel = pixelIndex({ x: 7, y: 7 });
-        expect([savedMasks[1][firstPolygonPixel], savedMasks[1][secondPolygonPixel]]).toEqual([
-            0, 1
-        ]);
-    });
-
-    it('does not build a polygon on a save that is still pending', async () => {
-        usePixelCanvases();
-        const savedMasks: Uint8Array[] = [];
-        let failFirstSave: (() => void) | undefined;
-        useSegmentationMaskBrushMock.mockImplementationOnce(() => ({
-            finishBrush: vi.fn<FinishBrush>(async (mask) => {
-                if (!mask) return false;
-                savedMasks.push(mask);
-                if (savedMasks.length > 1) return true;
-                return new Promise<boolean>((resolve) => {
-                    failFirstSave = () => resolve(false);
-                });
-            })
-        }));
-        const { container } = renderWithMask('polygon');
-        const rect = getDrawingRect(container);
-        const firstPolygon: PolygonPoint[] = [
-            [1, 1],
-            [3, 1],
-            [3, 3],
-            [1, 3]
-        ];
-        const secondPolygon: PolygonPoint[] = [
-            [6, 6],
-            [9, 6],
-            [9, 9],
-            [6, 9]
-        ];
-
-        drawPolygon(rect, firstPolygon);
-        drawPolygon(rect, secondPolygon);
-        expect(savedMasks).toHaveLength(1);
-
-        failFirstSave?.();
-        await new Promise((resolve) => setTimeout(resolve));
-        drawPolygon(rect, secondPolygon);
-
-        expect(savedMasks).toHaveLength(2);
-        const firstPolygonPixel = pixelIndex({ x: 2, y: 2 });
-        const secondPolygonPixel = pixelIndex({ x: 7, y: 7 });
-        expect([savedMasks[1][firstPolygonPixel], savedMasks[1][secondPolygonPixel]]).toEqual([
-            0, 1
-        ]);
-    });
-
-    it('gives finishBrush an update that fails when the server rejects it', async () => {
-        usePixelCanvases();
-        const serverError = new Error('server down');
-        updateAnnotationOrThrowMock.mockRejectedValueOnce(serverError);
-        let updateResult: Promise<void> | undefined;
-        useSegmentationMaskBrushMock.mockImplementationOnce(() => ({
-            finishBrush: vi.fn<FinishBrush>(async (_mask, _annotation, _labels, update) => {
-                updateResult = update({
-                    annotation_id: 'annotation-1',
-                    collection_id: 'collection-1'
-                });
-                return true;
-            })
-        }));
-        const { container } = renderWithMask('polygon');
-
-        drawPolygon(getDrawingRect(container), [
-            [2, 2],
-            [6, 2],
-            [6, 6]
-        ]);
-
-        await expect(updateResult).rejects.toBe(serverError);
     });
 });

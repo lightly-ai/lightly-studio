@@ -2,7 +2,7 @@
     import {
         useSampleDetailsToolbarContext,
         type PolygonOutput
-    } from '$lib/contexts/SampleDetailsToolbar.svelte';
+    } from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
     import FinishAnnotationButton from '../FinishAnnotationButton/FinishAnnotationButton.svelte';
     import ToolOptionButton from '../ToolOptionButton/ToolOptionButton.svelte';
 
@@ -33,6 +33,7 @@
         OUTPUT_OPTIONS.find((option) => option.output === context.polygon.output)
     );
     const isMask = $derived(context.polygon.output === 'mask');
+    const isAllowed = (output: PolygonOutput) => allowedOutputs.includes(output);
 </script>
 
 <div class="absolute bottom-11 w-full">
@@ -46,12 +47,11 @@
             <span class="text-sm text-muted-foreground">Save as</span>
             <div class="flex overflow-hidden rounded-lg border border-border">
                 {#each OUTPUT_OPTIONS as option (option.output)}
-                    {@const isAllowed = allowedOutputs.includes(option.output)}
                     <ToolOptionButton
                         label={`Save as ${option.label.toLowerCase()}`}
-                        title={isAllowed ? option.hint : UNAVAILABLE_OUTPUT_TITLE}
+                        title={isAllowed(option.output) ? option.hint : UNAVAILABLE_OUTPUT_TITLE}
                         isActive={context.polygon.output === option.output}
-                        disabled={!isAllowed}
+                        disabled={!isAllowed(option.output)}
                         onclick={() => setPolygonOutput(option.output)}
                         class="flex-1"
                     >

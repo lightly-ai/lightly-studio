@@ -3,8 +3,8 @@ import { useOrbitControls } from '@threlte/extras';
 import { onMount } from 'svelte';
 import { get, writable, type Readable } from 'svelte/store';
 import { Raycaster } from 'three';
-import type { CuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/domain';
-import type { useUpdateCuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/useUpdateCuboidAnnotation';
+import type { CuboidAnnotation } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
+import type { useUpdateCuboidAnnotation } from '#lib/components/PointCloudLabelingWorkspace/useUpdateCuboidAnnotation/index.ts';
 import { createFaceDrag, computePointerResize } from './cuboidFaceDrag';
 
 type Face = Parameters<typeof createFaceDrag>[0]['face'];

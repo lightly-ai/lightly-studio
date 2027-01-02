@@ -1,6 +1,1 @@
-export {
-    colorForSeries,
-    assignSeriesColors,
-    extendedSeriesColor,
-    SERIES_COLORS
-} from './seriesColors';
+export { colorForSeries, assignSeriesColors } from './seriesColors';

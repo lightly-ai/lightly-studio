@@ -326,8 +326,9 @@ Supported methods:
 - [add_annotations_from_labelformat](../api/dataset.md#lightly_studio.ImageDataset.add_annotations_from_labelformat)
 - [add_annotations_from_pascal_voc_segmentations](../api/dataset.md#lightly_studio.ImageDataset.add_annotations_from_pascal_voc_segmentations)
  
-If the input is a COCO prediction file, LightlyStudio reads the `score` field and stores it as
-annotation confidence.
+LightlyStudio stores the confidence of predictions as annotation confidence. In COCO files, it reads
+the `score` field, for boxes only. In YOLO label files, it reads the optional confidence at the end of
+each line, for boxes and polygons.
 
 ### Reading annotations
 

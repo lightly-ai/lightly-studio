@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Quaternion, Vector3 } from 'three';
-import { createAnnotationFixture } from '../domain/fixtures';
+import { createAnnotationFixture } from '../domain/domain.testHelpers';
 import { getAnnotationPointClipping } from './annotationPointClipping';
 
 describe('annotation point clipping', () => {

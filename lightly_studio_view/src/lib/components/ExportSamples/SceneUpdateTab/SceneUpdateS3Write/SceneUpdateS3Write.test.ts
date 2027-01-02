@@ -6,8 +6,8 @@ const mocks = vi.hoisted(() => ({
     exportCollectionSceneUpdateWrite: vi.fn()
 }));
 
-vi.mock('$lib/api/lightly_studio_local', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/api/lightly_studio_local')>()),
+vi.mock('#lib/api/lightly_studio_local/index.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/api/lightly_studio_local/index.ts')>()),
     exportCollectionSceneUpdateWrite: mocks.exportCollectionSceneUpdateWrite
 }));
 
@@ -18,7 +18,12 @@ const requestBody = {
     topic: '/perception/detections_3d',
     suffix: '_labeled'
 };
-const defaultProps = { collectionId: 'c1', canExport: true, requestBody: () => requestBody };
+const defaultProps = {
+    collectionId: 'c1',
+    canExport: true,
+    requestBody: () => requestBody,
+    requestQuery: () => undefined
+};
 
 async function enterBucket(bucketUri: string) {
     await fireEvent.click(screen.getByTestId('scene-update-recording-path-checkbox'));

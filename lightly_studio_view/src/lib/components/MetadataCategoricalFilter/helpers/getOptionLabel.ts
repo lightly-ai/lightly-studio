@@ -1,4 +1,4 @@
-import type { CategoricalMetadataBucket } from '$lib/hooks/useCategoricalMetadataDistribution/types';
+import type { CategoricalMetadataBucket } from '#lib/hooks/useCategoricalMetadataDistribution/types.ts';
 import type { FilterOption } from './buildOptions';
 
 export function getOptionLabel(

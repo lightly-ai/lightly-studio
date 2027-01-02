@@ -2,7 +2,7 @@ import { render } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PointCloudWorkspaceContext } from './provider/types';
-import Harness from './UsePointCloudTickNavigationHarness.svelte';
+import Harness from './UsePointCloudTickNavigationHarness.test.svelte';
 import type { usePointCloudTickNavigation } from './usePointCloudTickNavigation.svelte';
 
 interface QueryState {

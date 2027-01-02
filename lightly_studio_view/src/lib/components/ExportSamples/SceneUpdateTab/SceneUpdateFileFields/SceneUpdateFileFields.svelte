@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { FormField } from '$lib/components';
-    import { Input } from '$lib/components/ui/input';
+    import { FormField } from '#lib/components/index.ts';
+    import { Input } from '#lib/components/ui/input/index.ts';
     import { isValidSuffix } from '../sceneUpdateFileOptions';
 
     interface Props {

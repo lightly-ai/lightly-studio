@@ -25,12 +25,23 @@ from lightly_studio.models.ingestion_job import (
     AddMcapsFromPathBody,
     AddVideosBody,
     AddVideosFromPathBody,
+    EmbedAnnotationsBody,
     EmbedSamplesBody,
 )
 from lightly_studio.models.mcap_group_component_definition import (
     McapComponentsCreateRequest,
     McapDataType,
     McapDefinitionUpdateRequest,
+)
+from lightly_studio.models.mcap_group_sequence import (
+    McapSequenceCreateRequest,
+    McapSequenceCreateResponse,
+)
+from lightly_studio.models.recording import (
+    RecordingCreateRequest,
+    RecordingFormat,
+    RecordingView,
+    ReferenceFramesSetRequest,
 )
 from lightly_studio.models.sensor_calibration import (
     SensorCalibrationAddRequest,
@@ -203,6 +214,8 @@ class HttpIngestionTransport:
     def embed_videos(self, collection_id: UUID, sample_ids: Sequence[UUID]) -> None:
         """Compute embeddings for videos with the default video embedding model.
 
+        The videos of the collection without an embedding of the default model get one too.
+
         Raises:
             ValueError: If a sample is not in the collection.
             JobFailedError: If the job fails.
@@ -211,6 +224,19 @@ class HttpIngestionTransport:
             client=self._client,
             path=f"/collections/{collection_id}/samples:embedVideos",
             body=EmbedSamplesBody(sample_ids=sample_ids),
+        )
+
+    def embed_annotations(self, collection_id: UUID) -> None:
+        """Compute embeddings for the annotations of an annotation source that have no embedding.
+
+        Raises:
+            ValueError: If the collection is not an annotation source.
+            JobFailedError: If the job fails.
+        """
+        http_job.run_job(
+            client=self._client,
+            path=f"/collections/{collection_id}/samples:embedAnnotations",
+            body=EmbedAnnotationsBody(),
         )
 
     def add_group_samples(
@@ -322,6 +348,51 @@ class HttpIngestionTransport:
         http_requests.post(
             client=self._client,
             path=f"/collections/{collection_id}:updateMcapDefinition",
+            body=request.model_dump(mode="json"),
+        )
+
+    def create_recording(
+        self, dataset_id: UUID, uri: str, recording_format: RecordingFormat
+    ) -> RecordingView:
+        """Add an MCAP recording to a dataset. The server does not read the file.
+
+        Raises:
+            ValueError: If the dataset does not exist, or if `uri` is not an MCAP file on the
+                server or in a cloud bucket.
+        """
+        request = RecordingCreateRequest(uri=uri, format=recording_format)
+        body = http_requests.post(
+            client=self._client,
+            path=f"/datasets/{dataset_id}/recordings",
+            body=request.model_dump(mode="json"),
+        )
+        return RecordingView.model_validate(obj=body)
+
+    def create_mcap_sequence(self, collection_id: UUID, recording_id: UUID) -> UUID:
+        """Add an MCAP sequence for a recording to a sequence collection.
+
+        Raises:
+            ValueError: If the collection does not exist or is not a sequence collection, or if
+                the recording does not exist or is in a different dataset.
+        """
+        request = McapSequenceCreateRequest(recording_id=recording_id)
+        body = http_requests.post(
+            client=self._client,
+            path=f"/collections/{collection_id}/mcap_sequences",
+            body=request.model_dump(mode="json"),
+        )
+        return McapSequenceCreateResponse.model_validate(obj=body).sample_id
+
+    def set_reference_frame_ids(self, recording_id: UUID, frame_ids: Sequence[str]) -> None:
+        """Set the frames the scene of an MCAP recording can be shown in, in menu order.
+
+        Raises:
+            httpx.HTTPStatusError: If the recording does not exist.
+        """
+        request = ReferenceFramesSetRequest(reference_frame_ids=list(frame_ids))
+        http_requests.post(
+            client=self._client,
+            path=f"/recordings/{recording_id}:setReferenceFrames",
             body=request.model_dump(mode="json"),
         )
 

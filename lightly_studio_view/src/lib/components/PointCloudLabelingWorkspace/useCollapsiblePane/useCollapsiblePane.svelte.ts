@@ -1,6 +1,6 @@
 import { fromStore } from 'svelte/store';
 import type { PaneAPI } from 'paneforge';
-import { useSessionStorage } from '$lib/hooks/useSessionStorage/useSessionStorage';
+import { useSessionStorage } from '#lib/hooks/useSessionStorage/useSessionStorage.ts';
 
 /** Keeps a collapsible pane and its session preference synchronized. */
 export function useCollapsiblePane(storageKey: string) {

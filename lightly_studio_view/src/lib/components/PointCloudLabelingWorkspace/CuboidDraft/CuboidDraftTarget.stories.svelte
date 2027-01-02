@@ -4,7 +4,7 @@
     import { OrbitControls } from '@threlte/extras';
     import * as THREE from 'three';
     import { fn } from 'storybook/test';
-    import CuboidDraftPlayground from './CuboidDraftPlayground.svelte';
+    import CuboidDraftPlayground from './CuboidDraftPlayground.test.svelte';
 
     /** Points on the faces of a box that is turned around the vertical axis. */
     function createObjectPoints(

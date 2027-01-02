@@ -41,3 +41,26 @@ export const Error: Story = {
         await expect(examples.retry).toHaveBeenCalledOnce();
     }
 };
+
+export const Video: Story = {
+    args: { sampleType: 'video' },
+    play: async ({ canvas }) => {
+        await expect(canvas.getByText(/Videos with this tag guide the search/)).toBeVisible();
+    }
+};
+
+export const VideoLoading: Story = {
+    args: { sampleType: 'video', examples: { ...examples, status: 'loading-images' } },
+    play: async ({ canvas }) => {
+        await expect(canvas.getByRole('status')).toHaveTextContent('Loading example videos…');
+    }
+};
+
+export const VideoError: Story = {
+    args: { sampleType: 'video', examples: { ...examples, status: 'images-error' } },
+    play: async ({ canvas }) => {
+        await expect(canvas.getByRole('alert')).toHaveTextContent(
+            'Could not load the example videos.'
+        );
+    }
+};

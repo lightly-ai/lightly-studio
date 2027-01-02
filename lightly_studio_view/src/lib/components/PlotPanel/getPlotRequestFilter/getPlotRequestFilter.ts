@@ -21,7 +21,7 @@ export function getPlotRequestFilter<T extends { sample_filter?: object | null }
     const keptEntries = Object.entries(sampleFilter ?? {}).filter(
         ([key, value]) => !PLOT_IGNORED_SAMPLE_FILTER_KEYS.includes(key) && !isEmptyValue(value)
     );
-    // The image and video filters have an optional sample_filter, so the filter without it is
+    // The grid filters have an optional sample_filter, so the filter without it is
     // still a valid T. TypeScript cannot prove this for a generic T.
     if (keptEntries.length === 0) return rest as T;
 

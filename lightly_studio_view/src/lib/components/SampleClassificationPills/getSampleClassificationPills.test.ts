@@ -3,7 +3,7 @@ import {
     AnnotationType,
     type AnnotationLabel,
     type AnnotationView
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 import { getSampleClassificationPills } from './getSampleClassificationPills';
 
 const BASE_ANNOTATION_FIELDS = {

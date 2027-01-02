@@ -10,9 +10,9 @@ import {
     readCollectionHierarchyQueryKey,
     readImageQueryKey,
     readTagsQueryKey
-} from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import { getAnnotationsInfiniteQueryKeyPrefix } from '$lib/hooks/useAnnotationsInfinite/createAnnotationsInfiniteOptions';
-import { getImagesInfiniteQueryKeyPrefix } from '$lib/hooks/useImagesInfinite/createImagesInfiniteOptions';
+} from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import { getAnnotationsInfiniteQueryKeyPrefix } from '#lib/hooks/useAnnotationsInfinite/createAnnotationsInfiniteOptions.ts';
+import { getImagesInfiniteQueryKeyPrefix } from '#lib/hooks/useImagesInfinite/createImagesInfiniteOptions.ts';
 import { useInvalidateAnnotationSourceQueries } from './useInvalidateAnnotationSourceQueries';
 
 vi.mock('@tanstack/svelte-query', async (importOriginal) => ({

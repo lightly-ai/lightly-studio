@@ -1,5 +1,5 @@
 import { afterNavigate } from '$app/navigation';
-import { usePostHog } from '$lib/hooks/usePostHog';
+import { usePostHog } from '#lib/hooks/usePostHog.ts';
 
 type SampleType = 'image' | 'video' | 'video_frame';
 

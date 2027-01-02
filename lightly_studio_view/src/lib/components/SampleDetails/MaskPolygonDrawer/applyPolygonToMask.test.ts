@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PolygonPoint } from '$lib/utils';
+import type { PolygonPoint } from '#lib/utils/index.ts';
 import { applyPolygonToMask } from './applyPolygonToMask';
 
 const WIDTH = 6;

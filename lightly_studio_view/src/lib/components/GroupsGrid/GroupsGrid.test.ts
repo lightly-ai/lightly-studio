@@ -2,16 +2,16 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 import { writable } from 'svelte/store';
 import GroupsGridTestWrapper from './GroupsGridTestWrapper.test.svelte';
-import type { GroupView, ImageView } from '$lib/api/lightly_studio_local/types.gen';
+import type { GroupView, ImageView } from '#lib/api/lightly_studio_local/types.gen.ts';
 
-vi.mock('$env/static/public', () => ({
+vi.mock('$app/env/public', () => ({
     PUBLIC_VIDEOS_MEDIA_URL: '/api/videos',
     PUBLIC_VIDEOS_FRAMES_MEDIA_URL: '/api/video-frames',
     PUBLIC_SAMPLES_URL: '/api/images',
     PUBLIC_LIGHTLY_STUDIO_API_URL: 'http://mock-url.com/api'
 }));
 
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => ({
         sampleSize: writable({ width: 6, height: 200 })
     })

@@ -5,9 +5,9 @@ import {
     formatFloat,
     formatInteger,
     formatPercent
-} from '$lib/utils';
+} from '#lib/utils/index.ts';
 import escape from 'lodash-es/escape';
-import { assignSeriesColors, GROUPED_GRID_TOP_PX } from '$lib/components/BarChart';
+import { assignSeriesColors, GROUPED_GRID_TOP_PX } from '#lib/components/BarChart/index.ts';
 import type { HistogramData, HistogramRange, HistogramSeries } from './types';
 
 // Same accent as BarChart (the Lightly primary green, --color-lightly-primary).

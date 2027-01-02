@@ -1,8 +1,8 @@
 <script lang="ts">
     import Eye from '@lucide/svelte/icons/eye';
     import EyeOff from '@lucide/svelte/icons/eye-off';
-    import { Button } from '$lib/components/ui/button';
-    import { Tooltip } from '$lib/components/ui/tooltip';
+    import { Button } from '#lib/components/ui/button/index.ts';
+    import { Tooltip } from '#lib/components/ui/tooltip/index.ts';
 
     interface Props {
         /** What the button hides, e.g. "annotation" or "source". */

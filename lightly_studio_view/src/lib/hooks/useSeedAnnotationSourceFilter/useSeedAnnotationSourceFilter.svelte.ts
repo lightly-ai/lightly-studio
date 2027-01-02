@@ -1,5 +1,5 @@
-import { useAnnotationCollections } from '$lib/hooks/useAnnotationCollections/useAnnotationCollections';
-import { useAnnotationCollectionsFilter } from '$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter';
+import { useAnnotationCollections } from '#lib/hooks/useAnnotationCollections/useAnnotationCollections.ts';
+import { useAnnotationCollectionsFilter } from '#lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter.ts';
 
 /**
  * Fills the annotation source filter with the sources of the collection on screen.

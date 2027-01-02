@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import PlotPanelLegend from './PlotPanelLegend.svelte';
 import { FILTERED_COLOR, HIDDEN_COLOR, NOT_FILTERED_COLOR } from './plotColorUtils';
-import { getColorByLabel } from '$lib/utils';
+import { getColorByLabel } from '#lib/utils/index.ts';
 
 describe('PlotPanelLegend', () => {
     it('renders the fixed entries and the custom legend list', () => {

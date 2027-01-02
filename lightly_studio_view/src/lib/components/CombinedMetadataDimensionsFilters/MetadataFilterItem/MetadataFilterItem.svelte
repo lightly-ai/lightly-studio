@@ -1,8 +1,8 @@
 <script lang="ts">
-    import { Slider } from '$lib/components/ui/slider/index.js';
-    import MetadataFieldHeader from '$lib/components/MetadataFieldHeader/MetadataFieldHeader.svelte';
-    import type { MetadataBounds, MetadataValues } from '$lib/services/types';
-    import { NumericRangeInputs } from '$lib/components/NumericRangeInputs';
+    import { Slider } from '#lib/components/ui/slider/index.js';
+    import MetadataFieldHeader from '#lib/components/MetadataFieldHeader/MetadataFieldHeader.svelte';
+    import type { MetadataBounds, MetadataValues } from '#lib/services/types.ts';
+    import { NumericRangeInputs } from '#lib/components/NumericRangeInputs/index.ts';
     import { fromTick, getSliderTickCount, toTick } from './MetadataFilterItem.helpers';
 
     type MetadataBound = MetadataBounds[string];

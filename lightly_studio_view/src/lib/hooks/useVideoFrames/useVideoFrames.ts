@@ -3,7 +3,7 @@ import {
     type FrameView,
     type SampleView,
     type VideoView
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 import { writable } from 'svelte/store';
 
 /**

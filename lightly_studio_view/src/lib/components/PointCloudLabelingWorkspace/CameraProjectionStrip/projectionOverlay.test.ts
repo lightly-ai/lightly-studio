@@ -3,10 +3,10 @@ import type {
     AnnotationView,
     CameraProjectionView,
     Cuboid3dAnnotationView
-} from '$lib/api/lightly_studio_local/types.gen';
-import type { PointBatch } from '$lib/components/PointCloudViewer';
-import { createSegmentedPointBatch } from '$lib/hooks/useCloudPointFrame/createSegmentedPointBatch';
-import { mergePointBatches } from '$lib/hooks/useCloudPointFrame/mergePointBatches';
+} from '#lib/api/lightly_studio_local/types.gen.ts';
+import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
+import { createSegmentedPointBatch } from '#lib/hooks/useCloudPointFrame/createSegmentedPointBatch.ts';
+import { mergePointBatches } from '#lib/hooks/useCloudPointFrame/mergePointBatches.ts';
 import { DEFAULT_PROJECTION_SETTINGS } from './projectionSettings';
 import {
     DASH_PATTERN_PX,

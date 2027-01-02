@@ -7,17 +7,17 @@
         type RegisteredOperatorMetadata,
         type SampleType,
         OperatorScope
-    } from '$lib/api/lightly_studio_local';
+    } from '#lib/api/lightly_studio_local/index.ts';
     import Loader2 from '@lucide/svelte/icons/loader-circle';
     import AlertCircle from '@lucide/svelte/icons/alert-circle';
     import ChevronRight from '@lucide/svelte/icons/chevron-right';
-    import * as Dialog from '$lib/components/ui/dialog';
-    import { useOperatorsDialog } from '$lib/hooks/useOperatorsDialog/useOperatorsDialog';
-    import OperatorDialog from '$lib/components/Operator/OperatorDialog.svelte';
+    import * as Dialog from '#lib/components/ui/dialog/index.ts';
+    import { useOperatorsDialog } from '#lib/hooks/useOperatorsDialog/useOperatorsDialog.ts';
+    import OperatorDialog from '#lib/components/Operator/OperatorDialog.svelte';
     import {
         useOperatorContext,
         type PageContext
-    } from '$lib/hooks/useOperatorContext/useOperatorContext';
+    } from '#lib/hooks/useOperatorContext/useOperatorContext.ts';
 
     let operators: RegisteredOperatorMetadata[] = $state([]);
     let selectedOperatorId: string | undefined = $state(undefined);

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import Histogram from './Histogram.svelte';
-import { empty, normal, singleBin } from './fixtures';
+import { empty, normal, singleBin } from './Histogram.testHelpers';
 
 const defaultProps = { data: normal };
 

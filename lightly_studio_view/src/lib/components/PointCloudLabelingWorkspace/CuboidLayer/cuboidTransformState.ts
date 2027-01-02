@@ -1,6 +1,6 @@
 import { readonly, writable } from 'svelte/store';
-import type * as Domain from '$lib/components/PointCloudLabelingWorkspace/domain';
-import type { useUpdateCuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/useUpdateCuboidAnnotation';
+import type * as Domain from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
+import type { useUpdateCuboidAnnotation } from '#lib/components/PointCloudLabelingWorkspace/useUpdateCuboidAnnotation/index.ts';
 
 type Transform = Parameters<
     ReturnType<typeof useUpdateCuboidAnnotation>['handleCuboidTransform']

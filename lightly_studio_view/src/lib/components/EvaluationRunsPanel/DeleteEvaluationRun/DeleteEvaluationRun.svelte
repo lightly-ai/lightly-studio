@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { Button } from '$lib/components';
-    import * as Dialog from '$lib/components/ui/dialog';
+    import { Button } from '#lib/components/index.ts';
+    import * as Dialog from '#lib/components/ui/dialog/index.ts';
     import Trash2 from '@lucide/svelte/icons/trash-2';
     import { useDeleteEvaluationRun } from './useDeleteEvaluationRun.svelte';
 

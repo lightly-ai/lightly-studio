@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as tanstackQuery from '@tanstack/svelte-query';
-import * as svelteQueryGen from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import * as svelteQueryGen from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import {
     buildMcapSequenceAnnotationCountsRequest,
     useMcapSequenceAnnotationCounts

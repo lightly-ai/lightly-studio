@@ -1,7 +1,7 @@
 import { get, writable } from 'svelte/store';
 import type { ComponentProps } from 'svelte';
-import { SelectList } from '$lib/components/SelectList';
-import type { useSelectClassDialog } from '$lib/hooks';
+import { SelectList } from '#lib/components/SelectList/index.ts';
+import type { useSelectClassDialog } from '#lib/hooks/index.ts';
 
 type ListItem = ComponentProps<typeof SelectList>['items'][number];
 type OnConfirm = ReturnType<typeof useSelectClassDialog>['handleConfirm'];

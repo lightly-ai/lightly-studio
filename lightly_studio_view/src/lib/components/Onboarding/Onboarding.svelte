@@ -1,7 +1,7 @@
 <script lang="ts">
     import { goto } from '$app/navigation';
-    import { routeHelpers } from '$lib/routes';
-    import { usePostHog, useOnboarding, TOUR_VERSION, useGlobalStorage } from '$lib/hooks';
+    import { routeHelpers } from '#lib/routes.ts';
+    import { usePostHog, useOnboarding, TOUR_VERSION, useGlobalStorage } from '#lib/hooks/index.ts';
     import { get } from 'svelte/store';
     import { onDestroy, onMount } from 'svelte';
     import {

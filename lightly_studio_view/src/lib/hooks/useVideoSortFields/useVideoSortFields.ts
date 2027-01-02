@@ -1,6 +1,6 @@
 import { derived, type Readable } from 'svelte/store';
-import type { VideoSortFieldExpr } from '$lib/api/lightly_studio_local';
-import { useMetadataFilters } from '$lib/hooks/useMetadataFilters/useMetadataFilters';
+import type { VideoSortFieldExpr } from '#lib/api/lightly_studio_local/index.ts';
+import { useMetadataFilters } from '#lib/hooks/useMetadataFilters/useMetadataFilters.ts';
 
 export interface ColumnSortField {
     source: VideoSortFieldExpr['source'];

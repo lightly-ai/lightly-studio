@@ -2,8 +2,8 @@ import { render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import type { PolygonPoint } from '$lib/utils';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import type { PolygonPoint } from '#lib/utils/index.ts';
 import PolygonDrawLayer from './PolygonDrawLayer.svelte';
 import { usePolygonDraft } from './usePolygonDraft';
 
@@ -18,7 +18,7 @@ vi.mock('svelte-sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } })
 vi.mock('$app/state', () => ({
     page: { params: { dataset_id: 'dataset-1', collection_type: 'images' } }
 }));
-vi.mock('$lib/hooks', async (importOriginal) => ({
+vi.mock('#lib/hooks/index.ts', async (importOriginal) => ({
     ...((await importOriginal()) as object),
     usePostHog: () => ({ trackEvent: mocks.trackEvent }),
     useAnnotationLabelContext: () => ({

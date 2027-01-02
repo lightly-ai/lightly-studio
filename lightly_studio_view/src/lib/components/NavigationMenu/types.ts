@@ -10,6 +10,7 @@ export type NavigationMenuItem = {
 };
 
 export type BreadcrumbLevel = {
+    collectionId: string;
     selected: NavigationMenuItem;
     siblings: NavigationMenuItem[];
 };

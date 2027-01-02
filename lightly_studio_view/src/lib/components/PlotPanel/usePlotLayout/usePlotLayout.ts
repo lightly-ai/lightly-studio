@@ -1,6 +1,6 @@
 import { derived, get, writable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
-import type { ProjectionAxes } from '$lib/api/lightly_studio_local';
+import type { ProjectionAxes } from '#lib/api/lightly_studio_local/index.ts';
 import { embedTextAxes } from '../PlotTextAxesInputs/embedTextAxes';
 import { createEmptyTextAxesDraft } from '../PlotTextAxesInputs/textAxesDraft';
 

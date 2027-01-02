@@ -11,6 +11,7 @@
         title: 'Components/Sampling/SamplingCountField',
         component: SamplingCountField,
         args: {
+            sampleType: 'image',
             available: VIEW_SIZE,
             count: DEFAULT_COUNT,
             disabled: false,
@@ -63,5 +64,14 @@
         const input = canvas.getByRole('spinbutton', { name: 'Maximum images to keep' });
         await expect(input).toHaveAttribute('min', '2');
         await expect(input).toHaveAccessibleDescription(/at least 2/);
+    }}
+/>
+
+<Story
+    name="Videos"
+    args={{ sampleType: 'video' }}
+    play={async ({ canvas }) => {
+        const input = canvas.getByRole('spinbutton', { name: 'Number of videos' });
+        await expect(input).toHaveAccessibleDescription('12 available');
     }}
 />

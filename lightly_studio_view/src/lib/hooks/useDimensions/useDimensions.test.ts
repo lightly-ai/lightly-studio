@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import * as loadDimensionBoundsModule from '$lib/services/loadDimensionBounds';
+import * as loadDimensionBoundsModule from '#lib/services/loadDimensionBounds.ts';
 import { waitFor } from '@testing-library/svelte';
 import { get, writable } from 'svelte/store';
 

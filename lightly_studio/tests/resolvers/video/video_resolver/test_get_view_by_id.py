@@ -1,3 +1,5 @@
+from uuid import UUID
+
 import pytest
 from sqlmodel import Session
 
@@ -37,6 +39,10 @@ def test_get_view_by_id(db_session: Session) -> None:
 
     assert result is not None
     assert result.file_name == "sample1.mp4"
+
+
+def test_get_view_by_id__not_found(db_session: Session) -> None:
+    assert video_resolver.get_view_by_id(session=db_session, sample_id=UUID(int=1)) is None
 
 
 @pytest.mark.parametrize(("rotation_deg", "expected_size"), [(0, (64, 32)), (90, (32, 64))])

@@ -36,5 +36,3 @@ export const useFramesFilter = () => {
         updateSampleIds
     };
 };
-
-export { getFrameFilter };

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { writable } from 'svelte/store';
-import { SampleType } from '$lib/api/lightly_studio_local';
-import type { McapSequenceFilter } from '$lib/api/lightly_studio_local/types.gen';
+import { SampleType } from '#lib/api/lightly_studio_local/index.ts';
+import type { McapSequenceFilter } from '#lib/api/lightly_studio_local/types.gen.ts';
 import type { TextEmbedding } from '../useGlobalStorage';
 
 const useAdjacentSamplesMock = vi.fn();
@@ -10,7 +10,8 @@ const mcapSequenceFilterStore = writable<McapSequenceFilter | null>(null);
 const textEmbeddingStore = writable<TextEmbedding | undefined>(undefined);
 
 vi.mock('../useAdjacentSamples/useAdjacentSamples', () => ({
-    useAdjacentSamples: (...args: unknown[]) => useAdjacentSamplesMock(...args)
+    useAdjacentSamples: (getParams: () => unknown) =>
+        useAdjacentSamplesMock({ params: getParams() })
 }));
 
 vi.mock('../useMcapSequenceFilters/useMcapSequenceFilters', () => ({
@@ -31,7 +32,7 @@ import { useAdjacentMcapSequences } from './useAdjacentMcapSequences';
 describe('useAdjacentMcapSequences', () => {
     beforeEach(() => {
         useAdjacentSamplesMock.mockReset();
-        useAdjacentSamplesMock.mockReturnValue({ query: 'query-result', refetch: vi.fn() });
+        useAdjacentSamplesMock.mockReturnValue({ query: 'query-result' });
         filterParamsStore.set(null);
         mcapSequenceFilterStore.set(null);
         textEmbeddingStore.set(undefined);
@@ -46,10 +47,10 @@ describe('useAdjacentMcapSequences', () => {
         mcapSequenceFilterStore.set(filter);
         textEmbeddingStore.set({ embedding: [0.12, 0.34], queryText: 'cars' });
 
-        const result = useAdjacentMcapSequences({
+        const result = useAdjacentMcapSequences(() => ({
             sampleId: 'sequence-1',
             collectionId: 'collection-1'
-        });
+        }));
 
         expect(useAdjacentSamplesMock).toHaveBeenCalledWith({
             params: {
@@ -62,7 +63,7 @@ describe('useAdjacentMcapSequences', () => {
                 }
             }
         });
-        expect(result).toEqual({ query: 'query-result', refetch: expect.any(Function) });
+        expect(result).toEqual({ query: 'query-result' });
     });
 
     it('sends no filter when the grid filter is for another collection', () => {
@@ -72,13 +73,13 @@ describe('useAdjacentMcapSequences', () => {
             sample_filter: { tag_ids: ['tag-of-collection-2'] }
         });
 
-        useAdjacentMcapSequences({ sampleId: 'sequence-1', collectionId: 'collection-1' });
+        useAdjacentMcapSequences(() => ({ sampleId: 'sequence-1', collectionId: 'collection-1' }));
 
         expect(useAdjacentSamplesMock.mock.calls[0][0].params.body.filters).toBeUndefined();
     });
 
     it('sends no filter and no text embedding when the grid has none', () => {
-        useAdjacentMcapSequences({ sampleId: 'sequence-1', collectionId: 'collection-1' });
+        useAdjacentMcapSequences(() => ({ sampleId: 'sequence-1', collectionId: 'collection-1' }));
 
         expect(useAdjacentSamplesMock).toHaveBeenCalledWith({
             params: {

@@ -14,7 +14,7 @@ export const useCardView = (getIsActive: () => boolean) => {
         if (!getIsActive() || view === 'compact' || event.key !== 'Escape' || event.repeat) return;
         if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
         event.preventDefault();
-        event.stopPropagation();
+        event.stopImmediatePropagation();
         view = 'compact';
     };
 

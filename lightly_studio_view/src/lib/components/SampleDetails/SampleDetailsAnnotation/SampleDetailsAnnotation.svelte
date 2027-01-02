@@ -1,16 +1,16 @@
 <script lang="ts">
-    import { SampleAnnotation } from '$lib/components';
-    import { useSettings } from '$lib/hooks/useSettings';
+    import { SampleAnnotation } from '#lib/components/index.ts';
+    import { useSettings } from '#lib/hooks/useSettings.ts';
     import { getBoundingBox } from '../../SampleAnnotation/utils';
-    import type { BoundingBox } from '$lib/types';
-    import type { AnnotationView } from '$lib/api/lightly_studio_local';
+    import type { BoundingBox } from '#lib/types.ts';
+    import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
     import SelectableSvgGroup from '../../SelectableSvgGroup/SelectableSvgGroup.svelte';
-    import { useAnnotation } from '$lib/hooks/useAnnotation/useAnnotation';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-    import { addAnnotationUpdateToUndoStack } from '$lib/services/addAnnotationUpdateToUndoStack';
-    import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
+    import { useAnnotation } from '#lib/hooks/useAnnotation/useAnnotation.ts';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+    import { addAnnotationUpdateToUndoStack } from '#lib/services/addAnnotationUpdateToUndoStack.ts';
+    import { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
     import { onDestroy } from 'svelte';
-    import { shouldShowBoundingBoxForAnnotation } from '$lib/utils/shouldShowBoundingBoxForAnnotation';
+    import { shouldShowBoundingBoxForAnnotation } from '#lib/utils/shouldShowBoundingBoxForAnnotation.ts';
 
     const {
         annotation,

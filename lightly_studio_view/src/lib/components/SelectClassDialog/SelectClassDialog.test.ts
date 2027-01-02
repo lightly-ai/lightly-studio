@@ -1,13 +1,13 @@
-import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 
 import SelectClassDialog from './SelectClassDialog.svelte';
-import { useCanCreateAnnotationClass } from '$lib/hooks/useCanCreateAnnotationClass/useCanCreateAnnotationClass';
+import { useCanCreateAnnotationClass } from '#lib/hooks/useCanCreateAnnotationClass/useCanCreateAnnotationClass.ts';
 import { createRawSnippet, type ComponentProps } from 'svelte';
 
-vi.mock('$lib/hooks/useCanCreateAnnotationClass/useCanCreateAnnotationClass', () => ({
+vi.mock('#lib/hooks/useCanCreateAnnotationClass/useCanCreateAnnotationClass.ts', () => ({
     useCanCreateAnnotationClass: vi.fn(() => true)
 }));
 
@@ -15,26 +15,6 @@ const defaultTrackProps = {
     showTrackSelect: true,
     tracks: [{ object_track_id: 'track-1', object_track_number: 1, annotation_class_name: 'cat' }]
 };
-
-// bits-ui Select uses pointer-capture and scrollIntoView APIs that jsdom doesn't implement.
-const originalHasPointerCapture = Element.prototype.hasPointerCapture;
-const originalSetPointerCapture = Element.prototype.setPointerCapture;
-const originalReleasePointerCapture = Element.prototype.releasePointerCapture;
-const originalScrollIntoView = Element.prototype.scrollIntoView;
-
-beforeAll(() => {
-    Element.prototype.hasPointerCapture = vi.fn(() => false);
-    Element.prototype.setPointerCapture = vi.fn();
-    Element.prototype.releasePointerCapture = vi.fn();
-    Element.prototype.scrollIntoView = vi.fn();
-});
-
-afterAll(() => {
-    Element.prototype.hasPointerCapture = originalHasPointerCapture;
-    Element.prototype.setPointerCapture = originalSetPointerCapture;
-    Element.prototype.releasePointerCapture = originalReleasePointerCapture;
-    Element.prototype.scrollIntoView = originalScrollIntoView;
-});
 
 describe('SelectClassDialog', () => {
     const renderDialog = (
@@ -134,6 +114,24 @@ describe('SelectClassDialog', () => {
 
         expect(onCancel).toHaveBeenCalledTimes(1);
         expect(onConfirm).not.toHaveBeenCalled();
+    });
+
+    it('cancels on Escape and does not keep the class for the next time', async () => {
+        const user = userEvent.setup();
+        const { onConfirm, onCancel, rerender } = renderDialog();
+        await user.click(await screen.findByRole('option', { name: 'cat' }));
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled());
+
+        await user.keyboard('{Escape}');
+
+        await waitFor(() => expect(screen.queryByText('Select a Class')).not.toBeInTheDocument());
+        expect(onCancel).toHaveBeenCalledOnce();
+        expect(onConfirm).not.toHaveBeenCalled();
+
+        await rerender({ open: false });
+        await rerender({ open: true });
+
+        expect(await screen.findByRole('button', { name: 'Confirm' })).toBeDisabled();
     });
 
     it('selects a newly typed class name before explicit mouse confirmation', async () => {

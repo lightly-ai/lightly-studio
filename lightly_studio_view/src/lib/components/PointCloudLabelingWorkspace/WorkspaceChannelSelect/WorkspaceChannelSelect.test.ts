@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import type { ChannelSummaryView } from '$lib/api/lightly_studio_local/types.gen';
+import type { ChannelSummaryView } from '#lib/api/lightly_studio_local/types.gen.ts';
 import WorkspaceChannelSelect from './WorkspaceChannelSelect.svelte';
 
 const channels: ChannelSummaryView[] = [

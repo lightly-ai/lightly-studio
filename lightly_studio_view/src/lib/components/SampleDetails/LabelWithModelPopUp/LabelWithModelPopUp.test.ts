@@ -1,7 +1,10 @@
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { describe, it, expect, vi } from 'vitest';
 import type { ComponentProps } from 'svelte';
-import type { LabelingModelView, ModelAnnotationPreview } from '$lib/api/lightly_studio_local';
+import type {
+    LabelingModelView,
+    ModelAnnotationPreview
+} from '#lib/api/lightly_studio_local/index.ts';
 import LabelWithModelPopUp from './LabelWithModelPopUp.svelte';
 
 type LabelWithModel = ComponentProps<typeof LabelWithModelPopUp>['labelWithModel'];
@@ -80,6 +83,20 @@ describe('LabelWithModelPopUp', () => {
         expect(labelWithModel.save).toHaveBeenCalledOnce();
         expect(labelWithModel.generate).toHaveBeenCalledOnce();
         expect(screen.queryByRole('button', { name: 'Run model' })).not.toBeInTheDocument();
+    });
+
+    it('blocks another run while the model runs', async () => {
+        const isRunning = { isGenerating: true, canGenerate: false };
+        const { rerender } = render(LabelWithModelPopUp, {
+            props: { ...defaultProps, labelWithModel: makeLabelWithModel(isRunning) }
+        });
+        expect(screen.getByRole('button', { name: 'Running…' })).toBeDisabled();
+
+        await rerender({
+            ...defaultProps,
+            labelWithModel: makeLabelWithModel({ ...isRunning, predictions: [PREVIEW] })
+        });
+        expect(screen.getByRole('button', { name: 'Run again' })).toBeDisabled();
     });
 
     it('blocks a model change while saving', () => {

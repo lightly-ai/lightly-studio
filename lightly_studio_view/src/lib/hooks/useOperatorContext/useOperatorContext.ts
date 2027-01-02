@@ -8,7 +8,7 @@ import type {
     OperatorContextRequest,
     OperatorScope,
     SampleType
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 import {
     isSampleDetailsRoute,
     isFrameDetailsRoute,
@@ -19,11 +19,11 @@ import {
     isVideoFramesRoute,
     isAnnotationsRoute,
     isCaptionsRoute
-} from '$lib/routes';
-import { useImageFilters } from '$lib/hooks/useImageFilters/useImageFilters';
-import { useVideoFilters } from '$lib/hooks/useVideoFilters/useVideoFilters';
-import { useFramesFilter } from '$lib/hooks/useFramesFilter/useFramesFilter';
-import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+} from '#lib/routes.ts';
+import { useImageFilters } from '#lib/hooks/useImageFilters/useImageFilters.ts';
+import { useVideoFilters } from '#lib/hooks/useVideoFilters/useVideoFilters.ts';
+import { useFramesFilter } from '#lib/hooks/useFramesFilter/useFramesFilter.ts';
+import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
 
 export type PageContext = {
     routeId: string | null;

@@ -1,5 +1,5 @@
 import { Color } from 'three';
-import type { AnnotationClass } from '$lib/components/PointCloudLabelingWorkspace/domain';
+import type { AnnotationClass } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
 
 const WHITE = new Color(0xffffff);
 

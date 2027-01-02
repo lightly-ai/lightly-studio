@@ -1,4 +1,4 @@
-import type { Annotation } from '$lib/services/types';
+import type { Annotation } from '#lib/services/types.ts';
 
 export function shouldShowBoundingBoxForAnnotation(
     annotation: Annotation | undefined,

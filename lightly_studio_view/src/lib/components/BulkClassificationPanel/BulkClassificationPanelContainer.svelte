@@ -6,7 +6,7 @@
         useAnnotationLabels,
         useBulkCreateClassifications,
         useGlobalStorage
-    } from '$lib/hooks';
+    } from '#lib/hooks/index.ts';
     import BulkClassificationPanel from './BulkClassificationPanel.svelte';
 
     interface Props {

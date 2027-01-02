@@ -4,7 +4,8 @@
         SequenceTrackView,
         TickTagView,
         TickView
-    } from '$lib/api/lightly_studio_local/types.gen';
+    } from '#lib/api/lightly_studio_local/types.gen.ts';
+    import type { SequenceWorkspaceProps } from '#lib/extensions/index.ts';
     import TimelineContent from './TimelineContent/TimelineContent.svelte';
     import TimelineTransportControls from './TimelineTransport/TimelineTransportControls.svelte';
     import TimelineBufferStatus from './TimelineBufferStatus/TimelineBufferStatus.svelte';
@@ -50,6 +51,8 @@
         onAddTrack?: () => void;
         isAddingTrack?: boolean;
         onDeleteTrack?: (track: SequenceTrackView) => Promise<unknown>;
+        /** Whether a track is locked; its row then has no extend and delete controls. */
+        isTrackLocked?: (track: SequenceTrackView) => boolean;
         sequenceId?: string;
         onExtendTrack?: (
             track: SequenceTrackView,
@@ -73,6 +76,8 @@
         /** Hides the frame tag tracks panel. */
         onHideFrameTags?: () => void;
         frameTags?: TickTagView[];
+        /** Props for the timeline panel slot; the slot shows nothing without them. */
+        sequenceWorkspace?: SequenceWorkspaceProps;
     }
 
     let {
@@ -97,6 +102,7 @@
         isAddingTrack = false,
         onExtendTrack,
         onDeleteTrack,
+        isTrackLocked,
         sequenceId,
         onSeekStart,
         onSeekEnd,
@@ -106,7 +112,8 @@
         onHideObjectTracks,
         showFrameTags,
         onHideFrameTags,
-        frameTags
+        frameTags,
+        sequenceWorkspace
     }: Props = $props();
 
     const viewport = useTimelineViewport(
@@ -151,6 +158,7 @@
         {isAddingTrack}
         {onExtendTrack}
         {onDeleteTrack}
+        {isTrackLocked}
         {sequenceId}
         {onSeekStart}
         {onSeekEnd}
@@ -159,5 +167,6 @@
         {showFrameTags}
         {onHideFrameTags}
         {frameTags}
+        {sequenceWorkspace}
     />
 </div>

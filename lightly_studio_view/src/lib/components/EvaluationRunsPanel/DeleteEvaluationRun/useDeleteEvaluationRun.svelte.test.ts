@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
 import { toast } from 'svelte-sonner';
-import { useImageFilters } from '$lib/hooks';
-import { ANNOTATIONS_INFINITE_QUERY_KEY_ROOT } from '$lib/hooks/useAnnotationsInfinite';
+import { useImageFilters } from '#lib/hooks/index.ts';
+import { ANNOTATIONS_INFINITE_QUERY_KEY_ROOT } from '#lib/hooks/useAnnotationsInfinite/index.ts';
 import { useDeleteEvaluationRun } from './useDeleteEvaluationRun.svelte';
 
 const mocks = vi.hoisted(() => ({

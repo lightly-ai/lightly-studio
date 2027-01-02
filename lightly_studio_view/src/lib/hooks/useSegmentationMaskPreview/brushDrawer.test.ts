@@ -16,7 +16,10 @@ describe('createBrushDrawer', () => {
         };
 
         const ensureSourceMaskContext = vi.fn(() => context as unknown as CanvasRenderingContext2D);
-        const brushDrawer = createBrushDrawer({ ensureSourceMaskContext });
+        const brushDrawer = createBrushDrawer({
+            ensureSourceMaskContext,
+            ensureStrokeMaskContext: () => null
+        });
 
         brushDrawer.drawBrushDot({
             point: { x: 3.7, y: 5.2 },
@@ -42,7 +45,10 @@ describe('createBrushDrawer', () => {
         };
 
         const ensureSourceMaskContext = vi.fn(() => context as unknown as CanvasRenderingContext2D);
-        const brushDrawer = createBrushDrawer({ ensureSourceMaskContext });
+        const brushDrawer = createBrushDrawer({
+            ensureSourceMaskContext,
+            ensureStrokeMaskContext: () => null
+        });
 
         brushDrawer.drawBrushLine({
             from: { x: 0.5, y: 0.5 },
@@ -59,9 +65,42 @@ describe('createBrushDrawer', () => {
         expect(context.fillStyle).toBe('black');
     });
 
+    it('paints the stroke context with source-over while the main context erases', () => {
+        const main: Mock2dContext = {
+            fillRect: vi.fn(),
+            globalCompositeOperation: 'source-over',
+            fillStyle: 'transparent'
+        };
+        const stroke: Mock2dContext = {
+            fillRect: vi.fn(),
+            globalCompositeOperation: 'destination-out',
+            fillStyle: 'transparent'
+        };
+        const brushDrawer = createBrushDrawer({
+            ensureSourceMaskContext: () => main as unknown as CanvasRenderingContext2D,
+            ensureStrokeMaskContext: () => stroke as unknown as CanvasRenderingContext2D
+        });
+
+        brushDrawer.drawBrushLine({
+            from: { x: 0.5, y: 0.5 },
+            to: { x: 3.5, y: 0.5 },
+            brushSize: 1,
+            width: 100,
+            height: 50,
+            compositeOperation: 'destination-out'
+        });
+
+        expect(main.globalCompositeOperation).toBe('destination-out');
+        expect(stroke.globalCompositeOperation).toBe('source-over');
+        expect(stroke.fillRect.mock.calls).toEqual([[0, 0, 4, 1]]);
+    });
+
     it('does nothing when source context is unavailable', () => {
         const ensureSourceMaskContext = vi.fn(() => null);
-        const brushDrawer = createBrushDrawer({ ensureSourceMaskContext });
+        const brushDrawer = createBrushDrawer({
+            ensureSourceMaskContext,
+            ensureStrokeMaskContext: () => null
+        });
 
         brushDrawer.drawBrushDot({
             point: { x: 0, y: 0 },

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextvars
 import math
 import threading
 import time
@@ -12,21 +13,28 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import JsonValue, ValidationError
 from pytest_mock import MockerFixture
+from sqlmodel import Session, col
 
 from lightly_studio.api.app import app
 from lightly_studio.api.routes.api.status import HTTP_STATUS_OK
 from lightly_studio.database import db_manager
 from lightly_studio.database.db_manager import DatabaseEngine
 from lightly_studio.errors import QueryExprError
-from lightly_studio.jobs import in_process_job_runner
+from lightly_studio.jobs import in_process_job_runner, job_function, job_registry
 from lightly_studio.jobs.in_process_job_runner import InProcessJobRunner
 from lightly_studio.jobs.job_function import JobInput, ProgressCallback
 from lightly_studio.models.collection import CollectionTable, SampleType
 from lightly_studio.models.dataset import DatasetTable
 from lightly_studio.models.job import JobStatus, JobView
+from lightly_studio.models.sample import SampleTable
+from lightly_studio.resolvers import image_resolver, named_filters
+from lightly_studio.resolvers.image_filter import ImageFilter
+from lightly_studio.resolvers.sample_resolver.sample_filter import SampleFilter
+from tests.helpers_resolvers import ImageStub, create_collection, create_images
 from tests.jobs import helpers
 
 _EVENT_TIMEOUT_SECONDS = 10.0
+_CALLER_VALUE: contextvars.ContextVar[str] = contextvars.ContextVar("caller_value")
 
 
 @pytest.fixture
@@ -52,6 +60,62 @@ class TestInProcessJobRunner:
             progress_current=3,
             progress_total=3,
             result=3,
+        )
+
+    def test_submit__job_sees_the_context_of_the_caller(
+        self, runner: InProcessJobRunner, mocker: MockerFixture
+    ) -> None:
+        def read_caller_value(_job_input: JobInput, _report_progress: ProgressCallback) -> str:
+            return _CALLER_VALUE.get()
+
+        job_name = helpers.register_job(
+            mocker=mocker, job_name="read_caller_value", function=read_caller_value
+        )
+
+        def submit_as_caller() -> uuid.UUID:
+            _CALLER_VALUE.set("request of ana")
+            return runner.submit(job_name=job_name, job_input={})
+
+        job_id = contextvars.Context().run(submit_as_caller)
+        runner.shutdown()
+
+        job = runner.get(job_id=job_id)
+        assert job is not None
+        assert job.result == "request of ana"
+
+    def test_submit__job_applies_the_named_filters_of_the_caller(
+        self, runner: InProcessJobRunner, db_session: Session, mocker: MockerFixture
+    ) -> None:
+        collection_id = create_collection(session=db_session).collection_id
+        even_id, _odd_id = _create_two_images(session=db_session, collection_id=collection_id)
+        job_name = _register_list_even_job(session=db_session, mocker=mocker)
+
+        with named_filters.activate(
+            filters={"parity": lambda _values: col(SampleTable.sample_id) == even_id}
+        ):
+            job_id = runner.submit(
+                job_name=job_name, job_input={"collection_id": str(collection_id)}
+            )
+        runner.shutdown()
+
+        assert runner.get(job_id=job_id) == JobView(
+            job_id=job_id, status=JobStatus.SUCCEEDED, result=[str(even_id)]
+        )
+
+    def test_submit__named_filter_is_not_registered(
+        self, runner: InProcessJobRunner, db_session: Session, mocker: MockerFixture
+    ) -> None:
+        collection_id = create_collection(session=db_session).collection_id
+        job_name = _register_list_even_job(session=db_session, mocker=mocker)
+
+        job_id = runner.submit(job_name=job_name, job_input={"collection_id": str(collection_id)})
+        runner.shutdown()
+
+        assert runner.get(job_id=job_id) == JobView(
+            job_id=job_id,
+            status=JobStatus.FAILED,
+            error="NamedFilterError: There is no filter with the name 'parity'.",
+            invalid_input=True,
         )
 
     @pytest.mark.parametrize(
@@ -274,5 +338,44 @@ class TestInProcessJobRunner:
         assert runner.get(job_id=job_id) is None
 
 
+def test_job_definition__named_filters_without_an_app(
+    db_session: Session, mocker: MockerFixture
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    even_id, _odd_id = _create_two_images(session=db_session, collection_id=collection_id)
+    job_name = _register_list_even_job(session=db_session, mocker=mocker)
+    definition = job_registry.get_job_definition(job_name=job_name)
+
+    with named_filters.activate(
+        filters={"parity": lambda _values: col(SampleTable.sample_id) == even_id}
+    ):
+        result = definition.function({"collection_id": str(collection_id)}, mocker.MagicMock())
+
+    assert result == [str(even_id)]
+
+
 def _noop(_job_input: JobInput, _report_progress: ProgressCallback) -> None:
     pass
+
+
+def _register_list_even_job(session: Session, mocker: MockerFixture) -> str:
+    """Registers a job that returns the IDs of the images with the parity `even`."""
+
+    def list_even(job_input: JobInput, _report_progress: ProgressCallback) -> JsonValue:
+        sample_ids = image_resolver.get_sample_ids(
+            session=session,
+            collection_id=job_function.get_collection_id(job_input=job_input),
+            filters=ImageFilter(sample_filter=SampleFilter(named_filters={"parity": ["even"]})),
+        )
+        return [str(sample_id) for sample_id in sample_ids]
+
+    return helpers.register_job(mocker=mocker, job_name="list_even", function=list_even)
+
+
+def _create_two_images(session: Session, collection_id: uuid.UUID) -> list[uuid.UUID]:
+    images = create_images(
+        db_session=session,
+        collection_id=collection_id,
+        images=[ImageStub(path="0.png"), ImageStub(path="1.png")],
+    )
+    return [image.sample_id for image in images]

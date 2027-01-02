@@ -9,9 +9,9 @@ import {
     type AnnotationView,
     type AnnotationWithPayloadView,
     type ImageAnnotationView
-} from '$lib/api/lightly_studio_local';
-import { useTileFields } from '$lib/hooks';
-import { HISTORY_REQUEST } from '$lib/hooks/useReversibleActions';
+} from '#lib/api/lightly_studio_local/index.ts';
+import { useTileFields } from '#lib/hooks/index.ts';
+import { HISTORY_REQUEST } from '#lib/hooks/useReversibleActions.ts';
 import AnnotationsGrid from './AnnotationsGrid.svelte';
 
 const SORT_BY: AnnotationEvaluationMetricSortExpr = {
@@ -58,7 +58,7 @@ vi.mock('$app/state', async () => {
     };
 });
 
-vi.mock('$lib/hooks/useAnnotationsFilter/useAnnotationsFilter', async () => {
+vi.mock('#lib/hooks/useAnnotationsFilter/useAnnotationsFilter.ts', async () => {
     const { writable } = await import('svelte/store');
     return {
         useSelectedAnnotationsFilter: vi.fn(() => ({
@@ -67,7 +67,7 @@ vi.mock('$lib/hooks/useAnnotationsFilter/useAnnotationsFilter', async () => {
     };
 });
 
-vi.mock('$lib/hooks/useTags/useTags', async () => {
+vi.mock('#lib/hooks/useTags/useTags.ts', async () => {
     const { writable } = await import('svelte/store');
     return {
         useTags: vi.fn(() => ({
@@ -76,7 +76,7 @@ vi.mock('$lib/hooks/useTags/useTags', async () => {
     };
 });
 
-vi.mock('$lib/hooks/useSettings', async () => {
+vi.mock('#lib/hooks/useSettings.ts', async () => {
     const { writable } = await import('svelte/store');
     return {
         useSettings: vi.fn(() => ({
@@ -86,7 +86,7 @@ vi.mock('$lib/hooks/useSettings', async () => {
     };
 });
 
-vi.mock('$lib/hooks/useGlobalStorage', async () => {
+vi.mock('#lib/hooks/useGlobalStorage.ts', async () => {
     const { writable } = await import('svelte/store');
     mocks.isPendingStore = writable(false);
     mocks.pickedAnnotationIds = writable({});
@@ -107,7 +107,7 @@ vi.mock('$lib/hooks/useGlobalStorage', async () => {
     };
 });
 
-vi.mock('$lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations', async () => {
+vi.mock('#lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations.ts', async () => {
     const { writable } = await import('svelte/store');
     return {
         useAnnotationPlotSelection: vi.fn(() => ({
@@ -117,11 +117,11 @@ vi.mock('$lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations', async 
     };
 });
 
-vi.mock('$lib/hooks/useHasEmbeddings/useHasEmbeddings', () => ({
+vi.mock('#lib/hooks/useHasEmbeddings/useHasEmbeddings.ts', () => ({
     useHasEmbeddings: vi.fn(() => ({ data: mocks.hasEmbeddings ? true : null }))
 }));
 
-vi.mock('$lib/hooks/useAnnotationSortBy/useAnnotationSortBy', async () => {
+vi.mock('#lib/hooks/useAnnotationSortBy/useAnnotationSortBy.ts', async () => {
     const { derived, writable } = await import('svelte/store');
     return {
         useAnnotationSortBy: vi.fn(() => ({
@@ -136,7 +136,7 @@ function pageFor(params: { sort_by?: unknown }) {
     return { data, total_count: data.length };
 }
 
-vi.mock('$lib/hooks/useAnnotationsInfinite/useAnnotationsInfinite', () => ({
+vi.mock('#lib/hooks/useAnnotationsInfinite/useAnnotationsInfinite.ts', () => ({
     useAnnotationsInfinite: vi.fn((getParams: () => { sort_by?: unknown }) => ({
         annotations: {
             data: {
@@ -154,20 +154,20 @@ vi.mock('$lib/hooks/useAnnotationsInfinite/useAnnotationsInfinite', () => ({
     }))
 }));
 
-vi.mock('$lib/hooks/useBulkRelabelAnnotations/useBulkRelabelAnnotations', () => ({
+vi.mock('#lib/hooks/useBulkRelabelAnnotations/useBulkRelabelAnnotations.ts', () => ({
     useBulkRelabelAnnotations: vi.fn(() => ({
         relabelAnnotations: mocks.relabelAnnotations,
         isPending: mocks.isPendingStore
     }))
 }));
 
-vi.mock('$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation', () => ({
+vi.mock('#lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation.ts', () => ({
     useUpdateAnnotationsMutation: vi.fn(() => ({
         updateAnnotations: mocks.updateAnnotationsRaw
     }))
 }));
 
-vi.mock('$lib/hooks/useScrollRestoration/useScrollRestoration', () => ({
+vi.mock('#lib/hooks/useScrollRestoration/useScrollRestoration.ts', () => ({
     useScrollRestoration: vi.fn(() => ({
         initialize: vi.fn(),
         savePosition: vi.fn(),
@@ -175,36 +175,36 @@ vi.mock('$lib/hooks/useScrollRestoration/useScrollRestoration', () => ({
     }))
 }));
 
-vi.mock('$lib/hooks/useAuth/useAuth', () => ({
+vi.mock('#lib/hooks/useAuth/useAuth.ts', () => ({
     default: vi.fn(() => ({ user: { role: 'admin' } }))
 }));
 
-vi.mock('$lib/hooks/useAuth/hasMinimumRole', () => ({
+vi.mock('#lib/hooks/useAuth/hasMinimumRole.ts', () => ({
     hasMinimumRole: vi.fn(() => true)
 }));
 
-vi.mock('$lib/components/GridContainer', async () => {
+vi.mock('#lib/components/GridContainer/index.ts', async () => {
     const { default: MockGridContainer } =
-        await import('../GridContainer/GridContainer.mock.svelte');
+        await import('../GridContainer/GridContainerMock.test.svelte');
     return { GridContainer: MockGridContainer };
 });
 
-vi.mock('$lib/components/Grid', async () => {
-    const { default: MockGrid } = await import('../Grid/Grid.mock.svelte');
+vi.mock('#lib/components/Grid/index.ts', async () => {
+    const { default: MockGrid } = await import('../Grid/GridMock.test.svelte');
     return { Grid: MockGrid };
 });
 
-vi.mock('$lib/components/GridItem', async () => {
-    const { default: MockGridItem } = await import('../GridItem/GridItem.mock.svelte');
+vi.mock('#lib/components/GridItem/index.ts', async () => {
+    const { default: MockGridItem } = await import('../GridItem/GridItemMock.test.svelte');
     return { GridItem: MockGridItem };
 });
 
-vi.mock('$lib/components', async (importOriginal) => {
-    const actual = await importOriginal<typeof import('$lib/components')>();
+vi.mock('#lib/components/index.ts', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('#lib/components/index.ts')>();
     const { default: MockAnnotationsGridItem } =
-        await import('./AnnotationsGridItem/AnnotationsGridItem.mock.svelte');
+        await import('./AnnotationsGridItem/AnnotationsGridItemMock.test.svelte');
     const { default: MockSelectableBox } =
-        await import('../SelectableBox/SelectableBox.mock.svelte');
+        await import('../SelectableBox/SelectableBoxMock.test.svelte');
     return {
         ...actual,
         AnnotationsGridItem: MockAnnotationsGridItem,
@@ -214,13 +214,13 @@ vi.mock('$lib/components', async (importOriginal) => {
 
 vi.mock('./AnnotationClassificationGridItem/AnnotationClassificationGridItem.svelte', async () => {
     const { default: MockClassification } =
-        await import('./AnnotationClassificationGridItem/AnnotationClassificationGridItem.mock.svelte');
+        await import('./AnnotationClassificationGridItem/AnnotationClassificationGridItemMock.test.svelte');
     return { default: MockClassification };
 });
 
 vi.mock('./SelectedAnnotations/SelectedAnnotations.svelte', async () => {
     const { default: MockSelectedAnnotations } =
-        await import('./SelectedAnnotations/SelectedAnnotations.mock.svelte');
+        await import('./SelectedAnnotations/SelectedAnnotationsMock.test.svelte');
     return { default: MockSelectedAnnotations };
 });
 

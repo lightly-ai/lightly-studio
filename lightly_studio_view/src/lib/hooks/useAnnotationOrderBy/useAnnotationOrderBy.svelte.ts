@@ -3,13 +3,13 @@ import {
     SortDirection,
     type AnnotationEvaluationMetricSortExpr,
     type EvaluationRunAnnotationMetricsInfoView
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 import {
     formatEvaluationMetricLabel,
     useAnnotationEvaluationMetricsInfo,
     useAnnotationSortBy,
     usePostHog
-} from '$lib/hooks';
+} from '#lib/hooks/index.ts';
 
 interface AnnotationSortField {
     source: 'annotation_evaluation_metric';

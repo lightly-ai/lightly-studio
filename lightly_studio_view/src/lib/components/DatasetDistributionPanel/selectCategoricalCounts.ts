@@ -1,4 +1,4 @@
-import type { CategoryCount, CategoryCountSeries } from '$lib/components/BarChart';
+import type { CategoryCount, CategoryCountSeries } from '#lib/components/BarChart/index.ts';
 import { selectVisibleCounts } from './selectVisibleCounts';
 
 const otherId = JSON.stringify(['other']);

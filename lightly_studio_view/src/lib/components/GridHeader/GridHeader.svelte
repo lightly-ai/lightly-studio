@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
-    import { ImageSizeControl } from '$lib/components';
+    import { ImageSizeControl } from '#lib/components/index.ts';
 
     interface GridHeaderProps {
         showImageSizeControl?: boolean;

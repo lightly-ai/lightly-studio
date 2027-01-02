@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import type { CollectionView } from '$lib/api/lightly_studio_local';
+import type { CollectionView } from '#lib/api/lightly_studio_local/index.ts';
 import { test, expect } from '../utils';
 import { youtubeVisVideosDataset } from './fixtures/youtubeVisVideosDataset';
 
@@ -43,10 +43,10 @@ test('video query supports apply, disable, re-enable, reopen, and clear', async 
     await expect(page.locator('.monaco-editor .view-lines')).toContainText(query);
     await expect(page.getByTestId('query-editor-apply-button')).toHaveText('Re-apply');
 
-    // An image-only field must not replace the active video query.
+    // A frame-only field outside frame() must not replace the active video query.
     await page.locator('.monaco-editor .view-lines').first().click();
     await page.keyboard.press('ControlOrMeta+a');
-    await page.keyboard.type('created_at = "2025-01-01"');
+    await page.keyboard.type('frame_number = 1');
     await page.getByTestId('query-editor-apply-button').click();
     await expect(page.getByText('Failed to translate query:', { exact: false })).toBeVisible();
     await expect(videosPage.getVideos()).toHaveCount(1);

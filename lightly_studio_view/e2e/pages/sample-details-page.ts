@@ -178,20 +178,12 @@ export class SampleDetailsPage {
                 /\/tags(?:\?|$)/.test(response.request().url()) &&
                 response.status() === 201
         );
-        const addToSampleResponse = this.page.waitForResponse(
-            (response) =>
-                response.request().method() === 'POST' &&
-                response.url().includes('/add/samples') &&
-                response.status() >= 200 &&
-                response.status() < 300
-        );
 
         await this.openAddTagPopover();
         await this.getAddTagInput().fill(tagName);
         await this.getCreateTagOption(tagName).click();
 
         await createTagResponse;
-        await addToSampleResponse;
         await waitForRequestsToSettle(this.page, '/tags');
         await expect(this.getTagByName(tagName)).toBeVisible();
     }

@@ -2,8 +2,8 @@
     import ChevronDown from '@lucide/svelte/icons/chevron-down';
     import ChevronRight from '@lucide/svelte/icons/chevron-right';
     import X from '@lucide/svelte/icons/x';
-    import { Button as IconButton } from '$lib/components/ui/button';
-    import { Checkbox } from '$lib/components/ui/checkbox';
+    import { Button as IconButton } from '#lib/components/ui/button/index.ts';
+    import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
     import SearchHighlightedTitle from './SearchHighlightedTitle.svelte';
 
     interface Props {

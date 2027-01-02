@@ -2,8 +2,8 @@
     import {
         useSampleDetailsToolbarContext,
         type SlicLevel
-    } from '$lib/contexts/SampleDetailsToolbar.svelte';
-    import { Button } from '$lib/components/ui/button';
+    } from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
+    import { Button } from '#lib/components/ui/button/index.ts';
     import FinishAnnotationButton from '../FinishAnnotationButton/FinishAnnotationButton.svelte';
 
     const { isPending = false }: { isPending?: boolean } = $props();

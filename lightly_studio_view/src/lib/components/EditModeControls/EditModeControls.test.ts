@@ -2,19 +2,24 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import { writable } from 'svelte/store';
 import '@testing-library/jest-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
+import userEvent from '@testing-library/user-event';
+import { useEditLock } from '#lib/hooks/useEditLock/useEditLock.ts';
+import type { ReversibleAction } from '#lib/hooks/useReversibleActions.ts';
 import EditModeControls from './EditModeControls.svelte';
+import { TEST_EDIT_LOCK_HOLDER } from '#lib/hooks/useEditLock/editLockHolder.testHelpers.ts';
 
 vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn() } }));
 
 const mocks = vi.hoisted(() => ({ undo: vi.fn(), redo: vi.fn() }));
 
+const isEditingMode = writable(true);
+
 const reversibleActions = writable<ReversibleAction[]>([]);
 const redoableActions = writable<ReversibleAction[]>([]);
 
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => ({
-        isEditingMode: writable(true),
+        isEditingMode,
         setIsEditingMode: vi.fn(),
         reversibleActions,
         redoableActions,
@@ -22,7 +27,7 @@ vi.mock('$lib/hooks/useGlobalStorage', () => ({
         redo: mocks.redo
     })
 }));
-vi.mock('$lib/hooks/usePostHog', () => ({
+vi.mock('#lib/hooks/usePostHog.ts', () => ({
     usePostHog: () => ({ trackEvent: vi.fn() })
 }));
 
@@ -38,6 +43,8 @@ const createAction = (description: string): ReversibleAction => ({
 describe('EditModeControls', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        isEditingMode.set(true);
+        useEditLock().setEditLock('open', TEST_EDIT_LOCK_HOLDER);
         mocks.undo.mockResolvedValue(undefined);
         mocks.redo.mockResolvedValue(undefined);
         reversibleActions.set([]);
@@ -132,5 +139,18 @@ describe('EditModeControls', () => {
                 'false'
             )
         );
+    });
+
+    it('disables Edit annotations and shows the reason on focus while locked', async () => {
+        isEditingMode.set(false);
+        useEditLock().setEditLock('locked', TEST_EDIT_LOCK_HOLDER);
+        const user = userEvent.setup();
+        render(EditModeControls, { props: { collectionId: 'c', testIdPrefix: 'test' } });
+
+        expect(screen.getByTestId('test-editing-mode-button')).toBeDisabled();
+        await user.tab();
+        expect(screen.getAllByRole('tooltip').map((tooltip) => tooltip.textContent)).toEqual([
+            'Editing is locked for this sample'
+        ]);
     });
 });

@@ -1,16 +1,16 @@
 <script lang="ts">
     import { page } from '$app/state';
-    import * as Dialog from '$lib/components/ui/dialog';
-    import { Label } from '$lib/components/ui/label';
-    import { Switch } from '$lib/components/ui/switch';
-    import { useRefineClassifiersPanel } from '$lib/hooks/useClassifiers/useRefineClassifiersPanel';
-    import { useClassifiers } from '$lib/hooks/useClassifiers/useClassifiers';
-    import { useSessionStorage } from '$lib/hooks/useSessionStorage/useSessionStorage';
-    import { Alert, Button } from '$lib/components';
+    import * as Dialog from '#lib/components/ui/dialog/index.ts';
+    import { Label } from '#lib/components/ui/label/index.ts';
+    import { Switch } from '#lib/components/ui/switch/index.ts';
+    import { useRefineClassifiersPanel } from '#lib/hooks/useClassifiers/useRefineClassifiersPanel.ts';
+    import { useClassifiers } from '#lib/hooks/useClassifiers/useClassifiers.ts';
+    import { useSessionStorage } from '#lib/hooks/useSessionStorage/useSessionStorage.ts';
+    import { Alert, Button } from '#lib/components/index.ts';
     import ClassifierSamplesGrid from './ClassifierSamplesGrid.svelte';
     import NetworkIcon from '@lucide/svelte/icons/network';
     import { handleRefineClassifierClose } from './classifierDialogHelpers';
-    import { useClassifiersMenu } from '$lib/hooks/useClassifiers/useClassifiersMenu';
+    import { useClassifiersMenu } from '#lib/hooks/useClassifiers/useClassifiersMenu.ts';
     import { toast } from 'svelte-sonner';
 
     const showTrainingSamplesToggle = useSessionStorage<boolean>(
@@ -106,7 +106,9 @@
 >
     <Dialog.Portal>
         <Dialog.Overlay />
+        <!-- bits-ui 1.8 can leave its page lock on when one dialog replaces another. -->
         <Dialog.Content
+            preventScroll={false}
             class="h-[90vh] overflow-y-auto border-border bg-background dark:[color-scheme:dark] sm:max-h-[90vh] sm:max-w-[800px]"
         >
             <Dialog.Header>

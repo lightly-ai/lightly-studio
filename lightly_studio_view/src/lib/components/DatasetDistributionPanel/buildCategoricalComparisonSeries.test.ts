@@ -3,7 +3,7 @@ import {
     buildCategoricalComparisonBuckets,
     buildCategoricalComparisonSeries
 } from './buildCategoricalComparisonSeries';
-import { truncatedCategoricalBuckets } from './sourceFixtures';
+import { truncatedCategoricalBuckets } from './distributionSources.testHelpers';
 
 describe('buildCategoricalComparisonSeries', () => {
     it('keeps value, missing, and other labels consistent across tag series', () => {

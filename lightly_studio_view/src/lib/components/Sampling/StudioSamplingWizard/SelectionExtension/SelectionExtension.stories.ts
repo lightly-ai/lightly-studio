@@ -28,7 +28,7 @@ const eligible: SelectionExtensionState = {
 const meta = {
     title: 'Components/Sampling/SelectionExtension',
     component: SelectionExtension,
-    args: { extension: eligible, disabled: false, onchange: fn() }
+    args: { sampleType: 'image', extension: eligible, disabled: false, onchange: fn() }
 } satisfies Meta<typeof SelectionExtension>;
 export default meta;
 type Story = StoryObj<typeof meta>;

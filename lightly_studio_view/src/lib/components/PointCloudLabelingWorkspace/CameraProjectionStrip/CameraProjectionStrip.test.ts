@@ -1,22 +1,22 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { TickDetailView } from '$lib/api/lightly_studio_local/types.gen';
-import { useTickCameraFrames } from '$lib/hooks/useTickData/useTickCameraFrames.svelte';
+import type { TickDetailView } from '#lib/api/lightly_studio_local/types.gen.ts';
+import { useTickCameraFrames } from '#lib/hooks/useTickData/useTickCameraFrames.svelte.ts';
 import CameraProjectionStrip from './CameraProjectionStrip.svelte';
 
-// Mock the hooks' source modules so the barrel (`$lib/hooks`) re-exports the stubs and
+// Mock the hooks' source modules so the barrel (`#lib/hooks/index.ts`) re-exports the stubs and
 // each test drives the query results without a live TanStack query.
 const tickDetailsResult: { data: TickDetailView | undefined } = { data: undefined };
-vi.mock('$lib/hooks/useTickDetails/useTickDetails', () => ({
+vi.mock('#lib/hooks/useTickDetails/useTickDetails.ts', () => ({
     useTickDetails: () => ({ tickDetails: tickDetailsResult })
 }));
 const cameraFramesResult: { data: Record<number, Blob> | undefined } = { data: undefined };
-vi.mock('$lib/hooks/useTickData/useTickCameraFrames.svelte', () => ({
+vi.mock('#lib/hooks/useTickData/useTickCameraFrames.svelte.ts', () => ({
     useTickCameraFrames: vi.fn(() => ({ query: cameraFramesResult }))
 }));
 
-vi.mock('$lib/hooks/useSettings', () => ({
+vi.mock('#lib/hooks/useSettings.ts', () => ({
     useSettings: () => ({
         settingsStore: writable({ key_previous_camera: '[', key_next_camera: ']' })
     })

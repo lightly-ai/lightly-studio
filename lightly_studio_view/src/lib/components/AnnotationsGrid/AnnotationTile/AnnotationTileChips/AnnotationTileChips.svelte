@@ -1,7 +1,10 @@
 <script lang="ts">
-    import { getAnnotationTileChips, TileFieldChips } from '$lib/components/TileFieldChips';
-    import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
-    import type { TileFieldId } from '$lib/utils';
+    import {
+        getAnnotationTileChips,
+        TileFieldChips
+    } from '#lib/components/TileFieldChips/index.ts';
+    import { useCustomLabelColors } from '#lib/hooks/useCustomLabelColors.ts';
+    import type { TileFieldId } from '#lib/utils/index.ts';
 
     interface Props {
         className: string;

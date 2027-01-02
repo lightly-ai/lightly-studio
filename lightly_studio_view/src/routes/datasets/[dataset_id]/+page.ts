@@ -1,7 +1,7 @@
 import { redirect } from '@sveltejs/kit';
-import { SampleType } from '$lib/api/lightly_studio_local';
-import { routeHelpers } from '$lib/routes';
-import { readCollection } from '$lib/api/lightly_studio_local/sdk.gen';
+import { SampleType } from '#lib/api/lightly_studio_local/index.ts';
+import { routeHelpers } from '#lib/routes.ts';
+import { readCollection } from '#lib/api/lightly_studio_local/sdk.gen.ts';
 import type { PageLoad } from './$types';
 
 const rootCollectionRoutes: Partial<

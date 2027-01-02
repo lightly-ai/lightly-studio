@@ -1,8 +1,9 @@
 import { fromStore } from 'svelte/store';
-import { useAnnotationCollections } from '$lib/hooks';
-import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
-import { getColorByLabel } from '$lib/utils';
+import { useAnnotationCollections } from '#lib/hooks/index.ts';
+import { useCustomLabelColors } from '#lib/hooks/useCustomLabelColors.ts';
+import { getColorByLabel } from '#lib/utils/index.ts';
 import { tickAnnotationsToClasses, tickAnnotationsToCuboids } from '../tickAnnotationsToCuboids';
+import { getCurrentTickPoints } from '#lib/components/PointCloudLabelingWorkspace/SprayCuboid/index.ts';
 import type { PointCloudWorkspaceContext } from '../provider/types';
 import type { WorkspaceOptions } from '../workspaceOptions';
 import { mapSourceStylesToIds, setSourceStyleDataset, useSourceStyles } from '../useSourceStyles';
@@ -68,6 +69,14 @@ export function useWorkspaceSceneData(
     const currentSnapshot = $derived(
         sceneSnapshot?.tick === getWorkspace().currentTick ? sceneSnapshot : undefined
     );
+    // Points follow the frame. An annotation reload builds a new snapshot around the same frame,
+    // and merging that frame again would replace the batch and clear the spray selection.
+    const currentFrame = $derived(
+        sceneSnapshot?.tick === getWorkspace().currentTick ? sceneSnapshot.frame : undefined
+    );
+    const currentTickPoints = $derived(
+        currentFrame ? getCurrentTickPoints(currentFrame) : undefined
+    );
     const snapshotAnnotations = $derived(currentSnapshot?.annotations ?? []);
 
     const cuboids = $derived(tickAnnotationsToCuboids(snapshotAnnotations));
@@ -108,6 +117,9 @@ export function useWorkspaceSceneData(
         },
         get currentSnapshot() {
             return currentSnapshot;
+        },
+        get currentTickPoints() {
+            return currentTickPoints;
         },
         get snapshotAnnotations() {
             return snapshotAnnotations;

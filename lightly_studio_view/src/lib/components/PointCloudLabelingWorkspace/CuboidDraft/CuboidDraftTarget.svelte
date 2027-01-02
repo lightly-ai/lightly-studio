@@ -1,8 +1,11 @@
 <script lang="ts">
     import { T } from '@threlte/core';
     import { untrack } from 'svelte';
-    import type { Bounds3, CameraMode } from '$lib/components/PointCloudLabelingWorkspace/domain';
-    import type { PointBatch } from '$lib/components/PointCloudViewer';
+    import type {
+        Bounds3,
+        CameraMode
+    } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
+    import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
     import { getCuboidCreationPlane } from './cuboidCreationPlane';
     import type { CuboidBox } from './cuboidDraft';
     import CuboidDraftPreview from './CuboidDraftPreview.svelte';

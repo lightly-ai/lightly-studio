@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { Checkbox } from '$lib/components/ui/checkbox';
-    import { Input } from '$lib/components/ui/input';
-    import type { OperatorParameterColumn } from '$lib/hooks';
+    import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
+    import { Input } from '#lib/components/ui/input/index.ts';
+    import type { OperatorParameterColumn } from '#lib/hooks/index.ts';
     import { getCellConfig, type ParameterTableRow } from '../../parameterTypeConfig';
 
     interface Props {

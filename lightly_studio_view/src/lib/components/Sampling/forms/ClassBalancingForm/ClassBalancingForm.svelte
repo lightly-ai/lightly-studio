@@ -1,11 +1,14 @@
 <script lang="ts">
-    import type { ClassBalancingParams, StrategyParams } from '$lib/hooks/useStrategyBuilder';
-    import TargetDistributionModeSelect from '$lib/components/Sampling/forms/TargetDistributionModeSelect/TargetDistributionModeSelect.svelte';
-    import StrengthField from '$lib/components/Sampling/forms/StrengthField/StrengthField.svelte';
-    import TargetDistribution from '$lib/components/Sampling/forms/TargetDistribution/TargetDistribution.svelte';
-    import AnnotationSourceSelect from '$lib/components/AnnotationSourceSelect/AnnotationSourceSelect.svelte';
-    import { Label } from '$lib/components/ui/label';
-    import FieldTooltip from '$lib/components/FieldTooltip/FieldTooltip.svelte';
+    import type {
+        ClassBalancingParams,
+        StrategyParams
+    } from '#lib/hooks/useStrategyBuilder/index.ts';
+    import TargetDistributionModeSelect from '#lib/components/Sampling/forms/TargetDistributionModeSelect/TargetDistributionModeSelect.svelte';
+    import StrengthField from '#lib/components/Sampling/forms/StrengthField/StrengthField.svelte';
+    import TargetDistribution from '#lib/components/Sampling/forms/TargetDistribution/TargetDistribution.svelte';
+    import AnnotationSourceSelect from '#lib/components/AnnotationSourceSelect/AnnotationSourceSelect.svelte';
+    import { Label } from '#lib/components/ui/label/index.ts';
+    import FieldTooltip from '#lib/components/FieldTooltip/FieldTooltip.svelte';
 
     interface Props {
         instanceId: string;

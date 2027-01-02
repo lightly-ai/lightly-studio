@@ -3,12 +3,14 @@
         SequenceTrackView,
         TickTagView,
         TickView
-    } from '$lib/api/lightly_studio_local/types.gen';
+    } from '#lib/api/lightly_studio_local/types.gen.ts';
     import { TagTimelineRows, useVisibleTags } from '../TagTimelineRows';
     import { DeleteTrackDialog } from './DeleteTrackDialog';
     import TrackTimelineRow from './TrackTimelineRow/TrackTimelineRow.svelte';
     import { TrackRowsResizer, useTrackRowsHeight, type TrackRowsHeight } from './TrackRowsResizer';
-    import { MultiSelectPopover } from '$lib/components/MultiSelectPopover';
+    import { ExtensionSlot, type SequenceWorkspaceProps } from '#lib/extensions/index.ts';
+    import { registry } from '#lib/extensions/registry.ts';
+    import { MultiSelectPopover } from '#lib/components/MultiSelectPopover/index.ts';
     import { WorkspacePanel } from '../../WorkspacePanel';
     import { TrackTimelineToolbar } from './TrackTimelineToolbar';
     import { useVisibleTracks } from './useVisibleTracks.svelte';
@@ -35,6 +37,8 @@
         onExtendEnd?: () => void;
         /** Set while editing: deletes a track and its cuboids once confirmed. */
         onDeleteTrack?: (track: SequenceTrackView) => Promise<unknown>;
+        /** Whether a track is locked; its row then has no extend and delete controls. */
+        isTrackLocked?: (track: SequenceTrackView) => boolean;
         /** Identifies the sequence, so the chosen tracks are remembered per sequence. */
         sequenceId?: string;
         /** Whether the object tracks panel shows. */
@@ -51,6 +55,8 @@
         rowsHeight?: TrackRowsHeight;
         /** The height the rows currently have on screen. */
         getRowsRenderedHeight?: () => number;
+        /** Props for the components in the timeline panel slot; the slot shows nothing without them. */
+        sequenceWorkspace?: SequenceWorkspaceProps;
     }
 
     let {
@@ -66,6 +72,7 @@
         onExtendStart,
         onExtendEnd,
         onDeleteTrack,
+        isTrackLocked = () => false,
         sequenceId,
         showObjectTracks = true,
         onHideObjectTracks,
@@ -73,7 +80,8 @@
         onHideFrameTags,
         frameTags = [],
         rowsHeight = useTrackRowsHeight(),
-        getRowsRenderedHeight
+        getRowsRenderedHeight,
+        sequenceWorkspace
     }: Props = $props();
     const visible = useVisibleTracks({
         getTracks: () => tracks,
@@ -93,8 +101,27 @@
         }))
     );
     const tagItems = $derived(frameTags.map((tag) => ({ value: tag.tag_id, label: tag.name })));
+    const hasTimelinePanel = $derived(
+        sequenceWorkspace !== undefined && (registry['sequence.timeline.panel']?.length ?? 0) > 0
+    );
+    let hasRenderedPanel = $state(false);
+    function observePanels(container: HTMLElement) {
+        const update = () => (hasRenderedPanel = container.childElementCount > 0);
+        const observer = new MutationObserver(update);
+        observer.observe(container, { childList: true });
+        update();
+        return {
+            destroy() {
+                observer.disconnect();
+                hasRenderedPanel = false;
+            }
+        };
+    }
+
     const hasRows = $derived(
-        (showObjectTracks && tracks.length > 0) || (showFrameTags && frameTags.length > 0)
+        hasRenderedPanel ||
+            (showObjectTracks && tracks.length > 0) ||
+            (showFrameTags && frameTags.length > 0)
     );
     // Fills the timeline viewport, so the header keeps its place while a zoomed timeline scrolls.
     const STICKY_HEADER_CLASS = 'sticky left-0 w-[var(--timeline-viewport-width)]';
@@ -133,9 +160,15 @@
     };
 </script>
 
-{#if showObjectTracks || showFrameTags}
+{#if hasTimelinePanel || showObjectTracks || showFrameTags}
     {#if hasRows}
         <TrackRowsResizer {rowsHeight} getRenderedHeight={getRowsRenderedHeight} />
+    {/if}
+    {#if sequenceWorkspace && hasTimelinePanel}
+        <!-- A rendered panel starts the rows, so the scroller counts it as rows, not header. -->
+        <div class="w-full" data-timeline-body={hasRenderedPanel || undefined} use:observePanels>
+            <ExtensionSlot name="sequence.timeline.panel" props={sequenceWorkspace} />
+        </div>
     {/if}
     {#if showFrameTags}
         <WorkspacePanel
@@ -194,10 +227,12 @@
                         isSelected={selectedTrackKey?.object_track_id === track.object_track_id &&
                             selectedTrackKey.annotation_source_id === track.annotation_source_id}
                         onSelectPosition={selectTrackPosition}
-                        onExtend={onExtendTrack}
+                        onExtend={isTrackLocked(track) ? undefined : onExtendTrack}
                         {onExtendStart}
                         {onExtendEnd}
-                        onRequestDelete={onDeleteTrack ? requestDelete : undefined}
+                        onRequestDelete={onDeleteTrack && !isTrackLocked(track)
+                            ? requestDelete
+                            : undefined}
                     />
                 {/each}
             </div>

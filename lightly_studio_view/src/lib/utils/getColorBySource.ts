@@ -1,4 +1,4 @@
-import { useCustomSourceColors } from '$lib/hooks/useCustomSourceColors';
+import { useCustomSourceColors } from '#lib/hooks/useCustomSourceColors/index.ts';
 import { hexToRgb } from './colorConvert';
 import { getDefaultColor } from './getColorByLabel';
 import { getColorPair } from './getColorPair';

@@ -1,11 +1,11 @@
 import {
     get2dEmbeddingsOptions,
     get2dEmbeddingsQueryKey
-} from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import type { GetEmbeddings2dRequest } from '$lib/api/lightly_studio_local/types.gen';
+} from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import type { GetEmbeddings2dRequest } from '#lib/api/lightly_studio_local/types.gen.ts';
 import { parseEmbeddingsArrow, type EmbeddingsArrow } from './parseEmbeddingsArrow';
 
-import { NoRetryError } from '$lib/api/NoRetryError';
+import { NoRetryError } from '#lib/api/NoRetryError.ts';
 import {
     createQuery,
     hashKey,

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { PolygonPoint } from '$lib/utils';
+    import type { PolygonPoint } from '#lib/utils/index.ts';
     import { DRAFT_VERTEX_RADIUS_PX } from '../polygonDraft';
 
     interface Props {

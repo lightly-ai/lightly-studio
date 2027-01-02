@@ -1,22 +1,24 @@
 import { get, writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { SortDirection } from '$lib/api/lightly_studio_local';
-import type { VideoSortFieldExpr } from '$lib/api/lightly_studio_local';
-import type { SortField } from '$lib/hooks/useVideoSortFields/useVideoSortFields';
-import { VIDEO_SORT_FIELDS } from '$lib/hooks/useVideoSortFields/useVideoSortFields';
+import { SortDirection } from '#lib/api/lightly_studio_local/index.ts';
+import type { VideoSortFieldExpr } from '#lib/api/lightly_studio_local/index.ts';
+import type { SortField } from '#lib/hooks/useVideoSortFields/useVideoSortFields.ts';
+import { VIDEO_SORT_FIELDS } from '#lib/hooks/useVideoSortFields/useVideoSortFields.ts';
 import { useVideoOrderBy } from './useVideoOrderBy';
 
 const videoSortBy = writable<VideoSortFieldExpr[] | null>(null);
 const allSortFields = writable<SortField[]>([...VIDEO_SORT_FIELDS]);
 const updateSortBy = vi.fn();
 
-vi.mock('$lib/hooks/useVideoFilters/useVideoFilters', () => ({
+vi.mock('#lib/hooks/useVideoFilters/useVideoFilters.ts', () => ({
     useVideoFilters: () => ({ videoSortBy, updateSortBy })
 }));
 
-vi.mock('$lib/hooks/useVideoSortFields/useVideoSortFields', async (importOriginal) => {
+vi.mock('#lib/hooks/useVideoSortFields/useVideoSortFields.ts', async (importOriginal) => {
     const original =
-        await importOriginal<typeof import('$lib/hooks/useVideoSortFields/useVideoSortFields')>();
+        await importOriginal<
+            typeof import('#lib/hooks/useVideoSortFields/useVideoSortFields.ts')
+        >();
     return {
         ...original,
         useVideoSortFields: () => ({ allSortFields })

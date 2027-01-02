@@ -1,6 +1,6 @@
 <script lang="ts">
     import X from '@lucide/svelte/icons/x';
-    import { Button, PanelTitleBar } from '$lib/components';
+    import { Button, PanelTitleBar } from '#lib/components/index.ts';
 
     import QuerySyntaxHelp from './QuerySyntaxHelp.svelte';
 

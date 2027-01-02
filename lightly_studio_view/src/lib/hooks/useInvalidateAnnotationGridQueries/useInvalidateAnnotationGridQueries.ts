@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/svelte-query';
-import { getAnnotationsInfiniteQueryKeyPrefix } from '$lib/hooks/useAnnotationsInfinite/createAnnotationsInfiniteOptions';
-import { getFramesInfiniteQueryKeyPrefix } from '$lib/hooks/useFrames/getFramesInfiniteQueryKeyPrefix';
-import { getImagesInfiniteQueryKeyPrefix } from '$lib/hooks/useImagesInfinite/createImagesInfiniteOptions';
+import { getAnnotationsInfiniteQueryKeyPrefix } from '#lib/hooks/useAnnotationsInfinite/createAnnotationsInfiniteOptions.ts';
+import { getFramesInfiniteQueryKeyPrefix } from '#lib/hooks/useFrames/getFramesInfiniteQueryKeyPrefix.ts';
+import { getImagesInfiniteQueryKeyPrefix } from '#lib/hooks/useImagesInfinite/createImagesInfiniteOptions.ts';
 
 export const getSamplingViewCountKey = (collectionId: string) =>
     ['sampling-view-count', collectionId] as const;
@@ -12,6 +12,7 @@ const preselectionKey = (collectionId: string) => [
 
 export const getAnnotationGridQueryKeyPrefixes = (collectionId: string) => [
     getImagesInfiniteQueryKeyPrefix(collectionId),
+    [{ _id: 'getAllVideos', _infinite: true, path: { collection_id: collectionId } }],
     getFramesInfiniteQueryKeyPrefix(collectionId),
     getAnnotationsInfiniteQueryKeyPrefix(collectionId),
     getSamplingViewCountKey(collectionId),

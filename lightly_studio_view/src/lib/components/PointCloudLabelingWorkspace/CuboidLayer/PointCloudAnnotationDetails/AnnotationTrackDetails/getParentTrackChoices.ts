@@ -1,4 +1,4 @@
-import type { TrackWithClassNameView } from '$lib/api/lightly_studio_local';
+import type { TrackWithClassNameView } from '#lib/api/lightly_studio_local/index.ts';
 
 /** Excludes the current track and its descendants from possible parents. */
 export function getParentTrackChoices(

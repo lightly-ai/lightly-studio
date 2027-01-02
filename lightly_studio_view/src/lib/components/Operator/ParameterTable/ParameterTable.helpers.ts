@@ -1,4 +1,4 @@
-import type { OperatorParameterColumn } from '$lib/hooks';
+import type { OperatorParameterColumn } from '#lib/hooks/index.ts';
 import { getCellConfig, isCellSubmittable, type ParameterTableRow } from '../parameterTypeConfig';
 
 // Four rows before the table scrolls instead of growing the dialog: inputs are h-10 (2.5rem) and rows

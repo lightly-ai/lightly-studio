@@ -1,11 +1,11 @@
 <script lang="ts">
     import { page } from '$app/state';
-    import * as Dialog from '$lib/components/ui/dialog';
-    import { Input } from '$lib/components/ui/input';
-    import { Label } from '$lib/components/ui/label';
-    import { useCreateClassifiersPanel } from '$lib/hooks/useClassifiers/useCreateClassifiersPanel';
-    import { useClassifiers } from '$lib/hooks/useClassifiers/useClassifiers';
-    import { Alert, Button } from '$lib/components';
+    import * as Dialog from '#lib/components/ui/dialog/index.ts';
+    import { Input } from '#lib/components/ui/input/index.ts';
+    import { Label } from '#lib/components/ui/label/index.ts';
+    import { useCreateClassifiersPanel } from '#lib/hooks/useClassifiers/useCreateClassifiersPanel.ts';
+    import { useClassifiers } from '#lib/hooks/useClassifiers/useClassifiers.ts';
+    import { Alert, Button } from '#lib/components/index.ts';
     import ClassifierSamplesGrid from './ClassifierSamplesGrid.svelte';
     import NetworkIcon from '@lucide/svelte/icons/network';
     import { handleCreateClassifierClose } from './classifierDialogHelpers';
@@ -56,7 +56,9 @@
 >
     <Dialog.Portal>
         <Dialog.Overlay />
+        <!-- bits-ui 1.8 can leave its page lock on when one dialog replaces another. -->
         <Dialog.Content
+            preventScroll={false}
             class="h-[90vh] overflow-y-auto border-border bg-background dark:[color-scheme:dark] sm:max-h-[90vh] sm:max-w-[800px]"
         >
             <Dialog.Header>

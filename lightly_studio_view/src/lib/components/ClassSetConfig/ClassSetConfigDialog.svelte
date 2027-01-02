@@ -1,10 +1,10 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
-    import { Button } from '$lib/components';
-    import * as Dialog from '$lib/components/ui/dialog';
-    import { Input } from '$lib/components/ui/input';
-    import * as Tabs from '$lib/components/ui/tabs';
-    import { Select, type SelectItem } from '$lib/components/Select';
+    import { Button } from '#lib/components/index.ts';
+    import * as Dialog from '#lib/components/ui/dialog/index.ts';
+    import { Input } from '#lib/components/ui/input/index.ts';
+    import * as Tabs from '#lib/components/ui/tabs/index.ts';
+    import { Select, type SelectItem } from '#lib/components/Select/index.ts';
     import ManualClassSelector from './ManualClassSelector.svelte';
     import type { ClassSetSelection } from './types';
 

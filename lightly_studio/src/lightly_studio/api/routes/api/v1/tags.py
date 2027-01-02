@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends
 
 from lightly_studio.api.dependencies import authorization
 from lightly_studio.api.dependencies.authorization import Action
+from lightly_studio.api.dependencies.sample_write_check import SampleWriteGuardDep
 from lightly_studio.api.routes.api.status import HTTP_STATUS_NO_CONTENT
 from lightly_studio.api.routes.api.v1 import collections
 from lightly_studio.core.image import add_images
@@ -53,9 +54,15 @@ def v1_batch_get_tag_names(
     status_code=HTTP_STATUS_NO_CONTENT,
     dependencies=[Depends(authorization.require(action=Action.TAG_WRITE))],
 )
-def v1_add_tag_to_samples(session: SessionDep, collection_id: UUID, body: TagSamplesBody) -> None:
+def v1_add_tag_to_samples(
+    session: SessionDep,
+    collection_id: UUID,
+    body: TagSamplesBody,
+    write_guard: SampleWriteGuardDep,
+) -> None:
     """Add a tag to samples. Create the tag if it does not exist."""
     collections.get_collection(session=session, collection_id=collection_id)
+    write_guard.check_samples(action=Action.TAG_WRITE, sample_ids=body.sample_ids)
     tag = tag_resolver.get_or_create_sample_tag_by_name(
         session=session, collection_id=collection_id, tag_name=body.tag_name
     )
@@ -70,7 +77,10 @@ def v1_add_tag_to_samples(session: SessionDep, collection_id: UUID, body: TagSam
     dependencies=[Depends(authorization.require(action=Action.TAG_WRITE))],
 )
 def v1_add_directory_tags(
-    session: SessionDep, collection_id: UUID, body: DirectoryTagsAddRequest
+    session: SessionDep,
+    collection_id: UUID,
+    body: DirectoryTagsAddRequest,
+    write_guard: SampleWriteGuardDep,
 ) -> None:
     """Tag images with the names of the folders between `path` and the image file.
 
@@ -81,6 +91,7 @@ def v1_add_directory_tags(
     collections.validate_samples_in_collection(
         session=session, collection_id=collection_id, sample_ids=body.sample_ids
     )
+    write_guard.check_samples(action=Action.TAG_WRITE, sample_ids=body.sample_ids)
     add_images.tag_samples_by_directory(
         session=session,
         collection_id=collection_id,
@@ -96,9 +107,13 @@ def v1_add_directory_tags(
     dependencies=[Depends(authorization.require(action=Action.TAG_WRITE))],
 )
 def v1_remove_tag_from_samples(
-    session: SessionDep, collection_id: UUID, body: TagSamplesBody
+    session: SessionDep,
+    collection_id: UUID,
+    body: TagSamplesBody,
+    write_guard: SampleWriteGuardDep,
 ) -> None:
     """Remove a tag from samples. A tag that does not exist changes nothing."""
+    write_guard.check_samples(action=Action.TAG_WRITE, sample_ids=body.sample_ids)
     tag = tag_resolver.get_by_name(
         session=session, tag_name=body.tag_name, collection_id=collection_id
     )
@@ -114,7 +129,10 @@ def v1_remove_tag_from_samples(
     dependencies=[Depends(authorization.require(action=Action.TAG_WRITE))],
 )
 def v1_split_samples(
-    session: SessionDep, collection_id: UUID, body: TagSplitRequest
+    session: SessionDep,
+    collection_id: UUID,
+    body: TagSplitRequest,
+    write_guard: SampleWriteGuardDep,
 ) -> TagSplitResponse:
     """Assign each sample to exactly one of new tags, in the given relative sizes.
 
@@ -127,6 +145,7 @@ def v1_split_samples(
     collections.validate_samples_in_collection(
         session=session, collection_id=collection_id, sample_ids=body.sample_ids
     )
+    write_guard.check_samples(action=Action.TAG_WRITE, sample_ids=body.sample_ids)
     tag_counts = tag_resolver.split_samples(
         session=session,
         collection_id=collection_id,

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import * as Dialog from '$lib/components/ui/dialog';
+    import * as Dialog from '#lib/components/ui/dialog/index.ts';
     import ProjectionControls from '../ProjectionControls.svelte';
     import type { ProjectionSettings } from '../projectionSettings';
     import CameraSwitchButtons from './CameraSwitchButtons.svelte';

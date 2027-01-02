@@ -6,7 +6,7 @@ const { mutateAsync, invalidateRedo } = vi.hoisted(() => ({
     invalidateRedo: vi.fn()
 }));
 vi.mock('@tanstack/svelte-query', () => ({ createMutation: () => ({ mutateAsync }) }));
-vi.mock('$lib/hooks/useReversibleActions', () => ({
+vi.mock('#lib/hooks/useReversibleActions.ts', () => ({
     useReversibleActions: () => ({ invalidateRedo })
 }));
 

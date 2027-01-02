@@ -1,9 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
-import type { PolygonPoint } from '$lib/utils';
+import type { PolygonPoint } from '#lib/utils/index.ts';
 import MaskPolygonDrawer from './MaskPolygonDrawer.svelte';
-import { clickPolygonPoint } from './mockPolygonClicks';
+import { clickPolygonPoint } from './MaskPolygonDrawer.testHelpers';
 
 const P1: PolygonPoint = [10, 10];
 const P2: PolygonPoint = [50, 10];

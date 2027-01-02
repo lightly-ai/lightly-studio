@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { Select } from '$lib/components/Select';
-    import type { ColorMode } from '$lib/components/PointCloudViewer';
+    import { Select } from '#lib/components/Select/index.ts';
+    import type { ColorMode } from '#lib/components/PointCloudViewer/index.ts';
 
     interface Props {
         referenceFrames: readonly { readonly name: string }[];

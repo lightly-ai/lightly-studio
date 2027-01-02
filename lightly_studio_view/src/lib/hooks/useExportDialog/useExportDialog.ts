@@ -1,5 +1,5 @@
 import { get, writable } from 'svelte/store';
-import { useGlobalStorage, usePostHog } from '$lib/hooks';
+import { useGlobalStorage, usePostHog } from '#lib/hooks/index.ts';
 
 const isExportDialogOpen = writable(false);
 const downloadedInSession = writable(false);

@@ -1,8 +1,8 @@
 <script lang="ts">
-    import { Label } from '$lib/components/ui/label';
-    import { Select } from '$lib/components/Select';
-    import { Slider } from '$lib/components/ui/slider';
-    import { Switch } from '$lib/components/ui/switch';
+    import { Label } from '#lib/components/ui/label/index.ts';
+    import { Select } from '#lib/components/Select/index.ts';
+    import { Slider } from '#lib/components/ui/slider/index.ts';
+    import { Switch } from '#lib/components/ui/switch/index.ts';
     import type { ProjectionSettings } from '../projectionSettings';
 
     interface Props {

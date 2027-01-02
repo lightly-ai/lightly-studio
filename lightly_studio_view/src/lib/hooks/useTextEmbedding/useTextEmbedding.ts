@@ -1,6 +1,6 @@
-import { embedText } from '$lib/api/lightly_studio_local';
+import { embedText } from '#lib/api/lightly_studio_local/index.ts';
 import { writable, type Writable } from 'svelte/store';
-import { getErrorMessage } from '$lib/api/ApiError';
+import { getErrorMessage } from '#lib/api/ApiError.ts';
 
 type EmbedSuccessResult = {
     queryText: string;

@@ -1,6 +1,6 @@
 import type { Readable } from 'svelte/store';
-import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-import { useRecentClasses } from '$lib/hooks/useRecentClasses/useRecentClasses';
+import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+import { useRecentClasses } from '#lib/hooks/useRecentClasses/useRecentClasses.ts';
 
 // Classes picked since the page loaded, per collection. Such a class may not be in the class
 // list yet: a new class is created with its first annotation.

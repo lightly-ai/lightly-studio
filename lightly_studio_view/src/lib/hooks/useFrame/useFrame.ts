@@ -1,5 +1,5 @@
-import { type VideoFrameView } from '$lib/api/lightly_studio_local';
-import { getFrameByIdOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import { type VideoFrameView } from '#lib/api/lightly_studio_local/index.ts';
+import { getFrameByIdOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import { createQuery, useQueryClient, type CreateQueryResult } from '@tanstack/svelte-query';
 
 export const useFrame = (

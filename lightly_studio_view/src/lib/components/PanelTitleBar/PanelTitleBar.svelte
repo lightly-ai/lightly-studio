@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
-    import { Typography } from '$lib/components';
-    import { cn } from '$lib/utils';
+    import { Typography } from '#lib/components/index.ts';
+    import { cn } from '#lib/utils/index.ts';
 
     interface Props {
         title: string;

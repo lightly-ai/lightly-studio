@@ -66,9 +66,9 @@ def v1_add_embeddings(
 def v1_query_embeddings(collection_id: UUID, body: EmbeddingQueryBody) -> StreamingResponse:
     """Stream the embeddings of the matching samples, in the order of the request.
 
-    The collection has images, videos or video frames. The response is an Arrow stream with the
-    columns `sample_id` and `vector`. A collection that does not exist gives status 404. A
-    collection with samples of another type, or an embedding model that does not exist, gives
+    The collection has images, videos, video frames or groups. The response is an Arrow stream
+    with the columns `sample_id` and `vector`. A collection that does not exist gives status 404.
+    A collection with samples of another type, or an embedding model that does not exist, gives
     status 400.
     """
     # Avoid SessionDep: it keeps a connection open until the download ends.

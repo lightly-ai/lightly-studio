@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 import VideoSampleMetadata from './VideoSampleMetadata.svelte';
-import type { VideoView } from '$lib/api/lightly_studio_local';
+import type { VideoView } from '#lib/api/lightly_studio_local/index.ts';
 
 describe('VideoSampleMetadata', () => {
     it('renders video metadata with all fields', () => {

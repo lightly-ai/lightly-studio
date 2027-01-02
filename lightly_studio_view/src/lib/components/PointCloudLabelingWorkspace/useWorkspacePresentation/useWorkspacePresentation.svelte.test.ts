@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { useWorkspacePresentation } from './useWorkspacePresentation.svelte';
 
 // No API settings hook is supplied: scene preferences must be entirely local.
-vi.mock('$lib/hooks', async () => {
+vi.mock('#lib/hooks/index.ts', async () => {
     const { writable } = await import('svelte/store');
     return { useGlobalStorage: () => ({ isEditingMode: writable(true) }) };
 });

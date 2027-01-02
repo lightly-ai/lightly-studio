@@ -26,13 +26,12 @@ function fakeOctokit(files: ReturnType<typeof listedFile>[]) {
 }
 
 describe('toChangedFile', () => {
-    it('maps path, status, counts, and patch from the API response', () => {
+    it('maps path, status, and counts from the API response', () => {
         expect(toChangedFile(listedFile('src/foo.ts', 12, 3))).toEqual({
             path: 'src/foo.ts',
             status: 'modified',
             additions: 12,
-            deletions: 3,
-            patch: '@@ ... @@'
+            deletions: 3
         });
     });
 
@@ -78,8 +77,8 @@ describe('ApiGuardrailContext', () => {
         });
 
         expect(await context.changedFiles()).toEqual([
-            { path: 'a.ts', status: 'modified', additions: 1, deletions: 0, patch: '@@ ... @@' },
-            { path: 'b.ts', status: 'modified', additions: 0, deletions: 5, patch: '@@ ... @@' }
+            { path: 'a.ts', status: 'modified', additions: 1, deletions: 0 },
+            { path: 'b.ts', status: 'modified', additions: 0, deletions: 5 }
         ]);
         expect(paginateCalls).toEqual([
             {

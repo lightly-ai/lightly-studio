@@ -1,4 +1,4 @@
-import type { CreateEvaluationRunData } from '$lib/api/lightly_studio_local/types.gen';
+import type { CreateEvaluationRunData } from '#lib/api/lightly_studio_local/types.gen.ts';
 
 type EvaluationRunRequest = CreateEvaluationRunData['body'];
 export type EvaluationTaskType = EvaluationRunRequest['task_type'];

@@ -1,17 +1,17 @@
 import { render } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import UseSeedAnnotationSourceFilterHarness from './UseSeedAnnotationSourceFilter.harness.svelte';
+import UseSeedAnnotationSourceFilterHarness from './UseSeedAnnotationSourceFilterHarness.test.svelte';
 
 const mocks = vi.hoisted(() => ({
     collections: undefined as { collection_id: string; name: string }[] | undefined,
     seedSelectionIfNeeded: vi.fn()
 }));
 
-vi.mock('$lib/hooks/useAnnotationCollections/useAnnotationCollections', () => ({
+vi.mock('#lib/hooks/useAnnotationCollections/useAnnotationCollections.ts', () => ({
     useAnnotationCollections: vi.fn(() => ({ data: mocks.collections }))
 }));
 
-vi.mock('$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter', () => ({
+vi.mock('#lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter.ts', () => ({
     useAnnotationCollectionsFilter: vi.fn(() => ({
         seedSelectionIfNeeded: mocks.seedSelectionIfNeeded
     }))

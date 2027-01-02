@@ -6,9 +6,9 @@ import type {
     AnnotationLabelTable,
     AnnotationView,
     CreateAnnotationResponse
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 import { addAnnotationLabelChangeToUndoStack } from './addAnnotationLabelChangeToUndoStack';
-import { HISTORY_REQUEST, type ReversibleAction } from '$lib/hooks/useReversibleActions';
+import { HISTORY_REQUEST, type ReversibleAction } from '#lib/hooks/useReversibleActions.ts';
 
 describe('addAnnotationDeleteToUndoStack', () => {
     const mockAnnotation: AnnotationView = {

@@ -1,7 +1,7 @@
 import { get } from 'svelte/store';
-import type { AnnotationCreateInput } from '$lib/api/lightly_studio_local';
-import { useCreateAnnotation, useDeleteAnnotation, useGlobalStorage } from '$lib/hooks';
-import { addAnnotationsCreateToUndoStack } from '$lib/services';
+import type { AnnotationCreateInput } from '#lib/api/lightly_studio_local/index.ts';
+import { useCreateAnnotation, useDeleteAnnotation, useGlobalStorage } from '#lib/hooks/index.ts';
+import { addAnnotationsCreateToUndoStack } from '#lib/services/index.ts';
 import { useLabelIds } from './useLabelIds';
 import { previewToCreateInput } from './useSaveAnnotationPreviews.helpers';
 
@@ -46,6 +46,10 @@ export const useSaveAnnotationPreviews = ({
             created,
             undoStackBefore,
             addReversibleAction,
+            // TODO(Michal, 12/2026): The undo deletes the saved annotations outside the mask edit
+            // store. A stroke before the next reload can trim a deleted mask, and the store then
+            // takes its failure path. To send the deletes through the store, queue all of them in
+            // one `sendCardRequests` call, so that a navigation cannot stop the undo part-way.
             deleteAnnotation: (annotationId, annotationType, options) =>
                 deleteAnnotation(annotationId, annotationType, undefined, {
                     ...options,

@@ -13,7 +13,7 @@ export function toBufferedRanges(timeRanges: TimeRanges): BufferedRange[] {
 }
 
 /** Clamp a percentage to the 0–100 range. */
-export function clampPercent(value: number): number {
+function clampPercent(value: number): number {
     return Math.min(100, Math.max(0, value));
 }
 

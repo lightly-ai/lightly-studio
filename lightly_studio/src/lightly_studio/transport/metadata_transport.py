@@ -25,7 +25,7 @@ class MetadataTransport(Protocol):
     def query(
         self, collection_id: UUID, request: SampleQueryRequest, limit: int | None
     ) -> dict[UUID, dict[str, Any]]:
-        """Get the metadata of the matching image samples, in the order of the request.
+        """Get the metadata of the matching samples, in the order of the request.
 
         The values are as in `get`. A sample without metadata is not in the result.
 
@@ -39,9 +39,12 @@ class MetadataTransport(Protocol):
             The metadata for each sample ID.
 
         Raises:
-            ValueError: In remote mode, if the collection is not an image collection or the
-                filter or the sort uses an unknown field.
+            ValueError: If the collection has samples of another type than image, video, video
+                frame or group. In remote mode, also if the filter or the sort uses an unknown
+                field.
             QueryExprError: In local mode, if the filter or the sort uses an unknown field.
+            NotFoundError: In local mode, if the collection does not exist.
+            httpx.HTTPStatusError: In remote mode, if the collection does not exist.
         """
 
     def update(self, sample_metadata: Sequence[tuple[UUID, Mapping[str, Any]]]) -> None:

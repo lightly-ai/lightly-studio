@@ -1,4 +1,4 @@
-import { useAnnotationCollectionsFilter } from '$lib/hooks';
+import { useAnnotationCollectionsFilter } from '#lib/hooks/index.ts';
 import { writable } from 'svelte/store';
 
 interface AnnotationSourceGroupState {

@@ -6,18 +6,21 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
+from sqlmodel import Session
 
 from lightly_studio.api.dependencies import authorization, jobs
 from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.dependencies.jobs import JobRunnerDep
+from lightly_studio.api.dependencies.sample_write_check import SampleWriteGuard, SampleWriteGuardDep
 from lightly_studio.api.routes.api.status import HTTP_STATUS_ACCEPTED, HTTP_STATUS_NO_CONTENT
 from lightly_studio.api.routes.api.v1 import collections
 from lightly_studio.database.db_manager import SessionDep
-from lightly_studio.errors import NotFoundError
+from lightly_studio.dataset import fsspec_lister, media_path
+from lightly_studio.errors import NotFoundError, SampleFieldError
 from lightly_studio.jobs import compute_jobs
 from lightly_studio.metadata import metadata_arrow
 from lightly_studio.models.collection import SampleType
-from lightly_studio.models.compute_job import SamplingBody
+from lightly_studio.models.compute_job import SamplingBody, SamplingJobBody
 from lightly_studio.models.job import JobStartedView
 from lightly_studio.models.sample_query import (
     GroupComponentResponse,
@@ -50,7 +53,7 @@ samples_router = APIRouter()
 def v1_query_samples(
     session: SessionDep, collection_id: UUID, request: SampleQueryRequest
 ) -> SamplePage:
-    """Get one page of the samples of an image or group collection.
+    """Get one page of the samples of an image, video frame or group collection.
 
     A collection that does not exist gives status 404. A collection of another sample type gives
     status 400.
@@ -175,9 +178,11 @@ def v1_update_sample_fields(session: SessionDep, request: SampleFieldsUpdateRequ
     """Set fields of samples of one sample type.
 
     A field that the sample type cannot set, or a value that cannot be converted to the type of
-    its field, gives status 400. A sample ID that does not exist or that has a different sample
-    type changes nothing.
+    its field, gives status 400. A `file_path_abs` that is not an image or a video on the server or
+    in a cloud bucket also gives status 400. A sample ID that does not exist or that has a
+    different sample type changes nothing.
     """
+    _check_file_paths(request=request)
     sample_resolver.update_fields(
         session=session,
         sample_type=request.sample_type,
@@ -189,11 +194,11 @@ def v1_update_sample_fields(session: SessionDep, request: SampleFieldsUpdateRequ
     "/collections/{collection_id}/metadata:query", response_class=StreamingResponse
 )
 def v1_query_metadata(collection_id: UUID, body: MetadataQueryBody) -> StreamingResponse:
-    """Stream the metadata of the matching image samples, in the order of the request.
+    """Stream the metadata of the matching samples, in the order of the request.
 
-    The response is an Arrow stream with the columns `sample_id` and `metadata`. A collection
-    that does not exist gives status 404. A collection that is not an image collection gives
-    status 400.
+    The collection has images, videos, video frames or groups. The response is an Arrow stream
+    with the columns `sample_id` and `metadata`. A collection that does not exist gives status
+    404. A collection with samples of another type gives status 400.
     """
     # Avoid SessionDep: it keeps a connection open until the download ends.
     return StreamingResponse(
@@ -208,7 +213,11 @@ def v1_query_metadata(collection_id: UUID, body: MetadataQueryBody) -> Streaming
     dependencies=[Depends(jobs.require_job_action(job_name=compute_jobs.SAMPLING))],
 )
 def v1_run_sampling(
-    session: SessionDep, collection_id: UUID, body: SamplingBody, runner: JobRunnerDep
+    session: SessionDep,
+    collection_id: UUID,
+    body: SamplingBody,
+    runner: JobRunnerDep,
+    write_guard: SampleWriteGuardDep,
 ) -> JobStartedView:
     """Start a job that samples from the matching image samples and tags the result.
 
@@ -217,6 +226,58 @@ def v1_run_sampling(
     """
     body.check_collection(collection_id=collection_id)
     sample_query_service.check_image_collection(session=session, collection_id=collection_id)
-    return jobs.start_job(
-        runner=runner, job_name=compute_jobs.SAMPLING, collection_id=collection_id, body=body
+    job_body = SamplingJobBody(
+        config=body.config,
+        request=body.request,
+        limit=body.limit,
+        checked_sample_ids=_get_checked_sample_ids(
+            session=session,
+            collection_id=collection_id,
+            request=body.request,
+            limit=body.limit,
+            write_guard=write_guard,
+        ),
     )
+    return jobs.start_job(
+        runner=runner, job_name=compute_jobs.SAMPLING, collection_id=collection_id, body=job_body
+    )
+
+
+def _get_checked_sample_ids(
+    session: Session,
+    collection_id: UUID,
+    request: SampleQueryRequest,
+    limit: int | None,
+    write_guard: SampleWriteGuard,
+) -> list[UUID] | None:
+    """Check a tag write to the matching samples. The job runs later and has no user to check."""
+    if not write_guard.has_check:
+        return None
+    sample_ids = sample_query_service.get_sample_ids(
+        session=session,
+        collection_id=collection_id,
+        sample_type=SampleType.IMAGE,
+        request=request,
+        limit=limit,
+    )
+    write_guard.check_samples(action=Action.TAG_WRITE, sample_ids=sample_ids)
+    return sample_ids
+
+
+def _check_file_paths(request: SampleFieldsUpdateRequest) -> None:
+    # The media routes send the file at this path to the client. This check keeps other files out.
+    if request.sample_type == SampleType.IMAGE:
+        media_name, extensions = "an image", fsspec_lister.IMAGE_EXTENSIONS
+    elif request.sample_type == SampleType.VIDEO:
+        media_name, extensions = "a video", media_path.VIDEO_EXTENSIONS
+    else:
+        return
+    for sample in request.samples:
+        path = sample.fields.get("file_path_abs")
+        # The resolver rejects a path that is not a string.
+        if isinstance(path, str) and not media_path.is_media_file(path=path, extensions=extensions):
+            # The logs and the analytics get the error. A path can contain credentials.
+            raise SampleFieldError(
+                f"The file of sample {sample.sample_id} is not {media_name} on the server or in a "
+                "cloud bucket."
+            )

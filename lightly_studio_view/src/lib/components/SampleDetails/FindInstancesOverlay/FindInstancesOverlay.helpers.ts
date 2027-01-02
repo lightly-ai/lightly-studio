@@ -1,5 +1,5 @@
-import type { InstancesAnnotationRequest } from '$lib/api/lightly_studio_local';
-import type { boxFromPoints } from '$lib/components/SampleDetails/useDragBox/useDragBox.helpers';
+import type { InstancesAnnotationRequest } from '#lib/api/lightly_studio_local/index.ts';
+import type { boxFromPoints } from '#lib/components/SampleDetails/useDragBox/useDragBox.helpers.ts';
 
 interface BuildInstancesRequestBodyParams {
     collectionId: string;

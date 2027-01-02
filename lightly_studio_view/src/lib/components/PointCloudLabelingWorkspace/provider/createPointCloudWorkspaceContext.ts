@@ -6,7 +6,7 @@ import type { PointCloudWorkspaceContext } from './types';
 /**
  * Build the workspace context and register it for descendant panes via Svelte context.
  *
- * Call once at the workspace root; children read it with `usePointCloudWorkspaceContext`.
+ * Call once at the workspace root.
  */
 export const createPointCloudWorkspaceContext = (
     getInputs: GetInputs

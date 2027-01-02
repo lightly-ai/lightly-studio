@@ -5,8 +5,8 @@ import {
     usePostHog,
     useVideoBounds,
     useVideoFramesBounds
-} from '$lib/hooks';
-import type { DimensionBounds } from '$lib/services/loadDimensionBounds';
+} from '#lib/hooks/index.ts';
+import type { DimensionBounds } from '#lib/services/loadDimensionBounds.ts';
 import {
     fieldId,
     isFieldActive,

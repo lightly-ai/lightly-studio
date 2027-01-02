@@ -5,7 +5,7 @@ import {
     AnnotationType,
     type AnnotationCreateInput,
     type AnnotationView
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 import {
     getCreateLabelErrorMessage,
     isAnnotationSourceBlocked,
@@ -20,9 +20,9 @@ import {
     usePendingOperations,
     usePendingShapes,
     useStickyClassName
-} from '$lib/hooks';
-import { addAnnotationCreateToUndoStack, createLabelIdLookup } from '$lib/services';
-import { getPartsBox, type PolygonPoint } from '$lib/utils';
+} from '#lib/hooks/index.ts';
+import { addAnnotationCreateToUndoStack, createLabelIdLookup } from '#lib/services/index.ts';
+import { getPartsBox, type PolygonPoint } from '#lib/utils/index.ts';
 import type { PendingChange } from '../../pendingChange';
 
 interface UsePolygonCreateParams {

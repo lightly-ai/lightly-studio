@@ -1,6 +1,6 @@
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { CustomColor } from '$lib/hooks/createCustomColorStore';
+import type { CustomColor } from '#lib/hooks/createCustomColorStore/index.ts';
 import { setAnnotationSourceDataset, useCustomSourceColors } from './useCustomSourceColors';
 
 const RED = { color: '#ff0000', alpha: 0.5 };

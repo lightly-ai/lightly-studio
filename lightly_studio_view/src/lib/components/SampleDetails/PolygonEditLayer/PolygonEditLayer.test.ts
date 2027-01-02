@@ -2,9 +2,9 @@ import { render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import { usePolygonSelection } from '$lib/hooks';
-import { getColorByLabel, type PolygonParts } from '$lib/utils';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import { usePolygonSelection } from '#lib/hooks/index.ts';
+import { getColorByLabel, type PolygonParts } from '#lib/utils/index.ts';
 import PolygonEditLayer from './PolygonEditLayer.svelte';
 
 const { setIsMovingAnnotation, deleteWithUndo } = vi.hoisted(() => ({
@@ -12,14 +12,14 @@ const { setIsMovingAnnotation, deleteWithUndo } = vi.hoisted(() => ({
     deleteWithUndo: vi.fn()
 }));
 
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', () => ({
     useAnnotationLabelContext: () => ({
         context: { annotationId: null },
         setIsMovingAnnotation,
         setAnnotationId: vi.fn()
     })
 }));
-vi.mock('$lib/hooks/useDeleteAnnotationWithUndo/useDeleteAnnotationWithUndo.svelte', () => ({
+vi.mock('#lib/hooks/useDeleteAnnotationWithUndo/useDeleteAnnotationWithUndo.svelte.ts', () => ({
     useDeleteAnnotationWithUndo: () => ({ deleteWithUndo })
 }));
 

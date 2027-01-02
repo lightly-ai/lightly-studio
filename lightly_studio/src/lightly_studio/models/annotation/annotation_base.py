@@ -32,6 +32,7 @@ from lightly_studio.models.annotation.segmentation import (
     SegmentationAnnotationTable,
     SegmentationAnnotationView,
 )
+from lightly_studio.models.attribute import AttributeValueCreate, AttributeValueView
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.temporal_span import TemporalSpanTable, TemporalSpanView
@@ -188,9 +189,24 @@ class AnnotationCreate(ABC, SQLModel):
     # Optional properties for temporal annotations.
     start_time_s: float | None = None
     end_time_s: float | None = None
+    start_time_ns: int | None = None
+    end_time_ns: int | None = None
 
     # Optional properties for cuboid_3d.
     cuboid_3d: Cuboid3DCreate | None = None
+
+
+class AnnotationWithAttributeValuesCreate(AnnotationCreate):
+    """Input model for creating an annotation together with its attribute values.
+
+    The caller must validate the values with `attribute_service.validate_values` or
+    `attribute_service.validate_values_of_annotations`.
+
+    Attributes:
+        attribute_values: The attribute values to set, at most one for each attribute.
+    """
+
+    attribute_values: list[AttributeValueCreate] = []
 
 
 class AnnotationView(BaseModel):
@@ -230,6 +246,8 @@ class AnnotationView(BaseModel):
     """Only populated for tick-details responses. ``None`` elsewhere."""
 
     tags: list[AnnotationViewTag] = []
+    attribute_values: list[AttributeValueView] | None = None
+    """Only populated for the details of one sample or one annotation. ``None`` elsewhere."""
 
     @classmethod
     def from_annotation_table(
@@ -272,10 +290,7 @@ class AnnotationView(BaseModel):
             if annotation.object_track and annotation.object_track.parent_object_track
             else None,
             parent_object_track_class_name=parent_track_class_name,
-            temporal_span_details=TemporalSpanView(
-                start_time_s=annotation.temporal_span_details.start_time_s,
-                end_time_s=annotation.temporal_span_details.end_time_s,
-            )
+            temporal_span_details=TemporalSpanView.from_table(annotation.temporal_span_details)
             if annotation.temporal_span_details
             else None,
             annotation_label=cls.AnnotationLabel(

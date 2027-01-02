@@ -3,7 +3,7 @@ import {
     getAnnotationClassId,
     setAnnotationClasses,
     useCustomLabelColors
-} from '$lib/hooks/useCustomLabelColors';
+} from '#lib/hooks/useCustomLabelColors.ts';
 
 const makeClass = (
     id: string,

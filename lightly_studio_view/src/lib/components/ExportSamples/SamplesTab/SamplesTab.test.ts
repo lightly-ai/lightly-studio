@@ -10,8 +10,8 @@ const mocks = vi.hoisted(() => ({
     exportCollectionPrepare: vi.fn(),
     triggerDownload: vi.fn()
 }));
-vi.mock('$lib/api/lightly_studio_local', async (importOriginal) => {
-    const actual = await importOriginal<typeof import('$lib/api/lightly_studio_local')>();
+vi.mock('#lib/api/lightly_studio_local/index.ts', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('#lib/api/lightly_studio_local/index.ts')>();
     return {
         ...actual,
         exportCollectionPrepare: mocks.exportCollectionPrepare
@@ -19,7 +19,7 @@ vi.mock('$lib/api/lightly_studio_local', async (importOriginal) => {
 });
 
 const imageFilterStore = writable(null);
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     useImageFilters: () => ({ imageFilter: imageFilterStore })
 }));
 
@@ -39,7 +39,8 @@ describe('SamplesTab', () => {
 
     it('calls the API with correct arguments on download and triggers the download URL', async () => {
         mocks.exportCollectionPrepare.mockResolvedValue({ data: { export_key: 'key123' } });
-        render(SamplesTab);
+        const reportResult = vi.fn();
+        render(SamplesTab, { props: { onDownloadClick: () => reportResult } });
         await fireEvent.click(screen.getByTestId('submit-button-samples'));
         await waitFor(() => {
             expect(mocks.exportCollectionPrepare).toHaveBeenCalledWith({
@@ -49,15 +50,18 @@ describe('SamplesTab', () => {
             expect(mocks.triggerDownload).toHaveBeenCalledWith(
                 expect.stringContaining('/export/download/key123')
             );
+            expect(reportResult).toHaveBeenCalledWith(true);
         });
     });
 
     it('shows an error message when the API fails', async () => {
         mocks.exportCollectionPrepare.mockRejectedValue(new Error('Network error'));
-        render(SamplesTab);
+        const reportResult = vi.fn();
+        render(SamplesTab, { props: { onDownloadClick: () => reportResult } });
         await fireEvent.click(screen.getByTestId('submit-button-samples'));
         await waitFor(() => {
             expect(screen.getByText(/Export failed/)).toBeInTheDocument();
+            expect(reportResult).toHaveBeenCalledWith(false);
         });
     });
 

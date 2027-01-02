@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Slider as SliderPrimitive, type WithoutChildrenOrChild } from "bits-ui";
-	import { cn } from "$lib/utils/shadcn.js";
+	import { cn } from "#lib/utils/shadcn.js";
 
 	let {
 		ref = $bindable(null),

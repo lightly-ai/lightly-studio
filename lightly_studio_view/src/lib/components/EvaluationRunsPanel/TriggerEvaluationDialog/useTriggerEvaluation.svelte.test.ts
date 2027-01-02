@@ -16,7 +16,7 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) => ({
     }),
     useQueryClient: () => ({ invalidateQueries: vi.fn() })
 }));
-vi.mock('$lib/hooks', async (importOriginal) => ({
+vi.mock('#lib/hooks/index.ts', async (importOriginal) => ({
     ...(await importOriginal<object>()),
     usePostHog: () => ({ trackEvent: mocks.trackEvent })
 }));

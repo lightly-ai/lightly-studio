@@ -21,7 +21,7 @@
 <script lang="ts">
 	import type { HTMLAttributes } from "svelte/elements";
 	import type { WithElementRef } from "bits-ui";
-	import { cn } from "$lib/utils/shadcn.js";
+	import { cn } from "#lib/utils/shadcn.js";
 
 	let {
 		ref = $bindable(null),

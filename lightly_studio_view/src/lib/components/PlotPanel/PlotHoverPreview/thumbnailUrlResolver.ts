@@ -3,8 +3,8 @@ import {
     getVideoById,
     listMcapSequences,
     type AnnotationView
-} from '$lib/api/lightly_studio_local';
-import { getGridFrameURL, getGridImageURL, getMcapSequenceFrameURL } from '$lib/utils';
+} from '#lib/api/lightly_studio_local/index.ts';
+import { getGridFrameURL, getGridImageURL, getMcapSequenceFrameURL } from '#lib/utils/index.ts';
 
 const THUMBNAIL_SIZE = 256;
 

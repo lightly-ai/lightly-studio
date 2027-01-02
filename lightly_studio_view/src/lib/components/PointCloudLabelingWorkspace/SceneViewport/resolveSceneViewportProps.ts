@@ -1,4 +1,4 @@
-import type { PointBatch } from '$lib/components/PointCloudViewer';
+import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
 import type { Bounds3 } from '../domain';
 import type { SceneViewportProps } from './sceneViewportProps';
 

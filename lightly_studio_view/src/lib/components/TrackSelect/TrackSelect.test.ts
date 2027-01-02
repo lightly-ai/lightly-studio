@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 
 import TrackSelect from './TrackSelect.svelte';
-import type { TrackWithClassNameView } from '$lib/api/lightly_studio_local';
+import type { TrackWithClassNameView } from '#lib/api/lightly_studio_local/index.ts';
 
 beforeAll(() => {
     Element.prototype.scrollIntoView = vi.fn();

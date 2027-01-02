@@ -2,7 +2,7 @@ import {
     AnnotationType,
     type AnnotationCreateInput,
     type ModelAnnotationPreview
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 
 // A preview without a mask, e.g. from an object detection model, saves as a box, also when
 // saveAs is 'mask'.

@@ -1,18 +1,18 @@
 import {
     bulkCreateClassifications,
     bulkCreateClassificationsByFilter
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 import {
     readAnnotationCollectionsQueryKey,
     readAnnotationLabelsQueryKey,
     readCollectionHierarchyQueryKey
-} from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+} from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import {
     useImageAnnotationCountsQueryKey,
     useInvalidateAnnotationGridQueries,
     useInvalidateEvaluationRunsQueries,
     usePostHog
-} from '$lib/hooks';
+} from '#lib/hooks/index.ts';
 import { useQueryClient } from '@tanstack/svelte-query';
 import { tick } from 'svelte';
 import { toast } from 'svelte-sonner';

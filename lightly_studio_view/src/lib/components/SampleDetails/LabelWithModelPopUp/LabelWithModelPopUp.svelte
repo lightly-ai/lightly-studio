@@ -2,14 +2,14 @@
     import type { ComponentProps } from 'svelte';
     import Box from '@lucide/svelte/icons/box';
     import SquareDashed from '@lucide/svelte/icons/square-dashed';
-    import type { LabelingModelView } from '$lib/api/lightly_studio_local';
-    import { Select } from '$lib/components/Select';
+    import type { LabelingModelView } from '#lib/api/lightly_studio_local/index.ts';
+    import { Select } from '#lib/components/Select/index.ts';
     import {
         AnnotationToolPopUp,
         SaveAsToggle,
         SaveButtons
-    } from '$lib/components/SampleDetails/AnnotationToolPopUp';
-    import type { useLabelWithModel } from '$lib/components/SampleDetails/LabelWithModelOverlay/useLabelWithModel.svelte';
+    } from '#lib/components/SampleDetails/AnnotationToolPopUp/index.ts';
+    import type { useLabelWithModel } from '#lib/components/SampleDetails/LabelWithModelOverlay/useLabelWithModel.svelte.ts';
     import ModelRunControls from './ModelRunControls/ModelRunControls.svelte';
     import ThresholdInput from './ThresholdInput/ThresholdInput.svelte';
 

@@ -5,16 +5,16 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query
+from fastapi import APIRouter, Depends, Path, Query
 from pydantic import BaseModel, Field
 
 from lightly_studio.api.routes.api.collection import get_and_validate_collection_id
 from lightly_studio.api.routes.api.image.count_by_sample_tags import (
     count_by_sample_tags_router,
 )
-from lightly_studio.api.routes.api.status import HTTP_STATUS_NOT_FOUND
 from lightly_studio.api.routes.api.validators import Paginated
 from lightly_studio.database.db_manager import SessionDep
+from lightly_studio.errors import NotFoundError
 from lightly_studio.models import sort
 from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.collection import CollectionTable
@@ -32,6 +32,7 @@ from lightly_studio.resolvers.image_resolver import ImageField, load_options
 from lightly_studio.resolvers.image_resolver.annotation_count_types import (
     AnnotationCountMode,
 )
+from lightly_studio.services import attribute_service
 
 # Default number of equal-width bins per image histogram.
 _DEFAULT_HISTOGRAM_BIN_COUNT = 20
@@ -49,6 +50,10 @@ class ReadImagesRequest(BaseModel):
     filters: ImageFilter | None = Field(None, description="Filter parameters for samples")
     text_embedding: list[float] | None = Field(None, description="Text embedding to search for")
     sample_ids: list[UUID] | None = Field(None, description="The list of requested sample IDs")
+    priority_sample_ids: list[UUID] | None = Field(
+        None,
+        description="Show these images first, keeping the sort order within each group.",
+    )
     pagination: Paginated | None = Field(
         None, description="Pagination parameters for offset and limit"
     )
@@ -82,6 +87,7 @@ def read_images(
         text_embedding=body.text_embedding,
         sample_ids=body.sample_ids,
         order_by=order_by,
+        priority_sample_ids=body.priority_sample_ids,
     )
     # TODO(Michal, 10/2025): Add SampleView to ImageView and then use a response model
     # instead of manual conversion.
@@ -180,9 +186,23 @@ def read_image(
         load_option=load_options.annotation_detail_load_options(),
     )
     if not image:
-        raise HTTPException(status_code=HTTP_STATUS_NOT_FOUND, detail="Sample not found")
+        raise NotFoundError(f"Image {sample_id} does not exist.")
 
-    return ImageView.from_image_table(image=image)
+    view = ImageView.from_image_table(image=image)
+    annotations = attribute_service.add_values_to_views(
+        session=session, annotations=view.annotations
+    )
+    # The nested annotations have the same order, but not all fields of the top-level annotations.
+    sample_annotations = [
+        sample_annotation.model_copy(update={"attribute_values": annotation.attribute_values})
+        for sample_annotation, annotation in zip(view.sample.annotations, annotations, strict=True)
+    ]
+    return view.model_copy(
+        update={
+            "annotations": annotations,
+            "sample": view.sample.model_copy(update={"annotations": sample_annotations}),
+        }
+    )
 
 
 class SampleAdjacentsParams(BaseModel):

@@ -1,15 +1,17 @@
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import type { AnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import type { AnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
 import { render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { get, type Writable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { resolveStickyClass, useStickyClass } from '$lib/hooks/useStickyClass/useStickyClass';
+import { useEditLock } from '#lib/hooks/useEditLock/useEditLock.ts';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resolveStickyClass, useStickyClass } from '#lib/hooks/useStickyClass/useStickyClass.ts';
 import SampleDetailsAnnotationSegment from './SampleDetailsAnnotationSegmentTestWrapper.test.svelte';
 import { useAnnotationSourceGroupState } from './useAnnotationSourceGroupState';
+import { TEST_EDIT_LOCK_HOLDER } from '#lib/hooks/useEditLock/editLockHolder.testHelpers.ts';
 
-vi.mock('$lib/hooks/useSaveAnnotationClassColor/useSaveAnnotationClassColor.svelte', () => ({
+vi.mock('#lib/hooks/useSaveAnnotationClassColor/useSaveAnnotationClassColor.svelte.ts', () => ({
     useSaveAnnotationClassColor: () => ({ saveClassColor: vi.fn().mockResolvedValue(undefined) })
 }));
 
@@ -27,7 +29,7 @@ const mocks = vi.hoisted(() => ({
     trackEvent: vi.fn()
 }));
 
-vi.mock('$lib/hooks/usePostHog', () => ({
+vi.mock('#lib/hooks/usePostHog.ts', () => ({
     usePostHog: () => ({ trackEvent: mocks.trackEvent })
 }));
 
@@ -36,16 +38,16 @@ vi.mock(
     '../SampleDetailsSidePanel/SampleDetailsSidePanelAnnotation/SampleDetailsSidePanelAnnotation.svelte',
     async () => {
         const module =
-            await import('../SampleDetailsSidePanel/SampleDetailsSidePanelAnnotation/SampleDetailsSidePanelAnnotation.mock.svelte');
+            await import('../SampleDetailsSidePanel/SampleDetailsSidePanelAnnotation/SampleDetailsSidePanelAnnotationMock.test.svelte');
         return { default: module.default };
     }
 );
 
-vi.mock('$lib/hooks/useAnnotationCollections/useAnnotationCollections', () => ({
+vi.mock('#lib/hooks/useAnnotationCollections/useAnnotationCollections.ts', () => ({
     useAnnotationCollections: vi.fn(() => ({ data: mocks.collections }))
 }));
 
-vi.mock('$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter', async () => {
+vi.mock('#lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter.ts', async () => {
     const { readable } = await import('svelte/store');
     return {
         useAnnotationCollectionsFilter: vi.fn(() => ({
@@ -57,11 +59,11 @@ vi.mock('$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilte
     };
 });
 
-vi.mock('$lib/hooks/useAuth/useAuth', () => ({
+vi.mock('#lib/hooks/useAuth/useAuth.ts', () => ({
     default: () => ({ user: mocks.userRole ? { role: mocks.userRole } : undefined })
 }));
 
-vi.mock('$lib/hooks/useGlobalStorage', async () => {
+vi.mock('#lib/hooks/useGlobalStorage.ts', async () => {
     const { writable } = await import('svelte/store');
     const isEditingMode = writable(false);
     const lastAnnotationSource = writable<Record<string, string>>({});
@@ -83,25 +85,25 @@ vi.mock('$lib/hooks/useGlobalStorage', async () => {
     };
 });
 
-vi.mock('$lib/hooks/useAnnotationLabels/useAnnotationLabels', () => ({
+vi.mock('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts', () => ({
     useAnnotationLabels: vi.fn(() => ({
         data: [{ annotation_label_id: 'label-cat', annotation_label_name: 'cat' }]
     }))
 }));
 
-vi.mock('$lib/hooks/useCreateAnnotation/useCreateAnnotation', () => ({
+vi.mock('#lib/hooks/useCreateAnnotation/useCreateAnnotation.ts', () => ({
     useCreateAnnotation: vi.fn(() => ({ createAnnotation: vi.fn() }))
 }));
 
-vi.mock('$lib/hooks/useDeleteAnnotation/useDeleteAnnotation', () => ({
+vi.mock('#lib/hooks/useDeleteAnnotation/useDeleteAnnotation.ts', () => ({
     useDeleteAnnotation: vi.fn(() => ({ deleteAnnotation: mocks.deleteAnnotation }))
 }));
 
-vi.mock('$lib/hooks/useAnnotationSelection/useAnnotationSelection', () => ({
+vi.mock('#lib/hooks/useAnnotationSelection/useAnnotationSelection.ts', () => ({
     useAnnotationSelection: vi.fn(() => ({ selectAnnotation: vi.fn() }))
 }));
 
-vi.mock('$lib/hooks/useSettings', async () => {
+vi.mock('#lib/hooks/useSettings.ts', async () => {
     const { writable } = await import('svelte/store');
     const enforceColoringByClassStore = writable(false);
     mocks.enforceColoringByClassStore = enforceColoringByClassStore;
@@ -605,6 +607,19 @@ describe('SampleDetailsAnnotationSegment', () => {
 
             expect(screen.getByTestId('empty-state-message')).toHaveTextContent('No annotations.');
         });
+
+        it('shows plain "No annotations." while the edit lock is not open', () => {
+            useEditLock().setEditLock('locked', TEST_EDIT_LOCK_HOLDER);
+            render(SampleDetailsAnnotationSegment, { props: defaultProps });
+
+            expect(screen.getByTestId('empty-state-message')).toHaveTextContent(
+                /^No annotations\.$/
+            );
+        });
+
+        afterEach(() => {
+            useEditLock().setEditLock('open', TEST_EDIT_LOCK_HOLDER);
+        });
     });
     describe('picking the target source', () => {
         beforeEach(() => {
@@ -948,6 +963,53 @@ describe('SampleDetailsAnnotationSegment', () => {
             );
             expect(mocks.addReversibleAction).not.toHaveBeenCalled();
         });
+    });
+
+    it('updates the attribute values when the annotations of another frame arrive', async () => {
+        mocks.collections = [groundTruthSource];
+        const annotation = createAnnotation('a1', groundTruthSource.collection_id, 'cat');
+        const { rerender } = render(SampleDetailsAnnotationSegment, {
+            ...defaultProps,
+            annotations: [
+                {
+                    ...annotation,
+                    attribute_values: [
+                        {
+                            attribute: { attribute_id: 'parked-id', name: 'parked' },
+                            option: { attribute_option_id: 'yes-id', name: 'yes' },
+                            source: 'set'
+                        }
+                    ]
+                }
+            ]
+        });
+        expect(screen.getByTestId('attribute-value')).toHaveTextContent(/^parked: yes$/);
+
+        await rerender({
+            sampleId: 'sample-2',
+            annotations: [
+                {
+                    ...annotation,
+                    sample_id: 'a2',
+                    attribute_values: [
+                        {
+                            attribute: { attribute_id: 'parked-id', name: 'parked' },
+                            option: { attribute_option_id: 'yes-id', name: 'yes' },
+                            source: 'inherited'
+                        }
+                    ]
+                }
+            ]
+        });
+        expect(screen.getByTestId('attribute-value')).toHaveTextContent(
+            /^parked: yes from an earlier frame$/
+        );
+
+        await rerender({
+            sampleId: 'sample-3',
+            annotations: [{ ...annotation, sample_id: 'a3', attribute_values: [] }]
+        });
+        expect(screen.queryByTestId('attribute-value')).not.toBeInTheDocument();
     });
 
     it('uses the class of a side-panel relabel for the next new annotation', async () => {

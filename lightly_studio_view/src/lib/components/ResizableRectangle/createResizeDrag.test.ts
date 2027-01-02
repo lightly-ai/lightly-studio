@@ -1,4 +1,4 @@
-import type { BoundingBox } from '$lib/types';
+import type { BoundingBox } from '#lib/types.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { createResizeDrag } from './createResizeDrag';
 

@@ -1,5 +1,5 @@
 import { isImageView } from './isImageView';
-import type { ImageView, VideoView } from '$lib/api/lightly_studio_local';
+import type { ImageView, VideoView } from '#lib/api/lightly_studio_local/index.ts';
 
 describe('isImageView', () => {
     test('returns true for image view', () => {

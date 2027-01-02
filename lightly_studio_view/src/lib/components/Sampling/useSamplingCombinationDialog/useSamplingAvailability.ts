@@ -1,8 +1,8 @@
 import { createQuery } from '@tanstack/svelte-query';
 import { toStore } from 'svelte/store';
-import { countSamplingPreselectionQueryKey } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import { countSamplingPreselection } from '$lib/api/lightly_studio_local';
-import type { SamplingScope } from '$lib/api/lightly_studio_local/types.gen';
+import { countSamplingPreselectionQueryKey } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import { countSamplingPreselection } from '#lib/api/lightly_studio_local/index.ts';
+import type { SamplingScope } from '#lib/api/lightly_studio_local/types.gen.ts';
 
 export type Availability =
     | { status: 'idle'; count: number }

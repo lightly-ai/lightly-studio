@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from dataclasses import replace
 from pathlib import Path
 from uuid import UUID
 
@@ -36,10 +37,8 @@ COMPONENTS = [
 ]
 
 
-def test_write_sequence_labels(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_write_sequence_labels(tmp_path: Path) -> None:
     dataset, sequence, group_ids = _index_recording(tmp_path=tmp_path)
     timestamp_ns = helpers.LIDAR_LOG_TIMES_NS[0]
     messages = [
@@ -75,10 +74,8 @@ def test_write_sequence_labels(
     assert track.source_track_id == 7
 
 
-def test_write_sequence_labels__overwrite_deletes_empty_tracks(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_write_sequence_labels__overwrite_deletes_empty_tracks(tmp_path: Path) -> None:
     dataset, sequence, _ = _index_recording(tmp_path=tmp_path)
     timestamp_ns = helpers.LIDAR_LOG_TIMES_NS[0]
     # Track 8 is a parent track without cuboids of its own.
@@ -102,10 +99,8 @@ def test_write_sequence_labels__overwrite_deletes_empty_tracks(
     assert [(track.source_track_id, track.object_track_number) for track in tracks] == [(1, 1)]
 
 
-def test_write_sequence_labels__reuses_free_track_numbers(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_write_sequence_labels__reuses_free_track_numbers(tmp_path: Path) -> None:
     dataset, sequence, _ = _index_recording(tmp_path=tmp_path)
     timestamp_ns = helpers.LIDAR_LOG_TIMES_NS[0]
     object_track_resolver.create_many(
@@ -129,8 +124,8 @@ def test_write_sequence_labels__reuses_free_track_numbers(
     assert number_by_source_track == {None: 2, 1: 1, 7: 3}
 
 
+@pytest.mark.usefixtures("patch_collection")
 def test_write_sequence_labels__overwrite_keeps_annotations_of_invalid_labels(
-    patch_collection: None,  # noqa: ARG001
     tmp_path: Path,
 ) -> None:
     dataset, sequence, group_ids = _index_recording(tmp_path=tmp_path)
@@ -152,8 +147,8 @@ def test_write_sequence_labels__overwrite_keeps_annotations_of_invalid_labels(
     assert len(_cuboid_annotations(group_ids=group_ids)) == 1
 
 
+@pytest.mark.usefixtures("patch_collection")
 def test_write_sequence_labels__overwrite_keeps_annotations_without_matched_labels(
-    patch_collection: None,  # noqa: ARG001
     tmp_path: Path,
 ) -> None:
     dataset, sequence, group_ids = _index_recording(tmp_path=tmp_path)
@@ -178,11 +173,65 @@ def test_write_sequence_labels__overwrite_keeps_annotations_without_matched_labe
     assert len(tracks) == 1
 
 
-def test_write_sequence_labels__frame_tags(
-    patch_collection: None,  # noqa: ARG001
+@pytest.mark.usefixtures("patch_collection")
+def test_write_sequence_labels__overwrite_keeps_annotations_with_only_reserved_frame_tags(
     tmp_path: Path,
 ) -> None:
     dataset, sequence, group_ids = _index_recording(tmp_path=tmp_path)
+    timestamp_ns = helpers.LIDAR_LOG_TIMES_NS[0]
+    _write_cuboids(
+        dataset=dataset,
+        sequence=sequence,
+        cuboids=(_cuboid(timestamp_ns=timestamp_ns, track_id=1),),
+    )
+    reserved_tags_only = SceneUpdateLabels(
+        cuboids=(),
+        frame_tags=FrameTags(timestamp_ns=timestamp_ns, tags=("lightly_x",), note=None),
+    )
+
+    with pytest.raises(ValueError, match="matches a tick of the sequence"):
+        add_labels.write_sequence_labels(
+            dataset=dataset,
+            sequence=sequence,
+            annotation_mcap_uri="memory://reserved_tags.mcap",
+            messages=[(timestamp_ns, reserved_tags_only)],
+            overwrite=True,
+        )
+
+    assert len(_cuboid_annotations(group_ids=group_ids)) == 1
+
+
+@pytest.mark.usefixtures("patch_collection")
+def test_write_sequence_labels__checks_attributes_of_unmatched_cuboids(tmp_path: Path) -> None:
+    dataset, sequence, group_ids = _index_recording(tmp_path=tmp_path)
+    timestamp_ns = helpers.LIDAR_LOG_TIMES_NS[0]
+    matched_cuboid = _cuboid(timestamp_ns=timestamp_ns, track_id=1)
+    # No tick has this timestamp.
+    unmatched_cuboid = replace(
+        _cuboid(timestamp_ns=timestamp_ns + 1, track_id=1), attributes=(("colour", "red"),)
+    )
+
+    with pytest.raises(ValueError, match="The dataset has no attributes named 'colour'"):
+        _write_cuboids(
+            dataset=dataset, sequence=sequence, cuboids=(matched_cuboid, unmatched_cuboid)
+        )
+
+    assert _cuboid_annotations(group_ids=group_ids) == []
+    tracks = object_track_resolver.get_all_by_dataset_id(
+        session=db_manager.persistent_session(), dataset_id=dataset.dataset_id
+    )
+    assert tracks == []
+
+
+@pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
+@pytest.mark.usefixtures("patch_collection")
+def test_write_sequence_labels__frame_tags(
+    connect_transport: Callable[[], None],
+    tmp_path: Path,
+) -> None:
+    dataset, sequence, group_ids = _index_recording(tmp_path=tmp_path)
+    session = db_manager.persistent_session()
+    connect_transport()
     first_ns, second_ns = helpers.LIDAR_LOG_TIMES_NS[0], helpers.LIDAR_LOG_TIMES_NS[1]
     messages = [
         (
@@ -210,7 +259,6 @@ def test_write_sequence_labels__frame_tags(
         messages=messages,
     )
 
-    session = db_manager.persistent_session()
     tags = tag_resolver.get_all_by_collection_id(
         session=session, collection_id=dataset.group_dataset.collection_id
     )
@@ -224,10 +272,8 @@ def test_write_sequence_labels__frame_tags(
     }
 
 
-def test_write_sequence_labels__links_parent_tracks(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_write_sequence_labels__links_parent_tracks(tmp_path: Path) -> None:
     dataset, sequence, _ = _index_recording(tmp_path=tmp_path)
     timestamp_ns = helpers.LIDAR_LOG_TIMES_NS[0]
     # Track 8 has a parent with cuboids. Track 9 has a parent without cuboids.
@@ -256,10 +302,8 @@ def test_write_sequence_labels__links_parent_tracks(
     assert sorted(track.object_track_number for track in tracks) == [1, 2, 3, 4]
 
 
-def test_write_sequence_labels__untracked_cuboids_get_own_tracks(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_write_sequence_labels__untracked_cuboids_get_own_tracks(tmp_path: Path) -> None:
     dataset, sequence, group_ids = _index_recording(tmp_path=tmp_path)
     timestamp_ns = helpers.LIDAR_LOG_TIMES_NS[0]
     # Track 7 has a parent 8. The untracked ids must not reuse 7 or 8.
@@ -284,10 +328,8 @@ def test_write_sequence_labels__untracked_cuboids_get_own_tracks(
     assert sorted(track.object_track_number for track in tracks) == [1, 2, 3, 4]
 
 
-def test_write_sequence_labels__conflicting_parent_tracks(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_write_sequence_labels__conflicting_parent_tracks(tmp_path: Path) -> None:
     dataset, sequence, _ = _index_recording(tmp_path=tmp_path)
     timestamp_ns = helpers.LIDAR_LOG_TIMES_NS[0]
     cuboids = (
@@ -304,10 +346,8 @@ def test_write_sequence_labels__conflicting_parent_tracks(
         )
 
 
-def test_write_sequence_labels__parent_track_cycle(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_write_sequence_labels__parent_track_cycle(tmp_path: Path) -> None:
     dataset, sequence, _ = _index_recording(tmp_path=tmp_path)
     timestamp_ns = helpers.LIDAR_LOG_TIMES_NS[0]
     # Track 1 is a root. Tracks 7 and 8 parent each other.

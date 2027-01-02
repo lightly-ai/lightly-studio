@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CreateQueryOptions, CreateQueryResult } from '@tanstack/svelte-query';
 import * as tanstackQuery from '@tanstack/svelte-query';
-import { getEvaluationAnnotationMetricsInfoOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import type { EvaluationRunAnnotationMetricsInfoView } from '$lib/api/lightly_studio_local/types.gen';
+import { getEvaluationAnnotationMetricsInfoOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import type { EvaluationRunAnnotationMetricsInfoView } from '#lib/api/lightly_studio_local/types.gen.ts';
 import { useAnnotationEvaluationMetricsInfo } from './useAnnotationEvaluationMetricsInfo.svelte';
 
 describe('useAnnotationEvaluationMetricsInfo', () => {

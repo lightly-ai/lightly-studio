@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import ConfusionMatrixPanel from './ConfusionMatrixPanel.svelte';
-import { coco80Classes, small3Classes } from '../fixtures';
+import { coco80Classes, small3Classes } from '../ConfusionMatrix.testHelpers';
 
 vi.mock('echarts/core', () => ({
     init: vi.fn(() => ({

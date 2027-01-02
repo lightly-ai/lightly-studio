@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { AnnotationTargetRadio } from '$lib/components/AnnotationSource';
-    import { Input } from '$lib/components/ui/input';
+    import { AnnotationTargetRadio } from '#lib/components/AnnotationSource/index.ts';
+    import { Input } from '#lib/components/ui/input/index.ts';
 
     interface SourceChoice {
         name: string;

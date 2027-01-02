@@ -28,8 +28,8 @@
      */
     import Plus from '@lucide/svelte/icons/plus';
     import Trash2 from '@lucide/svelte/icons/trash-2';
-    import { cn } from '$lib/utils/shadcn.js';
-    import { assignEventLanes, type VideoEvent } from '$lib/utils';
+    import { cn } from '#lib/utils/shadcn.js';
+    import { assignEventLanes, type VideoEvent } from '#lib/utils/index.ts';
 
     interface VideoEventTimelineProps {
         /** Events to render, e.g. from `toVideoEvents`. */

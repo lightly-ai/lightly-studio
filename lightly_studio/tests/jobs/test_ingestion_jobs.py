@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import contextlib
+import uuid
 from pathlib import Path
 
 import pytest
@@ -12,6 +13,7 @@ from sqlmodel import Session
 from lightly_studio.core.mcap.component_spec import McapComponentSpec
 from lightly_studio.core.mcap.mcap_dataset import McapDataset
 from lightly_studio.database import db_manager
+from lightly_studio.embed import embed_samples
 from lightly_studio.jobs import ingestion_jobs
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.mcap_group_component_definition import McapDataType
@@ -320,6 +322,20 @@ def test_embed_videos(job_session: Session, tmp_path: Path) -> None:
     assert count_sample_embeddings(session=job_session, sample_id=sample_id) == 1
 
 
+def test_embed_annotations(job_session: Session, mocker: MockerFixture) -> None:
+    embed_annotation_collection = mocker.patch.object(embed_samples, "embed_annotation_collection")
+    collection_id = uuid.uuid4()
+
+    result = ingestion_jobs.embed_annotations(
+        job_input={"collection_id": str(collection_id)}, _report_progress=_no_progress
+    )
+
+    assert result is None
+    embed_annotation_collection.assert_called_once_with(
+        session=job_session, annotation_collection_id=collection_id
+    )
+
+
 def _create_images(image_paths: list[Path]) -> None:
     for image_path in image_paths:
         image_path.parent.mkdir(parents=True, exist_ok=True)
@@ -330,19 +346,24 @@ def _no_progress(current: int, total: int) -> None:
     pass
 
 
-def test_add_images__not_an_image(job_session: Session, tmp_path: Path) -> None:
+@pytest.mark.parametrize("suffix", ["", "::a.png"])
+def test_add_images__not_an_image(job_session: Session, tmp_path: Path, suffix: str) -> None:
     collection_id = create_collection(session=job_session).collection_id
     secret_path = tmp_path / "secret.txt"
     secret_path.write_text("secret")
 
-    with pytest.raises(ValueError, match=r"^File is not an image: .*secret\.txt$"):
+    # The error has no path, because a path can contain credentials.
+    with pytest.raises(
+        ValueError,
+        match=r"^The file at index 0 is not an image on the server or in a cloud bucket\.$",
+    ):
         ingestion_jobs.add_images(
             job_input={
                 "collection_id": str(collection_id),
                 "images": [
                     {
                         "file_name": "secret.txt",
-                        "file_path_abs": str(secret_path),
+                        "file_path_abs": f"{secret_path}{suffix}",
                         "width": 1,
                         "height": 1,
                     }

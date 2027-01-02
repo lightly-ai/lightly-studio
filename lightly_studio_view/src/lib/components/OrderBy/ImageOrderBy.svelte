@@ -1,8 +1,8 @@
 <script lang="ts">
-    import { useImageOrderBy } from '$lib/hooks/useImageOrderBy/useImageOrderBy';
-    import { useGlobalStorage, usePostHog } from '$lib/hooks';
-    import { type SelectItem } from '$lib/components/Select';
-    import { getEvaluationMetricLabel } from '$lib/utils/evaluationMetricDisplay';
+    import { useImageOrderBy } from '#lib/hooks/useImageOrderBy/useImageOrderBy.ts';
+    import { useGlobalStorage, usePostHog } from '#lib/hooks/index.ts';
+    import { type SelectItem } from '#lib/components/Select/index.ts';
+    import { getEvaluationMetricLabel } from '#lib/utils/evaluationMetricDisplay.ts';
     import OrderByControl from './OrderByControl.svelte';
 
     interface Props {

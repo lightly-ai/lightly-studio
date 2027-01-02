@@ -3,15 +3,18 @@ import type {
     HistogramView,
     MetadataHistogramsRequest,
     MetadataValueCountsView
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 import {
     getImageHistogramsOptions,
     getMetadataHistogramsOptions,
     getMetadataValueCountsOptions
-} from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import { selectCategoricalDistributions } from '$lib/hooks/useCategoricalMetadataDistribution';
-import { IMAGE_FIELDS, selectImageFieldDistributions } from '$lib/hooks/useImageFieldDistribution';
-import { selectDistributions } from '$lib/hooks/useNumericMetadataDistribution';
+} from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import { selectCategoricalDistributions } from '#lib/hooks/useCategoricalMetadataDistribution/index.ts';
+import {
+    IMAGE_FIELDS,
+    selectImageFieldDistributions
+} from '#lib/hooks/useImageFieldDistribution/index.ts';
+import { selectDistributions } from '#lib/hooks/useNumericMetadataDistribution/index.ts';
 
 interface SampleTagItem {
     id: string;

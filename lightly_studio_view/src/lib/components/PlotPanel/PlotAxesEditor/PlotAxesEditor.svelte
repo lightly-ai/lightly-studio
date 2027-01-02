@@ -1,9 +1,9 @@
 <script lang="ts">
     import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
     import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
-    import * as Popover from '$lib/components/ui/popover';
-    import { Button, buttonVariants } from '$lib/components/ui/button';
-    import { Tooltip } from '$lib/components/ui/tooltip';
+    import * as Popover from '#lib/components/ui/popover/index.ts';
+    import { Button, buttonVariants } from '#lib/components/ui/button/index.ts';
+    import { Tooltip } from '#lib/components/ui/tooltip/index.ts';
     import PlotTextAxesInputs from '../PlotTextAxesInputs/PlotTextAxesInputs.svelte';
     import { createEmptyTextAxesDraft, toTextAxes } from '../PlotTextAxesInputs/textAxesDraft';
 

@@ -1,11 +1,11 @@
 <script lang="ts">
-    import * as Popover from '$lib/components/ui/popover';
+    import * as Popover from '#lib/components/ui/popover/index.ts';
     import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
     import WandSparkles from '@lucide/svelte/icons/wand-sparkles';
     import Pencil from '@lucide/svelte/icons/pencil';
     import Trash2 from '@lucide/svelte/icons/trash-2';
-    import type { TagView } from '$lib/services/types';
-    import { Button } from '$lib/components';
+    import type { TagView } from '#lib/services/types.ts';
+    import { Button } from '#lib/components/index.ts';
 
     const actionButtonClass =
         'w-full justify-start gap-2 rounded-sm px-2 py-1.5 text-sm font-normal text-foreground';

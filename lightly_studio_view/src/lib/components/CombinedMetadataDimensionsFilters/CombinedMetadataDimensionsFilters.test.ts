@@ -4,13 +4,13 @@ import '@testing-library/jest-dom';
 import { get } from 'svelte/store';
 import { tick } from 'svelte';
 import CombinedMetadataDimensionsFilters from './CombinedMetadataDimensionsFilters.svelte';
-import { useDimensions } from '$lib/hooks/useDimensions/useDimensions';
-import { useVideoBounds } from '$lib/hooks/useVideosBounds/useVideosBounds';
-import { useVideoFramesBounds } from '$lib/hooks/useVideoFramesBounds/useVideoFramesBounds';
-import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+import { useDimensions } from '#lib/hooks/useDimensions/useDimensions.ts';
+import { useVideoBounds } from '#lib/hooks/useVideosBounds/useVideosBounds.ts';
+import { useVideoFramesBounds } from '#lib/hooks/useVideoFramesBounds/useVideoFramesBounds.ts';
+import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
 
 const countsOptions = vi.fn();
-vi.mock('$lib/components/CategoricalMetadataFilters', () => ({
+vi.mock('#lib/components/CategoricalMetadataFilters/index.ts', () => ({
     useCategoricalFieldCounts: (getOptions: () => unknown) => ({
         get distributions() {
             countsOptions(getOptions());
@@ -22,17 +22,17 @@ vi.mock('$lib/components/CategoricalMetadataFilters', () => ({
         refetch: vi.fn()
     })
 }));
-vi.mock('$lib/hooks', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/hooks')>()),
+vi.mock('#lib/hooks/index.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/hooks/index.ts')>()),
     usePostHog: () => ({ trackEvent: vi.fn() })
 }));
-vi.mock('$lib/api/lightly_studio_local', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/api/lightly_studio_local')>()),
+vi.mock('#lib/api/lightly_studio_local/index.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/api/lightly_studio_local/index.ts')>()),
     getMetadataInfo: vi.fn(() => Promise.resolve({ data: undefined })),
     getFieldsBounds: vi.fn(() => Promise.resolve({ data: undefined })),
     getVideoFramesFieldsBounds: vi.fn(() => Promise.resolve({ data: undefined }))
 }));
-vi.mock('$lib/services/loadDimensionBounds', () => ({
+vi.mock('#lib/services/loadDimensionBounds.ts', () => ({
     loadDimensionBounds: vi.fn(() => Promise.resolve({ data: undefined }))
 }));
 

@@ -1,4 +1,4 @@
-import type { PolygonPoint } from '$lib/utils';
+import type { PolygonPoint } from '#lib/utils/index.ts';
 
 interface ApplyPolygonToMaskParams {
     /** Binary mask in row-major order, `width * height` values of 0 or 1. */

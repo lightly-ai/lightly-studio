@@ -5,9 +5,9 @@
     import Play from '@lucide/svelte/icons/play';
     import SkipBack from '@lucide/svelte/icons/skip-back';
     import SkipForward from '@lucide/svelte/icons/skip-forward';
-    import { Button } from '$lib/components';
-    import { Select } from '$lib/components/Select';
-    import { Checkbox } from '$lib/components/ui/checkbox';
+    import { Button } from '#lib/components/index.ts';
+    import { Select } from '#lib/components/Select/index.ts';
+    import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
     import type { ComponentProps } from 'svelte';
     import TimelineBufferStatus from '../TimelineBufferStatus/TimelineBufferStatus.svelte';
     import { TimelineZoomControls } from '../TimelineViewport';

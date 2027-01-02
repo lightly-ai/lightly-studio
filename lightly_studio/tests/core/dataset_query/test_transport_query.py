@@ -165,7 +165,7 @@ def test_build_export_request(mocker: MockerFixture) -> None:
     "unsupported",
     [
         {"filters_sample_ids": True},
-        {"sample_type": SampleType.VIDEO},
+        {"sample_type": SampleType.GROUP},
         {"match_expression": VideoFrameSampleField.parent_video.width > 1},
         {"order_by": [OrderByField(VideoFrameSampleField.frame_number)]},
     ],
@@ -189,10 +189,10 @@ def test_build_export_request__not_supported(
         build()
 
 
-def test_build_embedding_request__videos(mocker: MockerFixture) -> None:
+def test_build_download_request__videos(mocker: MockerFixture) -> None:
     mocker.patch.object(env, "LIGHTLY_STUDIO_TRANSPORT_QUERIES", False)
 
-    request = transport_query.build_embedding_request(
+    request = transport_query.build_download_request(
         sample_type=SampleType.VIDEO,
         match_expression=VideoSampleField.width > 10,
         order_by=[OrderByField(VideoSampleField.width).desc()],
@@ -214,9 +214,9 @@ def test_build_embedding_request__videos(mocker: MockerFixture) -> None:
 
 
 @pytest.mark.parametrize(
-    "unsupported", [{"filters_sample_ids": True}, {"sample_type": SampleType.GROUP}]
+    "unsupported", [{"filters_sample_ids": True}, {"sample_type": SampleType.ANNOTATION}]
 )
-def test_build_embedding_request__not_supported(
+def test_build_download_request__not_supported(
     mocker: MockerFixture, unsupported: dict[str, Any]
 ) -> None:
     def build() -> object:
@@ -227,13 +227,13 @@ def test_build_embedding_request__not_supported(
             "filters_sample_ids": False,
             "offset": 0,
         }
-        return transport_query.build_embedding_request(**{**supported, **unsupported})
+        return transport_query.build_download_request(**{**supported, **unsupported})
 
     assert build() is None
     mocker.patch.object(active_transport, "is_remote", return_value=True)
     with pytest.raises(
         UnsupportedQueryError,
-        match=r"^Only image, video and video frame queries without sample IDs are supported\.$",
+        match=r"^Only image, video, video frame and group queries without sample IDs are",
     ):
         build()
 

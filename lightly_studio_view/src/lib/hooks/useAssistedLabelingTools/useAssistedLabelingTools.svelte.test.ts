@@ -16,40 +16,40 @@ const mocks = vi.hoisted(() => ({
     stickyClass: { current: 'person' as string | undefined }
 }));
 
-vi.mock('$lib/contexts/SampleDetailsToolbar.svelte', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/contexts/SampleDetailsToolbar.svelte')>()),
+vi.mock('#lib/contexts/SampleDetailsToolbar.svelte.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/contexts/SampleDetailsToolbar.svelte.ts')>()),
     useSampleDetailsToolbarContext: () => ({
         context: mocks.context,
         setStatus: (status: string) => (mocks.context.status = status)
     })
 }));
 // The selected annotation's class, which new annotations must not take.
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', () => ({
     useAnnotationLabelContext: () => ({ context: { annotationLabel: 'dog' } })
 }));
-vi.mock('$lib/hooks/useStickyClass/useStickyClassName.svelte', () => ({
+vi.mock('#lib/hooks/useStickyClass/useStickyClassName.svelte.ts', () => ({
     useStickyClassName: () => mocks.stickyClass
 }));
-vi.mock('$lib/hooks/useAssistedLabelingStatus', () => ({
+vi.mock('#lib/hooks/useAssistedLabelingStatus/index.ts', () => ({
     useAssistedLabelingStatus: () => mocks.status
 }));
-vi.mock('$lib/hooks/useLabelingModels', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/hooks/useLabelingModels')>()),
+vi.mock('#lib/hooks/useLabelingModels/index.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/hooks/useLabelingModels/index.ts')>()),
     useLabelingModels: () => mocks.models
 }));
-vi.mock('$lib/components/SampleDetails/LabelWithModelOverlay/useLabelWithModel.svelte', () => ({
+vi.mock('#lib/components/SampleDetails/LabelWithModelOverlay/useLabelWithModel.svelte.ts', () => ({
     useLabelWithModel: () => ({ clear: mocks.clearLabelWithModel })
 }));
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => ({ isEditingMode: mocks.isEditingMode })
 }));
-vi.mock('$lib/components/SampleDetails/SmartSelectOverlay/useSmartSelect.svelte', () => ({
+vi.mock('#lib/components/SampleDetails/SmartSelectOverlay/useSmartSelect.svelte.ts', () => ({
     useSmartSelect: (getParams: () => Record<string, unknown>) => {
         mocks.getSmartSelectParams = getParams;
         return { clear: mocks.clearSmartSelect };
     }
 }));
-vi.mock('$lib/components/SampleDetails/FindInstancesOverlay/useFindInstances.svelte', () => ({
+vi.mock('#lib/components/SampleDetails/FindInstancesOverlay/useFindInstances.svelte.ts', () => ({
     useFindInstances: (getParams: () => Record<string, unknown>) => {
         mocks.getInstancesParams = getParams;
         return { clear: mocks.clearInstances };

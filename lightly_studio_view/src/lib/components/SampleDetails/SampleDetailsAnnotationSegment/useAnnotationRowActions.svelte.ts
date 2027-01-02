@@ -1,6 +1,10 @@
-import { AnnotationType, type AnnotationView } from '$lib/api/lightly_studio_local';
-import { useAnnotationLabelContext, useDeleteAnnotationWithUndo, useStickyClass } from '$lib/hooks';
-import { useAnnotationSelection } from '$lib/hooks/useAnnotationSelection/useAnnotationSelection';
+import { AnnotationType, type AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import {
+    useAnnotationLabelContext,
+    useDeleteAnnotationWithUndo,
+    useStickyClass
+} from '#lib/hooks/index.ts';
+import { useAnnotationSelection } from '#lib/hooks/useAnnotationSelection/useAnnotationSelection.ts';
 
 interface UseAnnotationRowActionsParams {
     getCollectionId: () => string;

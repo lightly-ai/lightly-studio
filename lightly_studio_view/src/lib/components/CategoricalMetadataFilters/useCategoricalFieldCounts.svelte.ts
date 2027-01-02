@@ -1,5 +1,8 @@
 import { validate as validateUUID } from 'uuid';
-import { useCategoricalMetadataDistribution, type MetadataValueCountsFilter } from '$lib/hooks';
+import {
+    useCategoricalMetadataDistribution,
+    type MetadataValueCountsFilter
+} from '#lib/hooks/index.ts';
 import { withAllValues } from './withAllValues';
 
 interface Options {

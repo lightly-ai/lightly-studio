@@ -1,7 +1,7 @@
 <script lang="ts">
-    import type { HistogramData } from '$lib/components/Histogram';
-    import { Select, type SelectItem } from '$lib/components/Select';
-    import { formatFloat, formatInteger } from '$lib/utils';
+    import type { HistogramData } from '#lib/components/Histogram/index.ts';
+    import { Select, type SelectItem } from '#lib/components/Select/index.ts';
+    import { formatFloat, formatInteger } from '#lib/utils/index.ts';
     import { ValueModeSelect, type ValueMode } from '../../PanelHeader/ValueModeSelect';
     import { HISTOGRAM_BIN_COUNT_ITEMS } from '../../types';
 

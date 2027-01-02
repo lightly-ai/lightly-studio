@@ -1,6 +1,6 @@
 import { onDestroy } from 'svelte';
-import { useAnnotationLabelContext } from '$lib/hooks';
-import type { ImageBounds, PolygonParts } from '$lib/utils';
+import { useAnnotationLabelContext } from '#lib/hooks/index.ts';
+import type { ImageBounds, PolygonParts } from '#lib/utils/index.ts';
 import type { PolygonDragCallbacks } from '../createPolygonEditDrags';
 
 interface UsePolygonDragPreviewParams {

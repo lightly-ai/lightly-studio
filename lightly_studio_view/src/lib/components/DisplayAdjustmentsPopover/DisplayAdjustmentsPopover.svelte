@@ -1,11 +1,11 @@
 <script lang="ts">
     import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
     import Sun from '@lucide/svelte/icons/sun';
-    import { Button } from '$lib/components/ui/button';
-    import { Popover, PopoverContent, PopoverTrigger } from '$lib/components/ui/popover';
-    import { Tooltip } from '$lib/components/ui/tooltip';
-    import { IMAGE_ADJUSTMENT_DEFAULTS } from '$lib/constants';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+    import { Button } from '#lib/components/ui/button/index.ts';
+    import { Popover, PopoverContent, PopoverTrigger } from '#lib/components/ui/popover/index.ts';
+    import { Tooltip } from '#lib/components/ui/tooltip/index.ts';
+    import { IMAGE_ADJUSTMENT_DEFAULTS } from '#lib/constants.ts';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
     import AdjustmentSlider from './AdjustmentSlider/AdjustmentSlider.svelte';
 
     const { imageBrightness, imageContrast, maskOpacity } = useGlobalStorage();

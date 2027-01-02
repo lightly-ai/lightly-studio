@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient } from '@tanstack/svelte-query';
-import { getTickDataOptions } from '$lib/hooks/useTickData/getTickDataOptions';
-import { getTickDetailsOptions } from '$lib/hooks/useTickDetails/getTickDetailsOptions';
+import { getTickDataOptions } from '#lib/hooks/useTickData/getTickDataOptions.ts';
+import { getTickDetailsOptions } from '#lib/hooks/useTickDetails/getTickDetailsOptions.ts';
 import { prefetchMcapTick } from './prefetchMcapTick';
 import { createMcapTickPrefetchExecutor } from './createMcapTickPrefetchExecutor';
 import { prefetchInChunks } from './prefetchInChunks';
 
-vi.mock('$lib/hooks/useTickData/getTickDataOptions', () => ({
+vi.mock('#lib/hooks/useTickData/getTickDataOptions.ts', () => ({
     getTickDataOptions: vi.fn(() => ({ queryKey: ['tick-data'] }))
 }));
-vi.mock('$lib/hooks/useTickDetails/getTickDetailsOptions', () => ({
+vi.mock('#lib/hooks/useTickDetails/getTickDetailsOptions.ts', () => ({
     getTickDetailsOptions: vi.fn(() => ({ queryKey: ['tick-details'] }))
 }));
 

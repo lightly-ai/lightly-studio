@@ -1,10 +1,10 @@
 <script lang="ts">
-    import { Slider } from '$lib/components/ui/slider/index.js';
+    import { Slider } from '#lib/components/ui/slider/index.js';
     import { throttle } from 'lodash-es';
     import ZoomIn from '@lucide/svelte/icons/zoom-in';
     import ZoomOut from '@lucide/svelte/icons/zoom-out';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-    import { Tooltip } from '$lib/components/ui/tooltip';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+    import { Tooltip } from '#lib/components/ui/tooltip/index.ts';
 
     interface Props {
         min?: number;

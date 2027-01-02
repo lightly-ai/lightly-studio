@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getMetadataValueCountsQueryKey } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import { getMetadataValueCounts } from '$lib/api/lightly_studio_local/sdk.gen';
-import type { MetadataValueCountsView } from '$lib/api/lightly_studio_local';
+import { getMetadataValueCountsQueryKey } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import { getMetadataValueCounts } from '#lib/api/lightly_studio_local/sdk.gen.ts';
+import type { MetadataValueCountsView } from '#lib/api/lightly_studio_local/index.ts';
 import {
     getCategoricalMetadataDistributionRequestOptions,
     selectCategoricalDistributions,
@@ -158,8 +158,8 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@tanstack/svelte-query')>()),
     createQuery: createQueryMock
 }));
-vi.mock('$lib/api/lightly_studio_local/sdk.gen', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/api/lightly_studio_local/sdk.gen')>()),
+vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/api/lightly_studio_local/sdk.gen.ts')>()),
     getMetadataValueCounts: vi.fn()
 }));
 

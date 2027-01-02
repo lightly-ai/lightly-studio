@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/svelte';
 import { OrthographicCamera } from 'three';
-import CuboidDraftPlayground from './CuboidDraftPlayground.svelte';
+import CuboidDraftPlayground from './CuboidDraftPlayground.test.svelte';
 
 const mocks = vi.hoisted(() => ({
     useThrelte: vi.fn(),

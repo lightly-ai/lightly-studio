@@ -1,24 +1,26 @@
 <script lang="ts">
     import Plus from '@lucide/svelte/icons/plus';
-    import * as Command from '$lib/components/ui/command/index.js';
-    import * as Popover from '$lib/components/ui/popover/index.js';
-    import type { TagView } from '$lib/services/types';
+    import * as Command from '#lib/components/ui/command/index.js';
+    import * as Popover from '#lib/components/ui/popover/index.js';
+    import type { TagView } from '#lib/services/types.ts';
 
     interface Props {
         options: TagView[];
         attachedTagNames: Set<string>;
         busy: boolean;
+        onOpen: () => void;
         onSelect: (name: string) => void;
     }
 
-    let { options, attachedTagNames, busy, onSelect }: Props = $props();
+    let { options, attachedTagNames, busy, onOpen, onSelect }: Props = $props();
 
     let open = $state(false);
     let inputValue = $state('');
 
     function handleOpenChange(isOpen: boolean) {
         open = isOpen;
-        if (!isOpen) inputValue = '';
+        if (isOpen) onOpen();
+        else inputValue = '';
     }
 
     function handleSelect(name: string) {

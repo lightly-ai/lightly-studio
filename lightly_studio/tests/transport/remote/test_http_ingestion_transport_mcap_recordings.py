@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID, uuid4
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from pytest_mock import MockerFixture
@@ -13,7 +14,7 @@ from sqlmodel import Session, select
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.dynamic_transform import DynamicTransformCreate, DynamicTransformTable
 from lightly_studio.models.mcap_group_component_definition import McapDataType
-from lightly_studio.models.recording import RecordingFormat
+from lightly_studio.models.recording import RecordingFormat, RecordingView
 from lightly_studio.models.sensor_calibration import SensorCalibrationCreate
 from lightly_studio.models.sequence import SampleSequenceLinkCreate
 from lightly_studio.models.static_transform import StaticTransformCreate
@@ -207,6 +208,88 @@ class TestHttpIngestionTransport:
             transport.update_mcap_component_definition(
                 collection_id=uuid4(), channel_id=7, frame_id=None
             )
+
+    def test_create_recording(self, test_client: TestClient, db_session: Session) -> None:
+        collection = create_collection(session=db_session, sample_type=SampleType.SEQUENCE)
+        transport: IngestionTransport = HttpIngestionTransport(client=test_client)
+
+        recording = transport.create_recording(
+            dataset_id=collection.dataset_id,
+            uri="/data/drive.mcap",
+            recording_format=RecordingFormat.MCAP,
+        )
+
+        assert recording == RecordingView(
+            recording_id=recording.recording_id,
+            dataset_id=collection.dataset_id,
+            format=RecordingFormat.MCAP,
+            uri="/data/drive.mcap",
+            reference_frame_ids=[],
+        )
+        stored = recording_resolver.get_by_id(
+            session=db_session, recording_id=recording.recording_id
+        )
+        assert stored is not None
+        assert stored.uri == "/data/drive.mcap"
+
+    def test_create_recording__rejected_uri(
+        self, test_client: TestClient, db_session: Session
+    ) -> None:
+        collection = create_collection(session=db_session, sample_type=SampleType.SEQUENCE)
+        transport: IngestionTransport = HttpIngestionTransport(client=test_client)
+
+        with pytest.raises(ValueError, match=r"^The URI is not an MCAP file"):
+            transport.create_recording(
+                dataset_id=collection.dataset_id,
+                uri="http://host/drive.mcap",
+                recording_format=RecordingFormat.MCAP,
+            )
+
+    def test_create_mcap_sequence(self, test_client: TestClient, db_session: Session) -> None:
+        collection = create_collection(session=db_session, sample_type=SampleType.SEQUENCE)
+        recording_id = recording_resolver.create(
+            session=db_session,
+            dataset_id=collection.dataset_id,
+            uri="/data/drive.mcap",
+            format_=RecordingFormat.MCAP,
+        )
+        transport: IngestionTransport = HttpIngestionTransport(client=test_client)
+
+        sample_id = transport.create_mcap_sequence(
+            collection_id=collection.collection_id, recording_id=recording_id
+        )
+
+        sequence = mcap_group_sequence_resolver.get_by_id(session=db_session, sample_id=sample_id)
+        assert sequence is not None
+        assert sequence.recording_id == recording_id
+
+    def test_create_mcap_sequence__unknown_recording(
+        self, test_client: TestClient, db_session: Session
+    ) -> None:
+        collection = create_collection(session=db_session, sample_type=SampleType.SEQUENCE)
+        recording_id = uuid4()
+        transport: IngestionTransport = HttpIngestionTransport(client=test_client)
+
+        with pytest.raises(ValueError, match=f"Recording with id {recording_id} not found"):
+            transport.create_mcap_sequence(
+                collection_id=collection.collection_id, recording_id=recording_id
+            )
+
+    def test_set_reference_frame_ids(self, test_client: TestClient, db_session: Session) -> None:
+        recording_id = _create_recording_id(session=db_session)
+        transport: IngestionTransport = HttpIngestionTransport(client=test_client)
+
+        transport.set_reference_frame_ids(recording_id=recording_id, frame_ids=["map", "lidar"])
+
+        recording = recording_resolver.get_by_id(session=db_session, recording_id=recording_id)
+        assert recording is not None
+        assert recording.reference_frame_ids == ["map", "lidar"]
+
+    def test_set_reference_frame_ids__not_found(self, test_client: TestClient) -> None:
+        transport: IngestionTransport = HttpIngestionTransport(client=test_client)
+
+        with pytest.raises(httpx.HTTPStatusError, match=r"404 Not Found"):
+            transport.set_reference_frame_ids(recording_id=uuid4(), frame_ids=["map"])
 
     def test_add_sequence_samples(self, test_client: TestClient, db_session: Session) -> None:
         sequence_sample_id = _create_sequence_sample_id(session=db_session)

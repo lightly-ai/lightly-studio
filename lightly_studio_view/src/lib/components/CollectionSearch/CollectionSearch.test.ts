@@ -36,7 +36,7 @@ const mocks = vi.hoisted(() => {
     };
 });
 
-vi.mock('$lib/hooks/useFileDrop/useFileDrop', () => ({
+vi.mock('#lib/hooks/useFileDrop/useFileDrop.ts', () => ({
     useFileDrop: () => ({
         dragOver: mocks.dragOver,
         handleDragOver: mocks.handleDragOver,

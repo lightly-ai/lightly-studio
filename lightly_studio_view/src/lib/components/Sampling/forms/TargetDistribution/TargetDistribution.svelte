@@ -1,11 +1,11 @@
 <script lang="ts">
     import Trash2 from '@lucide/svelte/icons/trash-2';
-    import { Button } from '$lib/components';
-    import { Input } from '$lib/components/ui/input';
-    import { Label } from '$lib/components/ui/label';
-    import { Select, type SelectItem } from '$lib/components/Select';
-    import FieldTooltip from '$lib/components/FieldTooltip/FieldTooltip.svelte';
-    import type { ClassBalancingTargetRow } from '$lib/hooks/useStrategyBuilder';
+    import { Button } from '#lib/components/index.ts';
+    import { Input } from '#lib/components/ui/input/index.ts';
+    import { Label } from '#lib/components/ui/label/index.ts';
+    import { Select, type SelectItem } from '#lib/components/Select/index.ts';
+    import FieldTooltip from '#lib/components/FieldTooltip/FieldTooltip.svelte';
+    import type { ClassBalancingTargetRow } from '#lib/hooks/useStrategyBuilder/index.ts';
 
     interface Props {
         targetDistribution: ClassBalancingTargetRow[];

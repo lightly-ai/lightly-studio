@@ -8,6 +8,7 @@ from uuid import uuid4
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
@@ -16,7 +17,13 @@ from lightly_studio.resolvers import tag_resolver
 from lightly_studio.transport.ingestion_transport import IngestionTransport
 from lightly_studio.transport.remote import http_ingestion_transport, http_requests
 from lightly_studio.transport.remote.http_ingestion_transport import HttpIngestionTransport
-from tests.helpers_resolvers import count_sample_embeddings, create_collection, create_image
+from tests.helpers_resolvers import (
+    count_sample_embeddings,
+    create_annotation,
+    create_annotation_label,
+    create_collection,
+    create_image,
+)
 from tests.resolvers.video.helpers import create_video_file
 
 
@@ -114,3 +121,39 @@ class TestHttpIngestionTransport:
         transport.embed_videos(collection_id=collection_id, sample_ids=[sample_id])
 
         assert count_sample_embeddings(session=db_session, sample_id=sample_id) == 1
+
+    @pytest.mark.usefixtures("patch_collection")
+    def test_embed_annotations(
+        self, transport: HttpIngestionTransport, db_session: Session, tmp_path: Path
+    ) -> None:
+        image_size = 100
+        image_path = tmp_path / "image1.png"
+        Image.new("RGB", (image_size, image_size)).save(image_path)
+        collection_id = create_collection(session=db_session).collection_id
+        image = create_image(
+            session=db_session,
+            collection_id=collection_id,
+            file_path_abs=str(image_path),
+            width=image_size,
+            height=image_size,
+        )
+        label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+        annotation = create_annotation(
+            session=db_session,
+            collection_id=collection_id,
+            sample_id=image.sample_id,
+            annotation_label_id=label.annotation_label_id,
+            annotation_data={"x": 10, "y": 10, "width": 20, "height": 20},
+        )
+
+        transport.embed_annotations(collection_id=annotation.annotation_collection_id)
+
+        assert count_sample_embeddings(session=db_session, sample_id=annotation.sample_id) == 1
+
+    def test_embed_annotations__not_an_annotation_collection(
+        self, transport: HttpIngestionTransport, db_session: Session
+    ) -> None:
+        collection_id = create_collection(session=db_session).collection_id
+
+        with pytest.raises(ValueError, match="expected 'annotation'"):
+            transport.embed_annotations(collection_id=collection_id)

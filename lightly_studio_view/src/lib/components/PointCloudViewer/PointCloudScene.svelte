@@ -11,7 +11,7 @@
         CuboidAnnotation,
         CameraMode,
         WorkspaceTool
-    } from '$lib/components/PointCloudLabelingWorkspace/domain';
+    } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
     import type { SceneViewState } from './sceneViewState';
     import { useSceneCameraNavigation } from './useSceneCameraNavigation/useSceneCameraNavigation.svelte';
     interface Props {

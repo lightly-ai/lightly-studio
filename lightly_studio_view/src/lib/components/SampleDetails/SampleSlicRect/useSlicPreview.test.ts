@@ -1,14 +1,14 @@
 import { expect, it, vi } from 'vitest';
 import { createSuperpixelMaskEditor } from '@lightly-ai/slic';
-import { maskToDataUrl } from '$lib/components/SampleAnnotation/utils';
+import { maskToDataUrl } from '#lib/components/SampleAnnotation/utils.ts';
 import { useSlicPreview } from './useSlicPreview.svelte';
 
-vi.mock('$lib/components/SampleAnnotation/utils', () => ({
+vi.mock('#lib/components/SampleAnnotation/utils.ts', () => ({
     maskToDataUrl: vi.fn((mask: Uint8Array) => `data:image/png;base64,${mask.join('')}`)
 }));
 
 vi.mock(
-    '$lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/parseColor',
+    '#lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/parseColor.ts',
     () => ({ default: () => ({ r: 0, g: 0, b: 255, a: 255 }) })
 );
 

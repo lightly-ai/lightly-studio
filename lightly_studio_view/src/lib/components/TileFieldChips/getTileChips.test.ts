@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getDefaultColor, type TileFieldId } from '$lib/utils';
+import { getDefaultColor, type TileFieldId } from '#lib/utils/index.ts';
 import { getAnnotationTileChips, getImageTileChips } from './getTileChips';
 
 type GetImageTileChipsParams = Parameters<typeof getImageTileChips>[0];

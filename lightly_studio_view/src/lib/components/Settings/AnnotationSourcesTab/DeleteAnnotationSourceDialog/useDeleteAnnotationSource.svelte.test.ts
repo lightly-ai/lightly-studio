@@ -1,7 +1,7 @@
 import { get } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '$lib/api/ApiError';
-import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+import { ApiError } from '#lib/api/ApiError.ts';
+import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
 import { useDeleteAnnotationSource } from './useDeleteAnnotationSource.svelte';
 
 const mocks = vi.hoisted(() => ({
@@ -26,7 +26,7 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) => ({
         return { mutate: mocks.mutate, isPending: false };
     }
 }));
-vi.mock('$lib/hooks/useInvalidateAnnotationSourceQueries', () => ({
+vi.mock('#lib/hooks/useInvalidateAnnotationSourceQueries/index.ts', () => ({
     useInvalidateAnnotationSourceQueries: () => mocks.invalidate
 }));
 vi.mock('svelte-sonner', () => ({ toast: { success: vi.fn(), error: mocks.toastError } }));

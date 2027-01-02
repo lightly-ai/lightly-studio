@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import DistributionConfigDialog from './DistributionConfigDialog.svelte';
 import type { DistributionConfig } from '../types';
-import { AnnotationCountMode } from '$lib/api/lightly_studio_local/types.gen';
+import { AnnotationCountMode } from '#lib/api/lightly_studio_local/types.gen.ts';
 
 const baseConfig: DistributionConfig = {
     mode: 'topN',
@@ -25,17 +25,9 @@ const renderDialog = (overrides: Partial<Parameters<typeof render>[1]> = {}) => 
 };
 
 describe('DistributionConfigDialog', () => {
-    beforeAll(() => {
-        Element.prototype.scrollIntoView = vi.fn();
-        Element.prototype.hasPointerCapture = vi.fn(() => false);
-        Element.prototype.setPointerCapture = vi.fn();
-        Element.prototype.releasePointerCapture = vi.fn();
-    });
-
     afterEach(() => {
-        // bits-ui dialogs portal into the body and can leave styles behind.
+        // bits-ui dialogs portal into the body.
         document.body.innerHTML = '';
-        document.body.style.pointerEvents = '';
     });
 
     it('renders the title and seeds the input from the applied config', () => {
