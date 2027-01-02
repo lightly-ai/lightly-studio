@@ -9,6 +9,7 @@ from lightly_studio.services.evaluation_service.evaluate_matching_images import 
 from lightly_studio.services.evaluation_service.get_dataset_evaluation import (
     get_dataset_evaluation,
 )
+from lightly_studio.services.evaluation_service.get_runs_metrics import get_runs_metrics
 from lightly_studio.services.evaluation_service.recompute_evaluation_run import (
     recompute_evaluation_run,
 )
@@ -18,6 +19,7 @@ __all__ = [
     "check_evaluation_task",
     "evaluate_matching_images",
     "get_dataset_evaluation",
+    "get_runs_metrics",
     "recompute_evaluation_run",
     "run_evaluation",
 ]
