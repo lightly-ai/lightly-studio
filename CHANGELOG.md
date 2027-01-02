@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python SDK: YOLO boxes with a confidence are no longer skipped, and YOLO boxes and polygons now keep their confidence. For predictions that you added before, add them again to a new annotation source.
 - Python SDK: If adding images stops before the embedding step, adding them again now embeds all images of the dataset that have no embedding. Before, some or all of them stayed without one.
 - Python SDK: `McapDataset.add_labels_from_folder` now stops with a `PermissionError` if the server rejects your credentials or your role. Before, it skipped each file and returned normally.
+- Reach the image grid with far fewer Tab presses. Each filter list in the sidebar, such as the annotation classes, is now one Tab stop: use the arrow keys to move between its rows and the buttons in a row.
 
 ### Security
 

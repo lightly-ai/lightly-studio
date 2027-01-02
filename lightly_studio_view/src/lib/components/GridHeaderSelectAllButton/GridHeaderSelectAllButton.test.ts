@@ -80,4 +80,14 @@ describe('GridHeaderSelectAllButton', () => {
             'Deselect all samples in the current view.'
         );
     });
+
+    it('describes the scope of the focused checkbox for screen readers', async () => {
+        render(GridHeaderSelectAllButton, { props: buildProps() });
+
+        await userEvent.tab();
+
+        expect(screen.getByTestId('select-all-button')).toHaveAccessibleDescription(
+            'Select all samples in the current view.'
+        );
+    });
 });

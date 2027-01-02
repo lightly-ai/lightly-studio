@@ -39,6 +39,7 @@
     title={item.label}
     data-testid="{testId}-item"
     data-item-id={item.id}
+    data-roving-row
 >
     <Checkbox
         id={rowId}
