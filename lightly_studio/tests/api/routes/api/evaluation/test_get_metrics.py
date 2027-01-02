@@ -24,7 +24,7 @@ from tests.resolvers.evaluation_sample_metric_resolver import (
 
 def test_get_evaluation_runs_metrics(test_client: TestClient, db_session: Session) -> None:
     # The ground truth and prediction boxes are identical, so every metric is 1.
-    root = helpers.create_dataset_with_annotations(db_session)
+    root = helpers.create_dataset_with_annotations(db_session=db_session)
     run_with_ap = _run_object_detection(
         session=db_session, root=root, name="with-ap", compute_average_precision=True
     )
@@ -67,7 +67,7 @@ def test_get_evaluation_runs_metrics__semantic_segmentation_returns_501(
 def test_get_evaluation_runs_metrics__unknown_run_returns_404(
     test_client: TestClient, db_session: Session
 ) -> None:
-    root = helpers.create_dataset_with_annotations(db_session)
+    root = helpers.create_dataset_with_annotations(db_session=db_session)
     unknown_run_id = uuid4()
 
     response = test_client.get(
@@ -82,7 +82,7 @@ def test_get_evaluation_runs_metrics__unknown_run_returns_404(
 def test_get_evaluation_runs_metrics__run_of_other_dataset_returns_404(
     test_client: TestClient, db_session: Session
 ) -> None:
-    root = helpers.create_dataset_with_annotations(db_session)
+    root = helpers.create_dataset_with_annotations(db_session=db_session)
     run_id = _run_object_detection(
         session=db_session, root=root, name="run-1", compute_average_precision=False
     )
