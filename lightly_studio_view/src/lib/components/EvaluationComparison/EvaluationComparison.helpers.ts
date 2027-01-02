@@ -125,11 +125,12 @@ export const bestIndices = (values: (number | null)[]): number[] => {
 };
 
 /** Describes the IoU threshold and class matching of a run, or null without them. */
-export const matchingSummary = (run: EvaluationRunView): string | null => {
-    const iouThreshold = run.evaluation_run_configuration.iou_threshold;
+export const matchingSummary = (
+    configuration: EvaluationRunView['evaluation_run_configuration']
+): string | null => {
+    const iouThreshold = configuration.iou_threshold;
     if (typeof iouThreshold !== 'number') return null;
-    const classMatching =
-        run.evaluation_run_configuration.classwise === false ? 'Any class' : 'Same class only';
+    const classMatching = configuration.classwise === false ? 'Any class' : 'Same class only';
     return `IoU ${iouThreshold.toFixed(IOU_DECIMALS)} · ${classMatching}`;
 };
 

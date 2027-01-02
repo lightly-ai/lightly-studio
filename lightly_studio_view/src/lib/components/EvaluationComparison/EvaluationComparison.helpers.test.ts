@@ -46,12 +46,13 @@ describe('leaderboardColumns', () => {
 });
 
 describe('leaderboardValue', () => {
-    it('reads mAP at the 0.5 and 0.75 IoU thresholds', () => {
-        const metrics = makeMetricsView('run-1');
+    it('reads the value of each metric', () => {
+        const metrics = makeMetricsView('run-1', { accuracy: 0.9 });
         expect(leaderboardValue(metrics, 'map')).toBe(0.4);
         expect(leaderboardValue(metrics, 'map50')).toBe(0.8);
         expect(leaderboardValue(metrics, 'map75')).toBe(0.3);
         expect(leaderboardValue(metrics, 'f1')).toBe(0.65);
+        expect(leaderboardValue(metrics, 'accuracy')).toBe(0.9);
     });
 
     it('returns null for a run without average precision', () => {
@@ -61,7 +62,6 @@ describe('leaderboardValue', () => {
         });
         expect(leaderboardValue(metrics, 'map')).toBeNull();
         expect(leaderboardValue(metrics, 'map50')).toBeNull();
-        expect(leaderboardValue(metrics, 'accuracy')).toBeNull();
     });
 });
 
@@ -115,15 +115,15 @@ describe('formatMetricValue', () => {
 
 describe('matchingSummary', () => {
     it('describes the IoU threshold and the class matching of a run', () => {
-        expect(matchingSummary(makeRun())).toBe('IoU 0.50 · Same class only');
-        expect(
-            matchingSummary(
-                makeRun({ evaluation_run_configuration: { iou_threshold: 0.7, classwise: false } })
-            )
-        ).toBe('IoU 0.70 · Any class');
+        expect(matchingSummary({ iou_threshold: 0.5, classwise: true })).toBe(
+            'IoU 0.50 · Same class only'
+        );
+        expect(matchingSummary({ iou_threshold: 0.7, classwise: false })).toBe(
+            'IoU 0.70 · Any class'
+        );
     });
 
     it('returns null for a run without matching settings', () => {
-        expect(matchingSummary(makeRun({ evaluation_run_configuration: {} }))).toBeNull();
+        expect(matchingSummary({})).toBeNull();
     });
 });

@@ -41,7 +41,7 @@ describe('EvaluationLeaderboard', () => {
         render(EvaluationLeaderboard, { props: defaultProps });
 
         const firstRow = screen.getAllByRole('row')[1];
-        expect(within(firstRow).getByText('0.512')).toHaveAttribute('data-best', 'true');
+        expect(firstRow.querySelectorAll('[data-best="true"]')).toHaveLength(6);
     });
 
     it('shows a badge on a stale run', () => {
