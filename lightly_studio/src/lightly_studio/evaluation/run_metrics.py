@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from uuid import UUID
 
 from sqlmodel import Session
@@ -64,7 +65,7 @@ def _confusion_metrics(session: Session, evaluation_run: EvaluationRunTable) -> 
 
 
 def _with_named_average_precision(
-    session: Session, metrics: EvaluationMetrics, by_label: dict[UUID, dict[float, float]]
+    session: Session, metrics: EvaluationMetrics, by_label: Mapping[UUID, dict[float, float]]
 ) -> EvaluationMetrics:
     # Resolve names at read time, so renamed labels keep their values and deleted
     # labels are skipped.
