@@ -1,6 +1,6 @@
 import { get } from 'svelte/store';
 import { describe, expect, it } from 'vitest';
-import type { BoundingBox } from '$lib/types';
+import type { BoundingBox } from '#lib/types.ts';
 import { usePendingShapes } from './usePendingShapes';
 
 const BOX_A = { x: 10, y: 20, width: 30, height: 40 };

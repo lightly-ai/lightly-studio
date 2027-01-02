@@ -1,10 +1,10 @@
 <script lang="ts">
     import { tick, untrack } from 'svelte';
-    import { Checkbox as CheckboxPrimitive } from '$lib/components/ui/checkbox';
-    import { Input } from '$lib/components/ui/input';
+    import { Checkbox as CheckboxPrimitive } from '#lib/components/ui/checkbox/index.ts';
+    import { Input } from '#lib/components/ui/input/index.ts';
     import Check from '@lucide/svelte/icons/check';
-    import type { TagView } from '$lib/services/types';
-    import { Button } from '$lib/components';
+    import type { TagView } from '#lib/services/types.ts';
+    import { Button } from '#lib/components/index.ts';
 
     let {
         tag,

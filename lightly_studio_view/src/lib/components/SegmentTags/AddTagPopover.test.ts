@@ -11,6 +11,7 @@ describe('AddTagPopover', () => {
                 options: [],
                 attachedTagNames: new Set<string>(),
                 busy: false,
+                onOpen: vi.fn(),
                 onSelect
             }
         });
@@ -30,6 +31,7 @@ describe('AddTagPopover', () => {
                 options: [],
                 attachedTagNames: new Set(['MyTag']),
                 busy: false,
+                onOpen: vi.fn(),
                 onSelect: vi.fn()
             }
         });

@@ -1,5 +1,4 @@
 export {
-    getAnnotationGridQueryKeyPrefixes,
-    getSamplingPreviewCountKey,
+    getSamplingViewCountKey,
     useInvalidateAnnotationGridQueries
 } from './useInvalidateAnnotationGridQueries';

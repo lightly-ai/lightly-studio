@@ -1,7 +1,7 @@
 import { render } from '@testing-library/svelte';
 import { describe, it, expect, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import GroupComponentsTestWrapper from './GroupComponents.test-wrapper.svelte';
+import GroupComponentsTestWrapper from './GroupComponentsTestWrapper.test.svelte';
 
 describe('GroupComponents', () => {
     it('renders correct number of items', () => {

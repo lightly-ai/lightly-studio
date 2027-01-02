@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -97,6 +98,24 @@ class TestDataset:
         assert cat_details.width == pytest.approx(20.0)  # 70 - 50 = 20
         assert cat_details.height == pytest.approx(20.0)  # 80 - 60 = 20
         assert cat_annotation.confidence == (pytest.approx(0.8) if with_confidence else None)
+
+    @pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
+    @pytest.mark.usefixtures("patch_collection", "assume_referenced_files_exist")
+    def test_from_labelformat__cloud_images_path(
+        self,
+        connect_transport: Callable[[], None],
+    ) -> None:
+        dataset = ImageDataset.create(name="test_dataset")
+        connect_transport()
+        dataset.add_samples_from_labelformat(
+            input_labels=_get_input(filename="image.jpg"),
+            images_path="s3://bucket/images",
+            embed=False,
+            embed_annotations=False,
+        )
+
+        samples = dataset.query().to_list()
+        assert [sample.file_path_abs for sample in samples] == ["s3://bucket/images/image.jpg"]
 
     def test_from_labelformat__duplication(
         self,

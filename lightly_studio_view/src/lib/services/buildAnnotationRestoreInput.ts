@@ -2,8 +2,8 @@ import type {
     AnnotationCollectionView,
     AnnotationCreateInput,
     AnnotationView
-} from '$lib/api/lightly_studio_local';
-import { buildAnnotationShapeInput } from '$lib/services/buildAnnotationShapeInput';
+} from '#lib/api/lightly_studio_local/index.ts';
+import { buildAnnotationShapeInput } from '#lib/services/buildAnnotationShapeInput.ts';
 
 // The backend creates the annotation in the default source when
 // annotation_collection_name is omitted, so a re-create must resolve and pass the

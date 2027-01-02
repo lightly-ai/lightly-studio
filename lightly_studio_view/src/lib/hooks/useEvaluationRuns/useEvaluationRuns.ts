@@ -1,4 +1,4 @@
-import { getEvaluationRunsOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import { getEvaluationRunsOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
 export const useEvaluationRuns = (getParams: () => { datasetId: string; enabled?: boolean }) => {

@@ -1,12 +1,12 @@
 <script lang="ts">
-    import { useHideAnnotations } from '$lib/hooks/useHideAnnotations';
-    import { useAnnotationClassVisibility } from '$lib/hooks';
-    import { useAnnotationCollectionsFilter } from '$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter';
-    import { useSettings } from '$lib/hooks/useSettings';
-    import { resolveEffectiveColorBySource } from '$lib/utils';
+    import { useHideAnnotations } from '#lib/hooks/useHideAnnotations.ts';
+    import { useAnnotationClassVisibility } from '#lib/hooks/index.ts';
+    import { useAnnotationCollectionsFilter } from '#lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter.ts';
+    import { useSettings } from '#lib/hooks/useSettings.ts';
+    import { resolveEffectiveColorBySource } from '#lib/utils/index.ts';
     import { onMount, type ComponentProps } from 'svelte';
-    import type { AnnotationView } from '$lib/api/lightly_studio_local';
-    import { AnnotationCanvas } from '$lib/components';
+    import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+    import { AnnotationCanvas } from '#lib/components/index.ts';
     import type { SampleImageObjectFit } from '../SampleImage/types';
 
     type AnnotationCanvasAnnotation = NonNullable<

@@ -4,10 +4,10 @@ import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 
 import SelectClassDialog from './SelectClassDialog.svelte';
-import { useCanCreateAnnotationClass } from '$lib/hooks/useCanCreateAnnotationClass/useCanCreateAnnotationClass';
+import { useCanCreateAnnotationClass } from '#lib/hooks/useCanCreateAnnotationClass/useCanCreateAnnotationClass.ts';
 import { createRawSnippet, type ComponentProps } from 'svelte';
 
-vi.mock('$lib/hooks/useCanCreateAnnotationClass/useCanCreateAnnotationClass', () => ({
+vi.mock('#lib/hooks/useCanCreateAnnotationClass/useCanCreateAnnotationClass.ts', () => ({
     useCanCreateAnnotationClass: vi.fn(() => true)
 }));
 

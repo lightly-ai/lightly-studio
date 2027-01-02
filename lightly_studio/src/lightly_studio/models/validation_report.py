@@ -1,10 +1,13 @@
-"""Models for the dataset annotation-validation report."""
+"""Models to validate annotations and report the problems."""
 
 from __future__ import annotations
 
 from uuid import UUID
 
+import pydantic
 from pydantic import BaseModel
+
+from lightly_studio.models.sample_query import SampleQueryRequest
 
 
 class BoxIssue(BaseModel):
@@ -29,3 +32,18 @@ class ValidationReport(BaseModel):
 
     degenerate_boxes: list[BoxIssue]
     out_of_bounds_boxes: list[BoxIssue]
+
+
+class ValidateAnnotationsBody(BaseModel):
+    """The body of a request to validate the annotations of the matching image samples.
+
+    Attributes:
+        request: The filter, the sort and the offset of the samples to check. The `cursor` and
+            the `limit` of the request are not used.
+        limit: The maximum number of samples to check. None checks all.
+        annotation_source: The name of the annotation source to check.
+    """
+
+    request: SampleQueryRequest
+    limit: int | None = pydantic.Field(default=None, ge=0)
+    annotation_source: str

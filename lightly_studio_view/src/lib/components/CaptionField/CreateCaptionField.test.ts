@@ -1,7 +1,7 @@
 import { createEvent, fireEvent, render, screen, within } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import CreateCaptionField from './CreateCaptionField.svelte';
-import CreateCaptionFieldTestWrapper from './CreateCaptionFieldTestWrapper.svelte';
+import CreateCaptionFieldTestWrapper from './CreateCaptionFieldTestWrapper.test.svelte';
 
 describe('CreateCaptionField', () => {
     it('stops space key propagation to prevent parent navigation handlers', async () => {

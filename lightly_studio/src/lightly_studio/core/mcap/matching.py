@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import bisect
 from collections.abc import Callable, Sequence
-from typing import NamedTuple
+from dataclasses import dataclass
+from typing import Literal, NamedTuple
 
 MatchFunction = Callable[[int, Sequence[int]], int | None]
 """Selects which candidate timestamp matches a query timestamp.
@@ -26,7 +27,38 @@ class FallbackMatch(NamedTuple):
     n_fallback: int
 
 
-def closest(max_diff_ns: int | None = None) -> MatchFunction:
+@dataclass(frozen=True)
+class BuiltInMatch:
+    """A built-in match function. It is data, so it can be sent to the server.
+
+    Create it with `closest` or `latest_at_or_before`.
+
+    Attributes:
+        kind: The rule that selects the candidate.
+        max_diff_ns: The largest accepted distance, or `None` for no bound.
+    """
+
+    kind: Literal["closest", "latest_at_or_before"]
+    max_diff_ns: int | None = None
+
+    def __call__(self, query_ns: int, candidates_ns: Sequence[int]) -> int | None:
+        """Return the index of the matching candidate, or `None` for a miss.
+
+        Raises:
+            ValueError: If `kind` is not a known rule.
+        """
+        if self.kind == "closest":
+            return _closest_index(
+                query_ns=query_ns, candidates_ns=candidates_ns, max_diff_ns=self.max_diff_ns
+            )
+        if self.kind == "latest_at_or_before":
+            return _latest_at_or_before_index(
+                query_ns=query_ns, candidates_ns=candidates_ns, max_diff_ns=self.max_diff_ns
+            )
+        raise ValueError(f"Unknown sync rule kind '{self.kind}'.")
+
+
+def closest(max_diff_ns: int | None = None) -> BuiltInMatch:
     """Returns a match function that picks the candidate closest in time.
 
     Ties are resolved in favour of the earlier candidate.
@@ -38,16 +70,10 @@ def closest(max_diff_ns: int | None = None) -> MatchFunction:
     Returns:
         A match function.
     """
-
-    def match(query_ns: int, candidates_ns: Sequence[int]) -> int | None:
-        return _closest_index(
-            query_ns=query_ns, candidates_ns=candidates_ns, max_diff_ns=max_diff_ns
-        )
-
-    return match
+    return BuiltInMatch(kind="closest", max_diff_ns=max_diff_ns)
 
 
-def latest_at_or_before(max_diff_ns: int | None = None) -> MatchFunction:
+def latest_at_or_before(max_diff_ns: int | None = None) -> BuiltInMatch:
     """Returns a match function that picks the latest candidate at or before the query.
 
     A candidate after the query timestamp never matches, so a tick is not paired with a
@@ -60,13 +86,7 @@ def latest_at_or_before(max_diff_ns: int | None = None) -> MatchFunction:
     Returns:
         A match function.
     """
-
-    def match(query_ns: int, candidates_ns: Sequence[int]) -> int | None:
-        return _latest_at_or_before_index(
-            query_ns=query_ns, candidates_ns=candidates_ns, max_diff_ns=max_diff_ns
-        )
-
-    return match
+    return BuiltInMatch(kind="latest_at_or_before", max_diff_ns=max_diff_ns)
 
 
 def match_all(

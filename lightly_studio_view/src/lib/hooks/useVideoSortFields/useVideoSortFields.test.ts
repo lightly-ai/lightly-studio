@@ -1,11 +1,11 @@
 import { get, writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MetadataInfoView } from '$lib/api/lightly_studio_local';
+import type { MetadataInfoView } from '#lib/api/lightly_studio_local/index.ts';
 import { useVideoSortFields } from './useVideoSortFields';
 
 const metadataInfo = writable<MetadataInfoView[]>([]);
 
-vi.mock('$lib/hooks/useMetadataFilters/useMetadataFilters', () => ({
+vi.mock('#lib/hooks/useMetadataFilters/useMetadataFilters.ts', () => ({
     useMetadataFilters: () => ({ metadataInfo })
 }));
 

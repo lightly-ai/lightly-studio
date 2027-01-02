@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { boxFromPoints } from '$lib/components/SampleDetails/useDragBox/useDragBox.helpers';
+    import type { boxFromPoints } from '#lib/components/SampleDetails/useDragBox/useDragBox.helpers.ts';
 
     interface Props {
         box: ReturnType<typeof boxFromPoints>;

@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { MultiSelectList } from '$lib/components/MultiSelectList';
-    import { MultiSelectPopover } from '$lib/components/MultiSelectPopover';
+    import { MultiSelectList } from '#lib/components/MultiSelectList/index.ts';
+    import { MultiSelectPopover } from '#lib/components/MultiSelectPopover/index.ts';
     import type { ComponentProps } from 'svelte';
 
     interface Props {

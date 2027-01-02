@@ -28,11 +28,11 @@ const { toggleSampleSelection, updateAnnotationLabelIds } = vi.hoisted(() => ({
     updateAnnotationLabelIds: vi.fn()
 }));
 
-vi.mock('$lib/hooks/useTags/useTags', () => ({
+vi.mock('#lib/hooks/useTags/useTags.ts', () => ({
     useTags: () => ({ tagsSelected: writable(new Set<string>()) })
 }));
 
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     useAnnotationLabels: () => ({
         data: [{ annotation_label_id: 'label-1' }, { annotation_label_id: 'label-2' }]
     }),
@@ -72,11 +72,11 @@ vi.mock('$lib/hooks', () => ({
     useTileFields: () => ({ shownTileFields: writable(() => []) })
 }));
 
-vi.mock('$lib/hooks/useMcapSequenceTicks/useMcapSequenceTicks.svelte', () => ({
+vi.mock('#lib/hooks/useMcapSequenceTicks/useMcapSequenceTicks.svelte.ts', () => ({
     useMcapSequenceTicks: () => ({ ticks: { data: { ticks: [] } } })
 }));
 
-vi.mock('$lib/hooks/useMcapSequenceSummary/useMcapSequenceSummary', () => ({
+vi.mock('#lib/hooks/useMcapSequenceSummary/useMcapSequenceSummary.ts', () => ({
     useMcapSequenceSummary: () => ({ summary: { data: { reference_frames: [] } } })
 }));
 

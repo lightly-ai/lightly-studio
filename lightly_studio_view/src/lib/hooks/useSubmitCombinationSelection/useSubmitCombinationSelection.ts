@@ -1,11 +1,11 @@
-import { createSampling } from '$lib/api/lightly_studio_local/sdk.gen';
-import type { SamplingResponse } from '$lib/api/lightly_studio_local/types.gen';
+import { createSampling } from '#lib/api/lightly_studio_local/sdk.gen.ts';
+import type { SamplingResponse } from '#lib/api/lightly_studio_local/types.gen.ts';
 import { get, readonly, writable, type Readable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
-import type { TagView } from '$lib/services/types';
-import { usePostHog } from '$lib/hooks';
+import type { TagView } from '#lib/services/types.ts';
+import { usePostHog } from '#lib/hooks/index.ts';
 import { buildSamplingRequest, type SamplingRequestParams } from './buildSamplingRequest';
-import { getErrorMessage } from '$lib/api/ApiError';
+import { getErrorMessage } from '#lib/api/ApiError.ts';
 
 interface UseSubmitCombinationSelectionParams {
     tags: Readable<TagView[]>;
@@ -17,7 +17,6 @@ interface UseSubmitCombinationSelectionParams {
 
 interface SubmitParams extends SamplingRequestParams {
     collectionId: string;
-    isVideoCollection: boolean;
     selectionResultTagName: string;
 }
 
@@ -59,13 +58,7 @@ export function useSubmitCombinationSelection(params: UseSubmitCombinationSelect
 
         _isSubmitting.set(true);
 
-        const {
-            collectionId,
-            isVideoCollection,
-            instances,
-            nSamplesToSelect,
-            selectionResultTagName
-        } = submitParams;
+        const { collectionId, instances, nSamplesToSelect, selectionResultTagName } = submitParams;
 
         const filteredCount = get(filteredSampleCount);
 
@@ -90,10 +83,6 @@ export function useSubmitCombinationSelection(params: UseSubmitCombinationSelect
         });
 
         try {
-            if (isVideoCollection && instances.some((instance) => instance.type === 'similarity')) {
-                return reportFailure('Similarity is only available for image collections.');
-            }
-
             _loadingMessage.set('Creating selection...');
             const response = await createSampling({
                 path: { collection_id: collectionId },

@@ -6,7 +6,7 @@ import '@testing-library/jest-dom';
 const activePanel = writable<string>('none');
 const setActivePanel = vi.fn((panel: string) => activePanel.set(panel));
 
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => ({
         activePanel,
         setActivePanel

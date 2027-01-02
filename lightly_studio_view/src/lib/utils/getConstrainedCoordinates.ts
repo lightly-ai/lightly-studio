@@ -1,4 +1,4 @@
-import type { BoundingBox } from '$lib/types';
+import type { BoundingBox } from '#lib/types.ts';
 
 export function getConstrainedCoordinates(
     newBbox: BoundingBox,

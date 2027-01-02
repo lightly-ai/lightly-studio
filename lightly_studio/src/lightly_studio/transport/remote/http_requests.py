@@ -69,6 +69,7 @@ def get(client: httpx.Client, path: str, params: Mapping[str, Any] | None = None
 
     Raises:
         ValueError: If the server rejects the request with status 400 or 422.
+        PermissionError: If the server rejects the credentials (401) or the role (403).
         NotImplementedError: If the server does not support the request, with status 501, or
             with status 404 or 405 for an unknown route.
     """
@@ -89,6 +90,7 @@ def post(client: httpx.Client, path: str, body: Any, timeout: httpx.Timeout | No
 
     Raises:
         ValueError: If the server rejects the request with status 400 or 422.
+        PermissionError: If the server rejects the credentials (401) or the role (403).
         NotImplementedError: If the server does not support the request, with status 501, or
             with status 404 or 405 for an unknown route.
     """
@@ -109,6 +111,7 @@ def post_content(
 
     Raises:
         ValueError: If the server rejects the request with status 400 or 422.
+        PermissionError: If the server rejects the credentials (401) or the role (403).
         NotImplementedError: If the server does not support the request, with status 501, or
             with status 404 or 405 for an unknown route.
     """
@@ -134,6 +137,7 @@ def stream(
 
     Raises:
         ValueError: If the server rejects the request with status 400 or 422.
+        PermissionError: If the server rejects the credentials (401) or the role (403).
         NotImplementedError: If the server does not support the request, with status 501, or
             with status 404 or 405 for an unknown route.
     """
@@ -149,6 +153,7 @@ def post_stream(client: httpx.Client, path: str, body: Any) -> Iterator[httpx.Re
 
     Raises:
         ValueError: If the server rejects the request with status 400 or 422.
+        PermissionError: If the server rejects the credentials (401) or the role (403).
         NotImplementedError: If the server does not support the request, with status 501, or
             with status 404 or 405 for an unknown route.
     """
@@ -161,7 +166,10 @@ def post_stream(client: httpx.Client, path: str, body: Any) -> Iterator[httpx.Re
 def _stream(client: httpx.Client, request: httpx.Request) -> Iterator[httpx.Response]:
     response = _send(client=client, request=request)
     try:
-        if response.is_error:
+        if response.is_redirect:
+            # Not followed. Raise before the body is read: the read may have no timeout.
+            response.raise_for_status()
+        if not response.is_success:
             # The error message is in the body.
             response.read()
             _check_status(response=response)
@@ -187,6 +195,13 @@ def _send(client: httpx.Client, request: httpx.Request) -> httpx.Response:
 
 
 def _check_status(response: httpx.Response) -> None:
+    if response.status_code == httpx.codes.UNAUTHORIZED:
+        raise PermissionError(
+            "The server rejected the credentials. The token may have expired: get a new one, "
+            "or use an API key for long jobs."
+        )
+    if response.status_code == httpx.codes.FORBIDDEN:
+        raise PermissionError("Your role does not allow this action.")
     if response.status_code in (httpx.codes.BAD_REQUEST, httpx.codes.UNPROCESSABLE_ENTITY):
         raise ValueError(_error_message(response=response))
     if response.status_code == httpx.codes.NOT_IMPLEMENTED:

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import MetadataFieldHeader from '$lib/components/MetadataFieldHeader/MetadataFieldHeader.svelte';
+    import MetadataFieldHeader from '#lib/components/MetadataFieldHeader/MetadataFieldHeader.svelte';
     import type { Snippet } from 'svelte';
 
     interface Props {

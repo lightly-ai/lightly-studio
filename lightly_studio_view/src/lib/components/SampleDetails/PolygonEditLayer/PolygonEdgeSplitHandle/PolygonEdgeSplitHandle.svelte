@@ -1,7 +1,7 @@
 <script lang="ts">
     import { pointer } from 'd3-selection';
     import { untrack } from 'svelte';
-    import { projectOntoSegment, type PolygonPoint } from '$lib/utils';
+    import { projectOntoSegment, type PolygonPoint } from '#lib/utils/index.ts';
     import { attachDrag } from '../attachDrag';
     import { createSplitDrag, type PolygonDragCallbacks } from '../createPolygonEditDrags';
     import { VERTEX_RADIUS_PX } from '../polygonHandleSizes';

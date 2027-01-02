@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { HTMLAttributes } from "svelte/elements";
-	import { cn } from "$lib/utils/shadcn.js";
+	import { cn } from "#lib/utils/shadcn.js";
 
 	let { class: className, children, ...restProps }: HTMLAttributes<HTMLElement> = $props();
 </script>

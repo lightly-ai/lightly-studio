@@ -1,6 +1,6 @@
-import type { ChannelSummaryView, TickView } from '$lib/api/lightly_studio_local/types.gen';
-import type { useTickDetails } from '$lib/hooks/useTickDetails/useTickDetails';
-import type { useCloudPointFrame } from '$lib/hooks/useCloudPointFrame/useCloudPointFrame.svelte';
+import type { ChannelSummaryView, TickView } from '#lib/api/lightly_studio_local/types.gen.ts';
+import type { useTickDetails } from '#lib/hooks/useTickDetails/useTickDetails.ts';
+import type { useCloudPointFrame } from '#lib/hooks/useCloudPointFrame/useCloudPointFrame.svelte.ts';
 
 /** Lifecycle of the workspace as a whole; drives which shell state is rendered. */
 export type WorkspaceStatus = 'loading' | 'unsupported' | 'empty' | 'error' | 'ready';

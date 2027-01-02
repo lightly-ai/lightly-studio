@@ -1,10 +1,10 @@
 <script lang="ts">
     import { onMount } from 'svelte';
-    import type { AnnotationView } from '$lib/api/lightly_studio_local';
+    import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
     import {
         createAnnotationLabelContext,
         type AnnotationLabelContext
-    } from '$lib/contexts/SampleDetailsAnnotation.svelte';
+    } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
     import { useAnnotationTarget } from './useAnnotationTarget.svelte';
     import { useSetTargetSource } from './useSetTargetSource';
 

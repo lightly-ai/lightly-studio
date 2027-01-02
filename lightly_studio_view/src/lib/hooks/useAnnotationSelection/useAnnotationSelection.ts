@@ -1,7 +1,7 @@
-import { useSampleDetailsToolbarContext } from '$lib/contexts/SampleDetailsToolbar.svelte';
-import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import { useSampleDetailsToolbarContext } from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
+import { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
+import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 
 export function useAnnotationSelection() {
     const {

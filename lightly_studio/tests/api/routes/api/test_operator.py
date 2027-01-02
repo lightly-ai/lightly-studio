@@ -9,8 +9,11 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
+import lightly_studio.api.dependencies.action_context as action_context_dependency_module
 import lightly_studio.api.routes.api.operator as operator_routes_module
 import lightly_studio.plugins.operator_registry as operator_registry_module
+from lightly_studio import action_context
+from lightly_studio.action_context import ActionContext, ChangeSource
 from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_NOT_FOUND,
     HTTP_STATUS_OK,
@@ -37,11 +40,13 @@ def isolated_operator_registry() -> Generator[OperatorRegistry, None, None]:
     registry = OperatorRegistry()
     operator_registry_module.operator_registry = registry
     operator_routes_module.operator_registry = registry  # type: ignore [attr-defined]
+    action_context_dependency_module.operator_registry = registry  # type: ignore [attr-defined]
     try:
         yield registry
     finally:
         operator_registry_module.operator_registry = original_registry
         operator_routes_module.operator_registry = original_registry  # type: ignore [attr-defined]
+        action_context_dependency_module.operator_registry = original_registry  # type: ignore [attr-defined]
 
 
 def test_get_operators__empty(
@@ -78,7 +83,7 @@ def test_get_operator_parameters__operator_not_found(
     response = test_client.get("/api/operators/unknown-id/parameters")
 
     assert response.status_code == HTTP_STATUS_NOT_FOUND
-    assert response.json() == {"detail": "Operator 'unknown-id' not found"}
+    assert response.json() == {"error": "Operator 'unknown-id' not found"}
 
 
 def test_get_operator_parameters__no_parameters(
@@ -182,7 +187,7 @@ def test_execute_operator__operator_not_found(
     )
 
     assert response.status_code == HTTP_STATUS_NOT_FOUND
-    assert response.json() == {"detail": "Operator 'missing' not found"}
+    assert response.json() == {"error": "Operator 'missing' not found"}
 
 
 @pytest.mark.parametrize("status", [OperatorStatus.PENDING, OperatorStatus.STARTING])
@@ -278,6 +283,32 @@ def test_execute_operator__successful(
     }
 
 
+def test_execute_operator__runs_with_the_operator_source(
+    test_client: TestClient,
+    collection_id: UUID,
+    isolated_operator_registry: OperatorRegistry,
+) -> None:
+    operator = ActionContextOperator()
+    isolated_operator_registry.register(operator)
+    operator_id = _get_operator_id_by_name(
+        registry=isolated_operator_registry, target_name="action-context"
+    )
+
+    response = test_client.post(
+        f"/api/operators/{operator_id}/execute",
+        json={"parameters": {}, "context": {"collection_id": str(collection_id)}},
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    context = operator.captured_action_context
+    assert context is not None
+    assert context.source == ChangeSource.OPERATOR
+    # The local user has no user ID.
+    assert context.actor_user_id is None
+    assert context.name == "execute_operator"
+    assert context.operator_name == "action-context"
+
+
 def _get_operator_id_by_name(registry: OperatorRegistry, target_name: str) -> str:
     for metadata in registry.get_all_metadata():
         if metadata.name == target_name:
@@ -299,6 +330,7 @@ def test_execute_operator__context_collection_not_found(
     )
 
     assert response.status_code == HTTP_STATUS_NOT_FOUND
+    assert response.json() == {"error": f"Collection '{collection_id}' not found"}
 
 
 def test_execute_operator__scope_mismatch(
@@ -513,4 +545,32 @@ class ImageScopeOperator(BaseOperator):
     ) -> OperatorResult:
         _, _ = session, parameters
         self.captured_context = context
+        return OperatorResult(success=True, message="ok")
+
+
+@dataclass
+class ActionContextOperator(BaseOperator):
+    """Operator that keeps the action context of its run."""
+
+    name: str = "action-context"
+    description: str = "keeps the action context"
+    captured_action_context: ActionContext | None = None
+    status: OperatorStatus = OperatorStatus.READY
+
+    @property
+    def parameters(self) -> list[BaseParameter]:
+        return []
+
+    @property
+    def supported_scopes(self) -> list[OperatorScope]:
+        return [OperatorScope.ROOT]
+
+    def execute(
+        self,
+        session: Session,
+        context: ExecutionContext,
+        parameters: dict[str, Any],
+    ) -> OperatorResult:
+        _, _, _ = session, context, parameters
+        self.captured_action_context = action_context.current_action_context()
         return OperatorResult(success=True, message="ok")

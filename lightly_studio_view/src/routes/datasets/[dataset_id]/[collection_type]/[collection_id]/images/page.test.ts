@@ -1,19 +1,19 @@
 import { render } from '@testing-library/svelte';
 import { get, readable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-import { useTags } from '$lib/hooks/useTags/useTags';
-import { SampleType } from '$lib/api/lightly_studio_local';
+import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+import { useTags } from '#lib/hooks/useTags/useTags.ts';
+import { SampleType } from '#lib/api/lightly_studio_local/index.ts';
 import ImagesPage from './+page.svelte';
 
 vi.mock('$app/state', () => ({
     page: { params: { collection_id: 'images-id' } }
 }));
-vi.mock('$lib/components/index.js', async () => ({
+vi.mock('#lib/components/index.js', async () => ({
     Images: (await import('../LayoutStub.test.svelte')).default
 }));
-vi.mock('$lib/hooks/useTags/useTags', async (importOriginal) => {
-    const actual = await importOriginal<typeof import('$lib/hooks/useTags/useTags')>();
+vi.mock('#lib/hooks/useTags/useTags.ts', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('#lib/hooks/useTags/useTags.ts')>();
     return {
         useTags: (options: Parameters<typeof actual.useTags>[0]) =>
             actual.useTags({ ...options, autoLoad: false })

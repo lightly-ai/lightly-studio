@@ -145,7 +145,9 @@ describe('isTestFile', () => {
         'lightly_studio/e2e-tests/index_general.py',
         'lightly_studio_view/e2e/general/grid.spec.ts',
         'lightly_studio_view/src/lib/utils/format.test.ts',
-        'lightly_studio_view/src/lib/components/Grid/Grid.test.svelte',
+        'lightly_studio_view/src/lib/components/Grid/GridMock.test.svelte',
+        'lightly_studio_view/src/lib/components/BarChart/BarChart.testHelpers.ts',
+        'lightly_studio_view/src/lib/components/SampleDetails/maskTool.testHelpers.svelte.ts',
         'fast_track/src/guardrails/diff-size.test.ts',
         'lightly_studio/src/lightly_studio/test_utils.py',
         'scripts/foo_test.py'
@@ -156,7 +158,7 @@ describe('isTestFile', () => {
     it.each([
         'lightly_studio/src/lightly_studio/resolvers/tag_resolver.py',
         'lightly_studio_view/src/lib/utils/format.ts',
-        'lightly_studio_view/src/lib/components/Grid/Grid.mock.svelte',
+        'lightly_studio_view/src/lib/components/VideoItem/VideoItem.helpers.ts',
         'lightly_studio/src/lightly_studio/contests/latest.py',
         'lightly_studio/attests/file.py'
     ])('does not match %s', (path) => {

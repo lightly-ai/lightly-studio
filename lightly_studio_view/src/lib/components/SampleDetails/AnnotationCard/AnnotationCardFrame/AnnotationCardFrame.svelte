@@ -1,9 +1,9 @@
 <script lang="ts">
     import { untrack, type Snippet } from 'svelte';
-    import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-    import { useHideAnnotations } from '$lib/hooks/useHideAnnotations';
-    import { cn } from '$lib/utils';
-    import type { BoundingBox } from '$lib/types';
+    import { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
+    import { useHideAnnotations } from '#lib/hooks/useHideAnnotations.ts';
+    import { cn } from '#lib/utils/index.ts';
+    import type { BoundingBox } from '#lib/types.ts';
     import { useCardPlacement } from './useCardPlacement.svelte';
 
     interface Props {

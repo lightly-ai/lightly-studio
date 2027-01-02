@@ -106,8 +106,8 @@ def _recompute_evaluation_run(session: Session, run: EvaluationRunTable) -> Eval
 def _fetch_annotations_for_run(session: Session, run: EvaluationRunTable) -> EvaluationData:
     """Fetch coverage and annotations from the run's stored collection IDs."""
     # TODO(Michal, 11/2026): Validate the annotation types as a new run does. Recompute
-    # skips annotations of other types without an error, for example polygons.
-    annotation_type = validators.get_annotation_type_for_task(run.task_type)
+    # skips annotations of types added to a source after the run.
+    annotation_types = validators.get_annotation_types_for_task(run.task_type)
     gt_covered = set(
         annotation_collection_coverage_resolver.list_by_collection_id(
             session=session,
@@ -125,13 +125,13 @@ def _fetch_annotations_for_run(session: Session, run: EvaluationRunTable) -> Eva
         session=session,
         parent_sample_ids=list(selected_sample_ids),
         annotation_collection_id=run.gt_annotation_collection_id,
-        annotation_type=annotation_type,
+        annotation_types=annotation_types,
     )
     pred_annotations = annotation_resolver.get_all_by_collection_id_and_parent_sample_ids(
         session=session,
         parent_sample_ids=list(selected_sample_ids),
         annotation_collection_id=run.pred_annotation_collection_id,
-        annotation_type=annotation_type,
+        annotation_types=annotation_types,
     )
     return EvaluationData(
         evaluation_run_id=run.id,

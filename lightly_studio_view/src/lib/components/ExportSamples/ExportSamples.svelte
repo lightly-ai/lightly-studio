@@ -1,17 +1,17 @@
 <script lang="ts">
     import { page } from '$app/state';
-    import FormField from '$lib/components/FormField/FormField.svelte';
-    import { Select, SelectMenuItem } from '$lib/components/Select';
-    import * as Tabs from '$lib/components/ui/tabs/index.js';
-    import * as Dialog from '$lib/components/ui/dialog';
-    import { ExportFormat } from '$lib/api/lightly_studio_local';
-    import { isPointCloudLabelingRoute } from '$lib/routes';
+    import FormField from '#lib/components/FormField/FormField.svelte';
+    import { Select, SelectMenuItem } from '#lib/components/Select/index.ts';
+    import * as Tabs from '#lib/components/ui/tabs/index.js';
+    import * as Dialog from '#lib/components/ui/dialog/index.ts';
+    import { ExportFormat } from '#lib/api/lightly_studio_local/index.ts';
+    import { isPointCloudLabelingRoute } from '#lib/routes.ts';
     import {
         useAnnotationCollections,
         useExportDialog,
         useGlobalStorage,
         useMcapSequenceFilters
-    } from '$lib/hooks';
+    } from '#lib/hooks/index.ts';
     import { useExportTracking } from './useExportTracking/useExportTracking';
     import SamplesTab from './SamplesTab/SamplesTab.svelte';
     import AnnotationsTab from './AnnotationsTab/AnnotationsTab.svelte';
@@ -72,6 +72,25 @@
         (annotationCollectionsQuery.data ?? []).map((c) => ({ id: c.collection_id, name: c.name }))
     );
     let selectedAnnotationCollectionId = $state<string | undefined>(undefined);
+
+    let pendingExportCount = $state(0);
+
+    // Closing and reopening the dialog allows a second export while the first is pending,
+    // so each attempt keeps its own values.
+    const handleDownloadClick = () => {
+        const attempt = {
+            exportType,
+            tagNameToExport: null,
+            sampleCount: $filteredSampleCount
+        };
+        pendingExportCount += 1;
+        tracking.handleAnnotationDownloadClick(exportType);
+
+        return (success: boolean) => {
+            pendingExportCount -= 1;
+            tracking.trackExportTriggered({ ...attempt, success });
+        };
+    };
 </script>
 
 <Dialog.Root
@@ -105,6 +124,7 @@
                             value={exportType}
                             triggerLabel={exportTypeTriggerContent}
                             class="w-full"
+                            disabled={pendingExportCount > 0}
                             testId="export-type-select"
                             onOpenChange={(open) =>
                                 open && tracking.trackFormatSelectOpened(exportType)}
@@ -124,10 +144,7 @@
                     </FormField>
 
                     <Tabs.Content value="samples" class="pt-0">
-                        <SamplesTab
-                            onDownloadClick={() =>
-                                tracking.handleAnnotationDownloadClick(exportType)}
-                        />
+                        <SamplesTab onDownloadClick={handleDownloadClick} />
                     </Tabs.Content>
 
                     <Tabs.Content value="classifications" class="pt-0">
@@ -138,8 +155,7 @@
                             bind:selectedAnnotationCollectionId
                             testId="submit-button-classifications"
                             sampleType={supportsVideoClassifications ? 'video' : 'image'}
-                            onDownloadClick={() =>
-                                tracking.handleAnnotationDownloadClick(exportType)}
+                            onDownloadClick={handleDownloadClick}
                         />
                     </Tabs.Content>
 
@@ -151,8 +167,7 @@
                             bind:selectedAnnotationCollectionId
                             testId="submit-button-annotations-coco"
                             sampleType="image"
-                            onDownloadClick={() =>
-                                tracking.handleAnnotationDownloadClick(exportType)}
+                            onDownloadClick={handleDownloadClick}
                         />
                     </Tabs.Content>
 
@@ -164,8 +179,7 @@
                             bind:selectedAnnotationCollectionId
                             testId="submit-button-annotations-yolo"
                             sampleType="image"
-                            onDownloadClick={() =>
-                                tracking.handleAnnotationDownloadClick(exportType)}
+                            onDownloadClick={handleDownloadClick}
                         />
                     </Tabs.Content>
 
@@ -177,8 +191,7 @@
                             bind:selectedAnnotationCollectionId
                             testId="submit-button-instance-segmentations"
                             sampleType="image"
-                            onDownloadClick={() =>
-                                tracking.handleAnnotationDownloadClick(exportType)}
+                            onDownloadClick={handleDownloadClick}
                         />
                     </Tabs.Content>
 
@@ -190,8 +203,7 @@
                             bind:selectedAnnotationCollectionId
                             testId="submit-button-instance-segmentations-yolo"
                             sampleType="image"
-                            onDownloadClick={() =>
-                                tracking.handleAnnotationDownloadClick(exportType)}
+                            onDownloadClick={handleDownloadClick}
                         />
                     </Tabs.Content>
 
@@ -203,24 +215,17 @@
                             bind:selectedAnnotationCollectionId
                             testId="submit-button-semantic-segmentations"
                             sampleType="image"
-                            onDownloadClick={() =>
-                                tracking.handleAnnotationDownloadClick(exportType)}
+                            onDownloadClick={handleDownloadClick}
                         />
                     </Tabs.Content>
 
                     <Tabs.Content value="captions" class="pt-0">
-                        <CaptionsTab
-                            onDownloadClick={() =>
-                                tracking.handleAnnotationDownloadClick(exportType)}
-                        />
+                        <CaptionsTab onDownloadClick={handleDownloadClick} />
                     </Tabs.Content>
 
                     {#if isVideoCollection}
                         <Tabs.Content value="youtube_vis_segmentation" class="pt-0">
-                            <YoutubeVisTab
-                                onDownloadClick={() =>
-                                    tracking.handleAnnotationDownloadClick(exportType)}
-                            />
+                            <YoutubeVisTab onDownloadClick={handleDownloadClick} />
                         </Tabs.Content>
                     {/if}
 
@@ -229,8 +234,7 @@
                             <SceneUpdateTab
                                 {collectionId}
                                 scope={sceneUpdateScope}
-                                onDownloadClick={() =>
-                                    tracking.handleAnnotationDownloadClick(exportType)}
+                                onDownloadClick={handleDownloadClick}
                             />
                         </Tabs.Content>
                     {/if}

@@ -1,6 +1,11 @@
 import type { EChartsCoreOption } from 'echarts/core';
 import { truncate } from 'lodash-es';
-import { CHART_AXIS_LABEL, CHART_LINE_COLOR, CHART_TEXT_COLOR, formatFloat } from '$lib/utils';
+import {
+    CHART_AXIS_LABEL,
+    CHART_LINE_COLOR,
+    CHART_TEXT_COLOR,
+    formatFloat
+} from '#lib/utils/index.ts';
 import type { CategoryCount, CategoryCountSeries } from './types';
 import { assignSeriesColors } from './seriesColors';
 import { buildGroupedSeries, categoryKey } from './buildGroupedSeries';

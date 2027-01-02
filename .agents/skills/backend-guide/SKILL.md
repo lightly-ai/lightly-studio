@@ -50,6 +50,7 @@ Use the layers with the following intent:
 
 - Routes translate HTTP input into typed models, wire dependencies, and map failures to HTTP responses.
 - Services coordinate multiple resolvers or enforce workflow-specific rules.
+- Services report each change to annotations or captions with `record_writes`: `will_change` or `will_delete` before the write, `did_create` after a create. Test this with an API test that does not mock the service.
 - Resolvers own database access and reusable queries.
 
 Thin endpoints may call resolvers directly. Services are mainly for cross-entity operations, not as a mandatory wrapper around every route.

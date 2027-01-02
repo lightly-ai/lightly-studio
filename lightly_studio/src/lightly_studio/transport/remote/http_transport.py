@@ -11,6 +11,9 @@ from lightly_studio.transport.remote.http_compute_transport import HttpComputeTr
 from lightly_studio.transport.remote.http_embedding_transport import HttpEmbeddingTransport
 from lightly_studio.transport.remote.http_export_transport import HttpExportTransport
 from lightly_studio.transport.remote.http_ingestion_transport import HttpIngestionTransport
+from lightly_studio.transport.remote.http_labeling_model_transport import (
+    HttpLabelingModelTransport,
+)
 from lightly_studio.transport.remote.http_metadata_transport import HttpMetadataTransport
 from lightly_studio.transport.remote.http_sample_transport import HttpSampleTransport
 from lightly_studio.transport.remote.http_tag_transport import HttpTagTransport
@@ -37,6 +40,7 @@ class HttpTransport:
         self.export = HttpExportTransport(client=client)
         self.embeddings = HttpEmbeddingTransport(client=client)
         self.compute = HttpComputeTransport(client=client)
+        self.labeling_models = HttpLabelingModelTransport(client=client)
 
     @property
     def api_url(self) -> str:

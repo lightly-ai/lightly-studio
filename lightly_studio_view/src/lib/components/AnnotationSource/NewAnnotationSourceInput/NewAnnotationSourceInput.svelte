@@ -1,6 +1,6 @@
 <script lang="ts">
     import Plus from '@lucide/svelte/icons/plus';
-    import { Input } from '$lib/components/ui/input';
+    import { Input } from '#lib/components/ui/input/index.ts';
 
     interface Props {
         /** Names already taken; typing one of them selects it instead of creating a duplicate. */

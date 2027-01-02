@@ -1,4 +1,4 @@
-import { getErrorMessage } from '$lib/api/ApiError';
+import { getErrorMessage } from '#lib/api/ApiError.ts';
 
 // Used when neither the selected class nor a hint gives a class name.
 const FALLBACK_CLASS_NAME = 'object';

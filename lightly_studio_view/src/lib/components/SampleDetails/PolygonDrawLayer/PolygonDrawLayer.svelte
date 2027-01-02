@@ -3,16 +3,16 @@
     import { pointer, select } from 'd3-selection';
     import { toast } from 'svelte-sonner';
     import { page } from '$app/state';
-    import type { AnnotationView } from '$lib/api/lightly_studio_local';
-    import { polygonsToSvgPath } from '$lib/components/SampleAnnotation/utils';
+    import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+    import { polygonPartToSvgPath } from '#lib/components/SampleAnnotation/utils.ts';
     import {
         useAnnotationLabelContext,
         usePendingBoxClass,
         usePolygonSelection,
         usePostHog,
         type SavePolygon
-    } from '$lib/hooks';
-    import { ANNOTATION_LEVEL, clampPoint, type PolygonPoint } from '$lib/utils';
+    } from '#lib/hooks/index.ts';
+    import { ANNOTATION_LEVEL, clampPoint, type PolygonPoint } from '#lib/utils/index.ts';
     import SampleAnnotationRect from '../SampleAnnotationRect/SampleAnnotationRect.svelte';
     import type { PendingChange } from '../pendingChange';
     import { DRAWN_SHAPE_FILL } from '../drawnShape';
@@ -194,7 +194,8 @@
 {#each $pendingPolygons as pending (pending.token)}
     <path
         data-testid="pending-polygon"
-        d={polygonsToSvgPath([pending.shape])}
+        d={polygonPartToSvgPath(pending.shape)}
+        fill-rule="evenodd"
         fill={DRAWN_SHAPE_FILL}
         stroke={drawerStrokeColor}
         stroke-width="2"

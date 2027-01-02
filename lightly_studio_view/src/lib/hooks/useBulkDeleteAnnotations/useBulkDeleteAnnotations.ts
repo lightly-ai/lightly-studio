@@ -1,13 +1,13 @@
 import {
     bulkDeleteAnnotations,
     bulkDeleteAnnotationsByFilter
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 import {
     readAnnotationLabelsQueryKey,
     readCollectionHierarchyQueryKey
-} from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import { useInvalidateAnnotationQueries } from '$lib/hooks/useInvalidateAnnotationQueries';
-import { useReversibleActions } from '$lib/hooks/useReversibleActions';
+} from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import { useInvalidateAnnotationQueries } from '#lib/hooks/useInvalidateAnnotationQueries/index.ts';
+import { useReversibleActions } from '#lib/hooks/useReversibleActions.ts';
 import { useQueryClient } from '@tanstack/svelte-query';
 import { readonly, writable, type Readable } from 'svelte/store';
 

@@ -1,21 +1,22 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { getAllFrames, type VideoView } from '$lib/api/lightly_studio_local';
+import { getAllFrames, type VideoView } from '#lib/api/lightly_studio_local/index.ts';
 import VideoItem from './VideoItem.svelte';
 
-vi.mock('$lib/api/lightly_studio_local', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/api/lightly_studio_local')>()),
+vi.mock('#lib/api/lightly_studio_local/index.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/api/lightly_studio_local/index.ts')>()),
     getAllFrames: vi.fn()
 }));
 vi.mock('../Video/Video.svelte', async () => ({
-    default: (await import('./Video.mock.svelte')).default
+    default: (await import('./VideoMock.test.svelte')).default
 }));
 vi.mock('../VideoFrameAnnotationItem/VideoFrameAnnotationItem.svelte', async () => ({
-    default: (await import('./Empty.mock.svelte')).default
+    default: (await import('./EmptyMock.test.svelte')).default
 }));
-vi.mock('$lib/components/SampleClassificationPills/SampleClassificationPills.svelte', async () => ({
-    default: (await import('./Empty.mock.svelte')).default
+vi.mock('#lib/components/SampleClassificationPills/SampleClassificationPills.svelte', async () => ({
+    default: (await import('./EmptyMock.test.svelte')).default
 }));
+vi.mock('$app/env/public', () => ({ PUBLIC_VIDEOS_MEDIA_URL: '/videos/media' }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$app/state', () => ({ page: { params: {} } }));
 
@@ -60,6 +61,7 @@ describe('VideoItem', () => {
         beforeEach(() => {
             vi.useFakeTimers();
             vi.mocked(getAllFrames).mockReset();
+            vi.mocked(HTMLMediaElement.prototype.load).mockClear();
         });
 
         afterEach(() => {
@@ -105,6 +107,69 @@ describe('VideoItem', () => {
             await hoverVideo();
 
             expect(getAllFrames).toHaveBeenCalledTimes(1);
+        });
+
+        it('starts the video load before the frame request finishes', async () => {
+            vi.mocked(getAllFrames).mockReturnValueOnce(new Promise<never>(() => {}));
+            render(VideoItem, { props: { video: videoWithFrame, size: 100 } });
+
+            await hoverVideo();
+
+            expect(getAllFrames).toHaveBeenCalledTimes(1);
+            expect(HTMLMediaElement.prototype.load).toHaveBeenCalledTimes(1);
+            expect(screen.getByTestId('video')).toHaveAttribute(
+                'src',
+                '/videos/media/video-1/preview'
+            );
+        });
+
+        it('plays the original video in a large tile', async () => {
+            vi.mocked(getAllFrames).mockReturnValueOnce(new Promise<never>(() => {}));
+            render(VideoItem, { props: { video: videoWithFrame, size: 600 } });
+
+            await hoverVideo();
+
+            expect(screen.getByTestId('video')).toHaveAttribute('src', '/videos/media/video-1');
+        });
+
+        it('plays the new source when the tile becomes large during a hover', async () => {
+            vi.mocked(getAllFrames).mockReturnValueOnce(new Promise<never>(() => {}));
+            const { rerender } = render(VideoItem, { props: { video: videoWithFrame, size: 100 } });
+            await hoverVideo();
+
+            await rerender({ size: 600 });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(screen.getByTestId('video')).toHaveAttribute('src', '/videos/media/video-1');
+            expect(HTMLMediaElement.prototype.load).toHaveBeenCalledTimes(2);
+        });
+
+        it('does not play the new source after the hover ends', async () => {
+            vi.mocked(getAllFrames).mockReturnValueOnce(new Promise<never>(() => {}));
+            const { rerender } = render(VideoItem, { props: { video: videoWithFrame, size: 100 } });
+            await hoverVideo();
+            await fireEvent.mouseLeave(screen.getByTestId('video'));
+            vi.mocked(HTMLMediaElement.prototype.load).mockClear();
+
+            await rerender({ size: 600 });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(HTMLMediaElement.prototype.load).not.toHaveBeenCalled();
+        });
+
+        it('plays the preview when the original video fails in a large tile', async () => {
+            vi.mocked(getAllFrames).mockReturnValueOnce(new Promise<never>(() => {}));
+            render(VideoItem, { props: { video: videoWithFrame, size: 600 } });
+            await hoverVideo();
+
+            await fireEvent.error(screen.getByTestId('video'));
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(screen.getByTestId('video')).toHaveAttribute(
+                'src',
+                '/videos/media/video-1/preview'
+            );
+            expect(HTMLMediaElement.prototype.load).toHaveBeenCalledTimes(2);
         });
 
         it('does not load frames for a video without a first frame', async () => {

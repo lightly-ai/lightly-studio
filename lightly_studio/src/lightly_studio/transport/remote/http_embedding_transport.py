@@ -12,7 +12,9 @@ import numpy as np
 from numpy.typing import NDArray
 
 from lightly_studio.embed import embedding_arrow, embedding_validation
+from lightly_studio.embed.remote.errors import RemoteEmbedderError
 from lightly_studio.errors import NotFoundError
+from lightly_studio.models.embedding_model import RemoteEmbedderRegisterRequest
 from lightly_studio.models.sample_query import EmbeddingQueryBody, SampleQueryRequest
 from lightly_studio.transport.remote import http_requests
 
@@ -112,6 +114,29 @@ class HttpEmbeddingTransport:
     ) -> tuple[list[UUID], NDArray[np.float32]]:
         """Get the embeddings of samples by ID. Not supported over HTTP."""
         raise NotImplementedError("Getting embeddings by sample ID over HTTP is not supported.")
+
+    def register_remote_embedder(self, dataset_id: UUID, url: str, api_key: str | None) -> None:
+        """Store a remote embedding server for the embedding space that it produces.
+
+        The Studio server calls the embedding server, so the URL must be one that the Studio
+        server can reach.
+
+        Raises:
+            RemoteEmbedderError: If the Studio server rejects the embedding server, with the
+                reason that the Studio server gives.
+            NotImplementedError: If the Studio server has no route to store an embedding server.
+            httpx.HTTPStatusError: If the server answers with another error, for example 404
+                for a dataset that does not exist.
+        """
+        body = RemoteEmbedderRegisterRequest(url=url, api_key=api_key)
+        try:
+            http_requests.post(
+                client=self._client,
+                path=f"/datasets/{dataset_id}/embedding_models:registerRemote",
+                body=body.model_dump(mode="json"),
+            )
+        except ValueError as error:
+            raise RemoteEmbedderError(str(error)) from error
 
     def _check_collection_exists(self, collection_id: UUID) -> None:
         if http_requests.get(client=self._client, path=f"/collections/{collection_id}") is None:

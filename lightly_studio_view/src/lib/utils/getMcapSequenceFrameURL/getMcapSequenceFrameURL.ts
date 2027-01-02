@@ -1,5 +1,5 @@
-import { PUBLIC_LIGHTLY_STUDIO_API_URL } from '$env/static/public';
-import type { McapSequenceFrame } from '$lib/api/lightly_studio_local/types.gen';
+import { PUBLIC_LIGHTLY_STUDIO_API_URL } from '$app/env/public';
+import type { McapSequenceFrame } from '#lib/api/lightly_studio_local/types.gen.ts';
 
 /** Builds the URL of the camera frame that shows an MCAP sequence, scaled to the given size. */
 export const getMcapSequenceFrameURL = (

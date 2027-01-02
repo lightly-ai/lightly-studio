@@ -1,9 +1,9 @@
-import { getAllFramesInfiniteOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import { getAllFramesInfiniteOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 
 import { createInfiniteQuery, useQueryClient } from '@tanstack/svelte-query';
 import { writable } from 'svelte/store';
-import type { VideoFrameFilter, VideoFrameView } from '$lib/api/lightly_studio_local/types.gen';
-import { GRID_PAGE_SIZE } from '$lib/constants';
+import type { VideoFrameFilter, VideoFrameView } from '#lib/api/lightly_studio_local/types.gen.ts';
+import { GRID_PAGE_SIZE } from '#lib/constants.ts';
 
 export const useFrames = (
     getParams: () => { video_frame_collection_id: string; filter: VideoFrameFilter }

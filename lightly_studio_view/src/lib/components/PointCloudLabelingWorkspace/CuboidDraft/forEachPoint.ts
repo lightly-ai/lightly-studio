@@ -1,4 +1,4 @@
-import type { PointBatch } from '$lib/components/PointCloudViewer';
+import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
 
 export type PointVisitor = (x: number, y: number, z: number) => void;
 

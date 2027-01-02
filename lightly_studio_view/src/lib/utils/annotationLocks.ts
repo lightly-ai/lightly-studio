@@ -1,4 +1,4 @@
-import { AnnotationType, type AnnotationView } from '$lib/api/lightly_studio_local';
+import { AnnotationType, type AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 
 /** What one lock click covers: one row, one source group or the whole panel. */
 export type LockScope = 'annotation' | 'source' | 'all';

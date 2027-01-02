@@ -6,7 +6,13 @@ import js from '@eslint/js';
 import svelte from 'eslint-plugin-svelte';
 import globals from 'globals';
 import ts from 'typescript-eslint';
-import svelteConfig from './svelte.config.js';
+import { loadConfig } from '@sveltejs/load-config';
+
+const loadedConfig = await loadConfig(import.meta.dirname, { traverse: false });
+if (loadedConfig === undefined || 'error' in loadedConfig) {
+    throw new Error('Cannot load the Svelte config.', { cause: loadedConfig?.error });
+}
+const svelteConfig = loadedConfig.config;
 
 export default ts.config(
     js.configs.recommended,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import type { PolygonParts } from '$lib/utils';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import type { PolygonParts } from '#lib/utils/index.ts';
 import { applyEditedPolygons, createEditedPolygon } from './editedPolygon';
 
 const createAnnotation = (sampleId: string): AnnotationView =>

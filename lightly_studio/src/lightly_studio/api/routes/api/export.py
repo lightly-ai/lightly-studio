@@ -19,6 +19,7 @@ from sqlmodel import Field, Session
 
 from lightly_studio.api.dependencies import authorization
 from lightly_studio.api.dependencies.authorization import Action
+from lightly_studio.api.dependencies.export import SceneUpdateFrameMarkerDep
 from lightly_studio.api.routes.api import collection as collection_api
 from lightly_studio.core.image.image_sample import ImageSample
 from lightly_studio.core.mcap import annotation_mcap
@@ -127,6 +128,11 @@ class ExportSceneUpdateWriteBody(ExportSceneUpdatePrepareBody):
     With no prefix, each file mirrors its recording's path in the `labels` folder of the
     same bucket: `s3://bucket/recordings/run_1/foo.mcap` gives `s3://bucket/labels/run_1/`.
     """
+    add_dataset_folder: bool = False
+    """Adds a folder with the dataset name after `labels/`. Used only without `output_uri`.
+
+    For example, `s3://bucket/labels/run_1/` becomes `s3://bucket/labels/{dataset_name}/run_1/`.
+    """
 
 
 class AnnotationCollectionOption(BaseModel):
@@ -175,7 +181,10 @@ def export_collection_stats(
     )
 
 
-@export_router.post("/export/prepare")
+@export_router.post(
+    "/export/prepare",
+    dependencies=[Depends(authorization.require(action=Action.EXPORT_CREATE))],
+)
 def export_collection_prepare(
     collection: Annotated[
         CollectionTable,
@@ -208,7 +217,10 @@ def export_collection_prepare(
     return ExportKeyResponse(export_key=export.export_key)
 
 
-@export_router.post("/export/youtube-vis/prepare")
+@export_router.post(
+    "/export/youtube-vis/prepare",
+    dependencies=[Depends(authorization.require(action=Action.EXPORT_CREATE))],
+)
 def export_collection_youtube_vis_prepare(
     collection: Annotated[
         CollectionTable,
@@ -244,7 +256,10 @@ def export_collection_youtube_vis_prepare(
     return ExportKeyResponse(export_key=export.export_key)
 
 
-@export_router.post("/export/annotations/prepare")
+@export_router.post(
+    "/export/annotations/prepare",
+    dependencies=[Depends(authorization.require(action=Action.EXPORT_CREATE))],
+)
 def export_collection_annotations_prepare(
     collection: Annotated[
         CollectionTable,
@@ -321,7 +336,10 @@ def export_collection_scene_update_options(
     )
 
 
-@export_router.post("/export/scene-update/prepare")
+@export_router.post(
+    "/export/scene-update/prepare",
+    dependencies=[Depends(authorization.require(action=Action.EXPORT_CREATE))],
+)
 def export_collection_scene_update_prepare(
     collection: Annotated[
         CollectionTable,
@@ -330,6 +348,7 @@ def export_collection_scene_update_prepare(
     ],
     session: SessionDep,
     body: ExportSceneUpdatePrepareBody,
+    frame_marker: SceneUpdateFrameMarkerDep,
 ) -> ExportKeyResponse:
     """Write the SceneUpdate annotation files for download and persist their path."""
     sequence_ids = _scope_sequence_ids(session=session, collection=collection, body=body)
@@ -350,6 +369,7 @@ def export_collection_scene_update_prepare(
             local_dir=annotation_dir,
             topic=body.topic,
             suffix=body.suffix,
+            frame_marker=frame_marker,
         )
         # A single file downloads as is, several files download as a zip of the directory.
         export_path = paths[0] if len(paths) == 1 else annotation_dir
@@ -375,6 +395,7 @@ def export_collection_scene_update_write(
     ],
     session: SessionDep,
     body: ExportSceneUpdateWriteBody,
+    frame_marker: SceneUpdateFrameMarkerDep,
 ) -> ExportSceneUpdateWriteResponse:
     """Write the SceneUpdate annotation files to an `s3://` prefix or to the recordings' paths."""
     if body.output_uri is not None and _S3_URI_PATTERN.match(body.output_uri) is None:
@@ -387,11 +408,21 @@ def export_collection_scene_update_write(
         collection=collection,
         annotation_collection_id=body.annotation_collection_id,
     )
+    dataset_name = (
+        collection_resolver.get_root_collection(
+            session=session, collection_id=collection.collection_id
+        ).name
+        if body.add_dataset_folder
+        else None
+    )
     # Found before the files are written, so a recording outside a `recordings` folder
     # fails fast.
     label_uris = (
         mcap_scene_update_export.label_uris(
-            session=session, sequence_ids=sequence_ids, suffix=body.suffix
+            session=session,
+            sequence_ids=sequence_ids,
+            suffix=body.suffix,
+            dataset_name=dataset_name,
         )
         if body.output_uri is None
         else []
@@ -406,6 +437,7 @@ def export_collection_scene_update_write(
             local_dir=temp_dir,
             topic=body.topic,
             suffix=body.suffix,
+            frame_marker=frame_marker,
         )
         if body.output_uri is None:
             mcap_scene_update_export.upload_to_destinations(
@@ -419,7 +451,10 @@ def export_collection_scene_update_write(
     return ExportSceneUpdateWriteResponse(uris=uris)
 
 
-@export_router.post("/export/captions/prepare")
+@export_router.post(
+    "/export/captions/prepare",
+    dependencies=[Depends(authorization.require(action=Action.EXPORT_CREATE))],
+)
 def export_collection_captions_prepare(
     collection: Annotated[
         CollectionTable,

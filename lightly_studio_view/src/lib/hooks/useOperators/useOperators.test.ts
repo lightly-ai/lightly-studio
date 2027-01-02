@@ -4,7 +4,7 @@ import type {
     ParameterColumnView,
     ParameterView,
     RegisteredOperatorMetadata
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 
 const metadata: RegisteredOperatorMetadata = {
     operator_id: 'op-1',

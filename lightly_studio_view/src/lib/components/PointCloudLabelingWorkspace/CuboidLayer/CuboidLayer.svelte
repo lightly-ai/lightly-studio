@@ -1,12 +1,16 @@
 <script lang="ts">
-    import type { CuboidBox } from '$lib/components/PointCloudLabelingWorkspace/CuboidDraft';
+    import type { CuboidBox } from '#lib/components/PointCloudLabelingWorkspace/CuboidDraft/index.ts';
     import { untrack } from 'svelte';
     import { useThrelte } from '@threlte/core';
     import { interactivity } from '@threlte/extras';
     import type * as Domain from '../domain';
     import type { createCuboidTransformState } from './cuboidTransformState';
     import { CuboidDraftTarget } from '../CuboidDraft';
-    import type { PointBatch } from '$lib/components/PointCloudViewer';
+    import {
+        SprayBrushTarget,
+        type SprayCuboid
+    } from '#lib/components/PointCloudLabelingWorkspace/SprayCuboid/index.ts';
+    import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
     import CuboidItem from './CuboidItem/CuboidItem.svelte';
     import { provideCuboidLayerContext } from './cuboidLayerContext';
     import { createCuboidHoverTracker } from './cuboidHoverTracker';
@@ -33,6 +37,7 @@
         onhover?: (annotationId: string | null, handle: Domain.CuboidHandle | null) => void;
         onCreateCuboid?: (box: CuboidBox) => void;
         onCuboidDraftChange?: (box: CuboidBox | null) => void;
+        spray?: SprayCuboid;
         onCuboidTransform?: (
             payload: Parameters<ReturnType<typeof createCuboidTransformState>['commit']>[0]
         ) => void;
@@ -58,6 +63,7 @@
         onhover,
         onCreateCuboid,
         onCuboidDraftChange,
+        spray,
         onCuboidTransform
     }: Props = $props();
 
@@ -128,6 +134,9 @@
         onHighlightChange={(box) => onCuboidDraftChange?.(box)}
         onCreateCuboid={(p) => onCreateCuboid?.(p)}
     />
+{/if}
+{#if activeTool === 'spray-cuboid' && spray}
+    <SprayBrushTarget {spray} />
 {/if}
 
 {#each renderCuboids as item (item.annotation.id)}

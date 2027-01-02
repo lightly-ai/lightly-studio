@@ -9,6 +9,8 @@ from uuid import UUID, uuid4
 from sqlalchemy import UniqueConstraint
 from sqlmodel import Field, SQLModel
 
+from lightly_studio.models.tag import MAX_SAMPLE_IDS_PER_REQUEST
+
 
 class StaticTransformBase(SQLModel):
     """Shared fields for a single static transform edge on a recording."""
@@ -30,6 +32,20 @@ class StaticTransformCreate(StaticTransformBase):
     """Input model for inserting a static transform row."""
 
     recording_id: UUID
+
+
+class StaticTransformAddRequest(SQLModel):
+    """Request body to add static transforms to MCAP recordings."""
+
+    static_transforms: list[StaticTransformCreate] = Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
+    """The static transforms to add."""
+
+
+class StaticTransformAddResponse(SQLModel):
+    """Response body with the IDs of the new static transforms, in the order of the request."""
+
+    static_transform_ids: list[UUID]
+    """The IDs of the new static transforms."""
 
 
 class StaticTransformTable(StaticTransformBase, table=True):

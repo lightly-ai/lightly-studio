@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
+import sqlalchemy
 from sqlmodel import Session
 
 from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
@@ -12,6 +14,7 @@ from lightly_studio.errors import QueryExprError
 from lightly_studio.metadata.gps_coordinate import GPSCoordinate
 from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.collection import SampleType
+from lightly_studio.models.group import GroupTable
 from lightly_studio.models.query_expr import (
     EqualityComparisonOperator,
     FieldRef,
@@ -20,16 +23,21 @@ from lightly_studio.models.query_expr import (
     OrdinalComparisonOperator,
     QueryExpr,
     StringExpr,
+    TagsContainsExpr,
     VideoEventMatchExpr,
     VideoFrameMatchExpr,
 )
+from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.sample_query import (
     EvaluationMetricSortKey,
+    GroupSampleRecord,
     ImageSampleRecord,
     MetadataRecord,
     SampleInclude,
+    SamplePage,
     SampleQueryRequest,
     SortKey,
+    VideoFrameSampleRecord,
 )
 from lightly_studio.models.sort_direction import SortDirection
 from lightly_studio.resolvers import metadata_resolver, tag_resolver
@@ -41,6 +49,7 @@ from tests.helpers_resolvers import (
     create_annotations,
     create_caption,
     create_collection,
+    create_groups,
     create_image,
     create_tag,
 )
@@ -78,9 +87,150 @@ def test_query_samples__filter_and_sort(db_session: Session) -> None:
         session=db_session, collection_id=collection_id, request=request
     )
 
-    assert [sample.file_name for sample in page.samples] == ["b.png", "c.png"]
+    assert [sample.file_name for sample in _image_records(page=page)] == ["b.png", "c.png"]
     assert page.samples[0].tags is None
     assert page.next_cursor is None
+
+
+def test_query_samples__groups(db_session: Session) -> None:
+    collection = create_collection(session=db_session, sample_type=SampleType.GROUP)
+    # The insertion order and the sample ID order are not the order of creation time.
+    for sample_id, day in ((2, 2), (1, 3), (3, 1)):
+        created_at = datetime(2024, 1, day, tzinfo=timezone.utc)
+        db_session.add(
+            SampleTable(
+                sample_id=UUID(int=sample_id),
+                collection_id=collection.collection_id,
+                created_at=created_at,
+            )
+        )
+        db_session.add(GroupTable(sample_id=UUID(int=sample_id)))
+    db_session.commit()
+    request = SampleQueryRequest(limit=2)
+
+    first = sample_query_service.query_samples(
+        session=db_session, collection_id=collection.collection_id, request=request
+    )
+    sample_ids = _all_sample_ids(
+        session=db_session, collection_id=collection.collection_id, request=request
+    )
+
+    assert first.sample_type == SampleType.GROUP
+    assert all(isinstance(sample, GroupSampleRecord) for sample in first.samples)
+    assert sample_ids == [UUID(int=3), UUID(int=2), UUID(int=1)]
+
+
+def test_query_samples__video_frames(db_session: Session) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    video = create_video_with_frames(
+        session=db_session,
+        collection_id=collection_id,
+        video=VideoStub(path="/a.mp4", width=100, height=50, duration_s=0.2, fps=10.0),
+    )
+
+    page = sample_query_service.query_samples(
+        session=db_session,
+        collection_id=video.video_frames_collection_id,
+        request=SampleQueryRequest(include=[SampleInclude.TAGS]),
+    )
+
+    assert page.sample_type == SampleType.VIDEO_FRAME
+    records = _video_frame_records(page=page)
+    assert [(r.sample_id, r.frame_number) for r in records] == [
+        (video.frame_sample_ids[0], 0),
+        (video.frame_sample_ids[1], 1),
+    ]
+    assert records[0].collection_id == video.video_frames_collection_id
+    assert records[0].tags == []
+    parent = records[0].video
+    assert (parent.sample_id, parent.collection_id) == (video.video_sample_id, collection_id)
+    assert (parent.file_path_abs, parent.width, parent.height) == ("/a.mp4", 100, 50)
+
+
+@pytest.mark.parametrize("limit", [1, 2, 3, 4])
+def test_query_samples__video_frames__pages_of_two_videos(db_session: Session, limit: int) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    # Each video has 3 frames. The insertion order is not the order of the paths.
+    video_b = create_video_with_frames(
+        session=db_session,
+        collection_id=collection_id,
+        video=VideoStub(path="/b.mp4", duration_s=0.3, fps=10.0),
+    )
+    video_a = create_video_with_frames(
+        session=db_session,
+        collection_id=collection_id,
+        video=VideoStub(path="/a.mp4", duration_s=0.3, fps=10.0),
+    )
+    request = SampleQueryRequest(limit=limit)
+
+    sample_ids = _all_sample_ids(
+        session=db_session, collection_id=video_a.video_frames_collection_id, request=request
+    )
+
+    assert sample_ids == [*video_a.frame_sample_ids, *video_b.frame_sample_ids]
+    assert sample_ids == sample_query_service.get_sample_ids(
+        session=db_session,
+        collection_id=video_a.video_frames_collection_id,
+        sample_type=SampleType.VIDEO_FRAME,
+        request=request,
+        limit=None,
+    )
+
+
+def test_query_samples__video_frames__parent_video_filter(db_session: Session) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    # Each video has 3 frames.
+    create_video_with_frames(
+        session=db_session,
+        collection_id=collection_id,
+        video=VideoStub(path="/a.mp4", duration_s=0.3, fps=10.0),
+    )
+    video_b = create_video_with_frames(
+        session=db_session,
+        collection_id=collection_id,
+        video=VideoStub(path="/b.mp4", duration_s=0.3, fps=10.0),
+    )
+    parent_path = FieldRef(table="parent_video", name="file_path_abs")
+    path_filter = StringExpr(
+        field=parent_path, operator=EqualityComparisonOperator.EQ, value="/b.mp4"
+    )
+
+    sample_ids = _all_sample_ids(
+        session=db_session,
+        collection_id=video_b.video_frames_collection_id,
+        request=SampleQueryRequest(query_expr=QueryExpr(match_expr=path_filter), limit=2),
+    )
+
+    assert sample_ids == video_b.frame_sample_ids
+
+
+def test_query_samples__video_frames__loads_parent_videos_once(db_session: Session) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    # Each video has 1 frame.
+    for path in ["/a.mp4", "/b.mp4", "/c.mp4"]:
+        video = create_video_with_frames(
+            session=db_session,
+            collection_id=collection_id,
+            video=VideoStub(path=path, duration_s=0.1, fps=10.0),
+        )
+    frames_collection_id = video.video_frames_collection_id
+
+    one_video = _count_query_statements(
+        session=db_session, collection_id=frames_collection_id, limit=1
+    )
+    three_videos = _count_query_statements(
+        session=db_session, collection_id=frames_collection_id, limit=3
+    )
+
+    assert one_video == three_videos
 
 
 def test_query_samples__annotation_filter(db_session: Session) -> None:
@@ -149,7 +299,10 @@ def test_query_samples__include_tags(db_session: Session) -> None:
         session=db_session, collection_id=collection_id, request=request
     )
 
-    assert {s.file_name: s.tags for s in page.samples} == {"a.png": ["a", "b"], "b.png": []}
+    assert {s.file_name: s.tags for s in _image_records(page=page)} == {
+        "a.png": ["a", "b"],
+        "b.png": [],
+    }
 
 
 def test_query_samples__include_metadata(db_session: Session) -> None:
@@ -166,7 +319,7 @@ def test_query_samples__include_metadata(db_session: Session) -> None:
         session=db_session, collection_id=collection_id, request=request
     )
 
-    assert {s.file_name: s.metadata for s in page.samples} == {
+    assert {s.file_name: s.metadata for s in _image_records(page=page)} == {
         "a.png": MetadataRecord(
             data={"score": 3, "gps": {"lat": 1.5, "lon": 2.5}},
             metadata_schema={"score": "integer", "gps": "gps_coordinate"},
@@ -218,7 +371,7 @@ def test_query_samples__include_captions(db_session: Session) -> None:
 
     texts = {
         s.file_name: None if s.captions is None else sorted(c.text for c in s.captions)
-        for s in page.samples
+        for s in _image_records(page=page)
     }
     assert texts == {"a.png": ["a cat", "a dog"], "b.png": []}
 
@@ -243,7 +396,7 @@ def test_query_samples__include_annotations(db_session: Session) -> None:
         session=db_session, collection_id=collection_id, request=request
     )
 
-    annotations = {s.file_name: s.annotations for s in page.samples}
+    annotations = {s.file_name: s.annotations for s in _image_records(page=page)}
     assert annotations["b.png"] == []
     [annotation] = annotations["a.png"] or []
     assert annotation.annotation_label.annotation_label_name == "cat"
@@ -288,8 +441,8 @@ def test_query_samples__offset_only_on_first_page(db_session: Session) -> None:
         request=request.model_copy(update={"cursor": first.next_cursor}),
     )
 
-    assert [sample.file_name for sample in first.samples] == ["b.png"]
-    assert [sample.file_name for sample in second.samples] == ["c.png"]
+    assert [sample.file_name for sample in _image_records(page=first)] == ["b.png"]
+    assert [sample.file_name for sample in _image_records(page=second)] == ["c.png"]
 
 
 @pytest.mark.parametrize(
@@ -621,6 +774,52 @@ def test_get_sample_ids__video_frames__parent_video_filter(db_session: Session) 
     assert sample_ids == wide_video.frame_sample_ids
 
 
+def test_get_sample_ids__groups__default_order(db_session: Session) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.GROUP
+    ).collection_id
+    # Groups 4, 3 and 2 have the same creation time, so the sample ID decides their order.
+    for sample_id, day in ((4, 2), (3, 2), (2, 2), (1, 3), (5, 1)):
+        db_session.add(
+            SampleTable(
+                sample_id=UUID(int=sample_id),
+                collection_id=collection_id,
+                created_at=datetime(2024, 1, day, tzinfo=timezone.utc),
+            )
+        )
+        db_session.add(GroupTable(sample_id=UUID(int=sample_id)))
+    db_session.commit()
+
+    sample_ids = sample_query_service.get_sample_ids(
+        session=db_session,
+        collection_id=collection_id,
+        sample_type=SampleType.GROUP,
+        request=SampleQueryRequest(offset=1),
+        limit=3,
+    )
+
+    assert sample_ids == [UUID(int=2), UUID(int=3), UUID(int=4)]
+
+
+def test_get_sample_ids__groups__tag_filter(db_session: Session) -> None:
+    collection_id, group_ids = create_groups(session=db_session, count=2)
+    tag = create_tag(session=db_session, collection_id=collection_id, tag_name="good")
+    tag_resolver.add_sample_ids_to_tag_id(
+        session=db_session, tag_id=tag.tag_id, sample_ids=[group_ids[1]]
+    )
+    has_tag = TagsContainsExpr(field=FieldRef(table="group", name="tags"), tag_name="good")
+
+    sample_ids = sample_query_service.get_sample_ids(
+        session=db_session,
+        collection_id=collection_id,
+        sample_type=SampleType.GROUP,
+        request=SampleQueryRequest(query_expr=QueryExpr(match_expr=has_tag)),
+        limit=None,
+    )
+
+    assert sample_ids == [group_ids[1]]
+
+
 def test_get_sample_ids__filter_field_of_other_table__raises(db_session: Session) -> None:
     collection_id = create_collection(
         session=db_session, sample_type=SampleType.VIDEO
@@ -655,16 +854,16 @@ def test_get_sample_ids__sort_field_of_other_table__raises(db_session: Session) 
 
 def test_get_sample_ids__unsupported_sample_type(db_session: Session) -> None:
     collection_id = create_collection(
-        session=db_session, sample_type=SampleType.GROUP
+        session=db_session, sample_type=SampleType.ANNOTATION
     ).collection_id
 
     with pytest.raises(
-        ValueError, match=r"^The sample query does not support samples of type group\.$"
+        ValueError, match=r"^The sample query does not support samples of type annotation\.$"
     ):
         sample_query_service.get_sample_ids(
             session=db_session,
             collection_id=collection_id,
-            sample_type=SampleType.GROUP,
+            sample_type=SampleType.ANNOTATION,
             request=SampleQueryRequest(),
             limit=None,
         )
@@ -717,6 +916,38 @@ def _all_sample_ids(
         if page.next_cursor is None:
             return sample_ids
         request = request.model_copy(update={"cursor": page.next_cursor, "offset": 0})
+
+
+def _count_query_statements(session: Session, collection_id: UUID, limit: int) -> int:
+    """Count the SQL statements of one page, with no rows in the session at the start."""
+    statements: list[str] = []
+
+    def listener(_conn: Any, _cursor: Any, statement: str, *_args: Any) -> None:
+        statements.append(statement)
+
+    session.expunge_all()
+    engine = session.get_bind()
+    sqlalchemy.event.listen(engine, "before_cursor_execute", listener)
+    try:
+        page = sample_query_service.query_samples(
+            session=session, collection_id=collection_id, request=SampleQueryRequest(limit=limit)
+        )
+    finally:
+        sqlalchemy.event.remove(engine, "before_cursor_execute", listener)
+    assert len(page.samples) == limit
+    return len(statements)
+
+
+def _video_frame_records(page: SamplePage) -> list[VideoFrameSampleRecord]:
+    records = [sample for sample in page.samples if isinstance(sample, VideoFrameSampleRecord)]
+    assert len(records) == len(page.samples)
+    return records
+
+
+def _image_records(page: SamplePage) -> list[ImageSampleRecord]:
+    records = [sample for sample in page.samples if isinstance(sample, ImageSampleRecord)]
+    assert len(records) == len(page.samples)
+    return records
 
 
 def _width_filter(table: str) -> IntegerExpr:

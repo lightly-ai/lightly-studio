@@ -4,8 +4,9 @@ import {
     type StrategyInstance
 } from './types';
 
-function isNonZeroFiniteNumber(value: number): boolean {
-    return Number.isFinite(value) && value !== 0;
+function validStrength({ type, params }: StrategyInstance): boolean {
+    const signed = type === 'typicality' || type === 'similarity' || type === 'metadata_weighting';
+    return Number.isFinite(params.strength) && (signed || params.strength >= 0);
 }
 
 function isTargetDistributionValid(params: {
@@ -31,7 +32,7 @@ function isTargetDistributionValid(params: {
 }
 
 export function isStrategyInstanceValid(instance: StrategyInstance): boolean {
-    if (!isNonZeroFiniteNumber(instance.params.strength)) {
+    if (!validStrength(instance)) {
         return false;
     }
 

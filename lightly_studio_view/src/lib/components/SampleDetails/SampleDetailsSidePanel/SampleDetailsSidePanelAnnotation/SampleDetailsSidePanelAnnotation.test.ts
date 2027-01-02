@@ -1,10 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from '$app/state';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import SampleDetailsSidePanelAnnotation from './SampleDetailsSidePanelAnnotation.svelte';
 
-vi.mock('$lib/hooks/useSaveAnnotationClassColor/useSaveAnnotationClassColor.svelte', () => ({
+vi.mock('#lib/hooks/useSaveAnnotationClassColor/useSaveAnnotationClassColor.svelte.ts', () => ({
     useSaveAnnotationClassColor: () => ({ saveClassColor: vi.fn().mockResolvedValue(undefined) })
 }));
 
@@ -17,27 +17,27 @@ vi.mock('$app/state', async () => {
         }
     };
 });
-vi.mock('$lib/hooks/useAnnotationLabels/useAnnotationLabels', () => ({
+vi.mock('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts', () => ({
     useAnnotationLabels: () => ({ data: [] })
 }));
 const mocks = vi.hoisted(() => ({
     useAnnotation: vi.fn(),
     refetch: vi.fn()
 }));
-vi.mock('$lib/hooks/useAnnotation/useAnnotation', () => ({
+vi.mock('#lib/hooks/useAnnotation/useAnnotation.ts', () => ({
     useAnnotation: mocks.useAnnotation
 }));
-vi.mock('$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation', () => ({
+vi.mock('#lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation.ts', () => ({
     useUpdateAnnotationsMutation: () => ({ updateAnnotations: vi.fn() })
 }));
 // The copy control mounts in editing mode; keep its data hooks isolated from the API.
-vi.mock('$lib/hooks/useAnnotationCollections/useAnnotationCollections', () => ({
+vi.mock('#lib/hooks/useAnnotationCollections/useAnnotationCollections.ts', () => ({
     useAnnotationCollections: () => ({ data: [], isSuccess: true })
 }));
-vi.mock('$lib/hooks/useCreateAnnotation/useCreateAnnotation', () => ({
+vi.mock('#lib/hooks/useCreateAnnotation/useCreateAnnotation.ts', () => ({
     useCreateAnnotation: () => ({ createAnnotation: vi.fn() })
 }));
-vi.mock('$lib/hooks/useDeleteAnnotation/useDeleteAnnotation', () => ({
+vi.mock('#lib/hooks/useDeleteAnnotation/useDeleteAnnotation.ts', () => ({
     useDeleteAnnotation: () => ({ deleteAnnotation: vi.fn() })
 }));
 const annotation: AnnotationView = {

@@ -1,5 +1,5 @@
 import { readonly, writable, type Readable } from 'svelte/store';
-import type { BoundingBox } from '$lib/types';
+import type { BoundingBox } from '#lib/types.ts';
 
 // Module level: the canvas asks for the class and the image container shows the card.
 const request = writable<{ bbox: BoundingBox } | null>(null);

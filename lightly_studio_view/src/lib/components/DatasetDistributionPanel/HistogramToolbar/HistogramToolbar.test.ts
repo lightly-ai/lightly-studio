@@ -2,9 +2,9 @@ import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import HistogramToolbar from './HistogramToolbar.svelte';
-import type { HistogramData } from '$lib/components/Histogram';
+import type { HistogramData } from '#lib/components/Histogram/index.ts';
 import { HISTOGRAM_BIN_COUNT_ITEMS } from '../types';
-import type { SelectItem } from '$lib/components/Select';
+import type { SelectItem } from '#lib/components/Select/index.ts';
 
 const histogram: HistogramData = { binEdges: [0, 0.5, 1], counts: [30, 70] };
 

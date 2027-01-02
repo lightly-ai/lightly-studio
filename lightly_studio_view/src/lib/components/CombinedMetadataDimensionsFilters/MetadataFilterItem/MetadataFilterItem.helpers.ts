@@ -1,4 +1,4 @@
-import type { MetadataBounds } from '$lib/services/types';
+import type { MetadataBounds } from '#lib/services/types.ts';
 
 type MetadataBound = MetadataBounds[string];
 

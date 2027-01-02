@@ -1,4 +1,4 @@
-import { AnnotationType, type AnnotationView } from '$lib/api/lightly_studio_local';
+import { AnnotationType, type AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import { isWholeVideoClassificationAnnotation } from './isWholeVideoClassificationAnnotation';
 
 describe('isWholeVideoClassificationAnnotation', () => {

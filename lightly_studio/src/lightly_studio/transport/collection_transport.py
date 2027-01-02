@@ -12,6 +12,7 @@ from lightly_studio.models.collection import (
     GroupComponentDefinition,
     SampleType,
 )
+from lightly_studio.models.mcap_group_component_definition import McapComponentView
 
 
 class CollectionTransport(Protocol):
@@ -88,4 +89,13 @@ class CollectionTransport(Protocol):
 
         Raises:
             ValueError: If the parent does not exist or is not a group collection.
+        """
+
+    def get_mcap_components(self, group_collection_id: UUID) -> list[McapComponentView]:
+        """Get the MCAP components of a group collection, in group component order.
+
+        A component without an MCAP definition is left out.
+
+        Raises:
+            ValueError: If the collection does not exist or is not a group collection.
         """

@@ -1,6 +1,6 @@
 import type { Object3D } from 'three';
-import type * as Domain from '$lib/components/PointCloudLabelingWorkspace/domain';
-import type { useUpdateCuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/useUpdateCuboidAnnotation';
+import type * as Domain from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
+import type { useUpdateCuboidAnnotation } from '#lib/components/PointCloudLabelingWorkspace/useUpdateCuboidAnnotation/index.ts';
 import { MIN_CUBOID_SIZE } from './CuboidFaceResize/cuboidFaceResize';
 
 export function captureTransformSnapshot(obj: Object3D) {
@@ -33,7 +33,8 @@ export function getCuboidEditModes({
     tool: Domain.WorkspaceTool;
     isEditingMode: boolean;
 }): (typeof EDIT_MODES)[number][] {
-    if (!isEditingMode || tool === 'create-cuboid') return [];
+    const isDrawingTool = tool === 'create-cuboid' || tool === 'spray-cuboid';
+    if (!isEditingMode || isDrawingTool) return [];
     return [...EDIT_MODES];
 }
 

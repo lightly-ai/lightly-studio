@@ -1,15 +1,15 @@
 <script lang="ts">
     import { page } from '$app/state';
     import type { ComponentProps } from 'svelte';
-    import { Spinner, Typography } from '$lib/components';
+    import { Spinner, Typography } from '#lib/components/index.ts';
     import {
         ConfusionMatrixPanel,
         NO_GROUND_TRUTH_ROW_LABEL,
         NO_PREDICTION_COL_LABEL,
         type ConfusionCellSelection
-    } from '$lib/components/ConfusionMatrix';
-    import { useEvaluationConfusionMatrix, usePostHog } from '$lib/hooks';
-    import { useImageFilters } from '$lib/hooks/useImageFilters/useImageFilters';
+    } from '#lib/components/ConfusionMatrix/index.ts';
+    import { useEvaluationConfusionMatrix, usePostHog } from '#lib/hooks/index.ts';
+    import { useImageFilters } from '#lib/hooks/useImageFilters/useImageFilters.ts';
 
     interface Props {
         datasetId: string;

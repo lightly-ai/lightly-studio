@@ -1,28 +1,40 @@
 <script lang="ts">
-    import { Button, FormField } from '$lib/components';
-    import { Input } from '$lib/components/ui/input';
-    import { Checkbox } from '$lib/components/ui/checkbox';
-    import { getErrorMessage } from '$lib/api/ApiError';
-    import { exportCollectionSceneUpdateWrite } from '$lib/api/lightly_studio_local';
+    import { Button, FormField } from '#lib/components/index.ts';
+    import { Input } from '#lib/components/ui/input/index.ts';
+    import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
+    import { getErrorMessage } from '#lib/api/ApiError.ts';
+    import { exportCollectionSceneUpdateWrite } from '#lib/api/lightly_studio_local/index.ts';
+    import { withRequestQuery, type RequestQuery } from '../withRequestQuery';
 
     type WriteBody = Parameters<typeof exportCollectionSceneUpdateWrite>[0]['body'];
 
     interface Props {
         /** The ID of the collection the export runs on. */
         collectionId: string;
+        /** The name of the dataset, shown in the label path. */
+        datasetName?: string;
         /** Whether the shared export fields are valid. */
         canExport: boolean;
         /** Builds the request body from the shared export fields. */
         requestBody: () => Omit<WriteBody, 'output_uri'>;
+        /** The query that an extension adds to the write request. */
+        requestQuery: () => RequestQuery | undefined;
     }
 
-    let { collectionId, canExport, requestBody }: Props = $props();
+    let {
+        collectionId,
+        datasetName = '<dataset>',
+        canExport,
+        requestBody,
+        requestQuery
+    }: Props = $props();
 
     // An `s3://` URI with a bucket, e.g. `s3://bucket` or `s3://bucket/prefix`.
     const S3_URI_PATTERN = /^s3:\/\/[^/]+/;
 
     let bucketUri = $state('');
     let useRecordingPath = $state(true);
+    let addDatasetFolder = $state(true);
     let writtenUris = $state<string[]>([]);
     let isWriting = $state(false);
     let writeError = $state('');
@@ -34,11 +46,20 @@
         writeError = '';
         writtenUris = [];
         try {
-            const response = await exportCollectionSceneUpdateWrite({
-                path: { collection_id: collectionId },
-                // Without an output URI, each file goes next to its recording's path.
-                body: { ...requestBody(), output_uri: useRecordingPath ? null : bucketUri }
-            });
+            const response = await exportCollectionSceneUpdateWrite(
+                withRequestQuery(
+                    {
+                        path: { collection_id: collectionId },
+                        // Without an output URI, each file goes next to its recording's path.
+                        body: {
+                            ...requestBody(),
+                            output_uri: useRecordingPath ? null : bucketUri,
+                            add_dataset_folder: useRecordingPath && addDatasetFolder
+                        }
+                    },
+                    requestQuery()
+                )
+            );
             if (response.error) throw response.error;
             if (!response.data) throw new Error('Unexpected empty response data');
             writtenUris = response.data.uris;
@@ -59,9 +80,19 @@
         Use recording path
     </label>
     {#if useRecordingPath}
+        <label class="flex items-center gap-2 text-sm">
+            <Checkbox
+                bind:checked={addDatasetFolder}
+                data-testid="scene-update-dataset-folder-checkbox"
+            />
+            Add dataset name after labels/
+        </label>
         <p class="text-sm text-muted-foreground">
             Each file goes to the labels folder of its recording's bucket, on the same path:
-            s3://bucket/recordings/run/rec.mcap gives s3://bucket/labels/run/rec.mcap.
+            s3://bucket/recordings/run/rec.mcap gives
+            {addDatasetFolder
+                ? `s3://bucket/labels/${datasetName}/run/rec.mcap`
+                : 's3://bucket/labels/run/rec.mcap'}.
         </p>
     {:else}
         <FormField label="S3 Bucket">

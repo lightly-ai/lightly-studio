@@ -1,7 +1,7 @@
 import { loadDimensionBounds } from './loadDimensionBounds';
-import * as sdk from '$lib/api/lightly_studio_local/sdk.gen';
+import * as sdk from '#lib/api/lightly_studio_local/sdk.gen.ts';
 import { vi } from 'vitest';
-import { ApiError } from '$lib/api/ApiError';
+import { ApiError } from '#lib/api/ApiError.ts';
 
 type GetImageDimensionsReturn = Awaited<ReturnType<typeof sdk.getImageDimensions>>;
 

@@ -1,4 +1,4 @@
-import type { BoundingBox } from '$lib/types';
+import type { BoundingBox } from '#lib/types.ts';
 
 interface Rect {
     left: number;

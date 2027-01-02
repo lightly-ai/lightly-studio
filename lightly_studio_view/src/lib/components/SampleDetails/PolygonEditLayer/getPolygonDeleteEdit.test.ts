@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PolygonParts } from '$lib/utils';
+import type { PolygonParts } from '#lib/utils/index.ts';
 import { getPolygonDeleteEdit } from './getPolygonDeleteEdit';
 
 const SQUARE: PolygonParts[number] = [

@@ -1,14 +1,16 @@
 <script lang="ts">
+    import type { ApplyParams } from '#lib/components/PointCloudLabelingWorkspace/useApplyTrackDimensions/index.ts';
     import type {
         AnnotationClass,
         AnnotationSource,
         CuboidAnnotation
-    } from '$lib/components/PointCloudLabelingWorkspace/domain';
-    import type { useUpdateCuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/useUpdateCuboidAnnotation';
-    import PointCloudAnnotationList from '$lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationList';
-    import { Segment, SegmentTags } from '$lib/components';
-    import type { EgoRange } from '$lib/components/PointCloudLabelingWorkspace/EgoRange';
-    import { ExtensionSlot } from '$lib/extensions';
+    } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
+    import type { useUpdateCuboidAnnotation } from '#lib/components/PointCloudLabelingWorkspace/useUpdateCuboidAnnotation/index.ts';
+    import PointCloudAnnotationList from '#lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationList/index.ts';
+    import { Segment, SegmentTags } from '#lib/components/index.ts';
+    import type { EgoRange } from '#lib/components/PointCloudLabelingWorkspace/EgoRange/index.ts';
+    import { ExtensionSlot, type SequenceWorkspaceProps } from '#lib/extensions/index.ts';
+    import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
 
     interface Props {
         /** Cuboid annotations to display in the list. */
@@ -49,6 +51,10 @@
         ) => void;
         /** Called after the annotation's track assignment changes. */
         onTrackChange?: () => Promise<void>;
+        /** Gives every cuboid of the track the dimensions of a cuboid. */
+        onApplyDimensions?: (params: ApplyParams) => void;
+        /** True while the dimensions of a track are applied. */
+        isApplyingDimensions?: boolean;
         /** Deletes a cuboid annotation by ID. */
         onDeleteCuboid?: (cuboidId: string) => void;
         /** The source new cuboids go to. */
@@ -69,6 +75,10 @@
         onToggleSourceVisibility?: (sourceId: string) => void;
         /** Range around the ego; annotation rows show their distance while it is set. */
         egoRange?: EgoRange | null;
+        /** Point cloud of the tick; the selected annotation shows its points inside the cuboid. */
+        pointBatch?: PointBatch;
+        /** The sequence on screen; sections registered for the side panel render while it is set. */
+        sequenceWorkspace?: SequenceWorkspaceProps;
     }
 
     let {
@@ -84,6 +94,8 @@
         onCuboidTransform,
         onLabelChange,
         onTrackChange,
+        onApplyDimensions,
+        isApplyingDimensions = false,
         onDeleteCuboid,
         isCuboidHidden,
         isSourceHidden,
@@ -93,7 +105,9 @@
         pendingSourceName,
         needsPick,
         onPickSource,
-        egoRange = null
+        egoRange = null,
+        pointBatch,
+        sequenceWorkspace
     }: Props = $props();
 </script>
 
@@ -131,6 +145,9 @@
                 {/key}
             </div>
         {/if}
+        {#if sequenceWorkspace}
+            <ExtensionSlot name="sequence.side-panel.section" props={sequenceWorkspace} />
+        {/if}
         <Segment title="Annotations">
             <PointCloudAnnotationList
                 {cuboids}
@@ -141,6 +158,8 @@
                 {onCuboidTransform}
                 {onLabelChange}
                 {onTrackChange}
+                {onApplyDimensions}
+                {isApplyingDimensions}
                 {onDeleteCuboid}
                 sourcePicker={onPickSource
                     ? {
@@ -154,6 +173,7 @@
                 {isSourceHidden}
                 {onToggleTrackVisibility}
                 {egoRange}
+                {pointBatch}
                 {onToggleSourceVisibility}
             />
         </Segment>

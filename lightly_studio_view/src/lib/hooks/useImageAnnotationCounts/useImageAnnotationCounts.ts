@@ -3,12 +3,12 @@ import type {
     AnnotationCountMode,
     AnnotationType,
     ImageFilter
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 import {
     countImageAnnotationsByCollectionOptions,
     countImageAnnotationsByCollectionQueryKey
-} from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import { countImageAnnotationsByCollection } from '$lib/api/lightly_studio_local/sdk.gen';
+} from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import { countImageAnnotationsByCollection } from '#lib/api/lightly_studio_local/sdk.gen.ts';
 
 export const useImageAnnotationCountsQueryKey = countImageAnnotationsByCollectionQueryKey({
     path: { collection_id: '__static_value__' }

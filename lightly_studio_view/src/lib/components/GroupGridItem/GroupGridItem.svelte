@@ -1,6 +1,10 @@
 <script lang="ts">
-    import type { GroupView, ImageView, VideoView } from '$lib/api/lightly_studio_local/types.gen';
-    import { useSettings } from '$lib/hooks/useSettings';
+    import type {
+        GroupView,
+        ImageView,
+        VideoView
+    } from '#lib/api/lightly_studio_local/types.gen.ts';
+    import { useSettings } from '#lib/hooks/useSettings.ts';
     import type { HTMLAttributes } from 'svelte/elements';
     import SampleImage from '../SampleImage/index.svelte';
     import VideoItem from '../VideoItem/VideoItem.svelte';

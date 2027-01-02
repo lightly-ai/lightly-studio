@@ -2,7 +2,7 @@
     import Loader2 from '@lucide/svelte/icons/loader-circle';
     import Play from '@lucide/svelte/icons/play';
     import RotateCw from '@lucide/svelte/icons/rotate-cw';
-    import { Button } from '$lib/components/ui/button';
+    import { Button } from '#lib/components/ui/button/index.ts';
 
     interface Props {
         predictionCount: number;

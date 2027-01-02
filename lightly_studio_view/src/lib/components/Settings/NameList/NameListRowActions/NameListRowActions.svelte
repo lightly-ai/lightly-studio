@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Button } from '$lib/components';
+    import { Button } from '#lib/components/index.ts';
     import Pencil from '@lucide/svelte/icons/pencil';
     import Trash2 from '@lucide/svelte/icons/trash-2';
 

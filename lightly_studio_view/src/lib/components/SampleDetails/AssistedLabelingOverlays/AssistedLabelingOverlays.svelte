@@ -1,9 +1,9 @@
 <script lang="ts">
-    import type { AnnotationView } from '$lib/api/lightly_studio_local';
-    import SmartSelectOverlay from '$lib/components/SampleDetails/SmartSelectOverlay/SmartSelectOverlay.svelte';
-    import FindInstancesOverlay from '$lib/components/SampleDetails/FindInstancesOverlay/FindInstancesOverlay.svelte';
-    import { LabelWithModelOverlay } from '$lib/components/SampleDetails/LabelWithModelOverlay';
-    import type { useAssistedLabelingTools } from '$lib/hooks/useAssistedLabelingTools';
+    import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+    import SmartSelectOverlay from '#lib/components/SampleDetails/SmartSelectOverlay/SmartSelectOverlay.svelte';
+    import FindInstancesOverlay from '#lib/components/SampleDetails/FindInstancesOverlay/FindInstancesOverlay.svelte';
+    import { LabelWithModelOverlay } from '#lib/components/SampleDetails/LabelWithModelOverlay/index.ts';
+    import type { useAssistedLabelingTools } from '#lib/hooks/useAssistedLabelingTools/index.ts';
 
     interface Props {
         sample: { sampleId: string; width: number; height: number };

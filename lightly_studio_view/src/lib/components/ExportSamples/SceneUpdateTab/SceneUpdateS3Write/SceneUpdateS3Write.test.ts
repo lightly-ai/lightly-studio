@@ -6,8 +6,8 @@ const mocks = vi.hoisted(() => ({
     exportCollectionSceneUpdateWrite: vi.fn()
 }));
 
-vi.mock('$lib/api/lightly_studio_local', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/api/lightly_studio_local')>()),
+vi.mock('#lib/api/lightly_studio_local/index.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/api/lightly_studio_local/index.ts')>()),
     exportCollectionSceneUpdateWrite: mocks.exportCollectionSceneUpdateWrite
 }));
 
@@ -18,7 +18,12 @@ const requestBody = {
     topic: '/perception/detections_3d',
     suffix: '_labeled'
 };
-const defaultProps = { collectionId: 'c1', canExport: true, requestBody: () => requestBody };
+const defaultProps = {
+    collectionId: 'c1',
+    canExport: true,
+    requestBody: () => requestBody,
+    requestQuery: () => undefined
+};
 
 async function enterBucket(bucketUri: string) {
     await fireEvent.click(screen.getByTestId('scene-update-recording-path-checkbox'));
@@ -62,23 +67,45 @@ describe('SceneUpdateS3Write', () => {
         });
         expect(mocks.exportCollectionSceneUpdateWrite).toHaveBeenCalledWith({
             path: { collection_id: 'c1' },
-            body: { ...requestBody, output_uri: 's3://b/p' }
+            body: { ...requestBody, output_uri: 's3://b/p', add_dataset_folder: false }
         });
     });
 
-    it('write uses the recording path by default and sends no bucket', async () => {
+    it('write uses the recording path with the dataset folder by default', async () => {
         mocks.exportCollectionSceneUpdateWrite.mockResolvedValue({
-            data: { uris: ['s3://b/labels/run/x.mcap'] }
+            data: { uris: ['s3://b/labels/ds/run/x.mcap'] }
         });
         render(SceneUpdateS3Write, { props: defaultProps });
         expect(screen.queryByPlaceholderText('s3://bucket')).not.toBeInTheDocument();
         await fireEvent.click(screen.getByTestId('scene-update-write-button'));
         await waitFor(() => {
-            expect(screen.getByText('s3://b/labels/run/x.mcap')).toBeInTheDocument();
+            expect(screen.getByText('s3://b/labels/ds/run/x.mcap')).toBeInTheDocument();
         });
         expect(mocks.exportCollectionSceneUpdateWrite).toHaveBeenCalledWith({
             path: { collection_id: 'c1' },
-            body: { ...requestBody, output_uri: null }
+            body: { ...requestBody, output_uri: null, add_dataset_folder: true }
+        });
+    });
+
+    it('shows the dataset name in the label path', () => {
+        render(SceneUpdateS3Write, { props: { ...defaultProps, datasetName: 'my_dataset' } });
+        expect(
+            screen.getByText(/s3:\/\/bucket\/labels\/my_dataset\/run\/rec\.mcap/)
+        ).toBeInTheDocument();
+    });
+
+    it('write leaves out the dataset folder when it is unchecked', async () => {
+        mocks.exportCollectionSceneUpdateWrite.mockResolvedValue({
+            data: { uris: ['s3://b/labels/run/x.mcap'] }
+        });
+        render(SceneUpdateS3Write, { props: defaultProps });
+        await fireEvent.click(screen.getByTestId('scene-update-dataset-folder-checkbox'));
+        await fireEvent.click(screen.getByTestId('scene-update-write-button'));
+        await waitFor(() => {
+            expect(mocks.exportCollectionSceneUpdateWrite).toHaveBeenCalledWith({
+                path: { collection_id: 'c1' },
+                body: { ...requestBody, output_uri: null, add_dataset_folder: false }
+            });
         });
     });
 

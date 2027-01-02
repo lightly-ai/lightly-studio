@@ -1,7 +1,7 @@
 <script lang="ts">
-    import type { VideoFrameView } from '$lib/api/lightly_studio_local';
-    import { routeHelpers } from '$lib/routes';
-    import { Button } from '$lib/components';
+    import type { VideoFrameView } from '#lib/api/lightly_studio_local/index.ts';
+    import { routeHelpers } from '#lib/routes.ts';
+    import { Button } from '#lib/components/index.ts';
 
     const { frame, datasetId }: { frame: VideoFrameView; datasetId: string } = $props();
 </script>

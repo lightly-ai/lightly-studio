@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { TickTagView, TickView } from '$lib/api/lightly_studio_local/types.gen';
+    import type { TickTagView, TickView } from '#lib/api/lightly_studio_local/types.gen.ts';
     import { TimelineLane } from '../TimelineViewport';
     import { buildTagRuns, type TagRun } from './buildTagRuns';
 

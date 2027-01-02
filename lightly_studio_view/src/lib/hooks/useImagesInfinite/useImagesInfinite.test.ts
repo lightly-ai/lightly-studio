@@ -1,17 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
 import { buildRequestBody, type ImagesInfiniteParams } from './useImagesInfinite';
-import type { ImageSortFieldExpr } from '$lib/api/lightly_studio_local';
+import type { ImageSortFieldExpr } from '#lib/api/lightly_studio_local/index.ts';
 import type { QueryClient, CreateInfiniteQueryResult } from '@tanstack/svelte-query';
 import * as tanstackQuery from '@tanstack/svelte-query';
 import { useImagesInfinite } from './useImagesInfinite';
 
 const readImagesMock = vi.fn();
 
-vi.mock('$lib/api/lightly_studio_local', () => ({
+vi.mock('#lib/api/lightly_studio_local/index.ts', () => ({
     readImages: (...args: unknown[]) => readImagesMock(...args)
 }));
 
-vi.mock('$lib/hooks/useMetadataFilters/useMetadataFilters', () => ({
+vi.mock('#lib/hooks/useMetadataFilters/useMetadataFilters.ts', () => ({
     createMetadataFilters: vi.fn(() => [])
 }));
 

@@ -1,5 +1,5 @@
-import { useAnnotationLabelContext, usePostHog } from '$lib/hooks';
-import { areAllLocked, toggleLocks, type LockScope } from '$lib/utils';
+import { useAnnotationLabelContext, usePostHog } from '#lib/hooks/index.ts';
+import { areAllLocked, toggleLocks, type LockScope } from '#lib/utils/index.ts';
 
 interface UseAnnotationLocksParams {
     getCollectionId: () => string;

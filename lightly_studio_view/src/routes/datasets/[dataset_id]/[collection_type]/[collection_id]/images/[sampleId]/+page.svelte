@@ -1,11 +1,11 @@
 <script lang="ts">
     import { page } from '$app/state';
-    import { createSampleDetailsToolbarContext } from '$lib/contexts/SampleDetailsToolbar.svelte';
-    import { ImageDetails, SampleDetailsPageContainer } from '$lib/components';
-    import GroupsComponentsMenu from '$lib/components/GroupsComponentsMenu/GroupsComponentsMenu.svelte';
-    import LayoutCard from '$lib/components/LayoutCard/LayoutCard.svelte';
-    import { useTrackSampleInspected } from '$lib/hooks';
-    import { isImagesRoute } from '$lib/routes';
+    import { createSampleDetailsToolbarContext } from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
+    import { ImageDetails, SampleDetailsPageContainer } from '#lib/components/index.ts';
+    import GroupsComponentsMenu from '#lib/components/GroupsComponentsMenu/GroupsComponentsMenu.svelte';
+    import LayoutCard from '#lib/components/LayoutCard/LayoutCard.svelte';
+    import { useTrackSampleInspected } from '#lib/hooks/index.ts';
+    import { isImagesRoute } from '#lib/routes.ts';
 
     const { children } = $props();
 

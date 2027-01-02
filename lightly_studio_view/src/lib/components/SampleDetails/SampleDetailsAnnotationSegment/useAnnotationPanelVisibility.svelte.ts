@@ -1,5 +1,5 @@
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import { useAnnotationCollectionsFilter } from '$lib/hooks';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import { useAnnotationCollectionsFilter } from '#lib/hooks/index.ts';
 import { fromStore } from 'svelte/store';
 import {
     areAllAnnotationsHidden,

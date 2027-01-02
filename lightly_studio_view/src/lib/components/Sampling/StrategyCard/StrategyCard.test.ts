@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import StrategyCard from './StrategyCard.svelte';
-import type { StrategyInstance } from '$lib/hooks/useStrategyBuilder';
+import type { StrategyInstance } from '#lib/hooks/useStrategyBuilder/index.ts';
 
 const defaultProps = {
     tags: [],

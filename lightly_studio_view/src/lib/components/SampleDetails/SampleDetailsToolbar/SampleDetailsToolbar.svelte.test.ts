@@ -3,8 +3,8 @@ import { flushSync } from 'svelte';
 import { writable } from 'svelte/store';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import SampleDetailsToolbar from './SampleDetailsToolbar.svelte';
-import { AnnotationType } from '$lib/api/lightly_studio_local';
-import type { BrushMode, ToolbarStatus } from '$lib/contexts/SampleDetailsToolbar.svelte';
+import { AnnotationType } from '#lib/api/lightly_studio_local/index.ts';
+import type { BrushMode, ToolbarStatus } from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
 
 const { initializeSlic } = vi.hoisted(() => ({ initializeSlic: vi.fn(async () => ({})) }));
 vi.mock('@lightly-ai/slic', () => ({ getSlicEngine: initializeSlic }));
@@ -41,7 +41,7 @@ const settingsStore = writable({
     key_toolbar_polygon: 'p'
 });
 
-vi.mock('$lib/hooks/useSettings', () => ({
+vi.mock('#lib/hooks/useSettings.ts', () => ({
     useSettings: () => ({
         settingsStore
     })
@@ -49,19 +49,19 @@ vi.mock('$lib/hooks/useSettings', () => ({
 
 const assistedLabelingStatus = { disabledReason: null as string | null };
 
-vi.mock('$lib/hooks/useAssistedLabelingStatus', () => ({
+vi.mock('#lib/hooks/useAssistedLabelingStatus/index.ts', () => ({
     useAssistedLabelingStatus: () => assistedLabelingStatus
 }));
 
 const labelingModels = { isAvailable: false };
 
-vi.mock('$lib/hooks/useLabelingModels', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/hooks/useLabelingModels')>()),
+vi.mock('#lib/hooks/useLabelingModels/index.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/hooks/useLabelingModels/index.ts')>()),
     useLabelingModels: () => labelingModels
 }));
 
-vi.mock('$lib/contexts/SampleDetailsToolbar.svelte', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/contexts/SampleDetailsToolbar.svelte')>()),
+vi.mock('#lib/contexts/SampleDetailsToolbar.svelte.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/contexts/SampleDetailsToolbar.svelte.ts')>()),
     useSampleDetailsToolbarContext: () => ({
         context: mockSampleDetailsToolbarContext,
         setBrushMode(mode: BrushMode) {
@@ -73,7 +73,7 @@ vi.mock('$lib/contexts/SampleDetailsToolbar.svelte', async (importOriginal) => (
     })
 }));
 
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', () => ({
     useAnnotationLabelContext: () => ({
         context: mockAnnotationLabelContext,
         setAnnotationId(id: string | null) {
@@ -127,8 +127,8 @@ describe('SampleDetailsToolbar', () => {
                 'Bounding Box Tool',
                 'Polygon tool',
                 'Mask brush',
-                'Smart select',
-                'Find all instances',
+                'Select object',
+                'Find objects',
                 'Auto-label'
             ]) {
                 expect(getByLabelText(label)).toBeDisabled();
@@ -329,7 +329,7 @@ describe('SampleDetailsToolbar', () => {
     it('activates the smart select tool', async () => {
         const { getByLabelText } = render(SampleDetailsToolbar);
 
-        await fireEvent.click(getByLabelText('Smart select'));
+        await fireEvent.click(getByLabelText('Select object'));
 
         expect(mockSampleDetailsToolbarContext.status).toBe('smart-select');
     });
@@ -337,17 +337,17 @@ describe('SampleDetailsToolbar', () => {
     it('explains how smart select works', async () => {
         const view = render(SampleDetailsToolbar);
 
-        await fireEvent.pointerEnter(view.getByLabelText('Smart select').parentElement!);
+        await fireEvent.pointerEnter(view.getByLabelText('Select object').parentElement!);
 
         expect(view.getByRole('tooltip')).toHaveTextContent(
-            'Segments the object that you click or box.'
+            'Click an object or drag a box around it.'
         );
     });
 
     it('activates the find all instances tool', async () => {
         const { getByLabelText } = render(SampleDetailsToolbar);
 
-        await fireEvent.click(getByLabelText('Find all instances'));
+        await fireEvent.click(getByLabelText('Find objects'));
 
         expect(mockSampleDetailsToolbarContext.status).toBe('find-instances');
     });
@@ -355,11 +355,9 @@ describe('SampleDetailsToolbar', () => {
     it('explains how find all instances works', async () => {
         const view = render(SampleDetailsToolbar);
 
-        await fireEvent.pointerEnter(view.getByLabelText('Find all instances').parentElement!);
+        await fireEvent.pointerEnter(view.getByLabelText('Find objects').parentElement!);
 
-        expect(view.getByRole('tooltip')).toHaveTextContent(
-            'Finds all objects that match a text prompt.'
-        );
+        expect(view.getByRole('tooltip')).toHaveTextContent('Find objects by description.');
     });
 
     it('shows and activates the auto-label tool when models are available', async () => {
@@ -386,8 +384,8 @@ describe('SampleDetailsToolbar', () => {
         assistedLabelingStatus.disabledReason = 'Set the FAL_KEY environment variable.';
         const view = render(SampleDetailsToolbar);
 
-        expect(view.queryByLabelText('Smart select')).not.toBeInTheDocument();
-        expect(view.queryByLabelText('Find all instances')).not.toBeInTheDocument();
+        expect(view.queryByLabelText('Select object')).not.toBeInTheDocument();
+        expect(view.queryByLabelText('Find objects')).not.toBeInTheDocument();
     });
 
     it('activates drag tool', async () => {

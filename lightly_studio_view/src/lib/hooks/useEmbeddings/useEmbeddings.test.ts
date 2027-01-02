@@ -1,12 +1,12 @@
 import { QueryClient, QueryObserver } from '@tanstack/svelte-query';
 import { tableFromIPC, type Table } from 'apache-arrow';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { get2dEmbeddings } from '$lib/api/lightly_studio_local/sdk.gen';
-import { shouldRetryQuery } from '$lib/api/shouldRetryQuery';
-import type { GetEmbeddings2dRequest } from '$lib/api/lightly_studio_local/types.gen';
+import { get2dEmbeddings } from '#lib/api/lightly_studio_local/sdk.gen.ts';
+import { shouldRetryQuery } from '#lib/api/shouldRetryQuery.ts';
+import type { GetEmbeddings2dRequest } from '#lib/api/lightly_studio_local/types.gen.ts';
 import { getEmbeddingsQueryOptions } from './useEmbeddings';
 
-vi.mock('$lib/api/lightly_studio_local/sdk.gen', async (importOriginal) => ({
+vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', async (importOriginal) => ({
     ...(await importOriginal<object>()),
     get2dEmbeddings: vi.fn()
 }));

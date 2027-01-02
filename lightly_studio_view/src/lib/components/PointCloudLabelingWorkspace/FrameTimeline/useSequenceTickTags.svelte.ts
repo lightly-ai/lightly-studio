@@ -1,4 +1,4 @@
-import { getTickTagsOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import { getTickTagsOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import { createQuery } from '@tanstack/svelte-query';
 
 /** Loads the frame tags of the active sequence, grouped by tag, while `enabled` is set. */

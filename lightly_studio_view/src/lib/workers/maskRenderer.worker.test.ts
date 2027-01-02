@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createWorkerRenderMessage } from './maskRenderer.testFixtures';
+import { createWorkerRenderMessage } from './maskRenderer.testHelpers';
 
 class MockImageData {
     constructor(

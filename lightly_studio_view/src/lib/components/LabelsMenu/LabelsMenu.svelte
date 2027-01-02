@@ -1,13 +1,13 @@
 <script lang="ts">
-    import Segment from '$lib/components/Segment/Segment.svelte';
-    import { FilterList } from '$lib/components/FilterList';
-    import type { Annotation } from '$lib/types';
-    import { formatInteger, resolveEffectiveColorBySource } from '$lib/utils';
+    import Segment from '#lib/components/Segment/Segment.svelte';
+    import { FilterList } from '#lib/components/FilterList/index.ts';
+    import type { Annotation } from '#lib/types.ts';
+    import { formatInteger, resolveEffectiveColorBySource } from '#lib/utils/index.ts';
     import { type Readable } from 'svelte/store';
     import AnnotationColorLegend from '../AnnotationColorLegend/AnnotationColorLegend.svelte';
-    import { useAnnotationCollectionsFilter } from '$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter';
-    import { useSettings } from '$lib/hooks/useSettings';
-    import { useAnnotationClassVisibility, useUnannotatedSamplesFilter } from '$lib/hooks';
+    import { useAnnotationCollectionsFilter } from '#lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter.ts';
+    import { useSettings } from '#lib/hooks/useSettings.ts';
+    import { useAnnotationClassVisibility, useUnannotatedSamplesFilter } from '#lib/hooks/index.ts';
     import LabelVisibilityToggle from './LabelVisibilityToggle/LabelVisibilityToggle.svelte';
 
     interface Props {

@@ -8,13 +8,13 @@ import { useWorkspacePresentation } from './useWorkspacePresentation/useWorkspac
 import { useWorkspacePlayback } from './useWorkspacePlayback/useWorkspacePlayback.svelte';
 import { useWorkspaceSceneData } from './useWorkspaceSceneData/useWorkspaceSceneData.svelte';
 import { useWorkspaceEditing } from './useWorkspaceEditing/useWorkspaceEditing.svelte';
-import { useWorkspaceFullscreen } from './useWorkspaceFullscreen/useWorkspaceFullscreen.svelte';
 import { usePanelVisibility } from './usePanelVisibility/usePanelVisibility.svelte';
 import { useCollapsiblePane } from './useCollapsiblePane/useCollapsiblePane.svelte';
 import { useCuboidTargetSource } from './useCuboidTargetSource';
 import { useDeleteSelectedCuboidShortcut } from './useDeleteSelectedCuboidShortcut';
+import { useSprayCuboidShortcuts } from './useSprayCuboidShortcuts';
 import { useOpenCameraState } from './useOpenCameraState';
-import { useSessionStorage } from '$lib/hooks/useSessionStorage/useSessionStorage';
+import { useSessionStorage } from '#lib/hooks/useSessionStorage/useSessionStorage.ts';
 import { isSelectedCuboidHidden, useAnnotationVisibility } from './useAnnotationVisibility';
 import { useEgoRange } from './EgoRange';
 
@@ -57,7 +57,6 @@ export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
     }));
 
     const presentation = useWorkspacePresentation();
-    const fullscreen = useWorkspaceFullscreen();
     const cameraPane = useCollapsiblePane('lightlyStudio_pointCloudCameraStripCollapsed');
     const detailsPane = useCollapsiblePane('lightlyStudio_pointCloudDetailsCollapsed');
     const objectTracksPanel = usePanelVisibility('lightlyStudio_pointCloudObjectTracksShown', true);
@@ -85,6 +84,10 @@ export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
         getIsTickStale: () => data.tick?.isStale ?? false,
         getIsEditingMode: () => presentation.isEditingMode,
         deleteCuboid: editing.handleDeleteCuboid
+    });
+    useSprayCuboidShortcuts({
+        getIsActive: () => editing.effectiveTool === 'spray-cuboid',
+        spray: editing.spray
     });
     const visibility = useAnnotationVisibility(() => getOptions().sequenceId);
     const egoRange = useEgoRange(() => ({
@@ -139,6 +142,7 @@ export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
         hoveredCuboidId: editing.hoveredCuboidId,
         // The draft target does not clear its highlight on teardown, so it ends with the tool.
         draftCuboid: editing.effectiveTool === 'create-cuboid' ? editing.draftCuboid : null,
+        spray: editing.effectiveTool === 'spray-cuboid' ? editing.spray : undefined,
         selectedCameraChannelIds: cameraSelection.selectedChannelIds,
         onToggleCameraChannel: cameraSelection.toggleChannel,
         onSetCameraChannels: cameraSelection.setChannels,
@@ -199,7 +203,6 @@ export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
             return workspace;
         },
         presentation,
-        fullscreen,
         cameraPane,
         detailsPane,
         objectTracksPanel,

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnnotationEvaluationMetricSortExpr } from '$lib/api/lightly_studio_local';
+import type { AnnotationEvaluationMetricSortExpr } from '#lib/api/lightly_studio_local/index.ts';
 import { createAnnotationsInfiniteOptions } from './createAnnotationsInfiniteOptions';
 
 const SORT_BY: AnnotationEvaluationMetricSortExpr = {
@@ -21,7 +21,7 @@ const { readAnnotationsWithPayloadMock } = vi.hoisted(() => ({
     readAnnotationsWithPayloadMock: vi.fn()
 }));
 
-vi.mock('$lib/api/lightly_studio_local', () => ({
+vi.mock('#lib/api/lightly_studio_local/index.ts', () => ({
     readAnnotationsWithPayload: (...args: unknown[]) => readAnnotationsWithPayloadMock(...args)
 }));
 

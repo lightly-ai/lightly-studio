@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ExpandDialog from './ExpandDialog.svelte';
-import { longTail } from '../../BarChart/fixtures';
+import { longTail } from '../../BarChart/BarChart.testHelpers';
 import type { DistributionConfig } from '../types';
 
 const echartsMock = vi.hoisted(() => {

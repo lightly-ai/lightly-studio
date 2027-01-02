@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { Checkbox } from '$lib/components/ui/checkbox';
-    import { Slider } from '$lib/components/ui/slider';
+    import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
+    import { Slider } from '#lib/components/ui/slider/index.ts';
 
     interface Props {
         accumulatePointClouds: boolean;

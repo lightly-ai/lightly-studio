@@ -137,6 +137,37 @@ def test_class_masks_from_annotations__accumulates_same_label(db_session: Sessio
     assert masks[label.annotation_label_id].all()
 
 
+def test_class_masks_from_annotations__accumulates_polygon_and_mask(db_session: Session) -> None:
+    collection = create_collection(session=db_session)
+    label = create_annotation_label(session=db_session, root_collection_id=collection.collection_id)
+    image = create_image(
+        session=db_session, collection_id=collection.collection_id, width=4, height=2
+    )
+    polygon = create_annotation(
+        session=db_session,
+        collection_id=collection.collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_type=AnnotationType.POLYGON,
+        polygons=[[(0.0, 0.0), (2.0, 0.0), (2.0, 2.0), (0.0, 2.0)]],
+    )
+    top_row = create_annotation(
+        session=db_session,
+        collection_id=collection.collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_type=AnnotationType.SEGMENTATION_MASK,
+        annotation_data={"x": 0, "y": 0, "width": 4, "height": 1, "segmentation_mask": [0, 4, 4]},
+    )
+
+    masks = semantic_segmentation_metric._class_masks_from_annotations(
+        annotations=[polygon, top_row],
+        image=image,
+    )
+
+    assert masks[label.annotation_label_id].sum() == 6
+
+
 def test_class_masks_from_annotations__skips_missing_segmentation_details(
     db_session: Session,
 ) -> None:

@@ -1,11 +1,11 @@
 <script lang="ts">
-    import type { AnnotationView } from '$lib/api/lightly_studio_local';
+    import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
     import {
         ClassSearchList,
         SourceSearchList,
         recentChips,
         useClassSearchData
-    } from '$lib/components/SampleDetails/SearchList';
+    } from '#lib/components/SampleDetails/SearchList/index.ts';
     import { AnnotationCardCompact } from './AnnotationCardCompact';
     import { AnnotationCardFrame } from './AnnotationCardFrame';
     import { AnnotationCardHeader } from './AnnotationCardHeader';

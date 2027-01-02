@@ -1,5 +1,8 @@
-import type { AnnotationView, CameraProjectionView } from '$lib/api/lightly_studio_local/types.gen';
-import type { PointBatch } from '$lib/components/PointCloudViewer';
+import type {
+    AnnotationView,
+    CameraProjectionView
+} from '#lib/api/lightly_studio_local/types.gen.ts';
+import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
 import type { ProjectionSettings } from '../projectionSettings';
 import type { AnnotationClassColor } from '../projectionOverlay';
 /** One camera tile's decoding, overlays, and enlarged-dialog inputs. */

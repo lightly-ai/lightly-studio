@@ -1,12 +1,12 @@
 <script lang="ts">
     import X from '@lucide/svelte/icons/x';
-    import Segment from '$lib/components/Segment/Segment.svelte';
-    import { FilterActionButton } from '$lib/components/FilterActionButton';
-    import { useCategoricalFieldCounts } from '$lib/components/CategoricalMetadataFilters';
-    import type { MetadataValueCountsFilter } from '$lib/hooks';
-    import type { CategoricalMetadataValue } from '$lib/services/types';
-    import { Input } from '$lib/components/ui/input';
-    import { setFieldSearchContext } from '$lib/components/MetadataFieldHeader';
+    import Segment from '#lib/components/Segment/Segment.svelte';
+    import { FilterActionButton } from '#lib/components/FilterActionButton/index.ts';
+    import { useCategoricalFieldCounts } from '#lib/components/CategoricalMetadataFilters/index.ts';
+    import type { MetadataValueCountsFilter } from '#lib/hooks/index.ts';
+    import type { CategoricalMetadataValue } from '#lib/services/types.ts';
+    import { Input } from '#lib/components/ui/input/index.ts';
+    import { setFieldSearchContext } from '#lib/components/MetadataFieldHeader/index.ts';
     import MetadataFieldRow from './MetadataFieldRow.svelte';
     import { MANY_FIELDS, matchesFieldSearch } from './metadataFieldList';
     import { isFieldActive, orderByActive } from './metadataFields';

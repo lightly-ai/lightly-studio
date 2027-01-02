@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
-import type { PolygonParts } from '$lib/utils';
+import type { PolygonParts } from '#lib/utils/index.ts';
 import PolygonEdgeSplitHandle from './PolygonEdgeSplitHandle.svelte';
 
 const SQUARE: PolygonParts[number] = [

@@ -9,7 +9,8 @@ export function useSegmentationMaskPreview({
     const canvasMaskManager = createCanvasMaskManager();
     const previewRenderer = createPreviewRenderer({ onPreviewVisibilityChange });
     const brushDrawer = createBrushDrawer({
-        ensureSourceMaskContext: canvasMaskManager.ensureCanvasMaskContext
+        ensureSourceMaskContext: canvasMaskManager.ensureCanvasMaskContext,
+        ensureStrokeMaskContext: canvasMaskManager.ensureStrokeMaskContext
     });
 
     let previewRenderFrameId: number | null = null;
@@ -60,6 +61,7 @@ export function useSegmentationMaskPreview({
         drawBrushDot: brushDrawer.drawBrushDot,
         drawBrushLine: brushDrawer.drawBrushLine,
         toBinaryMaskFromCanvas: canvasMaskManager.toBinaryMaskFromCanvas,
+        toStrokeMaskFromCanvas: canvasMaskManager.toStrokeMaskFromCanvas,
         schedulePreviewCompose,
         cancelScheduledPreviewCompose,
         destroy

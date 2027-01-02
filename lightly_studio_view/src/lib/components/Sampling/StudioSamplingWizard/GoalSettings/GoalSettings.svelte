@@ -1,11 +1,14 @@
 <script lang="ts">
-    import { Select } from '$lib/components/Select';
+    import { Select } from '#lib/components/Select/index.ts';
     import type { PanelGoal } from '../../samplingGoals';
-    import { MinimumDistanceField } from '$lib/components/Sampling/forms/MinimumDistanceField';
+    import { MinimumDistanceField } from '#lib/components/Sampling/forms/MinimumDistanceField/index.ts';
     import GoalPicker from '../GoalPicker/GoalPicker.svelte';
 
     interface Props {
+        sampleType: 'image' | 'video';
         goal: PanelGoal;
+        custom?: boolean;
+        unavailable?: Partial<Record<PanelGoal, string>>;
         minimumDistance: number;
         objectSource?: string;
         sources: { id: string; name: string }[];
@@ -13,10 +16,13 @@
         onchange: () => void;
     }
     let {
+        sampleType,
         goal = $bindable(),
+        custom = false,
         minimumDistance = $bindable(),
         objectSource = $bindable(),
         sources,
+        unavailable,
         disabled,
         onchange
     }: Props = $props();
@@ -33,14 +39,15 @@
 </script>
 
 <GoalPicker
-    {goal}
+    goal={custom ? 'custom' : goal}
+    {unavailable}
     {disabled}
     onchoose={(value) => {
         goal = value;
         onchange();
     }}
 />
-{#if goal === 'diverse'}
+{#if sampleType === 'image' && !custom && goal === 'diverse'}
     <fieldset {disabled} class="min-w-0 space-y-2 text-sm">
         <legend class="font-medium">Diversity based on</legend>
         <div class="flex flex-wrap gap-x-4 gap-y-1">
@@ -84,7 +91,7 @@
             </p>
         {/if}
     </fieldset>
-{:else if goal === 'deduplicate'}
+{:else if !custom && goal === 'deduplicate'}
     <MinimumDistanceField
         distance={minimumDistance}
         {disabled}

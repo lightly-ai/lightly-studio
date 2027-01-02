@@ -1,9 +1,9 @@
 <script lang="ts">
-    import type { CollectionView } from '$lib/api/lightly_studio_local';
-    import { routeHelpers } from '$lib/routes';
+    import type { CollectionView } from '#lib/api/lightly_studio_local/index.ts';
+    import { routeHelpers } from '#lib/routes.ts';
     import DetailsBreadcrumb from '../DetailsBreadcrumb/DetailsBreadcrumb.svelte';
     import { page } from '$app/state';
-    import { useAdjacentFrames } from '$lib/hooks/useAdjacentFrames/useAdjacentFrames';
+    import { useAdjacentFrames } from '#lib/hooks/useAdjacentFrames/useAdjacentFrames.ts';
 
     const {
         rootCollection,
@@ -23,13 +23,11 @@
         return routeHelpers.toFrames(datasetId, collectionType, collectionId);
     };
 
-    const { query: sampleAdjacentQuery } = $derived(
-        useAdjacentFrames({
-            sampleId,
-            collectionId,
-            fromVideos: isFromVideos
-        })
-    );
+    const { query: sampleAdjacentQuery } = useAdjacentFrames(() => ({
+        sampleId,
+        collectionId,
+        fromVideos: isFromVideos
+    }));
 </script>
 
 <DetailsBreadcrumb

@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CreateQueryOptions, CreateQueryResult } from '@tanstack/svelte-query';
 import * as tanstackQuery from '@tanstack/svelte-query';
-import { getLabelingModelsOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import type { LabelingModelsView } from '$lib/api/lightly_studio_local';
+import { getLabelingModelsOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import type { LabelingModelsView } from '#lib/api/lightly_studio_local/index.ts';
 import { useLabelingModels } from './useLabelingModels.svelte';
 
 describe('useLabelingModels', () => {

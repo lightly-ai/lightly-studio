@@ -1,26 +1,26 @@
 <script lang="ts">
-    import { useCanCreateAnnotationClass } from '$lib/hooks';
-    import { CopyAnnotationToSource } from '$lib/components/CopyAnnotationToSource';
-    import { cn, formatConfidence, trackClassCreatedInPicker } from '$lib/utils';
+    import { useCanCreateAnnotationClass } from '#lib/hooks/index.ts';
+    import { CopyAnnotationToSource } from '#lib/components/CopyAnnotationToSource/index.ts';
+    import { cn, formatConfidence, trackClassCreatedInPicker } from '#lib/utils/index.ts';
     import { page } from '$app/state';
-    import SelectList from '$lib/components/SelectList/SelectList.svelte';
-    import { getSelectionItems } from '$lib/components/SelectList/getSelectionItems';
-    import { useAnnotation } from '$lib/hooks/useAnnotation/useAnnotation';
-    import LabelNotFound from '$lib/components/LabelNotFound/LabelNotFound.svelte';
-    import { useAnnotationLabels } from '$lib/hooks/useAnnotationLabels/useAnnotationLabels';
+    import SelectList from '#lib/components/SelectList/SelectList.svelte';
+    import { getSelectionItems } from '#lib/components/SelectList/getSelectionItems.ts';
+    import { useAnnotation } from '#lib/hooks/useAnnotation/useAnnotation.ts';
+    import LabelNotFound from '#lib/components/LabelNotFound/LabelNotFound.svelte';
+    import { useAnnotationLabels } from '#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts';
     import Trash2 from '@lucide/svelte/icons/trash-2';
     import Eye from '@lucide/svelte/icons/eye';
     import EyeOff from '@lucide/svelte/icons/eye-off';
     import Lock from '@lucide/svelte/icons/lock';
     import Unlock from '@lucide/svelte/icons/unlock';
-    import { type AnnotationView } from '$lib/api/lightly_studio_local';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-    import { addAnnotationLabelChangeToUndoStack } from '$lib/services/addAnnotationLabelChangeToUndoStack';
-    import { useUpdateAnnotationsMutation } from '$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation';
-    import AnnotationColorLegend from '$lib/components/AnnotationColorLegend/AnnotationColorLegend.svelte';
-    import { Tooltip } from '$lib/components/ui/tooltip';
-    import { useAnnotationCollectionsFilter } from '$lib/hooks';
-    import { isAnnotationLockable } from '$lib/utils';
+    import { type AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+    import { addAnnotationLabelChangeToUndoStack } from '#lib/services/addAnnotationLabelChangeToUndoStack.ts';
+    import { useUpdateAnnotationsMutation } from '#lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation.ts';
+    import AnnotationColorLegend from '#lib/components/AnnotationColorLegend/AnnotationColorLegend.svelte';
+    import { Tooltip } from '#lib/components/ui/tooltip/index.ts';
+    import { useAnnotationCollectionsFilter } from '#lib/hooks/index.ts';
+    import { isAnnotationLockable } from '#lib/utils/index.ts';
 
     const {
         annotation,

@@ -10,6 +10,7 @@ from typing import cast
 
 import av
 import fsspec
+import numpy as np
 from av.container import InputContainer
 from av.video.frame import VideoFrame
 from PIL import Image
@@ -101,17 +102,75 @@ def decode_frame_uncached(
         frame = None
         if frame_timestamp_pts != -1:
             frame = _seek_frame_by_pts(
-                container=_open_container(video_path=video_path, resources=resources),
+                container=open_container(video_path=video_path, resources=resources),
                 frame_timestamp_pts=frame_timestamp_pts,
             )
         if frame is None:
             # A new container starts with a reset decoder state
             frame = _decode_frame_by_index(
-                container=_open_container(video_path=video_path, resources=resources),
+                container=open_container(video_path=video_path, resources=resources),
                 frame_number=frame_number,
             )
         # Converts before the container closes, because the frame belongs to its decoder
         return _to_display_image(frame=frame, rotation_deg=rotation_deg)
+
+
+def open_container(video_path: str, resources: ExitStack) -> InputContainer:
+    """Opens a video. `resources` closes the file and the container.
+
+    Raises:
+        ValueError: If the video has no video stream.
+    """
+    fs, fs_path = fsspec.core.url_to_fs(url=video_path)
+    if fsspec.utils.get_protocol(video_path) in {"s3", "gs", "gcs"}:
+        # Previews need sparse reads, not large sequential prefetches.
+        file = resources.enter_context(
+            fs.open(
+                path=fs_path,
+                mode="rb",
+                block_size=256 * 2**10,
+                cache_type="blockcache",
+                cache_options={"maxblocks": 4},
+            )
+        )
+    else:
+        file = resources.enter_context(fs.open(path=fs_path, mode="rb"))
+    container = cast(InputContainer, resources.enter_context(av.open(file=file, mode="r")))
+    if not container.streams.video:
+        raise ValueError(f"No video stream in {video_path}")
+    return container
+
+
+def get_frame_rotation_deg(frame: VideoFrame) -> int:
+    """Get the rotation metadata from a video frame.
+
+    Reads DISPLAYMATRIX side data to determine rotation.
+
+    Args:
+        frame: A decoded video frame.
+
+    Returns:
+        The rotation in degrees. Valid values are 0, 90, 180, 270.
+    """
+    matrix_data = frame.side_data.get("DISPLAYMATRIX")
+    if matrix_data is None:
+        return 0
+    buffer = cast(bytes, matrix_data)
+    matrix = np.frombuffer(buffer=buffer, dtype=np.int32).reshape((3, 3))
+
+    # The top left 2x2 sub-matrix has four possible configurations. The rotation can be
+    # determined from the first two values.
+    #
+    #  0        90       180      270
+    #  x  0     0 -x    -x  0     0  x
+    #  0  x     x  0     0 -x    -x  0
+    if matrix[0, 0] > 0:
+        return 0
+    if matrix[0, 0] < 0:
+        return 180
+    if matrix[0, 1] < 0:
+        return 90
+    return 270
 
 
 def _seek_frame_by_pts(container: InputContainer, frame_timestamp_pts: int) -> VideoFrame | None:
@@ -161,35 +220,9 @@ def _get_cached_container(video_path: str, reset: bool = False) -> InputContaine
         resources.close()
 
     with ExitStack() as resources:
-        container = _open_container(video_path=video_path, resources=resources)
+        container = open_container(video_path=video_path, resources=resources)
         cache[video_path] = (container, resources.pop_all())
     while len(cache) > _CONTAINER_CACHE_SIZE:
         _, (_, old_resources) = cache.popitem(last=False)
         old_resources.close()
-    return container
-
-
-def _open_container(video_path: str, resources: ExitStack) -> InputContainer:
-    """Opens a video. `resources` closes the file and the container.
-
-    Raises:
-        ValueError: If the video has no video stream.
-    """
-    fs, fs_path = fsspec.core.url_to_fs(url=video_path)
-    if fsspec.utils.get_protocol(video_path) in {"s3", "gs", "gcs"}:
-        # Previews need sparse reads, not large sequential prefetches.
-        file = resources.enter_context(
-            fs.open(
-                path=fs_path,
-                mode="rb",
-                block_size=256 * 2**10,
-                cache_type="blockcache",
-                cache_options={"maxblocks": 4},
-            )
-        )
-    else:
-        file = resources.enter_context(fs.open(path=fs_path, mode="rb"))
-    container = cast(InputContainer, resources.enter_context(av.open(file=file, mode="r")))
-    if not container.streams.video:
-        raise ValueError(f"No video stream in {video_path}")
     return container

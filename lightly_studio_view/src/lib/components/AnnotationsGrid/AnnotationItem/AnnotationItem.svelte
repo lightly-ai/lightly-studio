@@ -1,12 +1,12 @@
 <script lang="ts">
     import { untrack } from 'svelte';
-    import type { AnnotationView } from '$lib/api/lightly_studio_local';
-    import { AnnotationCanvas } from '$lib/components';
-    import { getBoundingBox } from '$lib/components/SampleAnnotation/utils';
-    import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
-    import { useHideAnnotations } from '$lib/hooks/useHideAnnotations';
-    import { useAnnotationClassVisibility } from '$lib/hooks';
-    import { getColorByLabel, hexToRgba } from '$lib/utils';
+    import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+    import { AnnotationCanvas } from '#lib/components/index.ts';
+    import { getBoundingBox } from '#lib/components/SampleAnnotation/utils.ts';
+    import { useCustomLabelColors } from '#lib/hooks/useCustomLabelColors.ts';
+    import { useHideAnnotations } from '#lib/hooks/useHideAnnotations.ts';
+    import { useAnnotationClassVisibility } from '#lib/hooks/index.ts';
+    import { getColorByLabel, hexToRgba } from '#lib/utils/index.ts';
     import type { CropWindow } from './renderCropObjectUrl';
 
     type Props = {

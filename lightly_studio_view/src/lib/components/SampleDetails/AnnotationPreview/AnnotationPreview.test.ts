@@ -1,11 +1,11 @@
 import { render } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { IMAGE_ADJUSTMENT_DEFAULTS } from '$lib/constants';
-import { useGlobalStorage } from '$lib/hooks';
+import { IMAGE_ADJUSTMENT_DEFAULTS } from '#lib/constants.ts';
+import { useGlobalStorage } from '#lib/hooks/index.ts';
 import AnnotationPreview from './AnnotationPreview.svelte';
 
 vi.mock(
-    '$lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/calculateBinaryMaskFromRLE',
+    '#lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/calculateBinaryMaskFromRLE.ts',
     () => ({ default: () => ({ dataUrl: 'data:image/png;base64,', height: 3 }) })
 );
 

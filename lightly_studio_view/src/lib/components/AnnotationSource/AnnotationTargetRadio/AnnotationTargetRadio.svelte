@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { Tooltip } from '$lib/components/ui/tooltip';
-    import { cn } from '$lib/utils';
+    import { Tooltip } from '#lib/components/ui/tooltip/index.ts';
+    import { cn } from '#lib/utils/index.ts';
 
     // The annotation source picker: one radio per source group.
     interface Props {

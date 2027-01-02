@@ -1,4 +1,4 @@
-import { isInputElement } from '$lib/utils';
+import { isInputElement } from '#lib/utils/index.ts';
 
 /** Ctrl/Cmd+A, the grid's select-all shortcut. */
 export const isSelectAllShortcut = (event: KeyboardEvent): boolean =>

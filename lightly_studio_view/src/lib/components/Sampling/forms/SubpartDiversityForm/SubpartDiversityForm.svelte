@@ -1,9 +1,9 @@
 <script lang="ts">
-    import type { StrategyInstance, StrategyParams } from '$lib/hooks/useStrategyBuilder';
-    import StrengthField from '$lib/components/Sampling/forms/StrengthField/StrengthField.svelte';
-    import AnnotationSourceSelect from '$lib/components/AnnotationSourceSelect/AnnotationSourceSelect.svelte';
-    import { Label } from '$lib/components/ui/label';
-    import FieldTooltip from '$lib/components/FieldTooltip/FieldTooltip.svelte';
+    import type { StrategyInstance, StrategyParams } from '#lib/hooks/useStrategyBuilder/index.ts';
+    import StrengthField from '#lib/components/Sampling/forms/StrengthField/StrengthField.svelte';
+    import AnnotationSourceSelect from '#lib/components/AnnotationSourceSelect/AnnotationSourceSelect.svelte';
+    import { Label } from '#lib/components/ui/label/index.ts';
+    import FieldTooltip from '#lib/components/FieldTooltip/FieldTooltip.svelte';
 
     type SubpartDiversityParams = Extract<
         StrategyInstance,

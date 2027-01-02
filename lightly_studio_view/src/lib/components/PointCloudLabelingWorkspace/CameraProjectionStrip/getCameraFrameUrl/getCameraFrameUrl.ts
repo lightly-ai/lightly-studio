@@ -1,4 +1,4 @@
-import { client } from '$lib/api/lightly_studio_local/client.gen';
+import { client } from '#lib/api/lightly_studio_local/client.gen.ts';
 
 interface CameraFrameUrlParams {
     datasetId: string;

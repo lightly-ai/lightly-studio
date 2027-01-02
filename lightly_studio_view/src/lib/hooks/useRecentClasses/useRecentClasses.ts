@@ -1,5 +1,5 @@
 import { readonly, type Readable } from 'svelte/store';
-import { useLocalStorage } from '$lib/hooks/useLocalStorage/useLocalStorage';
+import { useLocalStorage } from '#lib/hooks/useLocalStorage/useLocalStorage.ts';
 import { pushRecent } from './pushRecent';
 
 const recentClasses = useLocalStorage<Record<string, string[]>>(

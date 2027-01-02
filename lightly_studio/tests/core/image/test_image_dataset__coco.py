@@ -30,6 +30,7 @@ from lightly_studio.resolvers import (
     annotation_collection_coverage_resolver,
     collection_resolver,
 )
+from lightly_studio.transport.local.local_ingestion_transport import LocalIngestionTransport
 from tests.helpers_resolvers import count_sample_embeddings
 
 
@@ -717,6 +718,40 @@ class TestDataset:
         assert name_to_tags["image1.jpg"] == {"train", "dogs", "husky"}
         assert name_to_tags["image2.jpg"] == {"train", "cats"}
         assert name_to_tags["image3.jpg"] == {"train"}
+
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_coco__tags_kept_when_embedding_fails(
+        self,
+        mocker: MockerFixture,
+        tmp_path: Path,
+    ) -> None:
+        coco_dict = {
+            "images": [
+                {"id": 1, "file_name": "dogs/image1.jpg", "width": 640, "height": 480},
+            ],
+            "annotations": [],
+            "categories": [{"id": 1, "name": "cat"}],
+        }
+        annotations_path = tmp_path / "annotations.json"
+        annotations_path.write_text(json.dumps(coco_dict))
+        images_path = tmp_path / "images"
+        _create_sample_images(image_paths=[images_path / "dogs" / "image1.jpg"])
+        mocker.patch.object(LocalIngestionTransport, "embed_images", side_effect=RuntimeError)
+
+        dataset = ImageDataset.create(name="test_dataset")
+        with pytest.raises(RuntimeError):
+            dataset.add_samples_from_coco(
+                annotations_json=annotations_path,
+                images_path=images_path,
+                annotation_task=AnnotationFileTask.OBJECT_DETECTION,
+                tag_depth=1,
+                split="train",
+                embed=True,
+                embed_annotations=False,
+            )
+
+        (sample,) = list(dataset)
+        assert sample.tags == {"train", "dogs"}
 
     @pytest.mark.parametrize("tag_depth", [-1, -5])
     def test_add_samples_from_coco__invalid_tag_depth(

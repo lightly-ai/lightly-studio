@@ -1,4 +1,4 @@
-import type { ChannelSummaryView } from '$lib/api/lightly_studio_local/types.gen';
+import type { ChannelSummaryView } from '#lib/api/lightly_studio_local/types.gen.ts';
 
 interface Params {
     getChannels: () => ChannelSummaryView[];

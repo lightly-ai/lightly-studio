@@ -1,7 +1,7 @@
 import { isEqual } from 'lodash-es';
 import { onDestroy } from 'svelte';
 import { fromStore } from 'svelte/store';
-import { usePolygonSelection } from '$lib/hooks';
+import { usePolygonSelection } from '#lib/hooks/index.ts';
 import {
     ANNOTATION_LEVEL,
     clickPolygonPart,
@@ -9,7 +9,7 @@ import {
     resolvePolygonSelection,
     type PolygonParts,
     type PolygonSelection
-} from '$lib/utils';
+} from '#lib/utils/index.ts';
 
 interface UsePolygonEditSelectionParams {
     getAnnotationId: () => string;

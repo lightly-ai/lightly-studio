@@ -9,6 +9,10 @@ on:
 env:
   NODE_OPTIONS: --max-old-space-size=4096
 
+# Jobs run code from the pull request, so the token can only read.
+permissions:
+  contents: read
+
 jobs:
   check-typescript:
     name: Static Checks Typescript
@@ -21,6 +25,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v7
         with:
+          persist-credentials: false
           fetch-tags: >-
             ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
             github.event_name == 'schedule' }}

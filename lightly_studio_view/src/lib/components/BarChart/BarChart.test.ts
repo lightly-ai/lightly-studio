@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 import BarChart from './BarChart.svelte';
-import { balanced, empty } from './fixtures';
+import { balanced, empty } from './BarChart.testHelpers';
 import type { CategoryCountSeries } from './types';
 
 const echartsMock = vi.hoisted(() => {

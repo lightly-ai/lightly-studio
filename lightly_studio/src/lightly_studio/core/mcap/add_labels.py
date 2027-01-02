@@ -19,11 +19,20 @@ from lightly_studio.core.mcap.errors import McapAccessError, TopicNotFoundError
 from lightly_studio.core.mcap.reader import McapFileReader
 from lightly_studio.core.mcap.sequence import McapSequence, McapSequenceEntry
 from lightly_studio.core.mcap.topic_kind import TopicKind
-from lightly_studio.core.mcap.type_definitions import CuboidLabel, FrameTags, SceneUpdateLabels
+from lightly_studio.core.mcap.type_definitions import (
+    RESERVED_FRAME_TAG_PREFIX,
+    CuboidLabel,
+    FrameTags,
+    SceneUpdateLabels,
+)
 from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationType
 from lightly_studio.models.annotation.cuboid_3d import Cuboid3DCreate
-from lightly_studio.models.annotation.object_track import ObjectTrackCreate
+from lightly_studio.models.annotation.object_track import (
+    MAX_FREE_OBJECT_TRACK_NUMBERS,
+    ObjectTrackCreate,
+)
 from lightly_studio.transport import active_transport
+from lightly_studio.utils import batching
 
 if TYPE_CHECKING:
     from lightly_studio.core.mcap.mcap_dataset import McapDataset
@@ -250,7 +259,8 @@ def _match_one_message(
     matched: MatchResult,
 ) -> None:
     """Join one SceneUpdate to ticks."""
-    if not labels.cuboids and labels.frame_tags is None:
+    frame_tags = _importable_frame_tags(frame_tags=labels.frame_tags)
+    if not labels.cuboids and frame_tags is None:
         matched.empty_count += 1
         return
     for cuboid in labels.cuboids:
@@ -260,15 +270,30 @@ def _match_one_message(
             continue
         matched.cuboids_by_group[group_id].append(cuboid)
         matched.matched_count += 1
-    if labels.frame_tags is not None:
-        group_id = ticks.get(labels.frame_tags.timestamp_ns)
+    if frame_tags is not None:
+        group_id = ticks.get(frame_tags.timestamp_ns)
         if group_id is None:
             matched.unmatched_count += 1
         else:
             if group_id in matched.tags_by_group:
                 raise McapAccessError("Multiple frame tag entities match the same group.")
-            matched.tags_by_group[group_id] = labels.frame_tags
+            matched.tags_by_group[group_id] = frame_tags
             matched.matched_count += 1
+
+
+def _importable_frame_tags(frame_tags: FrameTags | None) -> FrameTags | None:
+    """Returns the frame tags without the tags that have the reserved prefix.
+
+    Returns `None` if all tags of the frame are reserved. An export writes these tags
+    for its readers, so they are not labels and do not count as a match.
+    """
+    if frame_tags is None:
+        return None
+    tags = tuple(tag for tag in frame_tags.tags if not tag.startswith(RESERVED_FRAME_TAG_PREFIX))
+    has_only_reserved_tags = not tags and bool(frame_tags.tags)
+    if has_only_reserved_tags:
+        return None
+    return replace(frame_tags, tags=tags)
 
 
 def _log_clock_mismatch(
@@ -352,12 +377,8 @@ def _allocate_tracks(
         for source_id, parent_id in parent_by_source.items()
         if parent_id is not None
     ]
-    numbers = active_transport.get_transport().annotations.get_free_object_track_numbers(
-        dataset_id=dataset_id, count=len(parent_by_source)
-    )
     track_ids = _create_source_tracks(
         dataset_id=dataset_id,
-        numbers=numbers[: len(roots)],
         links=[(source_id, None) for source_id in roots],
         untracked_ids=untracked_ids,
     )
@@ -365,7 +386,6 @@ def _allocate_tracks(
         track_ids.update(
             _create_source_tracks(
                 dataset_id=dataset_id,
-                numbers=numbers[len(roots) :],
                 links=[(source_id, track_ids[parent_id]) for source_id, parent_id in children],
                 untracked_ids=untracked_ids,
             )
@@ -405,29 +425,34 @@ def _require_track_id(cuboid: CuboidLabel) -> int:
 
 def _create_source_tracks(
     dataset_id: UUID,
-    numbers: Sequence[int],
     links: Sequence[tuple[int, UUID | None]],
     untracked_ids: set[int],
 ) -> dict[int, UUID]:
     """Insert tracks and map each source_track_id to its object_track_id.
 
-    The tracks get the object_track_numbers in `numbers`, in the order of `links`. The
+    The tracks get the lowest free object_track_numbers, in the order of `links`. The
     tracks of `untracked_ids` are stored without a source_track_id.
     """
-    created_ids = active_transport.get_transport().annotations.create_object_tracks(
-        tracks=[
-            ObjectTrackCreate(
-                object_track_number=number,
-                dataset_id=dataset_id,
-                source_track_id=None if source_id in untracked_ids else source_id,
-                parent_object_track_id=parent_object_track_id,
-            )
-            for number, (source_id, parent_object_track_id) in zip(numbers, links)
-        ],
-    )
-    return {
-        source_id: object_track_id for (source_id, _), object_track_id in zip(links, created_ids)
-    }
+    annotations = active_transport.get_transport().annotations
+    track_ids: dict[int, UUID] = {}
+    for batch in batching.batched(items=links, batch_size=MAX_FREE_OBJECT_TRACK_NUMBERS):
+        # The tracks of a batch must exist before the next request for free numbers.
+        numbers = annotations.get_free_object_track_numbers(dataset_id=dataset_id, count=len(batch))
+        created_ids = annotations.create_object_tracks(
+            tracks=[
+                ObjectTrackCreate(
+                    object_track_number=number,
+                    dataset_id=dataset_id,
+                    source_track_id=None if source_id in untracked_ids else source_id,
+                    parent_object_track_id=parent_object_track_id,
+                )
+                for number, (source_id, parent_object_track_id) in zip(numbers, batch)
+            ],
+        )
+        track_ids.update(
+            (source_id, track_id) for (source_id, _), track_id in zip(batch, created_ids)
+        )
+    return track_ids
 
 
 def _annotation_creates(

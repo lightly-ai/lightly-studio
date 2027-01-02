@@ -1,28 +1,21 @@
 <script lang="ts">
     import { page } from '$app/state';
-    import { onDestroy } from 'svelte';
-    import type { AnnotationUpdateInput, AnnotationView } from '$lib/api/lightly_studio_local';
-    import {
-        decodeRLEToBinaryMask,
-        getImageCoordsFromMouse
-    } from '$lib/components/SampleAnnotation/utils';
-    import parseColor from '$lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/parseColor';
-    import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-    import { useAnnotation } from '$lib/hooks/useAnnotation/useAnnotation';
-    import { useAnnotationDeleteNavigation } from '$lib/hooks/useAnnotationDeleteNavigation/useAnnotationDeleteNavigation';
-    import { useAnnotationCollections } from '$lib/hooks';
-    import { useAnnotationLabels } from '$lib/hooks/useAnnotationLabels/useAnnotationLabels';
-    import { useCreateAnnotation } from '$lib/hooks/useCreateAnnotation/useCreateAnnotation';
-    import { useDeleteAnnotation } from '$lib/hooks/useDeleteAnnotation/useDeleteAnnotation';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-    import type { EditRequestOptions } from '$lib/hooks/useReversibleActions';
-    import { getBrushCursor, useSegmentationMaskPreview } from '$lib/hooks';
-    import { usePendingOperations } from '$lib/hooks/usePendingOperations/usePendingOperations';
-    import { useSegmentationMaskEraser } from '$lib/hooks/useSegmentationMaskEraser';
-    import { addAnnotationDeleteToUndoStack } from '$lib/services/addAnnotationDeleteToUndoStack';
-    import type { PendingChange } from '../pendingChange';
-    import SampleAnnotationRect from '../SampleAnnotationRect/SampleAnnotationRect.svelte';
+    import { onDestroy, untrack } from 'svelte';
     import { toast } from 'svelte-sonner';
+    import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+    import { getImageCoordsFromMouse } from '#lib/components/SampleAnnotation/utils.ts';
+    import parseColor from '#lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/parseColor.ts';
+    import { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
+    import { useAnnotationDeleteNavigation } from '#lib/hooks/useAnnotationDeleteNavigation/useAnnotationDeleteNavigation.ts';
+    import { getBrushCursor, useSegmentationMaskPreview } from '#lib/hooks/index.ts';
+    import type { PixelMask } from '#lib/services/maskEditStore/index.ts';
+    import SampleAnnotationRect from '../SampleAnnotationRect/SampleAnnotationRect.svelte';
+    import {
+        keepsStroke,
+        useCommitMaskStroke,
+        type SelectionState,
+        type StrokeHandle
+    } from '../useCommitMaskStroke';
 
     type Props = {
         sample: {
@@ -36,8 +29,6 @@
         brushSize: number;
         drawerStrokeColor: string;
         previewOpacity: number;
-        refetch: () => void;
-        onFinishErasePendingChange?: (pendingChange: PendingChange) => void;
     };
 
     let {
@@ -47,9 +38,7 @@
         collectionId,
         brushSize,
         drawerStrokeColor,
-        previewOpacity,
-        refetch,
-        onFinishErasePendingChange
+        previewOpacity
     }: Props = $props();
 
     const {
@@ -58,33 +47,17 @@
         setAnnotationId
     } = useAnnotationLabelContext();
 
-    const { deleteAnnotation } = useDeleteAnnotation({ getCollectionId: () => collectionId });
-    const annotationLabels = useAnnotationLabels(() => ({ collectionId }));
-    const annotationCollectionsQuery = useAnnotationCollections(() => ({ collectionId }));
-    const annotationSources = $derived(annotationCollectionsQuery.data ?? []);
-    const { addReversibleAction } = useGlobalStorage();
-    const { createAnnotation } = useCreateAnnotation({ getCollectionId: () => collectionId });
-    const eraserApi = $derived.by(() =>
-        useSegmentationMaskEraser({
-            collectionId,
-            sample,
-            refetch: annotationLabelContext.isOnAnnotationDetailsView ? undefined : refetch
-        })
-    );
+    // An eraser stroke always has a target, so it never asks for a class.
+    const commitStroke = useCommitMaskStroke({
+        getCollectionId: () => collectionId,
+        requestLabel: () => Promise.resolve(null)
+    });
 
-    const annotationApi = useAnnotation(() => ({
-        collectionId,
-        annotationId: annotationLabelContext.annotationId ?? '',
-        enabled: !!annotationLabelContext.annotationId
-    }));
-
-    let baseMask = $state<Uint8Array | null>(null);
-    let selectedAnnotation = $state<AnnotationView | null>(null);
     let lastBrushPoint = $state<{ x: number; y: number } | null>(null);
     let previewCanvas = $state<HTMLCanvasElement | null>(null);
     let isPreviewVisible = $state(false);
     // Set by a pointer down on this layer. Other layers also set the shared isDrawing flag.
-    let activeStroke: { annotationId: string } | null = null;
+    let activeStroke: { annotationId: string; handle: StrokeHandle } | null = null;
 
     const brushCursor = $derived(
         mousePosition ? getBrushCursor(mousePosition, brushSize, sample) : null
@@ -104,28 +77,13 @@
         previewApi.setPreviewCanvas(previewCanvas);
     });
 
-    const {
-        startPending: startFinishErasePending,
-        endPending: endFinishErasePending,
-        resetPending: resetFinishErasePending
-    } = usePendingOperations({
-        operationPrefix: 'eraser',
-        onPendingChange: (pendingChange: PendingChange) => {
-            onFinishErasePendingChange?.(pendingChange);
-        }
-    });
-
     onDestroy(() => {
-        resetFinishErasePending();
         setIsDrawing(false);
         previewApi.destroy();
     });
 
-    const resetPreviewState = ({ clearDrawing = true }: { clearDrawing?: boolean } = {}) => {
-        if (clearDrawing) {
-            setIsDrawing(false);
-        }
-
+    const resetPreviewState = () => {
+        setIsDrawing(false);
         lastBrushPoint = null;
         previewApi.cancelScheduledPreviewCompose();
         previewApi.clearPreview();
@@ -138,37 +96,21 @@
     };
 
     $effect(() => {
-        const annId = annotationLabelContext.annotationId;
-        if (!annId) {
-            cancelStroke();
-            baseMask = null;
-            selectedAnnotation = null;
-            return;
-        }
-
-        const ann = sample.annotations.find((a) => a.sample_id === annId);
-        const rle = ann?.segmentation_details?.segmentation_mask;
-
-        if (!rle) {
-            toast.error('No segmentation mask to erase');
-            cancelStroke();
-            baseMask = null;
-            selectedAnnotation = null;
-            return;
-        }
-
-        baseMask = decodeRLEToBinaryMask(rle, sample.width, sample.height);
-        selectedAnnotation = ann;
-        // A refetch of the annotations during a stroke must not cancel the stroke.
-        if (activeStroke?.annotationId !== annId) {
-            cancelStroke();
-        }
+        // Each reload reruns the check, so a stroke on a deleted annotation ends.
+        void sample.annotations;
+        const selection: SelectionState = {
+            annotationId: annotationLabelContext.annotationId ?? null,
+            lastCreatedAnnotationId: annotationLabelContext.lastCreatedAnnotationId
+        };
+        untrack(() => {
+            if (
+                !activeStroke ||
+                !keepsStroke(activeStroke.annotationId, selection, commitStroke.currentMask)
+            ) {
+                cancelStroke();
+            }
+        });
     });
-
-    const updateAnnotation = async (input: AnnotationUpdateInput, options?: EditRequestOptions) => {
-        await annotationApi.updateAnnotation(input, options);
-        refetch();
-    };
 
     const datasetId = $derived(page.params.dataset_id!);
     const collectionType = $derived(page.params.collection_type ?? page.data.collectionType);
@@ -176,48 +118,33 @@
         annotationLabelContext.annotationId ?? sample.annotations[0]?.sample_id ?? ''
     );
 
-    const { gotoNextAnnotation } = $derived.by(() =>
-        useAnnotationDeleteNavigation({
-            annotationId: currentAnnotationId,
-            collectionId,
-            datasetId,
-            collectionType
-        })
-    );
+    const { gotoNextAnnotation } = useAnnotationDeleteNavigation(() => ({
+        annotationId: currentAnnotationId,
+        collectionId,
+        datasetId,
+        collectionType,
+        enabled: Boolean(annotationLabelContext.isOnAnnotationDetailsView && currentAnnotationId)
+    }));
 
-    async function deleteAnn() {
-        const labels = annotationLabels.data;
-
-        const annotation = sample.annotations.find(
-            (a) => a.sample_id === annotationLabelContext.annotationId
-        );
-
-        if (!(annotation || labels)) return;
-
-        try {
-            addAnnotationDeleteToUndoStack({
-                annotation: annotation!,
-                labels: labels!,
-                sources: annotationSources,
-                addReversibleAction,
-                createAnnotation,
-                deleteAnnotation: (annotationId, annotationType, options) =>
-                    deleteAnnotation(annotationId, annotationType, undefined, options),
-                refetch
-            });
-
-            await deleteAnnotation(annotation!.sample_id, annotation!.annotation_type);
-            toast.success('Annotation deleted successfully');
-
-            if (annotationLabelContext.isOnAnnotationDetailsView) return gotoNextAnnotation();
-
-            refetch();
+    const leaveDeletedAnnotation = (openAnnotationId?: string) => {
+        toast.success('Annotation deleted successfully');
+        if (annotationLabelContext.isOnAnnotationDetailsView) {
+            if (page.params.annotationId === openAnnotationId) gotoNextAnnotation();
+        } else {
             setAnnotationId(null);
-        } catch (error) {
-            toast.error('Failed to delete annotation. Please try again.');
-            console.error('Error deleting annotation:', error);
         }
-    }
+    };
+
+    // The store shows the toasts of an invalid or failed stroke.
+    const commitErase = async (pixels: PixelMask, handle: StrokeHandle, annotationId: string) => {
+        const openAnnotationId = page.params.annotationId;
+        const outcome = await commitStroke.commit(
+            { tool: 'eraser', mode: 'remove', pixels },
+            handle,
+            annotationId
+        );
+        if (outcome?.kind === 'deleted') leaveDeletedAnnotation(openAnnotationId);
+    };
 
     const releasePointerCapture = (e: PointerEvent) => {
         const pointerTarget = e.currentTarget as Element | null;
@@ -226,37 +153,57 @@
 
     const handleStrokeComplete = (e: PointerEvent) => {
         releasePointerCapture(e);
-        // The canvas holds no stroke, so a save would erase the whole mask.
-        if (!activeStroke) {
-            resetPreviewState();
-            return;
-        }
+        // The canvas holds no stroke without a pointer down on this layer.
+        if (!activeStroke) return;
 
-        activeStroke = null;
-        resetPreviewState({ clearDrawing: false });
+        const { annotationId, handle } = activeStroke;
+        const pixels = previewApi.toStrokeMaskFromCanvas(sample.width, sample.height);
+        cancelStroke();
+        if (!pixels) return;
 
-        const updatedMask = previewApi.toBinaryMaskFromCanvas(sample.width, sample.height);
-        if (!updatedMask) {
-            setIsDrawing(false);
-            return;
-        }
-
-        baseMask = updatedMask;
-        const pendingOperation = startFinishErasePending();
-        setIsDrawing(false);
-        void eraserApi
-            .finishErase(updatedMask, selectedAnnotation, updateAnnotation, deleteAnn)
-            .catch((error) => {
-                console.error('Failed to finish erase stroke:', error);
-            })
-            .finally(() => {
-                endFinishErasePending(pendingOperation);
-            });
+        void commitErase(pixels, handle, annotationId);
     };
 
     const handleStrokeCancel = (e: PointerEvent) => {
         releasePointerCapture(e);
         cancelStroke();
+    };
+
+    const handleStrokeStart = (e: PointerEvent) => {
+        const annotationId = annotationLabelContext.annotationId;
+        if (!annotationId) {
+            toast.error('No annotation selected for erasing');
+            return;
+        }
+
+        const mask = commitStroke.currentMask(annotationId);
+        if (!mask) {
+            toast.error('No segmentation mask to erase');
+            return;
+        }
+
+        const point = getImageCoordsFromMouse(e, interactionRect, sample.width, sample.height);
+        if (!point) return;
+
+        activeStroke = { annotationId, handle: commitStroke.begin() };
+        setIsDrawing(true);
+        lastBrushPoint = point;
+        isPreviewVisible = false;
+        previewApi.cancelScheduledPreviewCompose();
+        previewApi.drawMaskToCanvas(mask, sample.width, sample.height);
+        previewApi.drawBrushDot({
+            point,
+            brushSize,
+            width: sample.width,
+            height: sample.height,
+            compositeOperation: 'destination-out'
+        });
+        previewApi.schedulePreviewCompose({
+            width: sample.width,
+            height: sample.height,
+            color: parsedColor,
+            isDrawing: Boolean(annotationLabelContext.isDrawing)
+        });
     };
 </script>
 
@@ -303,33 +250,7 @@
     cursor="crosshair"
     onpointerdown={(e) => {
         e.currentTarget?.setPointerCapture?.(e.pointerId);
-
-        if (!annotationLabelContext.annotationId)
-            return toast.error('No annotation selected for erasing');
-        if (!baseMask) return;
-
-        const point = getImageCoordsFromMouse(e, interactionRect, sample.width, sample.height);
-        if (!point) return;
-
-        activeStroke = { annotationId: annotationLabelContext.annotationId };
-        setIsDrawing(true);
-        lastBrushPoint = point;
-        isPreviewVisible = false;
-        previewApi.cancelScheduledPreviewCompose();
-        previewApi.drawMaskToCanvas(baseMask, sample.width, sample.height);
-        previewApi.drawBrushDot({
-            point,
-            brushSize,
-            width: sample.width,
-            height: sample.height,
-            compositeOperation: 'destination-out'
-        });
-        previewApi.schedulePreviewCompose({
-            width: sample.width,
-            height: sample.height,
-            color: parsedColor,
-            isDrawing: Boolean(annotationLabelContext.isDrawing)
-        });
+        handleStrokeStart(e);
     }}
     onpointermove={(e) => {
         if (!activeStroke) return;

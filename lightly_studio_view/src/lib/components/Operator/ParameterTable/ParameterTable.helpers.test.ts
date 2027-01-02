@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildCellDefault, buildGridStyle, isCellInvalid } from './ParameterTable.helpers';
-import { column } from '../fixtures';
+import { column } from '../Operator.testHelpers';
 
 describe('buildCellDefault', () => {
     it('keeps a default that matches the column type', () => {

@@ -262,7 +262,10 @@ class TestDataset:
         dataset = ImageDataset.create(name="test_dataset")
         # limit=3 should load both train images, then only one val image.
         dataset.add_samples_from_yolo(data_yaml=yaml_path, limit=3)
+        assert len(list(dataset)) == 3
 
+        # A second run counts the images that are already in the dataset.
+        dataset.add_samples_from_yolo(data_yaml=yaml_path, limit=3)
         assert len(list(dataset)) == 3
 
     @pytest.mark.parametrize("limit", [0, -1])

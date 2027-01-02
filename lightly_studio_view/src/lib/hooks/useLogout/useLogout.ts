@@ -1,6 +1,6 @@
-import { browser } from '$app/environment';
-import { AUTHENTICATION_SESSION_STORAGE_KEY } from '$lib/constants';
-import { redirectTo } from '$lib/utils';
+import { browser } from '$app/env';
+import { AUTHENTICATION_SESSION_STORAGE_KEY } from '#lib/constants.ts';
+import { redirectTo } from '#lib/utils/index.ts';
 
 /**
  * Hook for handling user logout functionality.

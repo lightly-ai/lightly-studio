@@ -3,8 +3,8 @@ import type {
     MetadataFilter,
     VideoFieldsBoundsView,
     VideoFilter
-} from '$lib/api/lightly_studio_local';
-import { withFilterOverrides } from '$lib/utils';
+} from '#lib/api/lightly_studio_local/index.ts';
+import { withFilterOverrides } from '#lib/utils/index.ts';
 
 interface VideoAnnotationCountsFilter extends VideoFilter {
     filter_type: 'video';

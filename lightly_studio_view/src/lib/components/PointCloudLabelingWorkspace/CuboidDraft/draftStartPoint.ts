@@ -1,6 +1,9 @@
 import { Plane, Raycaster, Vector2, Vector3 as ThreeVector3, type Camera } from 'three';
-import type { PointBatch } from '$lib/components/PointCloudViewer';
-import type { CameraMode, Vector3 } from '$lib/components/PointCloudLabelingWorkspace/domain';
+import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
+import type {
+    CameraMode,
+    Vector3
+} from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
 import type { ScreenPoint } from './cuboidDraft';
 import { estimateGroundHeight } from './fitCuboidToPoints';
 import { pickFrontPoint } from './pickFrontPoint';

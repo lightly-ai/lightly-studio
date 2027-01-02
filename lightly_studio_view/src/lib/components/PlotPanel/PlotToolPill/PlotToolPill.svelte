@@ -1,8 +1,8 @@
 <script lang="ts">
     import { untrack, type Component } from 'svelte';
-    import { Button } from '$lib/components';
-    import { cn } from '$lib/utils';
-    import { ToolbarTooltip } from '$lib/components/ToolbarTooltip';
+    import { Button } from '#lib/components/index.ts';
+    import { cn } from '#lib/utils/index.ts';
+    import { ToolbarTooltip } from '#lib/components/ToolbarTooltip/index.ts';
     import type { IconProps } from '@lucide/svelte';
     import Hand from '@lucide/svelte/icons/hand';
     import Lasso from '@lucide/svelte/icons/lasso';

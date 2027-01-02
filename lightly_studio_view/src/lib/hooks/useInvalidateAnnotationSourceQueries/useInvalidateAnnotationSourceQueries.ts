@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/svelte-query';
-import { ANNOTATIONS_INFINITE_QUERY_KEY_ROOT } from '$lib/hooks/useAnnotationsInfinite/createAnnotationsInfiniteOptions';
-import { useInvalidateAnnotationQueries } from '$lib/hooks/useInvalidateAnnotationQueries';
+import { ANNOTATIONS_INFINITE_QUERY_KEY_ROOT } from '#lib/hooks/useAnnotationsInfinite/createAnnotationsInfiniteOptions.ts';
+import { useInvalidateAnnotationQueries } from '#lib/hooks/useInvalidateAnnotationQueries/index.ts';
 
 // Partial keys on the `_id` of the generated query keys, for every collection and sample.
 /** The annotation source lists, with and without annotation counts, and the collection

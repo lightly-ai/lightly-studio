@@ -15,12 +15,11 @@ from lightly_studio.core.dataset_query import query_expr_conversion
 from lightly_studio.core.dataset_query.match_expression import MatchExpression
 from lightly_studio.core.dataset_query.order_by import OrderByExpression
 from lightly_studio.core.dataset_query.query_expr_conversion import UnsupportedQueryError
-from lightly_studio.core.image.image_sample import ImageSample
-from lightly_studio.core.page_annotations import PageAnnotations
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.query_expr import QueryExpr
 from lightly_studio.models.sample_query import (
     DEFAULT_PAGE_SIZE,
+    AnySampleRecord,
     EvaluationMetricSortKey,
     SampleInclude,
     SampleQueryRequest,
@@ -42,12 +41,18 @@ class _SupportedSampleTypes:
     names: str
 
 
-_IMAGE_SAMPLE_TYPES = _SupportedSampleTypes(
-    sample_types=frozenset({SampleType.IMAGE}), names="image"
-)
-_EMBEDDING_SAMPLE_TYPES = _SupportedSampleTypes(
+_EXPORT_SAMPLE_TYPES = _SupportedSampleTypes(
     sample_types=frozenset({SampleType.IMAGE, SampleType.VIDEO, SampleType.VIDEO_FRAME}),
     names="image, video and video frame",
+)
+_ITER_SAMPLE_TYPES = _SupportedSampleTypes(
+    sample_types=frozenset({SampleType.IMAGE, SampleType.GROUP}), names="image and group"
+)
+_DOWNLOAD_SAMPLE_TYPES = _SupportedSampleTypes(
+    sample_types=frozenset(
+        {SampleType.IMAGE, SampleType.VIDEO, SampleType.VIDEO_FRAME, SampleType.GROUP}
+    ),
+    names="image, video, video frame and group",
 )
 
 
@@ -67,7 +72,7 @@ def build_request(
         return None
     try:
         query_expr, sort = _to_query_expr_and_sort(
-            supported=_IMAGE_SAMPLE_TYPES,
+            supported=_ITER_SAMPLE_TYPES,
             sample_type=sample_type,
             match_expression=match_expression,
             order_by=order_by,
@@ -104,7 +109,7 @@ def build_export_request(
     """
     try:
         query_expr, sort = _to_query_expr_and_sort(
-            supported=_IMAGE_SAMPLE_TYPES,
+            supported=_EXPORT_SAMPLE_TYPES,
             sample_type=sample_type,
             match_expression=match_expression,
             order_by=order_by,
@@ -117,24 +122,24 @@ def build_export_request(
     return SampleQueryRequest(query_expr=query_expr, sort=sort, offset=offset)
 
 
-def build_embedding_request(
+def build_download_request(
     sample_type: SampleType,
     match_expression: MatchExpression | None,
     order_by: Sequence[OrderByExpression],
     filters_sample_ids: bool,
     offset: int,
 ) -> SampleQueryRequest | None:
-    """Build the request of an embedding download. None means the download uses SQL.
+    """Build the request of an embedding or metadata download. None means it uses SQL.
 
     As an export, the download gets all samples in one request. The samples can be images,
-    videos or video frames.
+    videos, video frames or groups.
 
     Raises:
         UnsupportedQueryError: If the transport is remote and cannot send the query.
     """
     try:
         query_expr, sort = _to_query_expr_and_sort(
-            supported=_EMBEDDING_SAMPLE_TYPES,
+            supported=_DOWNLOAD_SAMPLE_TYPES,
             sample_type=sample_type,
             match_expression=match_expression,
             order_by=order_by,
@@ -147,10 +152,10 @@ def build_embedding_request(
     return SampleQueryRequest(query_expr=query_expr, sort=sort, offset=offset)
 
 
-def iter_samples(
+def iter_record_pages(
     collection_id: UUID, request: SampleQueryRequest, limit: int | None
-) -> Iterator[ImageSample]:
-    """Iterate over the samples of a query, one page at a time.
+) -> Iterator[list[AnySampleRecord]]:
+    """Iterate over the pages of the sample records of a query.
 
     Args:
         collection_id: The ID of the collection.
@@ -163,9 +168,7 @@ def iter_samples(
         page_size = DEFAULT_PAGE_SIZE if remaining is None else min(remaining, DEFAULT_PAGE_SIZE)
         request = request.model_copy(update={"limit": page_size})
         page = transport.samples.query(collection_id=collection_id, request=request)
-        page_annotations = PageAnnotations(sample_ids=[record.sample_id for record in page.samples])
-        for record in page.samples:
-            yield ImageSample(record=record, page_annotations=page_annotations)
+        yield page.samples
         if page.next_cursor is None:
             return
         if remaining is not None:
@@ -178,7 +181,7 @@ def get_embeddings(
 ) -> tuple[list[UUID], NDArray[np.float32]]:
     """Get the embeddings of the matching samples. See `DatasetQuery.to_embeddings`.
 
-    `request` is the request of `build_embedding_request`. None reads the samples with SQL.
+    `request` is the request of `build_download_request`. None reads the samples with SQL.
     """
     transport = active_transport.get_transport()
     if request is None:
@@ -198,10 +201,14 @@ def get_embeddings(
     return sample_ids, embeddings
 
 
-def get_metadata(query: DatasetQuery[Any]) -> dict[UUID, dict[str, Any]]:
-    """Get the metadata of the matching samples. See `DatasetQuery.to_metadata`."""
+def get_metadata(
+    query: DatasetQuery[Any], request: SampleQueryRequest | None
+) -> dict[UUID, dict[str, Any]]:
+    """Get the metadata of the matching samples. See `DatasetQuery.to_metadata`.
+
+    `request` is the request of `build_download_request`. None reads the samples with SQL.
+    """
     transport = active_transport.get_transport()
-    request = query.build_export_request()
     if request is None:
         metadata = transport.metadata.get(sample_ids=list(query.iter_sample_ids()))
     else:

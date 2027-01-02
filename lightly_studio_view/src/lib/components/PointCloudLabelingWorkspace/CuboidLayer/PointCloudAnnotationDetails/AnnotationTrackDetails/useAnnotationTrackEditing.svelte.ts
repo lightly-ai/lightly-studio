@@ -1,10 +1,14 @@
 import { tick } from 'svelte';
-import type { TrackWithClassNameView } from '$lib/api/lightly_studio_local';
+import type { TrackWithClassNameView } from '#lib/api/lightly_studio_local/index.ts';
 import { createTrackEditingState } from './createTrackEditingState';
-import { useTracks, useUpdateAnnotationsMutation, useUpdateTrackMutation } from '$lib/hooks';
-import { usePointCloudWorkspaceLayoutContext } from '$lib/components/PointCloudLabelingWorkspace/pointCloudWorkspaceLayoutContext.svelte';
+import {
+    useTracks,
+    useUpdateAnnotationsMutation,
+    useUpdateTrackMutation
+} from '#lib/hooks/index.ts';
+import { usePointCloudWorkspaceLayoutContext } from '#lib/components/PointCloudLabelingWorkspace/pointCloudWorkspaceLayoutContext.svelte.ts';
 import { getParentTrackChoices } from './getParentTrackChoices';
-import { filterTracksByAnnotationClass } from '$lib/components/TrackSelect/filterTracksByAnnotationClass';
+import { filterTracksByAnnotationClass } from '#lib/components/TrackSelect/filterTracksByAnnotationClass.ts';
 
 interface Params {
     getAnnotation: () => {

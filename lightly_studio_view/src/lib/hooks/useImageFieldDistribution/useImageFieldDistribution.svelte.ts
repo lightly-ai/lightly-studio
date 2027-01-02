@@ -1,9 +1,9 @@
 import { createQuery } from '@tanstack/svelte-query';
-import type { HistogramView, ImageFilter } from '$lib/api/lightly_studio_local';
-import { getImageHistogramsOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import { getImageHistograms } from '$lib/api/lightly_studio_local/sdk.gen';
-import type { HistogramData } from '$lib/components/Histogram';
-import { selectDistributions } from '$lib/hooks/useNumericMetadataDistribution';
+import type { HistogramView, ImageFilter } from '#lib/api/lightly_studio_local/index.ts';
+import { getImageHistogramsOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import { getImageHistograms } from '#lib/api/lightly_studio_local/sdk.gen.ts';
+import type { HistogramData } from '#lib/components/Histogram/index.ts';
+import { selectDistributions } from '#lib/hooks/useNumericMetadataDistribution/index.ts';
 
 /** An image field with a histogram, as the backend names it. */
 export type ImageField = 'width' | 'height';

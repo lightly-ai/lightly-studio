@@ -10,8 +10,10 @@ from fastapi.params import Query
 from pydantic import BaseModel, Field
 from sqlmodel import col
 
-from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies import annotation_listener, authorization
+from lightly_studio.api.dependencies.annotation_listener import AnnotationListenerDep
 from lightly_studio.api.dependencies.authorization import Action
+from lightly_studio.api.dependencies.sample_write_check import SampleWriteGuardDep
 from lightly_studio.api.routes.api import annotations as annotations_module
 from lightly_studio.api.routes.api.collection import get_and_validate_collection_id
 from lightly_studio.api.routes.api.status import HTTP_STATUS_NOT_FOUND
@@ -320,29 +322,59 @@ def update_annotations(
         Path(title="collection Id"),
     ],
     annotation_update_inputs: Annotated[list[AnnotationUpdateInput], Body()],
+    listener: AnnotationListenerDep,
+    write_guard: SampleWriteGuardDep,
 ) -> list[AnnotationBaseTable]:
     """Update multiple annotations in the database."""
-    return annotations_service.update_annotations(
-        session=session,
-        annotation_updates=[
-            AnnotationUpdate(
-                annotation_id=annotation_update_input.annotation_id,
-                collection_id=collection_id,
-                label_name=annotation_update_input.label_name,
-                bounding_box=annotation_update_input.bounding_box,
-                segmentation_mask=annotation_update_input.segmentation_mask,
-                polygons=annotation_update_input.polygons,
-                start_time_s=annotation_update_input.start_time_s,
-                end_time_s=annotation_update_input.end_time_s,
-                cuboid_3d=annotation_update_input.cuboid_3d,
-                object_track_id=annotation_update_input.object_track_id,
-                create_new_track=annotation_update_input.create_new_track,
-                update_object_track=annotation_update_input.create_new_track
-                or "object_track_id" in annotation_update_input.model_fields_set,
-            )
-            for annotation_update_input in annotation_update_inputs
+    annotation_ids = [update_input.annotation_id for update_input in annotation_update_inputs]
+    object_track_ids = [
+        update_input.object_track_id
+        for update_input in annotation_update_inputs
+        if update_input.object_track_id is not None
+    ]
+    # Only a new class also changes the other annotations of a track.
+    relabeled_annotation_ids = {
+        update_input.annotation_id
+        for update_input in annotation_update_inputs
+        if update_input.label_name is not None
+    }
+    write_guard.check_annotations_with_object_tracks(
+        annotation_ids=relabeled_annotation_ids,
+        object_track_ids=[
+            update_input.object_track_id
+            for update_input in annotation_update_inputs
+            if update_input.object_track_id is not None
+            and update_input.annotation_id in relabeled_annotation_ids
         ],
+        single_annotation_ids=annotation_ids,
     )
+    with annotation_listener.notify_with_object_tracks_on_success(
+        listener=listener,
+        session=session,
+        annotation_ids=annotation_ids,
+        object_track_ids=object_track_ids,
+    ):
+        return annotations_service.update_annotations(
+            session=session,
+            annotation_updates=[
+                AnnotationUpdate(
+                    annotation_id=annotation_update_input.annotation_id,
+                    collection_id=collection_id,
+                    label_name=annotation_update_input.label_name,
+                    bounding_box=annotation_update_input.bounding_box,
+                    segmentation_mask=annotation_update_input.segmentation_mask,
+                    polygons=annotation_update_input.polygons,
+                    start_time_s=annotation_update_input.start_time_s,
+                    end_time_s=annotation_update_input.end_time_s,
+                    cuboid_3d=annotation_update_input.cuboid_3d,
+                    object_track_id=annotation_update_input.object_track_id,
+                    create_new_track=annotation_update_input.create_new_track,
+                    update_object_track=annotation_update_input.create_new_track
+                    or "object_track_id" in annotation_update_input.model_fields_set,
+                )
+                for annotation_update_input in annotation_update_inputs
+            ],
+        )
 
 
 @annotations_router.get("/annotations/{annotation_id}", response_model=AnnotationView)
@@ -381,16 +413,16 @@ def delete_annotation(
     annotation_id: Annotated[
         UUID, Path(title="Annotation ID", description="ID of the annotation to delete")
     ],
+    listener: AnnotationListenerDep,
+    write_guard: SampleWriteGuardDep,
 ) -> dict[str, str]:
     """Delete an annotation from the database."""
-    try:
+    write_guard.check_annotations(annotation_ids=[annotation_id])
+    with annotation_listener.notify_on_success(
+        listener=listener, session=session, annotation_ids=[annotation_id]
+    ):
         annotations_service.delete_annotation(session=session, annotation_id=annotation_id)
-        return {"status": "deleted"}
-    except ValueError as e:
-        raise HTTPException(
-            status_code=HTTP_STATUS_NOT_FOUND,
-            detail="Annotation not found",
-        ) from e
+    return {"status": "deleted"}
 
 
 @annotations_router.get("/annotations/payload/{sample_id}")

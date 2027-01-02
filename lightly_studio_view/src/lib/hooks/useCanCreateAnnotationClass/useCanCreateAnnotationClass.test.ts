@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import useAuth from '$lib/hooks/useAuth/useAuth';
+import useAuth from '#lib/hooks/useAuth/useAuth.ts';
 import { useCanCreateAnnotationClass } from './useCanCreateAnnotationClass';
 
-vi.mock('$lib/hooks/useAuth/useAuth');
+vi.mock('#lib/hooks/useAuth/useAuth.ts');
 
 describe('useCanCreateAnnotationClass', () => {
     it.each([

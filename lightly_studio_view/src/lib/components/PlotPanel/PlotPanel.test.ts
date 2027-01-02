@@ -3,19 +3,20 @@ import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient } from '@tanstack/svelte-query';
 import { transferableAbortController } from 'node:util';
-import { client } from '$lib/api/lightly_studio_local/client.gen';
-import UseVideosHarness from '$lib/hooks/useVideos/UseVideosHarness.svelte';
-import type { useVideoFilters } from '$lib/hooks/useVideoFilters/useVideoFilters';
+import { client } from '#lib/api/lightly_studio_local/client.gen.ts';
+import UseVideosHarness from '#lib/hooks/useVideos/UseVideosHarness.test.svelte';
+import type { useVideoFilters } from '#lib/hooks/useVideoFilters/useVideoFilters.ts';
 import PlotPanel from './PlotPanel.svelte';
-import { useEmbeddings } from '$lib/hooks/useEmbeddings/useEmbeddings';
+import { useEmbeddings } from '#lib/hooks/useEmbeddings/useEmbeddings.ts';
 import { fromStore, get, writable, type Writable } from 'svelte/store';
 import {
     clearAnnotationPlotSelection,
     useAnnotationPlotSelection
-} from '$lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations';
+} from '#lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations.ts';
 import { tick } from 'svelte';
 import { usePlotColorByType } from './PlotColorByPopover/usePlotColorByType/usePlotColorByType';
 import { EXCLUDED_BY_FILTERS_CATEGORY } from './plotCategories';
+import { useMcapSequenceFilters } from '#lib/hooks/index.ts';
 import { clearPlotLayout } from './usePlotLayout/usePlotLayout';
 import { clearPlotViewState, usePlotViewState } from './usePlotViewState/usePlotViewState';
 
@@ -87,8 +88,8 @@ const { mockOpenDetails, mockTrackEvent } = vi.hoisted(() => ({
     mockOpenDetails: vi.fn(),
     mockTrackEvent: vi.fn()
 }));
-vi.mock('$lib/utils/openDetails', () => ({ openDetails: mockOpenDetails }));
-vi.mock('$lib/hooks', async (importOriginal) => ({
+vi.mock('#lib/utils/openDetails/index.ts', () => ({ openDetails: mockOpenDetails }));
+vi.mock('#lib/hooks/index.ts', async (importOriginal) => ({
     ...((await importOriginal()) as object),
     usePostHog: () => ({ trackEvent: mockTrackEvent })
 }));
@@ -97,7 +98,7 @@ vi.mock('$lib/hooks', async (importOriginal) => ({
 vi.mock('embedding-atlas/svelte', async () => ({
     EmbeddingView: (await import('./EmbeddingViewStub.test.svelte')).default
 }));
-vi.mock('$lib/hooks/useEmbeddings/useEmbeddings');
+vi.mock('#lib/hooks/useEmbeddings/useEmbeddings.ts');
 interface GateMockState {
     view: 'checking' | 'error' | 'prompt' | 'computing' | 'plot';
     embeddingCount: number;
@@ -171,7 +172,7 @@ vi.mock('./usePlotData/usePlotData', () => ({
         };
     }
 }));
-vi.mock('$lib/hooks/useVideoFilters/useVideoFilters', () => ({
+vi.mock('#lib/hooks/useVideoFilters/useVideoFilters.ts', () => ({
     useVideoFilters: () =>
         actualVideoFilters ?? {
             videoFilter: videoFilterStore,
@@ -189,7 +190,7 @@ vi.mock('$lib/hooks/useVideoFilters/useVideoFilters', () => ({
             }
         }
 }));
-vi.mock('$lib/hooks/useImageFilters/useImageFilters', () => ({
+vi.mock('#lib/hooks/useImageFilters/useImageFilters.ts', () => ({
     useImageFilters: () => ({
         filterParams: writable({ mode: 'normal', filters: {} }),
         imageFilter: imageFilterStore,
@@ -197,32 +198,32 @@ vi.mock('$lib/hooks/useImageFilters/useImageFilters', () => ({
         updatePlotSelection: mockUpdatePlotSelection
     })
 }));
-vi.mock('$lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection', () => ({
+vi.mock('#lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection.ts', () => ({
     setPlotSelectionCount: (...args: [string, number]) => mockSetPlotSelectionCount(...args),
     clearPlotSelectionCount: (...args: [string]) => mockClearPlotSelectionCount(...args),
     getPlotSelectionCount: () => plotSelectionCountStore,
     EMPTY_PLOT_SELECTION: NO_PLOT_SELECTION
 }));
-vi.mock('$lib/hooks/useMetadataFilters/useMetadataFilters', () => ({
+vi.mock('#lib/hooks/useMetadataFilters/useMetadataFilters.ts', () => ({
     useMetadataFilters: () => ({
         metadataInfo: metadataInfoStore
     })
 }));
-vi.mock('$lib/hooks/useTags/useTags', () => ({
+vi.mock('#lib/hooks/useTags/useTags.ts', () => ({
     useTags: () => ({
         tags: tagsStore
     })
 }));
-vi.mock('$lib/hooks/useAnnotationLabels/useAnnotationLabels', () => ({
+vi.mock('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts', () => ({
     useAnnotationLabels: () => annotationLabelsQuery
 }));
-vi.mock('$lib/hooks/useAnnotationsFilter/useAnnotationsFilter', () => ({
+vi.mock('#lib/hooks/useAnnotationsFilter/useAnnotationsFilter.ts', () => ({
     useSelectedAnnotationsFilter: () => ({
         annotationFilter: writable(undefined)
     })
 }));
 
-vi.mock('$lib/hooks/useGlobalStorage', () => {
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => {
     return {
         useGlobalStorage: () => ({
             setShowEmbeddingPlot: mockSetShowEmbeddingPlot,
@@ -435,8 +436,8 @@ describe('PlotPanel.svelte', () => {
         // Node's Request requires a native AbortSignal rather than jsdom's signal.
         vi.stubGlobal('AbortController', transferableAbortController().constructor);
         const { useVideoFilters } = await vi.importActual<
-            typeof import('$lib/hooks/useVideoFilters/useVideoFilters')
-        >('$lib/hooks/useVideoFilters/useVideoFilters');
+            typeof import('#lib/hooks/useVideoFilters/useVideoFilters.ts')
+        >('#lib/hooks/useVideoFilters/useVideoFilters.ts');
         const videoFilters = useVideoFilters();
         actualVideoFilters = videoFilters;
         const requestBodies: string[] = [];
@@ -1290,6 +1291,22 @@ describe('PlotPanel.svelte', () => {
             expect(useEmbeddings).toHaveBeenCalledTimes(1);
             expect(lastEmbeddingsParams().filters).toEqual({
                 sample_filter: { tag_ids: ['tag-b'] }
+            });
+        });
+
+        it('sends the filter of the sequence grid, also before it is set', async () => {
+            routeState.id = SEQUENCES_ROUTE;
+            render(PlotPanel, { props: { collectionId: 'test-collection-id' } });
+            expect(lastEmbeddingsParams().filters).toEqual({ filter_type: 'mcap_sequence' });
+
+            const { setCollectionId, updateNamedFilter } = useMcapSequenceFilters();
+            setCollectionId('test-collection-id');
+            updateNamedFilter('parity', ['even']);
+            await tick();
+
+            expect(lastEmbeddingsParams().filters).toEqual({
+                filter_type: 'mcap_sequence',
+                sample_filter: { named_filters: { parity: ['even'] } }
             });
         });
     });

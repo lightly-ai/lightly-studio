@@ -1,4 +1,4 @@
-import type { AnnotationsFilter } from '$lib/api/lightly_studio_local/types.gen';
+import type { AnnotationsFilter } from '#lib/api/lightly_studio_local/types.gen.ts';
 import { withoutUndefined } from './withoutUndefined';
 
 type AnnotationsFilterInput = Pick<

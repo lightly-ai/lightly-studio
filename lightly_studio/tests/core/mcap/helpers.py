@@ -38,6 +38,8 @@ VIDEO_LOG_TIMES_NS = (1_000_000_000, 1_100_000_000, 1_200_000_000, 1_300_000_000
 VIDEO_KEYFRAME_LOG_TIMES_NS = (1_000_000_000, 1_200_000_000)
 
 LIDAR_LOG_TIMES_NS = (1_050_000_000, 1_250_000_000)
+# Each lidar message holds this one point, in meters in the lidar frame.
+LIDAR_POINT_M = (1.0, 2.0, 3.0)
 CAMERA_INFO_LOG_TIME_NS = 1_000_000_000
 STATIC_TRANSFORM_LOG_TIME_NS = 900_000_000
 
@@ -722,7 +724,7 @@ def _point_cloud_message(stamp_ns: int) -> dict[str, Any]:
         "is_bigendian": False,
         "point_step": 12,
         "row_step": 12,
-        "data": struct.pack("<fff", 1.0, 2.0, 3.0),
+        "data": struct.pack("<fff", *LIDAR_POINT_M),
         "is_dense": True,
     }
 

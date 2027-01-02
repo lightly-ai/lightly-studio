@@ -374,7 +374,7 @@ class ImageDatasetEvaluate:
         Shared across task methods; each per-task wrapper delegates to this helper
         and then calls its task-specific metric module with the returned data.
         """
-        annotation_type = validators.get_annotation_type_for_task(task_type)
+        annotation_types = validators.get_annotation_types_for_task(task_type)
         selected_sample_ids = set(self.sample_ids)
         gt_collection_id, pred_collection_id, evaluation_run = self._create_evaluation_run(
             name=name,
@@ -403,13 +403,13 @@ class ImageDatasetEvaluate:
             session=self.session,
             parent_sample_ids=list(selected_sample_ids),
             annotation_collection_id=gt_collection_id,
-            annotation_type=annotation_type,
+            annotation_types=annotation_types,
         )
         pred_annotations = annotation_resolver.get_all_by_collection_id_and_parent_sample_ids(
             session=self.session,
             parent_sample_ids=list(selected_sample_ids),
             annotation_collection_id=pred_collection_id,
-            annotation_type=annotation_type,
+            annotation_types=annotation_types,
         )
         return EvaluationData(
             evaluation_run_id=evaluation_run.id,

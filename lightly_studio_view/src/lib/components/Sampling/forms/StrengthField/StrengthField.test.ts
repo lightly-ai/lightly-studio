@@ -54,7 +54,7 @@ describe('StrengthField', () => {
         expect(onUpdate).toHaveBeenCalledWith(-1);
     });
 
-    it('does not call onUpdate when the input is empty', async () => {
+    it('reports an empty strength as invalid', async () => {
         const onUpdate = vi.fn();
 
         render(StrengthField, {
@@ -70,10 +70,10 @@ describe('StrengthField', () => {
             target: { value: '' }
         });
 
-        expect(onUpdate).not.toHaveBeenCalled();
+        expect(onUpdate).toHaveBeenCalledWith(NaN);
     });
 
-    it('does not call onUpdate with a negative value when min is 0', async () => {
+    it('reports a negative value for validation when min is 0', async () => {
         const onUpdate = vi.fn();
 
         render(StrengthField, {
@@ -90,7 +90,7 @@ describe('StrengthField', () => {
             target: { value: '-1' }
         });
 
-        expect(onUpdate).not.toHaveBeenCalled();
+        expect(onUpdate).toHaveBeenCalledWith(-1);
     });
 
     it('calls onUpdate with a non-negative value when min is 0', async () => {

@@ -1,8 +1,8 @@
 <script lang="ts">
-    import SmartSelectPopUp from '$lib/components/SampleDetails/SmartSelectPopUp/SmartSelectPopUp.svelte';
-    import FindInstancesPopUp from '$lib/components/SampleDetails/FindInstancesPopUp/FindInstancesPopUp.svelte';
-    import { LabelWithModelPopUp } from '$lib/components/SampleDetails/LabelWithModelPopUp';
-    import type { useAssistedLabelingTools } from '$lib/hooks/useAssistedLabelingTools';
+    import SmartSelectPopUp from '#lib/components/SampleDetails/SmartSelectPopUp/SmartSelectPopUp.svelte';
+    import FindInstancesPopUp from '#lib/components/SampleDetails/FindInstancesPopUp/FindInstancesPopUp.svelte';
+    import { LabelWithModelPopUp } from '#lib/components/SampleDetails/LabelWithModelPopUp/index.ts';
+    import type { useAssistedLabelingTools } from '#lib/hooks/useAssistedLabelingTools/index.ts';
 
     interface Props {
         collectionId: string;
@@ -27,6 +27,7 @@
         isSaving={smartSelect.isSaving}
         isPending={smartSelect.isPending}
         needsPositivePoint={smartSelect.needsPositivePoint}
+        hasPoints={smartSelect.points.length > 0}
         onSave={() => void smartSelect.save()}
         onClear={smartSelect.clear}
     />
@@ -35,8 +36,6 @@
         {collectionId}
         prompt={toolState.instancesPrompt}
         onPromptChange={(value) => (toolState.instancesPrompt = value)}
-        maxInstances={toolState.maxInstances}
-        onMaxInstancesChange={(value) => (toolState.maxInstances = value)}
         annotationClass={assistedLabeling.instancesClass}
         onAnnotationClassChange={(value) => (toolState.instancesClass = value)}
         saveAs={toolState.saveAs}

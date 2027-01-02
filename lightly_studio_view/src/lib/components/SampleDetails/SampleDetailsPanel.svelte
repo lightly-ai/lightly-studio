@@ -6,14 +6,15 @@
         CardContent,
         SampleDetailsSidePanel,
         SidePanelToggleButton
-    } from '$lib/components';
+    } from '#lib/components/index.ts';
     import BreadcrumbHeaderActions from './BreadcrumbHeaderActions/BreadcrumbHeaderActions.svelte';
-    import Separator from '$lib/components/ui/separator/separator.svelte';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-    import { useHideAnnotations } from '$lib/hooks/useHideAnnotations';
+    import Separator from '#lib/components/ui/separator/separator.svelte';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+    import { useHideAnnotations } from '#lib/hooks/useHideAnnotations.ts';
     import { untrack, type Snippet } from 'svelte';
+    import { get } from 'svelte/store';
 
-    import { cn } from '$lib/utils/shadcn';
+    import { cn } from '#lib/utils/shadcn.ts';
     import { getAnnotations } from '../SampleAnnotation/utils';
     import Spinner from '../Spinner/Spinner.svelte';
     import {
@@ -22,21 +23,26 @@
         type CaptionView,
         type CollectionViewWithCount,
         type TagTable
-    } from '$lib/api/lightly_studio_local';
+    } from '#lib/api/lightly_studio_local/index.ts';
     import SampleDetailsSelectableBox from './SampleDetailsSelectableBox/SampleDetailsSelectableBox.svelte';
     import SampleDetailsImageContainer from './SampleDetailsImageContainer/SampleDetailsImageContainer.svelte';
-    import { createAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-    import { DEFAULT_BRUSH_SIZE } from '$lib/contexts/brushSize';
+    import { createAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
+    import { DEFAULT_BRUSH_SIZE } from '#lib/contexts/brushSize.ts';
     import {
         createSampleDetailsToolbarContext,
+        getActiveTool,
         isAssistedLabelingStatus,
         useSampleDetailsToolbarContext
-    } from '$lib/contexts/SampleDetailsToolbar.svelte';
-    import { useAnnotationSelection } from '$lib/hooks/useAnnotationSelection/useAnnotationSelection';
-    import { useAnnotationTarget, useDeleteAnnotationWithUndo } from '$lib/hooks';
-    import useAuth from '$lib/hooks/useAuth/useAuth';
-    import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
-    import { isDeleteKey, isOverlayTarget, isTextInputTarget } from '$lib/utils';
+    } from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
+    import { useAnnotationSelection } from '#lib/hooks/useAnnotationSelection/useAnnotationSelection.ts';
+    import { useAnnotationTarget, useDeleteAnnotationWithUndo } from '#lib/hooks/index.ts';
+    import useAuth from '#lib/hooks/useAuth/useAuth.ts';
+    import { hasMinimumRole } from '#lib/hooks/useAuth/hasMinimumRole.ts';
+    import { isDeleteKey, isOverlayTarget, isTextInputTarget } from '#lib/utils/index.ts';
+    import type { AnnotationsCache } from '#lib/services/maskEditStore/index.ts';
+    import { provideMaskEditStore } from './provideMaskEditStore';
+    import { useWaitForMaskEdits } from './useWaitForMaskEdits';
+    import { applyMaskEdits } from './applyMaskEdits';
 
     const {
         sampleId,
@@ -46,9 +52,12 @@
         refetch,
         handleEscape,
         sample,
+        annotationsCache,
         metadataValue,
+        notice,
         sidePanelHeader,
         breadcrumb,
+        headerActions,
         sidePanelItem,
         isOnAnnotationDetailsView = false,
         selectableBox,
@@ -65,13 +74,18 @@
             tags?: TagTable[];
             sample_id: string;
         };
+        /** The cache of the query that gives `sample`. A new cache gets a new mask edit store. */
+        annotationsCache: AnnotationsCache;
         refetch: () => void;
         handleEscape: () => void;
         children?: Snippet;
         metadataValue?: Snippet;
+        /** Between the header and the sample. */
+        notice?: Snippet;
         sidePanelHeader?: Snippet;
         sidePanelItem?: Snippet;
         breadcrumb: Snippet<[{ collection: CollectionViewWithCount }]>;
+        headerActions?: Snippet;
         selectableBox?: Snippet;
         dataTestId?: string;
         isOnAnnotationDetailsView?: boolean;
@@ -106,6 +120,16 @@
         annotationLabelContext.lockedAnnotationIds = new Set();
     });
     createSampleDetailsToolbarContext();
+    const maskEditStore = provideMaskEditStore({
+        getAnnotationsCache: () => annotationsCache,
+        getSample: () => sample,
+        getCollectionId: () => collectionId,
+        getDatasetId: () => page.params.dataset_id!
+    });
+    useWaitForMaskEdits(() => get(maskEditStore));
+    const maskEdits = $derived($maskEditStore.edits);
+    // The image view, the cards, a move and the Delete key show the current masks, not the cache.
+    const editedAnnotations = $derived(applyMaskEdits(sample.annotations ?? [], $maskEdits));
 
     const {
         context: sampleDetailsToolbarContext,
@@ -131,7 +155,7 @@
     let previousAnnotationType: AnnotationType | null | undefined;
     // Handle keyboard events
     const handleKeyDownEvent = (event: KeyboardEvent) => {
-        // Typing in a field or in an overlay must not trigger the shortcuts behind it.
+        // Typing in a field, an overlay or the notice must not trigger the shortcuts behind it.
         if (isTextInputTarget(event.target) || isOverlayTarget(event.target)) return;
 
         switch (event.key) {
@@ -160,17 +184,16 @@
         handleKeyEvent(event);
     };
 
-    /** Delete works with the selection, Polygon or Drag tool. */
-    const isDeleteToolActive = $derived(
-        sampleDetailsToolbarContext.status === 'cursor' ||
-            sampleDetailsToolbarContext.status === 'polygon' ||
-            sampleDetailsToolbarContext.status === 'drag'
-    );
+    // The assisted labeling tools keep their own pending state, also during a Space pan, so
+    // Delete stays off there. A stroke, a move or a resize in progress keeps its annotation.
+    const activeTool = $derived(getActiveTool(sampleDetailsToolbarContext));
     const canDeleteAnnotation = $derived(
         $isEditingMode &&
             canEdit &&
             !annotationLabelContext.isOnAnnotationDetailsView &&
-            isDeleteToolActive
+            !annotationLabelContext.isDrawing &&
+            !annotationLabelContext.isMovingAnnotation &&
+            (activeTool === undefined || !isAssistedLabelingStatus(activeTool))
     );
 
     /** Delete or Backspace deletes the selected annotation while editing. */
@@ -179,7 +202,7 @@
         if (event.defaultPrevented) return;
         if (!isDeleteKey(event) || !canDeleteAnnotation) return;
         const annotationId = annotationLabelContext.annotationId;
-        const annotation = sample.annotations?.find((a) => a.sample_id === annotationId);
+        const annotation = editedAnnotations.find((a) => a.sample_id === annotationId);
         if (!annotation) return;
 
         event.preventDefault();
@@ -264,7 +287,7 @@
         });
     };
 
-    let annotationsToShow = $derived(sample?.annotations ? getAnnotations(sample.annotations) : []);
+    let annotationsToShow = $derived(getAnnotations(editedAnnotations));
 
     const datasetCollection = $derived(page.data.collection);
 
@@ -327,11 +350,18 @@
                 {@render breadcrumb({ collection: datasetCollection })}
             {/if}
             <div class="flex items-center gap-1">
+                {@render headerActions?.()}
                 <BreadcrumbHeaderActions {collectionId} />
                 <SidePanelToggleButton />
             </div>
         </div>
         <Separator class="bg-border-hard" />
+        {#if notice}
+            <!-- Hidden when the slot renders nothing, so it adds no gap. -->
+            <div class="empty:hidden" data-ignore-shortcuts>
+                {@render notice()}
+            </div>
+        {/if}
 
         <div class="flex min-h-0 flex-1 gap-4">
             <div class="flex-1">
@@ -382,7 +412,7 @@
                 {:else}
                     <SampleDetailsSidePanel
                         bind:annotationsIdsToHide
-                        {sample}
+                        sample={{ ...sample, annotations: editedAnnotations }}
                         onUpdate={refetch}
                         {collectionId}
                         {isPanModeEnabled}

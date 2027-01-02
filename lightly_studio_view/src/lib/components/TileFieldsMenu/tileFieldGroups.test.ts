@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { TileFieldId } from '$lib/utils';
+import type { TileFieldId } from '#lib/utils/index.ts';
 import {
     getImageTileFieldGroups,
     getOptionsForFieldIds,

@@ -7,7 +7,7 @@ const { lastAnnotationSource } = vi.hoisted(() => ({
     lastAnnotationSource: { store: null as unknown as ReturnType<typeof writable> }
 }));
 
-vi.mock('$lib/hooks/useGlobalStorage', async () => {
+vi.mock('#lib/hooks/useGlobalStorage.ts', async () => {
     const { writable } = await import('svelte/store');
     lastAnnotationSource.store = writable<Record<string, string>>({});
     const store = lastAnnotationSource.store as ReturnType<typeof writable<Record<string, string>>>;

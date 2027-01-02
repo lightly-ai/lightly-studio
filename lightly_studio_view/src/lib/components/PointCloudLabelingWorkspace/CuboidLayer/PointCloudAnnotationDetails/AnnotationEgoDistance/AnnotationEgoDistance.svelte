@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { Typography } from '$lib/components/Typography';
-    import { formatDistance } from '$lib/components/PointCloudLabelingWorkspace/EgoRange';
+    import { Typography } from '#lib/components/Typography/index.ts';
+    import { formatDistance } from '#lib/components/PointCloudLabelingWorkspace/EgoRange/index.ts';
 
     interface Props {
         meters: number;

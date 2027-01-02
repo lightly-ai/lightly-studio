@@ -134,13 +134,13 @@ class TestImageSample:
             sample_type=SampleType.IMAGE, sample_fields=[(SAMPLE_ID, {"width": 10})]
         )
 
-    def test_set_field__not_supported(self, mocker: MockerFixture) -> None:
+    def test_set_field__transport_error(self, mocker: MockerFixture) -> None:
         transport = mocker.MagicMock()
-        transport.samples.update_fields.side_effect = NotImplementedError
+        transport.samples.update_fields.side_effect = ValueError("cannot set")
         mocker.patch.object(active_transport._active, "transport", transport)
         sample = ImageSample(record=_record(tags=[]))
 
-        with pytest.raises(NotImplementedError):
+        with pytest.raises(ValueError, match="cannot set"):
             sample.width = 10
         assert sample.width == WIDTH
 

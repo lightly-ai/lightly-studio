@@ -85,3 +85,21 @@ def test_create__missing_recording(db_session: Session) -> None:
             collection_id=collection.collection_id,
             recording_id=uuid.uuid4(),
         )
+
+
+def test_create__recording_in_other_dataset(db_session: Session) -> None:
+    collection = create_collection(session=db_session, sample_type=SampleType.SEQUENCE)
+    other = create_collection(session=db_session, sample_type=SampleType.SEQUENCE)
+    recording_id = recording_resolver.create(
+        session=db_session,
+        dataset_id=other.dataset_id,
+        uri="/bags/drive_001.mcap",
+        format_=RecordingFormat.MCAP,
+    )
+
+    with pytest.raises(ValueError, match=r"is not in the dataset of collection"):
+        mcap_group_sequence_resolver.create(
+            session=db_session,
+            collection_id=collection.collection_id,
+            recording_id=recording_id,
+        )

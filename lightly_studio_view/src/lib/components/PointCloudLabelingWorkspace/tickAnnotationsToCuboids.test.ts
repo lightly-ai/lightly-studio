@@ -1,4 +1,4 @@
-import type { AnnotationView } from '$lib/api/lightly_studio_local/types.gen';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/types.gen.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { tickAnnotationsToClasses, tickAnnotationsToCuboids } from './tickAnnotationsToCuboids';
 

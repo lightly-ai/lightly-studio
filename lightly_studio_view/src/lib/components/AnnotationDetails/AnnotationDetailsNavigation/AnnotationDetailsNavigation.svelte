@@ -1,11 +1,11 @@
 <script lang="ts">
     import { page } from '$app/state';
     import { goto } from '$app/navigation';
-    import { routeHelpers } from '$lib/routes';
-    import SteppingNavigation from '$lib/components/SteppingNavigation/SteppingNavigation.svelte';
-    import { useAdjacentAnnotations } from '$lib/hooks/useAdjacentAnnotations/useAdjacentAnnotations';
-    import { useEvaluationRuns } from '$lib/hooks';
-    import { Tooltip } from '$lib/components/ui/tooltip';
+    import { routeHelpers } from '#lib/routes.ts';
+    import SteppingNavigation from '#lib/components/SteppingNavigation/SteppingNavigation.svelte';
+    import { useAdjacentAnnotations } from '#lib/hooks/useAdjacentAnnotations/useAdjacentAnnotations.svelte.ts';
+    import { useEvaluationRuns } from '#lib/hooks/index.ts';
+    import { Tooltip } from '#lib/components/ui/tooltip/index.ts';
     import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 
     const STALE_WARNING =
@@ -24,16 +24,15 @@
     const collectionType = $derived(page.params.collection_type!);
     const annotationId = $derived(page.params.annotationId!);
 
-    const { query: sampleAdjacentQuery, sortBy: adjacentSortBy } = $derived(
-        useAdjacentAnnotations({
-            sampleId: annotationId,
-            collectionId
-        })
-    );
+    const adjacentAnnotations = useAdjacentAnnotations(() => ({
+        sampleId: annotationId,
+        collectionId
+    }));
+    const sampleAdjacentQuery = adjacentAnnotations.query;
 
     // Only the run the prev/next sequence is ordered by matters: any other stale run leaves it
     // intact.
-    const activeRunId = $derived(adjacentSortBy?.evaluation_run_id ?? null);
+    const activeRunId = $derived(adjacentAnnotations.sortBy?.evaluation_run_id ?? null);
     const runsQuery = useEvaluationRuns(() => ({
         datasetId: collectionDatasetId,
         enabled: activeRunId !== null
@@ -52,7 +51,7 @@
                     annotationId: sampleAdjacentQuery.data?.next_sample_id
                 }),
                 {
-                    invalidateAll: true
+                    refreshAll: true
                 }
             );
         }
@@ -68,7 +67,7 @@
                     annotationId: sampleAdjacentQuery.data?.previous_sample_id
                 }),
                 {
-                    invalidateAll: true
+                    refreshAll: true
                 }
             );
         }

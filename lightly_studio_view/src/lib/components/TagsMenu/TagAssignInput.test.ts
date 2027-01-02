@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import TagAssignInput from './TagAssignInput.svelte';
-import type { TagView } from '$lib/services/types';
+import type { TagView } from '#lib/services/types.ts';
 
 const defaultProps = {
     options: [

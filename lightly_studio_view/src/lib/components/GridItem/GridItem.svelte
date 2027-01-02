@@ -2,8 +2,8 @@
     import type { Snippet } from 'svelte';
     import GridItemTag from './GridItemTag.svelte';
     import { DRAG_PREVIEW_OFFSET_PX, type GridItemDragData } from './GridItem.constants';
-    import { useGridItemDrag } from '$lib/hooks/useGridItemDrag/useGridItemDrag.svelte';
-    import { getGridFocusContext } from '$lib/components/Grid';
+    import { useGridItemDrag } from '#lib/hooks/useGridItemDrag/useGridItemDrag.svelte.ts';
+    import { getGridFocusContext } from '#lib/components/Grid/index.ts';
 
     let {
         children,

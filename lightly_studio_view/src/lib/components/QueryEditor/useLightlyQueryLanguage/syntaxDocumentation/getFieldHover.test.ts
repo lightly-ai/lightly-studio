@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { makeSyntaxDocModel } from './testModel';
+import { makeSyntaxDocModel } from './syntaxDocumentation.testHelpers';
 
 vi.mock('monaco-editor', () => ({
     Range: class Range {

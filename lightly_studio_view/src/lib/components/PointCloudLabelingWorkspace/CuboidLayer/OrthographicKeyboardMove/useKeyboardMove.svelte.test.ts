@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Object3D, OrthographicCamera } from 'three';
 import { render } from '@testing-library/svelte';
-import KeyboardMoveHarness from './KeyboardMoveHarness.svelte';
+import KeyboardMoveHarness from './KeyboardMoveHarness.test.svelte';
 
 const mocks = vi.hoisted(() => ({
     useThrelte: vi.fn(),

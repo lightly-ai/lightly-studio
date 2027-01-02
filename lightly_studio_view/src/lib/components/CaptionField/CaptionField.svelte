@@ -1,10 +1,10 @@
 <script lang="ts">
     import { page } from '$app/state';
-    import { useCaption } from '$lib/hooks/useCaption/useCaption';
+    import { useCaption } from '#lib/hooks/useCaption/useCaption.ts';
     import Check from '@lucide/svelte/icons/check';
     import Trash2 from '@lucide/svelte/icons/trash-2';
-    import type { CaptionView } from '$lib/api/lightly_studio_local';
-    import { Button } from '$lib/components';
+    import type { CaptionView } from '#lib/api/lightly_studio_local/index.ts';
+    import { Button } from '#lib/components/index.ts';
 
     const {
         caption: captionProp,
@@ -20,12 +20,7 @@
 
     const sampleId = $derived(captionProp.sample_id);
 
-    const { updateCaptionText } = $derived(
-        useCaption({
-            sampleId,
-            onUpdate
-        })
-    );
+    const { updateCaptionText } = useCaption(() => ({ sampleId, onUpdate }));
 
     const caption = $derived(captionProp);
 

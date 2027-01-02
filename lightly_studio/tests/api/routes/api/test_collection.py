@@ -17,13 +17,15 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_OK,
 )
 from lightly_studio.models.collection import SampleType
-from lightly_studio.resolvers import collection_resolver
+from lightly_studio.resolvers import annotation_resolver, collection_resolver
 from tests.api.dependencies import helpers
 from tests.helpers_resolvers import (
     ImageStub,
     create_collection,
     create_embedding_model,
+    create_image,
     create_images,
+    create_source_annotations,
 )
 
 
@@ -90,6 +92,24 @@ def test_delete_collection(test_client: TestClient, db_session: Session) -> None
     # Verify the collection is deleted
     response = client.get(f"/api/collections/{collection_id}")
     assert response.status_code == HTTP_STATUS_NOT_FOUND
+
+
+def test_delete_collection__with_annotations_is_rejected(
+    test_client: TestClient, db_session: Session
+) -> None:
+    # The delete does not name the annotations that it removes, so it must not delete any.
+    collection = create_collection(session=db_session)
+    image = create_image(session=db_session, collection_id=collection.collection_id)
+    [annotation] = create_source_annotations(
+        session=db_session, image=image, source_name="predictions", count=1
+    )
+    annotation_id = annotation.sample_id
+
+    response = test_client.delete(f"/api/collections/{annotation.annotation_collection_id}")
+
+    assert response.status_code == HTTP_STATUS_CONFLICT
+    db_session.rollback()
+    assert annotation_resolver.get_by_id(session=db_session, annotation_id=annotation_id)
 
 
 def test_delete_collection__with_group_component_definition(

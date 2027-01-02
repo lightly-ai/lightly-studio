@@ -14,6 +14,8 @@ from lightly_studio.resolvers import (
 from lightly_studio.services.annotations_service.update_annotation_label import (
     update_annotation_label,
 )
+from lightly_studio.write_recorder.action_type import ActionType
+from lightly_studio.write_recorder.entity_type import EntityType
 from tests.conftest import AnnotationsTestData
 from tests.helpers_resolvers import (
     create_annotation,
@@ -21,6 +23,7 @@ from tests.helpers_resolvers import (
     create_collection,
     create_image,
 )
+from tests.write_recorder.helpers import ListRecorder
 
 
 def test_update_annotation_label_with_existing_label(
@@ -125,3 +128,25 @@ def test_update_annotation_label__marks_evaluation_run_stale(db_session: Session
     refreshed = evaluation_run_resolver.get_by_id(session=db_session, evaluation_id=run.id)
     assert refreshed is not None
     assert refreshed.stale_since is not None
+
+
+def test_update_annotation_label__records_update(
+    db_session: Session, list_recorder: ListRecorder
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image = create_image(session=db_session, collection_id=collection_id)
+    label = create_annotation_label(
+        session=db_session, root_collection_id=collection_id, label_name="cat"
+    )
+    annotation_id = create_annotation(
+        session=db_session,
+        collection_id=collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+    ).sample_id
+
+    update_annotation_label(session=db_session, annotation_id=annotation_id, label_name="dog")
+
+    [action] = list_recorder.actions
+    assert action.action_type == ActionType.ANNOTATION_UPDATE_CLASS
+    assert action.changed_ids == {EntityType.ANNOTATION: {annotation_id}}

@@ -4,18 +4,18 @@ import {
     readAnnotationLabelsWithCountsOptions,
     readCollectionHierarchyOptions,
     updateAnnotationLabelMutation
-} from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+} from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import type {
     CreateAnnotationLabelResponse,
     ReadAnnotationLabelsWithCountsResponse
-} from '$lib/api/lightly_studio_local/types.gen';
+} from '#lib/api/lightly_studio_local/types.gen.ts';
 import {
     createMutation,
     createQuery,
     useQueryClient,
     type CreateQueryResult
 } from '@tanstack/svelte-query';
-import { useGlobalStorage, useRecentClasses } from '$lib/hooks';
+import { useGlobalStorage, useRecentClasses } from '#lib/hooks/index.ts';
 import { toast } from 'svelte-sonner';
 
 interface UseAnnotationClassesParams {

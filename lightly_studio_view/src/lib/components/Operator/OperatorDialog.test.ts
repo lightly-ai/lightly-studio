@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { APP_ROUTES } from '$lib/routes';
-import { useVideoFramesBounds } from '$lib/hooks';
-import { executeOperator } from '$lib/api/lightly_studio_local';
+import { APP_ROUTES } from '#lib/routes.ts';
+import { useVideoFramesBounds } from '#lib/hooks/index.ts';
+import { executeOperator } from '#lib/api/lightly_studio_local/index.ts';
 import OperatorDialog from './OperatorDialog.svelte';
 
 const { page } = await vi.hoisted(async () => {
@@ -33,13 +33,13 @@ vi.mock('$app/state', async () => {
 vi.mock('@tanstack/svelte-query', () => ({
     useQueryClient: () => ({ invalidateQueries: vi.fn() })
 }));
-vi.mock('$lib/api/lightly_studio_local', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/api/lightly_studio_local')>()),
+vi.mock('#lib/api/lightly_studio_local/index.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/api/lightly_studio_local/index.ts')>()),
     readTags: vi.fn().mockResolvedValue({ data: [] }),
     getOperatorParameters: vi.fn().mockResolvedValue({ data: [] }),
     executeOperator: vi.fn()
 }));
-vi.mock('$lib/hooks/usePostHog', () => ({ usePostHog: () => ({ trackEvent: vi.fn() }) }));
+vi.mock('#lib/hooks/usePostHog.ts', () => ({ usePostHog: () => ({ trackEvent: vi.fn() }) }));
 
 const setPage = (routeId: string | null, collectionType: string, collectionId: string) =>
     page.set({

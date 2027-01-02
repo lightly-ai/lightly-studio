@@ -4,16 +4,16 @@ import { toast } from 'svelte-sonner';
 import {
     getTickDetailsQueryKey,
     readAnnotationLabelsOptions
-} from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import { HISTORY_REQUEST, type ReversibleAction } from '$lib/hooks/useReversibleActions';
-import { createAnnotationIdMap } from '$lib/services/annotationIdMap';
+} from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import { HISTORY_REQUEST, type ReversibleAction } from '#lib/hooks/useReversibleActions.ts';
+import { createAnnotationIdMap } from '#lib/services/annotationIdMap.ts';
 import { useUpdateCuboidClass } from './useUpdateCuboidClass.svelte';
 
 const { updateAnnotations } = vi.hoisted(() => ({ updateAnnotations: vi.fn() }));
 const queryClient = new QueryClient();
 
-vi.mock('$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation', () => ({
+vi.mock('#lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation.ts', () => ({
     useUpdateAnnotationsMutation: () => ({ updateAnnotations })
 }));
 vi.mock('@tanstack/svelte-query', async (importOriginal) => ({

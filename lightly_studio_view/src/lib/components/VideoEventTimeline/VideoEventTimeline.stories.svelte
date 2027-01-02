@@ -1,7 +1,7 @@
 <script module lang="ts">
     import { defineMeta } from '@storybook/addon-svelte-csf';
     import VideoEventTimeline from './VideoEventTimeline.svelte';
-    import { toVideoEvents } from '$lib/utils';
+    import { toVideoEvents } from '#lib/utils/index.ts';
 
     const { Story } = defineMeta({
         title: 'Components/VideoEventTimeline',

@@ -59,14 +59,3 @@ def apply_similarity_join(
         sample_id_column == col(SampleEmbeddingTable.sample_id),
     )
     return query.where(col(SampleEmbeddingTable.embedding_model_id) == embedding_model_id)
-
-
-def apply_ordering(
-    query: QueryType,
-    distance_expr: ColumnElement[float] | None,
-    default_order_column: Any,
-) -> QueryType:
-    """Apply ordering: by distance_expr if similarity search, else by default column ascending."""
-    if distance_expr is not None:
-        return query.order_by(distance_expr)
-    return query.order_by(col(default_order_column).asc())

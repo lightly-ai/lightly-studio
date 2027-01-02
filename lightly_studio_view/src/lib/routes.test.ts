@@ -5,6 +5,7 @@ import {
     APP_ROUTES,
     isImagesRoute,
     isAnnotationsRoute,
+    isCaptionsRoute,
     isVideosRoute,
     isVideoFramesRoute,
     isGroupsRoute,
@@ -39,6 +40,10 @@ describe('routes', () => {
 
             it('annotations route is classified as a grid route', () => {
                 expect(isAnnotationsRoute(APP_ROUTES.annotations)).toBe(true);
+            });
+
+            it('captions route is classified as a grid route', () => {
+                expect(isCaptionsRoute(APP_ROUTES.captions)).toBe(true);
             });
 
             it('videos route is classified as a grid route', () => {
@@ -89,6 +94,56 @@ describe('routes', () => {
         const testDatasetId = 'root-123';
         const testCollectionType = 'image';
         const testCollectionId = '123';
+
+        it('should generate the home route', () => {
+            expect(routeHelpers.toHome()).toBe('/');
+        });
+
+        it.each([
+            ['toCollectionHome', ''],
+            ['toCaptions', '/captions'],
+            ['toVideos', '/videos'],
+            ['toFrames', '/frames'],
+            ['toGroups', '/groups']
+        ] as const)('%s should generate the correct route', (helperName, expectedSuffix) => {
+            expect(
+                routeHelpers[helperName](testDatasetId, testCollectionType, testCollectionId)
+            ).toBe(`/datasets/root-123/image/123${expectedSuffix}`);
+        });
+
+        it.each([
+            [{}, ''],
+            [{ frameNumber: 0 }, '?frame_number=0'],
+            [{ frameNumber: 7, groupId: 'group-1' }, '?frame_number=7&group_id=group-1']
+        ])('should generate the video details route with %o', (options, expectedQuery) => {
+            expect(
+                routeHelpers.toVideosDetails({
+                    datasetId: testDatasetId,
+                    collectionType: 'video',
+                    collectionId: testCollectionId,
+                    sampleId: '456',
+                    ...options
+                })
+            ).toBe(`/datasets/root-123/video/123/videos/456${expectedQuery}`);
+        });
+
+        it.each([
+            [false, ''],
+            [true, '?from_video=true']
+        ])(
+            'should generate the frame details route when opened from videos is %s',
+            (isFromVideos, expectedQuery) => {
+                expect(
+                    routeHelpers.toFramesDetails(
+                        testDatasetId,
+                        'video_frame',
+                        testCollectionId,
+                        '456',
+                        isFromVideos
+                    )
+                ).toBe(`/datasets/root-123/video_frame/123/frames/456${expectedQuery}`);
+            }
+        );
 
         it('should generate correct images route', () => {
             expect(routeHelpers.toImages(testDatasetId, testCollectionType, testCollectionId)).toBe(

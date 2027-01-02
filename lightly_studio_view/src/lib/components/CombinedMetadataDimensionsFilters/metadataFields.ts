@@ -1,5 +1,5 @@
-import type { CategoricalMetadataValue, MetadataBounds } from '$lib/services/types';
-import { formatFloat } from '$lib/utils';
+import type { CategoricalMetadataValue, MetadataBounds } from '#lib/services/types.ts';
+import { formatFloat } from '#lib/utils/index.ts';
 
 export type Range = MetadataBounds[string];
 export type RangeSource = 'dimension' | 'video' | 'frame' | 'numeric';

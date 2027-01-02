@@ -1,7 +1,10 @@
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { describe, it, expect, vi } from 'vitest';
 import type { ComponentProps } from 'svelte';
-import type { LabelingModelView, ModelAnnotationPreview } from '$lib/api/lightly_studio_local';
+import type {
+    LabelingModelView,
+    ModelAnnotationPreview
+} from '#lib/api/lightly_studio_local/index.ts';
 import LabelWithModelPopUp from './LabelWithModelPopUp.svelte';
 
 type LabelWithModel = ComponentProps<typeof LabelWithModelPopUp>['labelWithModel'];

@@ -1,8 +1,8 @@
 <script lang="ts">
     import ChevronDown from '@lucide/svelte/icons/chevron-down';
     import PanelBottom from '@lucide/svelte/icons/panel-bottom';
-    import { Button } from '$lib/components';
-    import { Badge } from '$lib/components/ui/badge';
+    import { Button } from '#lib/components/index.ts';
+    import { Badge } from '#lib/components/ui/badge/index.ts';
 
     interface Props {
         /** The props the popover gives its trigger. */

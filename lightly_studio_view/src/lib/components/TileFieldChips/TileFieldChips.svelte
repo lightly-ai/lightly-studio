@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { Tooltip } from '$lib/components/ui/tooltip';
-    import { cn } from '$lib/utils';
+    import { Tooltip } from '#lib/components/ui/tooltip/index.ts';
+    import { cn } from '#lib/utils/index.ts';
     import { countFittingChipsInRows } from './countFittingChipsInRows';
     import type { TileChip } from './getTileChips';
     import HiddenChipLines from './HiddenChipLines/HiddenChipLines.svelte';

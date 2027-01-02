@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Switch } from '$lib/components/ui/switch';
+    import { Switch } from '#lib/components/ui/switch/index.ts';
     import { SettingsFieldRow } from '../SettingsFieldRow';
 
     interface Props {

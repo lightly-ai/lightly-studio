@@ -129,13 +129,6 @@ export class AnnotationsPage {
                 response.request().url().includes('/tags') &&
                 response.status() === 201
         );
-        const assignTagResponsePromise = this.page.waitForResponse(
-            (response) =>
-                response.request().method() === 'POST' &&
-                response.url().includes('/add/samples') &&
-                response.status() >= 200 &&
-                response.status() < 300
-        );
 
         const tagInput = this.page.getByPlaceholder('Assign tag to selection');
         await expect(tagInput).toBeEnabled();
@@ -143,7 +136,6 @@ export class AnnotationsPage {
         await this.page.getByRole('button', { name: `Create "${tagName}"` }).click();
 
         await createTagResponsePromise;
-        await assignTagResponsePromise;
         await waitForRequestsToSettle(this.page, '/tags');
         await expect(this.getTagsMenuItem(tagName)).toBeVisible();
     }

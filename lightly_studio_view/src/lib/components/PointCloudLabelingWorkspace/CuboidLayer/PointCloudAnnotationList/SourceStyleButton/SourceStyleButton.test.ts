@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
     setSourceStyleDataset,
     useSourceStyles
-} from '$lib/components/PointCloudLabelingWorkspace/useSourceStyles';
+} from '#lib/components/PointCloudLabelingWorkspace/useSourceStyles/index.ts';
 import SourceStyleButton from './SourceStyleButton.svelte';
 
 let datasetCounter = 0;

@@ -3,11 +3,11 @@ import {
     buildCategoricalComparisonSeries,
     buildTagHistogramSeries,
     type DistributionSource
-} from '$lib/components/DatasetDistributionPanel';
-import type { CategoricalMetadataBucket } from '$lib/hooks/useCategoricalMetadataDistribution';
-import type { SampleTagMetadataDistributions } from '$lib/hooks/useMetadataDistributionsBySampleTags';
-import type { HistogramData, HistogramRange } from '$lib/components/Histogram';
-import type { CategoricalMetadataValue } from '$lib/services/types';
+} from '#lib/components/DatasetDistributionPanel/index.ts';
+import type { CategoricalMetadataBucket } from '#lib/hooks/useCategoricalMetadataDistribution/index.ts';
+import type { SampleTagMetadataDistributions } from '#lib/hooks/useMetadataDistributionsBySampleTags/index.ts';
+import type { HistogramData, HistogramRange } from '#lib/components/Histogram/index.ts';
+import type { CategoricalMetadataValue } from '#lib/services/types.ts';
 
 /** The metadata-key descriptors the collection reports. */
 interface MetadataInfo {

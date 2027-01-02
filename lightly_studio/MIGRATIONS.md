@@ -17,7 +17,7 @@ The `alembic_version` table stores the current revision id, not the product vers
 
 `cleanup_existing=True` on Postgres drops all tables (including `alembic_version`), then runs `upgrade head` on the empty database.
 
-`db_manager.connect_without_migrations()` is for a client that connects to the database of a server, for example `ls.connect()`. It does not create the database and applies no revisions. It raises an error if `alembic_version` is missing or is not at the head of the installed package.
+`db_manager.connect_without_migrations()` is for a process that connects to the database of a server and must not change its schema. It does not create the database and applies no revisions. It raises an error if `alembic_version` is missing or is not at the head of the installed package.
 
 ## Extension migrations
 

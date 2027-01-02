@@ -1,6 +1,6 @@
-import type { FrameView, SampleView, AnnotationView } from '$lib/api/lightly_studio_local';
-import { getColorByLabel, stripAlpha } from '$lib/utils';
-import calculateBinaryMaskFromRLE from '$lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/calculateBinaryMaskFromRLE';
+import type { FrameView, SampleView, AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import { getColorByLabel, stripAlpha } from '#lib/utils/index.ts';
+import calculateBinaryMaskFromRLE from '#lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/calculateBinaryMaskFromRLE.ts';
 
 interface UseVideoFrameAnnotationsParams {
     frames: FrameView[];

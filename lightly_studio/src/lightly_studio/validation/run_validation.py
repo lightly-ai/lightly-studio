@@ -56,7 +56,7 @@ def validate_object_detection(
         session=session,
         parent_sample_ids=list(sample_ids),
         annotation_collection_id=annotation_collection_id,
-        annotation_type=validators.get_annotation_type_for_task(_TASK_TYPE),
+        annotation_types=validators.get_annotation_types_for_task(_TASK_TYPE),
     )
     boxes_by_image = _boxes_by_image(annotations)
     image_by_id = {

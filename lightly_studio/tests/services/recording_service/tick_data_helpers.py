@@ -14,6 +14,7 @@ from lightly_studio.resolvers import group_resolver
 from tests import helpers_resolvers
 from tests.core.mcap import helpers as mcap_helpers
 from tests.resolvers.mcap_group_sequence_resolver import helpers
+from tests.resolvers.mcap_group_sequence_resolver.helpers import McapSequenceFixture
 
 # The video is one GOP: a black keyframe at 1.0 s, then gray, white and black frames.
 VIDEO_GRAY_LEVELS = (0, 128, 255, 0)
@@ -28,6 +29,7 @@ class TickFixture:
     sequence_id: UUID
     camera_channel_id: int
     lidar_channel_id: int
+    sequence: McapSequenceFixture
 
 
 def create_tick(session: Session, tmp_path: Path) -> TickFixture:
@@ -72,4 +74,5 @@ def create_tick(session: Session, tmp_path: Path) -> TickFixture:
         sequence_id=fixture.sample_id,
         camera_channel_id=channel_ids[mcap_helpers.CAMERA_VIDEO_TOPIC],
         lidar_channel_id=channel_ids[mcap_helpers.LIDAR_POINTS_TOPIC],
+        sequence=fixture,
     )

@@ -1,9 +1,9 @@
-import type { LabelingModelView } from '$lib/api/lightly_studio_local';
+import type { LabelingModelView } from '#lib/api/lightly_studio_local/index.ts';
 import {
     isAssistedLabelingStatus,
     type AssistedLabelingStatus,
     type ToolbarStatus
-} from '$lib/contexts/SampleDetailsToolbar.svelte';
+} from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
 
 export const toAssistedLabelingTool = (
     tool: ToolbarStatus | undefined

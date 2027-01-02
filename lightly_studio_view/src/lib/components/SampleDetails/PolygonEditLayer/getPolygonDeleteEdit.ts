@@ -1,11 +1,11 @@
-import type { PolygonEditKind } from '$lib/hooks';
+import type { PolygonEditKind } from '#lib/hooks/index.ts';
 import {
     ANNOTATION_LEVEL,
     deletePart,
     deleteVertex,
     type PolygonParts,
     type PolygonSelection
-} from '$lib/utils';
+} from '#lib/utils/index.ts';
 
 interface PolygonDeleteEdit {
     next: PolygonParts;

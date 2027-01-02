@@ -33,6 +33,24 @@ describe('getPlotRequestFilter', () => {
         });
     });
 
+    it('keeps all of a sequence filter except the region', () => {
+        const group_annotation_filter = {
+            filter_type: 'annotations',
+            annotation_label_ids: ['label-1']
+        };
+        const sample_filter = { tag_ids: ['t'], named_filters: { parity: ['even'] } };
+        const filter = {
+            filter_type: 'mcap_sequence',
+            sample_filter: { ...sample_filter, embedding_region: region },
+            group_annotation_filter
+        };
+        expect(getPlotRequestFilter(filter)).toEqual({
+            filter_type: 'mcap_sequence',
+            sample_filter,
+            group_annotation_filter
+        });
+    });
+
     it('gives the same request before and after a selection', () => {
         const before = { filter_type: 'image', sample_filter: { tag_ids: ['t'] } };
         const after = {

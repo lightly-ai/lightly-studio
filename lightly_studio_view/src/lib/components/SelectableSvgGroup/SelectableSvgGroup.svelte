@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { BoundingBox } from '$lib/types';
+    import type { BoundingBox } from '#lib/types.ts';
     import type { Snippet } from 'svelte';
 
     let {

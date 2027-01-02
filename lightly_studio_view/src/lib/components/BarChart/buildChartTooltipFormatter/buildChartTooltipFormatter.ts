@@ -1,5 +1,5 @@
 import escape from 'lodash-es/escape';
-import { formatPercent } from '$lib/utils';
+import { formatPercent } from '#lib/utils/index.ts';
 import type { CategoryCount, CategoryCountSeries } from '../types';
 import { categoryKey } from '../buildGroupedSeries';
 

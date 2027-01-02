@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
-    import { LazyTrigger } from '$lib/components/LazyTrigger';
-    import Spinner from '$lib/components/Spinner/Spinner.svelte';
+    import { LazyTrigger } from '#lib/components/LazyTrigger/index.ts';
+    import Spinner from '#lib/components/Spinner/Spinner.svelte';
 
     type GridContainerMessage = {
         loading?: string;

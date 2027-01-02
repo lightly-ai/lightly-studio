@@ -8,6 +8,7 @@ import logging
 import posixpath
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from uuid import UUID
 
@@ -31,13 +32,14 @@ from lightly_studio.core.file_outcome_report import (
 from lightly_studio.core.image import add_annotations
 from lightly_studio.dataset import remote_storage
 from lightly_studio.models.caption import CaptionCreate
+from lightly_studio.models.collection import SampleType
 from lightly_studio.models.image import AddImagesResult, ImageCreate
 from lightly_studio.resolvers import (
-    caption_resolver,
     image_resolver,
     sample_resolver,
     tag_resolver,
 )
+from lightly_studio.transport import active_transport
 from lightly_studio.transport.ingestion_transport import IngestionTransport
 from lightly_studio.type_definitions import PathLike
 from lightly_studio.utils import parallelize
@@ -46,8 +48,23 @@ logger = logging.getLogger(__name__)
 
 # Constants
 SAMPLE_BATCH_SIZE = 32  # Number of samples to process in a single batch
+# In remote mode each batch is one server job, and the client polls it once a second
+COCO_CAPTION_BATCH_SIZE = 200
 # Cloud backends read ahead 5-50 MiB by default. Use 256 KiB chunks for image probes.
 _IMAGE_PROBE_BLOCK_SIZE = 256 * 1024
+
+
+@dataclass(frozen=True)
+class LoadedImages:
+    """The input images of an ingestion that are in the collection.
+
+    Attributes:
+        created_sample_ids: The IDs of the samples that the ingestion created.
+        sample_ids: The IDs of all input images in the collection, also from an earlier run.
+    """
+
+    created_sample_ids: list[UUID]
+    sample_ids: list[UUID]
 
 
 class BrokenImageCollector:
@@ -222,7 +239,7 @@ def load_into_dataset_from_labelformat(  # noqa: PLR0913
     collection_name: str | None = None,
     limit: int | None = None,
     broken_image_collector: BrokenImageCollector | None = None,
-) -> list[UUID]:
+) -> LoadedImages:
     """Load samples and their annotations from a labelformat input into the dataset.
 
     Args:
@@ -236,7 +253,7 @@ def load_into_dataset_from_labelformat(  # noqa: PLR0913
             so its broken images share this run's report. When ``None``, one is created here.
 
     Returns:
-        A list of UUIDs of the created samples.
+        The created samples and all input images in the collection.
 
     Raises:
         AllInputFilesFailedError: If at least one file was attempted and every
@@ -276,33 +293,42 @@ def load_into_dataset_from_labelformat(  # noqa: PLR0913
     _record_outcomes(report=report, images=images, outcomes=result.outcomes)
     created_sample_ids = list(result.sample_ids.values())
 
-    # Phase 2: Annotation creation (only if samples were created)
-    if created_sample_ids:
+    # Phase 2: Annotate also existing images without annotations, e.g. after an interrupted run.
+    path_to_sample_id = _get_sample_ids_of_input(
+        root_collection_id=root_collection_id, images=images, result=result
+    )
+    existing_sample_ids = set(path_to_sample_id.values()) - set(created_sample_ids)
+    sample_ids_to_annotate = set(path_to_sample_id.values()) - _get_annotated_sample_ids(
+        root_collection_id=root_collection_id,
+        annotation_source=collection_name or SampleType.ANNOTATION.value.lower(),
+        sample_ids=existing_sample_ids,
+    )
+    if sample_ids_to_annotate:
         add_annotations.add_annotations_from_labelformat(
             root_collection_id=root_collection_id,
             input_labels=input_labels,
             images_root=images_root_abs,
             collection_name=collection_name,
-            restrict_to_sample_ids=set(created_sample_ids),
+            restrict_to_sample_ids=sample_ids_to_annotate,
         )
 
     report.log_summary()
     report.raise_if_all_failed()
-    return created_sample_ids
+    return LoadedImages(
+        created_sample_ids=created_sample_ids, sample_ids=list(path_to_sample_id.values())
+    )
 
 
-def load_into_dataset_from_coco_captions(  # noqa: PLR0913
-    session: Session,
+def load_into_dataset_from_coco_captions(
     ingestion: IngestionTransport,
     root_collection_id: UUID,
-    annotations_json: Path,
-    images_path: Path,
+    annotations_json: PathLike,
+    images_path: PathLike,
     limit: int | None = None,
-) -> list[UUID]:
+) -> LoadedImages:
     """Load samples and captions from a COCO captions file into the dataset.
 
     Args:
-        session: Database session for the captions.
         ingestion: The transport that adds the images.
         root_collection_id: Identifier of the root collection that receives the samples.
         annotations_json: Path to the COCO captions annotations file.
@@ -310,7 +336,7 @@ def load_into_dataset_from_coco_captions(  # noqa: PLR0913
         limit: Maximum number of samples to load. By default, all samples are loaded.
 
     Returns:
-        The list of newly created sample identifiers.
+        The created samples and all input images in the collection.
 
     Raises:
         AllInputFilesFailedError: If at least one file was attempted and every
@@ -331,6 +357,7 @@ def load_into_dataset_from_coco_captions(  # noqa: PLR0913
         annotations=coco_payload.get("annotations", [])
     )
 
+    images_root_abs = path_utils.normalize_path_root(path=images_path)
     images_to_add: list[ImageCreate] = []
     path_to_captions: dict[str, list[str]] = {}
     for image_info in images:
@@ -341,7 +368,7 @@ def load_into_dataset_from_coco_captions(  # noqa: PLR0913
         height = image_info["height"] if isinstance(image_info["height"], int) else 0
         image = ImageCreate(
             file_name=str(image_info["file_name"]),
-            file_path_abs=str(images_path / str(image_info["file_name"])),
+            file_path_abs=posixpath.join(images_root_abs, str(image_info["file_name"])),
             width=width,
             height=height,
         )
@@ -351,25 +378,39 @@ def load_into_dataset_from_coco_captions(  # noqa: PLR0913
 
     report = FileOutcomeReport()
     created_sample_ids: list[UUID] = []
-    # A rerun skips the images that exist, so an interrupted run must not leave many images
-    # without captions. Write the captions of each batch before the next batch.
+    input_path_to_sample_id: dict[str, UUID] = {}
+    # Write captions per batch; a rerun adds captions to existing images that have none.
     with tqdm(total=len(images_to_add), desc="Processing images", unit=" images") as progress:
-        for batch_start in range(0, len(images_to_add), SAMPLE_BATCH_SIZE):
-            batch = images_to_add[batch_start : batch_start + SAMPLE_BATCH_SIZE]
+        for batch_start in range(0, len(images_to_add), COCO_CAPTION_BATCH_SIZE):
+            batch = images_to_add[batch_start : batch_start + COCO_CAPTION_BATCH_SIZE]
             result = ingestion.add_images(collection_id=root_collection_id, images=batch)
             _record_outcomes(report=report, images=batch, outcomes=result.outcomes)
+            path_to_sample_id = _get_sample_ids_of_input(
+                root_collection_id=root_collection_id, images=batch, result=result
+            )
+            captioned_sample_ids = _get_captioned_sample_ids(
+                sample_ids=set(path_to_sample_id.values()) - set(result.sample_ids.values())
+            )
+            path_to_uncaptioned_sample_id = {
+                path: sample_id
+                for path, sample_id in path_to_sample_id.items()
+                if sample_id not in captioned_sample_ids
+            }
             _process_batch_captions(
-                session=session,
                 collection_id=root_collection_id,
-                created_path_to_id=result.sample_ids,
+                path_to_sample_id=path_to_uncaptioned_sample_id,
                 path_to_captions=path_to_captions,
             )
             created_sample_ids.extend(result.sample_ids.values())
+            input_path_to_sample_id.update(path_to_sample_id)
             progress.update(len(batch))
 
     report.log_summary()
     report.raise_if_all_failed()
-    return created_sample_ids
+    return LoadedImages(
+        created_sample_ids=created_sample_ids,
+        sample_ids=list(input_path_to_sample_id.values()),
+    )
 
 
 def tag_samples_by_directory(
@@ -461,6 +502,52 @@ def _group_captions_by_image_id(
             continue
         captions_by_image_id[image_id].append(caption_text)
     return captions_by_image_id
+
+
+def _get_sample_ids_of_input(
+    root_collection_id: UUID, images: Sequence[ImageCreate], result: AddImagesResult
+) -> dict[str, UUID]:
+    """Return the sample ID of each input image that is in the collection, by its path."""
+    present_paths = [
+        image.file_path_abs
+        for image, outcome in zip(images, result.outcomes, strict=True)
+        if outcome == FileOutcome.ALREADY_PRESENT
+    ]
+    existing_path_to_id = (
+        active_transport.get_transport().samples.get_image_ids_by_paths(
+            collection_id=root_collection_id, file_paths=present_paths
+        )
+        if present_paths
+        else {}
+    )
+    return {**existing_path_to_id, **result.sample_ids}
+
+
+def _get_annotated_sample_ids(
+    root_collection_id: UUID, annotation_source: str, sample_ids: set[UUID]
+) -> set[UUID]:
+    """Return the samples that have at least one annotation in the annotation source."""
+    if not sample_ids:
+        return set()
+    transport = active_transport.get_transport()
+    annotation_collection = transport.collections.get_by_name(
+        name=annotation_source, parent_collection_id=root_collection_id
+    )
+    if annotation_collection is None:
+        return set()
+    annotations = transport.annotations.get_by_sample_ids_and_collection(
+        sample_ids=list(sample_ids),
+        annotation_collection_id=annotation_collection.collection_id,
+    )
+    return {annotation.parent_sample_id for annotation in annotations}
+
+
+def _get_captioned_sample_ids(sample_ids: set[UUID]) -> set[UUID]:
+    """Return the samples that have at least one caption."""
+    if not sample_ids:
+        return set()
+    captions = active_transport.get_transport().captions.get(parent_sample_ids=list(sample_ids))
+    return {caption.parent_sample_id for caption in captions}
 
 
 def _probe_images(
@@ -595,18 +682,17 @@ def _create_batch_samples(
 
 
 def _process_batch_captions(
-    session: Session,
     collection_id: UUID,
-    created_path_to_id: Mapping[str, UUID],
+    path_to_sample_id: Mapping[str, UUID],
     path_to_captions: Mapping[str, list[str]],
 ) -> None:
     """Process captions for a batch of samples."""
-    if len(created_path_to_id) == 0:
+    if len(path_to_sample_id) == 0:
         return
 
     captions_to_create: list[CaptionCreate] = []
 
-    for sample_path, sample_id in created_path_to_id.items():
+    for sample_path, sample_id in path_to_sample_id.items():
         captions = path_to_captions[sample_path]
         if not captions:
             continue
@@ -618,6 +704,6 @@ def _process_batch_captions(
             )
             captions_to_create.append(caption)
 
-    caption_resolver.create_many(
-        session=session, parent_collection_id=collection_id, captions=captions_to_create
+    active_transport.get_transport().captions.add(
+        parent_collection_id=collection_id, captions=captions_to_create
     )

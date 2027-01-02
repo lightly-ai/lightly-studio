@@ -1,6 +1,7 @@
 import { flushSync } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local/types.gen';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/types.gen.ts';
+import type { CloudPointFrame } from '#lib/hooks/useCloudPointFrame/types.d.ts';
 import type { PointCloudWorkspaceContext } from '../provider/types';
 import { useWorkspaceSceneData } from './useWorkspaceSceneData.svelte';
 
@@ -11,12 +12,18 @@ const collectionsQuery = vi.hoisted(() => ({
         refetch: () => Promise.resolve()
     }
 }));
-vi.mock('$lib/hooks', () => ({ useAnnotationCollections: () => collectionsQuery.current }));
-vi.mock('$lib/hooks/useCustomLabelColors', async () => {
+vi.mock('#lib/hooks/index.ts', () => ({
+    useAnnotationCollections: () => collectionsQuery.current,
+    useLocalStorage: () => ({ subscribe: () => () => undefined })
+}));
+vi.mock('#lib/hooks/useCustomLabelColors.ts', async () => {
     const { writable } = await import('svelte/store');
     return { useCustomLabelColors: () => ({ customLabelColorsStore: writable({}) }) };
 });
-vi.mock('$lib/utils', () => ({ getColorByLabel: () => ({ color: '#00ff00' }) }));
+vi.mock('#lib/utils/index.ts', () => ({
+    getColorByLabel: () => ({ color: '#00ff00' }),
+    cn: () => ''
+}));
 
 function annotation(id: string, frameId = 'map'): AnnotationView {
     return {
@@ -46,7 +53,8 @@ function frame(frameId = 'map') {
     return {
         batch: { positions: new Float32Array(3), intensities: new Float32Array(1), count: 1 },
         channels: [{ frameId }],
-        bounds: null
+        bounds: null as null,
+        currentTickBatches: undefined as CloudPointFrame['currentTickBatches']
     };
 }
 
@@ -130,6 +138,33 @@ describe('scene snapshot consistency', () => {
         workspace.isShowingSensorFrames = true;
         flushSync();
         expect(data.cuboids.map(({ id }) => id)).toEqual(['sensor-box']);
+    });
+});
+
+describe('current tick points', () => {
+    it('keeps the same batch when annotations reload on the same accumulated frame', () => {
+        const { workspace, data } = setup();
+        const tickBatch = {
+            positions: new Float32Array(9),
+            intensities: new Float32Array(3),
+            count: 3
+        };
+        workspace.cloudPointFrame.data = {
+            ...frame(),
+            batch: tickBatch,
+            currentTickBatches: [tickBatch]
+        };
+        flushSync();
+        const points = data.currentTickPoints;
+
+        workspace.tickDetails.data = {
+            ...workspace.tickDetails.data,
+            annotations: [annotation('reloaded')]
+        };
+        flushSync();
+
+        expect(data.currentTickPoints).toBe(points);
+        expect(data.cuboids.map(({ id }) => id)).toEqual(['reloaded']);
     });
 });
 

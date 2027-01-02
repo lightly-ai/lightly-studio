@@ -466,6 +466,23 @@ def test_match_with_iou_matrix__pred_without_confidence_treated_as_zero() -> Non
     assert result.matches[0].pred_id == pred_with_conf_id
 
 
+def test_match_with_iou_matrix__zero_iou_never_matches() -> None:
+    pred_id, gt_id, label_id = uuid4(), uuid4(), uuid4()
+    preds = [
+        BoundingBox(
+            annotation_id=pred_id, x=0, y=0, width=10, height=10, label_id=label_id, confidence=0.9
+        )
+    ]
+    gts = [BoundingBox(annotation_id=gt_id, x=20, y=0, width=10, height=10, label_id=label_id)]
+    result = object_detection_metric.match_with_iou_matrix(
+        predictions=preds,
+        ground_truths=gts,
+        iou_matrix=np.array([[0.0]]),
+        iou_threshold=0.0,
+    )
+    assert (result.tp, result.fp, result.fn) == (0, 1, 1)
+
+
 def test_match_with_iou_matrix__all_preds_below_threshold() -> None:
     pred_first_id = uuid4()
     pred_second_id = uuid4()

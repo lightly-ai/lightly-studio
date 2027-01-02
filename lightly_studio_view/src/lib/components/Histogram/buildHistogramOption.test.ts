@@ -4,7 +4,7 @@ import { CustomChart } from 'echarts/charts';
 import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components';
 import { SVGRenderer } from 'echarts/renderers';
 import { buildHistogramOption, isBinInRange, renderHistogramBin } from './buildHistogramOption';
-import { normal, singleBin } from './fixtures';
+import { normal, singleBin } from './Histogram.testHelpers';
 
 echarts.use([CustomChart, GridComponent, LegendComponent, TooltipComponent, SVGRenderer]);
 

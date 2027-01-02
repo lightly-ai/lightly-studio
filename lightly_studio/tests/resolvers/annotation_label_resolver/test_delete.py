@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable
@@ -16,7 +18,7 @@ from tests.resolvers.evaluation_sample_metric_resolver import (
 )
 
 
-def test_delete__label_with_annotations_and_class_metrics(db_session: Session) -> None:
+def test_delete__label_with_class_metrics(db_session: Session) -> None:
     dataset = create_collection(session=db_session)
     run = evaluation_sample_metric_helpers.create_run(
         session=db_session, collection_id=dataset.collection_id
@@ -28,12 +30,6 @@ def test_delete__label_with_annotations_and_class_metrics(db_session: Session) -
         session=db_session, root_collection_id=dataset.collection_id, label_name="dog"
     ).annotation_label_id
     image = create_image(session=db_session, collection_id=dataset.collection_id)
-    create_annotation(
-        session=db_session,
-        collection_id=dataset.collection_id,
-        sample_id=image.sample_id,
-        annotation_label_id=cat_id,
-    )
     dog_annotation_id = create_annotation(
         session=db_session,
         collection_id=dataset.collection_id,
@@ -58,7 +54,6 @@ def test_delete__label_with_annotations_and_class_metrics(db_session: Session) -
         ],
     )
 
-    # The caller does not delete the annotations of the label first.
     assert annotation_label_resolver.delete(session=db_session, label_id=cat_id)
 
     assert annotation_label_resolver.get_by_id(session=db_session, label_id=cat_id) is None
@@ -68,3 +63,24 @@ def test_delete__label_with_annotations_and_class_metrics(db_session: Session) -
         session=db_session, evaluation_run_id=run.id
     )
     assert [metric.annotation_label_id for metric in metrics] == [dog_id]
+
+
+def test_delete__label_with_annotations_keeps_the_annotations(db_session: Session) -> None:
+    dataset = create_collection(session=db_session)
+    cat_id = create_annotation_label(
+        session=db_session, root_collection_id=dataset.collection_id, label_name="cat"
+    ).annotation_label_id
+    image = create_image(session=db_session, collection_id=dataset.collection_id)
+    cat_annotation_id = create_annotation(
+        session=db_session,
+        collection_id=dataset.collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=cat_id,
+    ).sample_id
+
+    with pytest.raises(IntegrityError):
+        annotation_label_resolver.delete(session=db_session, label_id=cat_id)
+    db_session.rollback()
+
+    annotations = db_session.exec(select(AnnotationBaseTable)).all()
+    assert [annotation.sample_id for annotation in annotations] == [cat_annotation_id]

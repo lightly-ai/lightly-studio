@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { TickView } from '$lib/api/lightly_studio_local/types.gen';
+import type { TickView } from '#lib/api/lightly_studio_local/types.gen.ts';
 import { getTrackExtent, proposeExtent, tickIndexAt, toSeqNumberRange } from './trackExtension';
 
 const ticks: TickView[] = [10, 11, 12, 13, 14].map((seq_number) => ({

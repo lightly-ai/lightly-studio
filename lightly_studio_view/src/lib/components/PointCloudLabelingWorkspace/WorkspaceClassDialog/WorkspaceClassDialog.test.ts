@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { writable } from 'svelte/store';
 import WorkspaceClassDialog from './WorkspaceClassDialog.svelte';
 
-vi.mock('$lib/hooks/useCanCreateAnnotationClass/useCanCreateAnnotationClass', () => ({
+vi.mock('#lib/hooks/useCanCreateAnnotationClass/useCanCreateAnnotationClass.ts', () => ({
     useCanCreateAnnotationClass: vi.fn(() => true)
 }));
 

@@ -1,6 +1,6 @@
 import type { SuperpixelMaskEditor } from '@lightly-ai/slic';
-import { maskToDataUrl } from '$lib/components/SampleAnnotation/utils';
-import parseColor from '$lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/parseColor';
+import { maskToDataUrl } from '#lib/components/SampleAnnotation/utils.ts';
+import parseColor from '#lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/parseColor.ts';
 
 interface PreviewProps {
     width: number;

@@ -1,6 +1,6 @@
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
-import { routeHelpers } from '$lib/routes';
+import { routeHelpers } from '#lib/routes.ts';
 
 interface Params {
     /** The collection of the route. On the annotations grid it is the source on screen. */
@@ -28,7 +28,7 @@ export const useFollowShownSource = (getParams: () => Params) => {
             // The collection layout redirects to the collection's own collection type.
             const collectionType = page.params.collection_type ?? 'image';
             return goto(routeHelpers.toCollectionHome(datasetId(), collectionType, collectionId), {
-                invalidateAll: true
+                refreshAll: true
             });
         }
     };

@@ -3,9 +3,9 @@
         Collapsible,
         CollapsibleContent,
         CollapsibleTrigger
-    } from '$lib/components/ui/collapsible';
+    } from '#lib/components/ui/collapsible/index.ts';
     import ChevronDown from '@lucide/svelte/icons/chevron-down';
-    import { AnnotationTargetRadio } from '$lib/components/AnnotationSource';
+    import { AnnotationTargetRadio } from '#lib/components/AnnotationSource/index.ts';
     import { slide } from 'svelte/transition';
     import type { Snippet } from 'svelte';
     import AnnotationVisibilityButton from '../AnnotationVisibilityButton';

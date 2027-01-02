@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { cn } from "$lib/utils/shadcn.js";
+	import { cn } from "#lib/utils/shadcn.js";
 	import { Popover as PopoverPrimitive } from "bits-ui";
-	import { usePortalTarget } from "$lib/contexts/PortalTarget";
+	import { usePortalTarget } from "#lib/contexts/PortalTarget.ts";
 
 	let {
 		ref = $bindable(null),

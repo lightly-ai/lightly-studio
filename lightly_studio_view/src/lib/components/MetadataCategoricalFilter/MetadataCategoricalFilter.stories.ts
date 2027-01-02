@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/sveltekit';
 import MetadataCategoricalFilter from './MetadataCategoricalFilter.svelte';
-import type { CategoricalMetadataBucket } from '$lib/hooks/useCategoricalMetadataDistribution/types';
+import type { CategoricalMetadataBucket } from '#lib/hooks/useCategoricalMetadataDistribution/types.ts';
 import { fn } from 'storybook/test';
 
 const buckets: CategoricalMetadataBucket[] = [

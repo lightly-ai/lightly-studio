@@ -1,6 +1,6 @@
 import { isEqual } from 'lodash-es';
 import { derived, readable, readonly, type Readable, type Writable } from 'svelte/store';
-import type { GetEmbeddings2dRequest } from '$lib/api/lightly_studio_local/types.gen';
+import type { GetEmbeddings2dRequest } from '#lib/api/lightly_studio_local/types.gen.ts';
 import type { PlotColorByType } from '../PlotColorByPopover/usePlotColorByType/usePlotColorByType';
 
 type ColorBy = GetEmbeddings2dRequest['color_by'];

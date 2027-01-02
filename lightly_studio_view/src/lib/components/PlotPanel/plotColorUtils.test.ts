@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getColorByLabel } from '$lib/utils';
+import { getColorByLabel } from '#lib/utils/index.ts';
 import {
     FILTERED_COLOR,
     getCategoryColors,

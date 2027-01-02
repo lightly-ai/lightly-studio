@@ -1,8 +1,8 @@
 <script lang="ts">
-    import { SortDirection } from '$lib/api/lightly_studio_local';
-    import { Select, type SelectItem } from '$lib/components/Select';
-    import { Button } from '$lib/components';
-    import { Tooltip } from '$lib/components/ui/tooltip';
+    import { SortDirection } from '#lib/api/lightly_studio_local/index.ts';
+    import { Select, type SelectItem } from '#lib/components/Select/index.ts';
+    import { Button } from '#lib/components/index.ts';
+    import { Tooltip } from '#lib/components/ui/tooltip/index.ts';
     import ArrowDown from '@lucide/svelte/icons/arrow-down';
     import ArrowUp from '@lucide/svelte/icons/arrow-up';
 

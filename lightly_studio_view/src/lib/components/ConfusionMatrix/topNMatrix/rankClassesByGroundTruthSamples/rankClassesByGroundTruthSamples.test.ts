@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { rankClassesByGroundTruthSamples } from './rankClassesByGroundTruthSamples';
-import { small3Classes } from '../../fixtures';
+import { small3Classes } from '../../ConfusionMatrix.testHelpers';
 
 describe('rankClassesByGroundTruthSamples', () => {
     it('ranks classes by ground-truth row totals, descending', () => {

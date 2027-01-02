@@ -1,13 +1,15 @@
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'svelte-sonner';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useEditLock } from '#lib/hooks/useEditLock/useEditLock.ts';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SampleDetailsClassificationSegment from './SampleDetailsClassificationSegment.svelte';
-import { AnnotationClassNotAvailableError } from '$lib/hooks/useCreateLabel/useCreateLabel';
-import SampleDetailsSidePanelAnnotation from '$lib/components/SampleDetails/SampleDetailsSidePanel/SampleDetailsSidePanelAnnotation/SampleDetailsSidePanelAnnotation.svelte';
+import { AnnotationClassNotAvailableError } from '#lib/hooks/useCreateLabel/useCreateLabel.ts';
+import SampleDetailsSidePanelAnnotation from '#lib/components/SampleDetails/SampleDetailsSidePanel/SampleDetailsSidePanelAnnotation/SampleDetailsSidePanelAnnotation.svelte';
+import { TEST_EDIT_LOCK_HOLDER } from '#lib/hooks/useEditLock/editLockHolder.testHelpers.ts';
 
-vi.mock('$lib/hooks/useSaveAnnotationClassColor/useSaveAnnotationClassColor.svelte', () => ({
+vi.mock('#lib/hooks/useSaveAnnotationClassColor/useSaveAnnotationClassColor.svelte.ts', () => ({
     useSaveAnnotationClassColor: () => ({ saveClassColor: vi.fn().mockResolvedValue(undefined) })
 }));
 
@@ -31,22 +33,22 @@ vi.mock('$app/state', () => ({
     page: { params: { dataset_id: 'dataset-1' }, data: { globalStorage: mocks } }
 }));
 
-vi.mock('$lib/hooks/useAnnotation/useAnnotation', () => ({
+vi.mock('#lib/hooks/useAnnotation/useAnnotation.ts', () => ({
     useAnnotation: () => ({ annotation: {}, refetch: vi.fn() })
 }));
 
-vi.mock('$lib/hooks/useAuth/useAuth', () => ({
+vi.mock('#lib/hooks/useAuth/useAuth.ts', () => ({
     default: () => ({ user: mocks.userRole ? { role: mocks.userRole } : undefined })
 }));
 
-// The classification segment imports useAnnotationCollections through the `$lib/hooks`
+// The classification segment imports useAnnotationCollections through the `#lib/hooks/index.ts`
 // barrel; mocking the underlying module replaces the barrel re-export too.
-vi.mock('$lib/hooks/useAnnotationCollections/useAnnotationCollections', () => ({
+vi.mock('#lib/hooks/useAnnotationCollections/useAnnotationCollections.ts', () => ({
     useAnnotationCollections: vi.fn(() => ({ data: mocks.collections, isSuccess: true }))
 }));
 
 // Drives the grid-filter seeded collapse: sources missing from the selection start collapsed.
-vi.mock('$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter', async () => {
+vi.mock('#lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter.ts', async () => {
     const { readable } = await import('svelte/store');
     return {
         useAnnotationCollectionsFilter: vi.fn(() => ({
@@ -58,7 +60,7 @@ vi.mock('$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilte
     };
 });
 
-vi.mock('$lib/hooks/useGlobalStorage', async () => {
+vi.mock('#lib/hooks/useGlobalStorage.ts', async () => {
     const { writable } = await import('svelte/store');
     const isEditingMode = writable(false);
     mocks.isEditingMode = isEditingMode;
@@ -70,7 +72,7 @@ vi.mock('$lib/hooks/useGlobalStorage', async () => {
     };
 });
 
-vi.mock('$lib/hooks/useSettings', async () => {
+vi.mock('#lib/hooks/useSettings.ts', async () => {
     const { writable } = await import('svelte/store');
     const enforceColoringByClassStore = writable(false);
     mocks.enforceColoringByClassStore = enforceColoringByClassStore;
@@ -84,7 +86,7 @@ vi.mock('$lib/hooks/useSettings', async () => {
 // The component reads annotationLabelContext (annotationSource to tag a new classification's
 // source, lastCreatedAnnotationId to keep its group expanded) and sets the last created id on
 // create; the real hook throws when rendered without a provider.
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', () => ({
     useAnnotationLabelContext: vi.fn(() => ({
         context: {
             annotationSource: null,
@@ -94,28 +96,28 @@ vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
     }))
 }));
 
-vi.mock('$lib/hooks/useAnnotationLabels/useAnnotationLabels', () => ({
+vi.mock('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts', () => ({
     useAnnotationLabels: vi.fn(() => ({ data: mocks.annotationLabels }))
 }));
 
-vi.mock('$lib/hooks/useCreateAnnotation/useCreateAnnotation', () => ({
+vi.mock('#lib/hooks/useCreateAnnotation/useCreateAnnotation.ts', () => ({
     useCreateAnnotation: vi.fn(() => ({ createAnnotation: mocks.createAnnotation }))
 }));
 
-vi.mock('$lib/hooks/useDeleteAnnotation/useDeleteAnnotation', () => ({
+vi.mock('#lib/hooks/useDeleteAnnotation/useDeleteAnnotation.ts', () => ({
     useDeleteAnnotation: vi.fn(() => ({ deleteAnnotation: mocks.deleteAnnotation }))
 }));
 
-vi.mock('$lib/hooks/useCreateLabel/useCreateLabel', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/hooks/useCreateLabel/useCreateLabel')>()),
+vi.mock('#lib/hooks/useCreateLabel/useCreateLabel.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/hooks/useCreateLabel/useCreateLabel.ts')>()),
     useCreateLabel: vi.fn(() => ({ createLabel: mocks.createLabel }))
 }));
 
-vi.mock('$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation', () => ({
+vi.mock('#lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation.ts', () => ({
     useUpdateAnnotationsMutation: vi.fn(() => ({ updateAnnotations: mocks.updateAnnotations }))
 }));
 
-vi.mock('$lib/hooks/useCollection/useCollection', () => ({
+vi.mock('#lib/hooks/useCollection/useCollection.ts', () => ({
     useCollectionWithChildren: vi.fn(() => ({ refetch: mocks.refetchRootCollection }))
 }));
 
@@ -123,7 +125,7 @@ vi.mock('svelte-sonner', () => ({
     toast: { success: vi.fn(), error: vi.fn() }
 }));
 
-vi.mock('$lib/hooks/useCustomLabelColors', async () => {
+vi.mock('#lib/hooks/useCustomLabelColors.ts', async () => {
     const { writable } = await import('svelte/store');
     return {
         useCustomLabelColors: () => ({
@@ -666,6 +668,19 @@ describe('SampleDetailsClassificationSegment', () => {
             expect(screen.getByTestId('empty-state-message')).toHaveTextContent(
                 'No classifications.'
             );
+        });
+
+        it('shows plain "No classifications." while the edit lock is not open', () => {
+            useEditLock().setEditLock('locked', TEST_EDIT_LOCK_HOLDER);
+            render(SampleDetailsClassificationSegment, { props: defaultProps });
+
+            expect(screen.getByTestId('empty-state-message')).toHaveTextContent(
+                /^No classifications\.$/
+            );
+        });
+
+        afterEach(() => {
+            useEditLock().setEditLock('open', TEST_EDIT_LOCK_HOLDER);
         });
     });
 });

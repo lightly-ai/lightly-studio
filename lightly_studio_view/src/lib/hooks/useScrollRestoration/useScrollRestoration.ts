@@ -1,5 +1,5 @@
 import { get } from 'svelte/store';
-import { useSessionStorage } from '$lib/hooks/useSessionStorage/useSessionStorage';
+import { useSessionStorage } from '#lib/hooks/useSessionStorage/useSessionStorage.ts';
 
 const initializationState = new Map<string, boolean>();
 

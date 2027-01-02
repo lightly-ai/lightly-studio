@@ -3,11 +3,11 @@ import {
     deleteRunMutation,
     getEvaluationRunsQueryKey,
     getEvaluationSampleMetricsInfoQueryKey
-} from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import { useImageFilters } from '$lib/hooks/useImageFilters/useImageFilters';
-import { useAnnotationSortBy } from '$lib/hooks/useAnnotationSortBy/useAnnotationSortBy';
-import { ANNOTATIONS_INFINITE_QUERY_KEY_ROOT } from '$lib/hooks/useAnnotationsInfinite';
-import type { ImageSortExpr } from '$lib/hooks';
+} from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import { useImageFilters } from '#lib/hooks/useImageFilters/useImageFilters.ts';
+import { useAnnotationSortBy } from '#lib/hooks/useAnnotationSortBy/useAnnotationSortBy.ts';
+import { ANNOTATIONS_INFINITE_QUERY_KEY_ROOT } from '#lib/hooks/useAnnotationsInfinite/index.ts';
+import type { ImageSortExpr } from '#lib/hooks/index.ts';
 import { get } from 'svelte/store';
 import { toast } from 'svelte-sonner';
 

@@ -1,5 +1,5 @@
 import { toast } from 'svelte-sonner';
-import type { AnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
+import type { AnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
 
 /**
  * Returns true, and tells the user why, when a new annotation must not be created: the sources

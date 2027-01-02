@@ -6,21 +6,26 @@ import {
     type UseMetadataFieldListParams
 } from './useMetadataFieldList.svelte';
 import { isFieldActive } from './metadataFields';
-import { useDimensions, useGlobalStorage, useVideoBounds, useVideoFramesBounds } from '$lib/hooks';
-import { getMetadataInfo } from '$lib/api/lightly_studio_local';
+import {
+    useDimensions,
+    useGlobalStorage,
+    useVideoBounds,
+    useVideoFramesBounds
+} from '#lib/hooks/index.ts';
+import { getMetadataInfo } from '#lib/api/lightly_studio_local/index.ts';
 
 const trackEvent = vi.fn();
-vi.mock('$lib/hooks', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/hooks')>()),
+vi.mock('#lib/hooks/index.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/hooks/index.ts')>()),
     usePostHog: () => ({ trackEvent })
 }));
-vi.mock('$lib/api/lightly_studio_local', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/api/lightly_studio_local')>()),
+vi.mock('#lib/api/lightly_studio_local/index.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/api/lightly_studio_local/index.ts')>()),
     getMetadataInfo: vi.fn(() => Promise.resolve({ data: undefined })),
     getFieldsBounds: vi.fn(() => Promise.resolve({ data: undefined })),
     getVideoFramesFieldsBounds: vi.fn(() => Promise.resolve({ data: undefined }))
 }));
-vi.mock('$lib/services/loadDimensionBounds', () => ({
+vi.mock('#lib/services/loadDimensionBounds.ts', () => ({
     loadDimensionBounds: vi.fn(() => Promise.resolve({ data: undefined }))
 }));
 

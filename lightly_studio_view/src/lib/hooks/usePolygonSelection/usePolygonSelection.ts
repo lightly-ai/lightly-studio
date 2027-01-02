@@ -1,5 +1,5 @@
 import { get, readonly, writable, type Readable } from 'svelte/store';
-import { stepUpPolygonSelection, type PolygonSelection } from '$lib/utils';
+import { stepUpPolygonSelection, type PolygonSelection } from '#lib/utils/index.ts';
 
 interface AnnotationPolygonSelection {
     annotationId: string;

@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('$app/environment', () => ({
+vi.mock('$app/env', () => ({
     browser: true
 }));
 
-vi.mock('$lib/version.json', () => ({
+vi.mock('#lib/version.json', () => ({
     version: '1.2.3'
 }));
 
@@ -22,6 +22,7 @@ const mockCapture = vi.fn();
 const mockRegister = vi.fn();
 const mockIdentify = vi.fn();
 const mockGetDistinctId = vi.fn();
+const mockCaptureException = vi.fn();
 
 vi.mock('posthog-js', () => ({
     default: {
@@ -29,7 +30,8 @@ vi.mock('posthog-js', () => ({
         capture: (...args: unknown[]) => mockCapture(...args),
         register: (...args: unknown[]) => mockRegister(...args),
         identify: (...args: unknown[]) => mockIdentify(...args),
-        get_distinct_id: () => mockGetDistinctId()
+        get_distinct_id: () => mockGetDistinctId(),
+        captureException: (...args: unknown[]) => mockCaptureException(...args)
     }
 }));
 
@@ -38,7 +40,7 @@ vi.mock('posthog-js', () => ({
 const mockGetFeatures = vi.fn();
 const mockGetAnalyticsConfig = vi.fn();
 
-vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({
+vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', () => ({
     getFeatures: (...args: unknown[]) => mockGetFeatures(...args),
     getAnalyticsConfig: (...args: unknown[]) => mockGetAnalyticsConfig(...args)
 }));
@@ -49,6 +51,7 @@ describe('usePostHog', () => {
         mockCapture.mockClear();
         mockRegister.mockClear();
         mockIdentify.mockClear();
+        mockCaptureException.mockClear();
         mockGetDistinctId.mockReset();
         // Nobody identified yet is the common OSS case: posthog holds an anonymous id.
         mockGetDistinctId.mockReturnValue(ANONYMOUS_ID);
@@ -61,6 +64,8 @@ describe('usePostHog', () => {
     it('should initialize PostHog with correct configuration', async () => {
         const { ready } = await freshPostHog();
         await ready;
+        // Import after freshPostHog(): the module reset makes new function objects.
+        const { keepOnlyExceptionTypes, removeUrlDetails } = await import('./usePostHog.helpers');
 
         expect(mockInit).toHaveBeenCalledWith('prod-key', {
             api_host: 'https://eu.i.posthog.com',
@@ -70,8 +75,11 @@ describe('usePostHog', () => {
             capture_exceptions: {
                 capture_unhandled_errors: true,
                 capture_unhandled_rejections: true,
-                capture_console_errors: true
-            }
+                capture_console_errors: false
+            },
+            enable_recording_console_log: false,
+            disable_capture_url_hashes: true,
+            before_send: [keepOnlyExceptionTypes, removeUrlDetails]
         });
         expect(mockRegister).toHaveBeenCalledWith({ app_version: '1.2.3' });
     });
@@ -179,10 +187,59 @@ describe('usePostHog', () => {
 
         expect(mockInit).not.toHaveBeenCalled();
     });
+
+    describe('captureException', () => {
+        it('should send an error after initialization', async () => {
+            const { usePostHog, captureException } = await freshModule();
+            await usePostHog().ready;
+            const error = new Error('boom');
+
+            captureException(error);
+
+            expect(mockCaptureException).toHaveBeenCalledExactlyOnceWith(error);
+        });
+
+        it('should send an early error after it identifies the visitor', async () => {
+            const { usePostHog, captureException } = await freshModule();
+            const error = new Error('boom');
+            captureException(error);
+            expect(mockCaptureException).not.toHaveBeenCalled();
+
+            await usePostHog().ready;
+
+            expect(mockCaptureException).toHaveBeenCalledExactlyOnceWith(error);
+            expect(mockIdentify).toHaveBeenCalledBefore(mockCaptureException);
+        });
+
+        it('should keep only the first 10 early errors', async () => {
+            const { usePostHog, captureException } = await freshModule();
+            const errors = Array.from({ length: 11 }, (_, index) => new Error(`boom ${index}`));
+            errors.forEach((error) => captureException(error));
+
+            await usePostHog().ready;
+
+            expect(mockCaptureException.mock.calls).toEqual(
+                errors.slice(0, 10).map((error) => [error])
+            );
+        });
+
+        it('should send nothing when analytics is off', async () => {
+            mockGetFeatures.mockResolvedValue({ data: [] });
+            const { usePostHog, captureException } = await freshModule();
+            captureException(new Error('early'));
+            await usePostHog().ready;
+
+            captureException(new Error('late'));
+
+            expect(mockCaptureException).not.toHaveBeenCalled();
+        });
+    });
 });
 
 /** Load a hook that has not been initialized yet, since the flag is module scoped. */
-const freshPostHog = async () => {
+const freshPostHog = async () => (await freshModule()).usePostHog();
+
+const freshModule = async () => {
     vi.resetModules();
-    return (await import('./usePostHog')).usePostHog();
+    return import('./usePostHog');
 };

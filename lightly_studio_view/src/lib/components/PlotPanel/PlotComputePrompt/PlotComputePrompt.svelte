@@ -1,8 +1,8 @@
 <script lang="ts">
     import ChartScatter from '@lucide/svelte/icons/chart-scatter';
     import LoaderCircle from '@lucide/svelte/icons/loader-circle';
-    import { Button } from '$lib/components/ui/button';
-    import { formatDuration } from '$lib/utils';
+    import { Button } from '#lib/components/ui/button/index.ts';
+    import { formatDuration } from '#lib/utils/index.ts';
     import type { PlotComputeView } from '../plotComputeGate';
 
     interface Props {

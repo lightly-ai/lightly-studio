@@ -7,7 +7,7 @@ describe('SaveAsToggle', () => {
         const onSaveAsChange = vi.fn();
         render(SaveAsToggle, { props: { saveAs: 'mask', onSaveAsChange } });
 
-        await fireEvent.click(screen.getByRole('button', { name: 'Save as Box' }));
+        await fireEvent.click(screen.getByRole('button', { name: 'Save as Bounding box' }));
 
         expect(onSaveAsChange).toHaveBeenCalledWith('box');
     });

@@ -4,10 +4,10 @@ import {
     useCategoricalMetadataDistribution,
     useMetadataFilters,
     useNumericMetadataDistribution
-} from '$lib/hooks';
+} from '#lib/hooks/index.ts';
 import { useVideoMetadataDistributionSource } from './useVideoMetadataDistributionSource.svelte';
 
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     useCategoricalMetadataDistribution: vi.fn(),
     useMetadataFilters: vi.fn(),
     useNumericMetadataDistribution: vi.fn()

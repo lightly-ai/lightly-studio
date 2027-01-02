@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import type { PolygonParts, PolygonSelection } from '$lib/utils';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import type { PolygonParts, PolygonSelection } from '#lib/utils/index.ts';
 import { usePolygonDeleteKey } from './usePolygonDeleteKey';
 
 const { labelContext, setAnnotationId, deleteWithUndo } = vi.hoisted(() => {
@@ -20,10 +20,10 @@ const { labelContext, setAnnotationId, deleteWithUndo } = vi.hoisted(() => {
     };
 });
 
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', () => ({
     useAnnotationLabelContext: () => ({ context: labelContext, setAnnotationId })
 }));
-vi.mock('$lib/hooks/useDeleteAnnotationWithUndo/useDeleteAnnotationWithUndo.svelte', () => ({
+vi.mock('#lib/hooks/useDeleteAnnotationWithUndo/useDeleteAnnotationWithUndo.svelte.ts', () => ({
     useDeleteAnnotationWithUndo: () => ({ deleteWithUndo })
 }));
 

@@ -1,4 +1,4 @@
-import type { CategoryCount } from '$lib/components/BarChart';
+import type { CategoryCount } from '#lib/components/BarChart/index.ts';
 import type { DistributionConfig } from './types';
 
 /**

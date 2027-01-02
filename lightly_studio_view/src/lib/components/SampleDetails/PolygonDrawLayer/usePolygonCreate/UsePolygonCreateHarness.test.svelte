@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { AnnotationView } from '$lib/api/lightly_studio_local';
+    import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
     import type { PendingChange } from '../../pendingChange';
     import { usePolygonCreate } from './usePolygonCreate.svelte';
 

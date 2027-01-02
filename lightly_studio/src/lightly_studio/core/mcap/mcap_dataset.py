@@ -2,17 +2,13 @@
 
 from __future__ import annotations
 
-import tempfile
 from collections.abc import Sequence
-from pathlib import Path
 from typing import Self
 from uuid import UUID
 
-from sqlmodel import Session
-
 from lightly_studio.analytics import ingest_tracking
 from lightly_studio.analytics.ingest_tracking import IngestFormat
-from lightly_studio.core import dataset
+from lightly_studio.core import dataset, path_utils
 from lightly_studio.core.dataset import DEFAULT_DATASET_NAME
 from lightly_studio.core.mcap import (
     add_labels,
@@ -26,21 +22,10 @@ from lightly_studio.core.mcap.group_dataset import McapGroupDataset
 from lightly_studio.core.mcap.matching import MatchFunction
 from lightly_studio.core.mcap.recording import Recording
 from lightly_studio.core.mcap.sequence import McapSequence
-from lightly_studio.database import db_manager
 from lightly_studio.dataset import remote_storage
-from lightly_studio.errors import ExportError
-from lightly_studio.export import mcap_scene_update_export
-from lightly_studio.models.collection import (
-    CollectionTable,
-    CollectionWithoutChildrenView,
-    SampleType,
-)
+from lightly_studio.models.collection import CollectionWithoutChildrenView, SampleType
+from lightly_studio.models.export_task import ExportMcapAnnotationsBody
 from lightly_studio.models.recording import RecordingFormat
-from lightly_studio.resolvers import (
-    collection_resolver,
-    mcap_group_sequence_resolver,
-    recording_resolver,
-)
 from lightly_studio.transport import active_transport
 from lightly_studio.type_definitions import PathLike
 
@@ -178,7 +163,6 @@ class McapDataset:
 
         mcap_dataset = cls(collection=collection)
         dataset_schema.check_components_match(
-            session=db_manager.persistent_session(),
             group_collection_id=mcap_dataset.group_dataset.collection_id,
             components=components,
             dataset_name=collection.name,
@@ -235,15 +219,16 @@ class McapDataset:
         Topics are not stored, so `components` is passed on every call. They must be the
         components the dataset was created with.
 
-        A recording that is already indexed is skipped. A recording that cannot be read
-        is reported and the others are still indexed. Files named `*_labeled.mcap` are
-        annotation MCAPs, not recordings, and are not indexed.
+        A recording that is already indexed is skipped. Recordings are matched by file
+        name, so the same name under another path is skipped too, including a different
+        recording. A recording that cannot be read is reported and the others are still
+        indexed. Files named `*_labeled.mcap` are annotation MCAPs, not recordings, and
+        are not indexed.
 
         Args:
             path: A folder of `.mcap` files, a single file, or a glob. It can also be a
-                URI into object storage, e.g. `s3://my-bucket/bags/`. It is stored on
-                the recording as given, so a relative path stops working once the
-                working directory changes.
+                URI into object storage, e.g. `s3://my-bucket/bags/`. A local path is
+                stored on the recording as an absolute path.
             sync_component: The name of the component whose messages are the ticks.
             components: The specs the recordings are read through.
             sync_rule: Selects the message of each component that pairs with a tick.
@@ -261,15 +246,21 @@ class McapDataset:
                 first camera component.
 
         Raises:
-            ValueError: If `components` names other components than the dataset has, if
-                `sync_component` is not one of them, if `limit` is not None and not
-                greater than 0, or if a reference frame id is empty or repeated.
+            ValueError: If `path` is empty or only whitespace, if `components` names
+                other components than the dataset has, if `sync_component` is not one of
+                them, if `limit` is not None and not greater than 0, if a reference frame
+                id is empty or repeated, or if the client is remote and `sync_rule` is a
+                custom function.
             AllInputFilesFailedError: If every recording under the path failed.
         """
+        # An empty path resolves to the working directory.
+        if not str(path).strip():
+            raise ValueError("path must not be empty.")
         source = ingest_tracking.get_source(path=path)
         active_transport.get_transport().ingestion.add_mcaps_from_path(
             collection_id=self.collection_id,
-            path=str(path),
+            # The server can have another working directory than the client.
+            path=path_utils.normalize_path_root(path=path),
             sync_component=sync_component,
             components=components,
             sync_rule=sync_rule,
@@ -300,6 +291,8 @@ class McapDataset:
                 already has them. By default, such a sequence is skipped. Frame tags
                 that the earlier file added are kept. A file whose labels match no
                 tick of the sequence is skipped, and the annotations are kept.
+                After `ls.connect()`, a failed run can leave a part of the annotations on
+                a sequence. Use `overwrite=True` to replace them.
         """
         remote_storage.configure_connections(paths=[str(path)])
         folder_labels.add_labels_from_folder(
@@ -326,7 +319,9 @@ class McapDataset:
         `.mcap`. Existing files are never overwritten.
 
         Args:
-            output_dir: Folder to write the files to, or an object-storage URI.
+            output_dir: Folder to write the files to, or an object-storage URI. After
+                `ls.connect()`, the server writes to an object-storage URI with its own
+                credentials, and the files for a local folder are downloaded first.
             sequences: The sequences to export. The default is all sequences of the dataset.
             annotation_source: Name of the annotation source to export the cuboids of.
             target_frame_id: The coordinate frame to map every cuboid into. The default is
@@ -352,24 +347,17 @@ class McapDataset:
             ```
         """
         exported = self.get_sequences() if sequences is None else list(sequences)
-        sequence_ids = [sequence.sample_id for sequence in exported]
-        annotation_collection = self._annotation_collection(annotation_source=annotation_source)
-        if target_frame_id is None:
-            target_frame_id = self._default_target_frame_id(
-                sequence_ids=sequence_ids,
-                annotation_collection_id=annotation_collection.collection_id,
-            )
-        with tempfile.TemporaryDirectory() as local_dir:
-            local_paths = mcap_scene_update_export.write_annotation_files(
-                session=self._session,
-                sequence_ids=sequence_ids,
-                annotation_collection_id=annotation_collection.collection_id,
-                target_frame_id=target_frame_id,
-                local_dir=Path(local_dir),
-                topic=topic,
-                suffix=suffix,
-            )
-            return mcap_scene_update_export.upload(local_paths=local_paths, output_dir=output_dir)
+        body = ExportMcapAnnotationsBody(
+            sequence_ids=[sequence.sample_id for sequence in exported],
+            annotation_source=annotation_source,
+            target_frame_id=target_frame_id,
+            topic=topic,
+            suffix=suffix,
+            output_dir=output_dir,
+        )
+        return active_transport.get_transport().export.export_mcap_annotations(
+            collection_id=self.group_dataset.collection_id, body=body
+        )
 
     def get_sequences(self) -> list[McapSequence]:
         """Get the sequences of the dataset, one per recording that was indexed.
@@ -377,16 +365,11 @@ class McapDataset:
         Returns:
             The sequences, ordered by the time they were created at.
         """
-        views = mcap_group_sequence_resolver.get_all_by_collection_id(
-            session=self._session, collection_id=self.collection_id, pagination=None
+        views = active_transport.get_transport().samples.get_mcap_sequences(
+            dataset_id=self.dataset_id
         )
         return [
-            McapSequence(
-                session=self._session,
-                sample_id=view.sample_id,
-                recording_id=view.recording_id,
-            )
-            for view in views.samples
+            McapSequence(sample_id=view.sample_id, recording_id=view.recording_id) for view in views
         ]
 
     def get_recording(self, recording_id: UUID) -> Recording:
@@ -401,10 +384,12 @@ class McapDataset:
         Raises:
             ValueError: If no recording of that ID exists.
         """
-        recording = recording_resolver.get_by_id(session=self._session, recording_id=recording_id)
+        recording = active_transport.get_transport().samples.get_recording(
+            recording_id=recording_id
+        )
         if recording is None:
             raise ValueError(f"Recording with id {recording_id} not found.")
-        return Recording(session=self._session, inner=recording)
+        return Recording(inner=recording)
 
     def create_recording(
         self, uri: str, recording_format: RecordingFormat = RecordingFormat.MCAP
@@ -423,18 +408,13 @@ class McapDataset:
             The created recording.
 
         Raises:
-            ValueError: If `uri` is empty or only whitespace.
+            ValueError: If `uri` is empty or only whitespace. After `ls.connect()`, also if
+                `uri` is not an MCAP file on the server or in a cloud bucket.
         """
-        recording_id = recording_resolver.create(
-            session=self._session,
-            dataset_id=self.dataset_id,
-            uri=uri,
-            format_=recording_format,
+        recording = active_transport.get_transport().ingestion.create_recording(
+            dataset_id=self.dataset_id, uri=uri, recording_format=recording_format
         )
-        recording = recording_resolver.get_by_id(session=self._session, recording_id=recording_id)
-        if recording is None:
-            raise RuntimeError("Failed to retrieve the created recording.")
-        return Recording(session=self._session, inner=recording)
+        return Recording(inner=recording)
 
     def create_sequence(self, recording_id: UUID) -> McapSequence:
         """Add a sequence that orders the groups of one recording.
@@ -446,19 +426,12 @@ class McapDataset:
             The created sequence.
 
         Raises:
-            ValueError: If no recording of that ID exists.
+            ValueError: If no recording of that ID exists in the dataset.
         """
-        sample_id = mcap_group_sequence_resolver.create(
-            session=self._session,
-            collection_id=self.collection_id,
-            recording_id=recording_id,
+        sample_id = active_transport.get_transport().ingestion.create_mcap_sequence(
+            collection_id=self.collection_id, recording_id=recording_id
         )
-        return McapSequence(session=self._session, sample_id=sample_id, recording_id=recording_id)
-
-    @property
-    def _session(self) -> Session:
-        # A remote connection has no session. Only the methods that use it fail.
-        return db_manager.persistent_session()
+        return McapSequence(sample_id=sample_id, recording_id=recording_id)
 
     def _group_collection(self) -> CollectionWithoutChildrenView:
         """Return the GROUP child collection holding the groups of the dataset.
@@ -476,46 +449,6 @@ class McapDataset:
             f"Dataset '{self.name}' has no group collection. It was not created with "
             "`McapDataset.create`."
         )
-
-    def _annotation_collection(self, annotation_source: str) -> CollectionTable:
-        """Return the annotation set of that source name.
-
-        Raises:
-            ValueError: If the dataset has no annotation source of that name.
-        """
-        collections = collection_resolver.get_annotation_collections(
-            session=self._session, parent_collection_id=self.group_dataset.collection_id
-        )
-        for collection in collections:
-            if collection.name == annotation_source:
-                return collection
-        available = _format_names(names=sorted(collection.name for collection in collections))
-        raise ValueError(
-            f"Annotation source '{annotation_source}' not found. Available: {available}."
-        )
-
-    def _default_target_frame_id(
-        self, sequence_ids: Sequence[UUID], annotation_collection_id: UUID
-    ) -> str:
-        """Return the first frame of `export_frame_ids` for the sequences.
-
-        That is the frame most cuboids of the annotation source are stored in or,
-        without such cuboids, the first reference frame that the recordings of the
-        sequences share.
-
-        Raises:
-            ExportError: If the recordings share no coordinate frame.
-        """
-        frame_ids = mcap_scene_update_export.export_frame_ids(
-            session=self._session,
-            sequence_ids=sequence_ids,
-            annotation_collection_id=annotation_collection_id,
-        )
-        if not frame_ids:
-            raise ExportError(
-                "The recordings share no coordinate frame. Pass `target_frame_id` explicitly."
-            )
-        return frame_ids[0]
 
 
 def _get_duplicate_names(components: Sequence[McapComponentSpec]) -> list[str]:

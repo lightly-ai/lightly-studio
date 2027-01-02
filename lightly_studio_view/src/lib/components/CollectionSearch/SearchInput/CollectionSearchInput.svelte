@@ -3,8 +3,8 @@
   Renders text search + upload trigger UI while delegating state and actions to parent callbacks.
 -->
 <script lang="ts">
-    import Input from '$lib/components/ui/input/input.svelte';
-    import { cn } from '$lib/utils/shadcn';
+    import Input from '#lib/components/ui/input/input.svelte';
+    import { cn } from '#lib/utils/shadcn.ts';
     import ImageIcon from '@lucide/svelte/icons/image';
     import Search from '@lucide/svelte/icons/search';
     import X from '@lucide/svelte/icons/x';

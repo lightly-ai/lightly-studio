@@ -10,7 +10,13 @@
 </script>
 
 <script lang="ts">
-    import { empty, large20Classes, medium8Classes, singleClass, small3Classes } from './fixtures';
+    import {
+        empty,
+        large20Classes,
+        medium8Classes,
+        singleClass,
+        small3Classes
+    } from './ConfusionMatrix.testHelpers';
 </script>
 
 <Story name="Small (3 classes)" args={{ matrix: small3Classes }} />

@@ -1,6 +1,6 @@
 import { rotationToEulerDegrees } from './pointCloudAnnotationDetails';
 import { updateAnnotationGeometry } from './updateAnnotationGeometry';
-import type { CuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/domain';
+import type { CuboidAnnotation } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
 
 type AnnotationInput = Pick<
     CuboidAnnotation,

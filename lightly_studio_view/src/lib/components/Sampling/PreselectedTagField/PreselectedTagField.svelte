@@ -1,7 +1,7 @@
 <script lang="ts">
-    import FieldTooltip from '$lib/components/FieldTooltip/FieldTooltip.svelte';
-    import { Select } from '$lib/components/Select';
-    import { Label } from '$lib/components/ui/label';
+    import FieldTooltip from '#lib/components/FieldTooltip/FieldTooltip.svelte';
+    import { Select } from '#lib/components/Select/index.ts';
+    import { Label } from '#lib/components/ui/label/index.ts';
 
     type PreselectionValidationStatus = 'idle' | 'loading' | 'eligible' | 'ineligible' | 'error';
 
@@ -30,7 +30,7 @@
     <div class="flex items-center gap-1.5">
         <Label for={id}>{label ?? 'Preselected Tag (Optional)'}</Label>
         <FieldTooltip
-            content="Samples in this tag are treated as already selected and included in the result. Only additional samples count toward the requested number."
+            content="Samples in this tag are treated as already selected and included in the result."
         />
     </div>
     <Select

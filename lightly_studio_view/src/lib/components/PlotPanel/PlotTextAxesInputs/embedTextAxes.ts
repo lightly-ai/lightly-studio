@@ -1,7 +1,7 @@
-import { embedText } from '$lib/api/lightly_studio_local';
-import type { ProjectionAxes } from '$lib/api/lightly_studio_local/types.gen';
+import { embedText } from '#lib/api/lightly_studio_local/index.ts';
+import type { ProjectionAxes } from '#lib/api/lightly_studio_local/types.gen.ts';
 import type { toTextAxes } from './textAxesDraft';
-import { getErrorMessage } from '$lib/api/ApiError';
+import { getErrorMessage } from '#lib/api/ApiError.ts';
 
 type TextAxes = NonNullable<ReturnType<typeof toTextAxes>>;
 

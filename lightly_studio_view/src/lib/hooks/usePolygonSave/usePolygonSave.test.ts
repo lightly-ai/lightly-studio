@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
 import { toast } from 'svelte-sonner';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import { HISTORY_REQUEST, type ReversibleAction } from '$lib/hooks/useReversibleActions';
-import { annotationIds } from '$lib/services/annotationIdMap';
-import type { PolygonParts } from '$lib/utils';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import { HISTORY_REQUEST, type ReversibleAction } from '#lib/hooks/useReversibleActions.ts';
+import { annotationIds } from '#lib/services/annotationIdMap.ts';
+import type { PolygonParts } from '#lib/utils/index.ts';
 import { usePolygonSave } from './usePolygonSave';
 
 const { updateAnnotations, addReversibleAction, trackEvent } = vi.hoisted(() => ({
@@ -13,10 +13,10 @@ const { updateAnnotations, addReversibleAction, trackEvent } = vi.hoisted(() => 
     trackEvent: vi.fn()
 }));
 
-vi.mock('$lib/hooks', async () => ({
+vi.mock('#lib/hooks/index.ts', async () => ({
     HISTORY_REQUEST: (
-        await vi.importActual<typeof import('$lib/hooks/useReversibleActions')>(
-            '$lib/hooks/useReversibleActions'
+        await vi.importActual<typeof import('#lib/hooks/useReversibleActions.ts')>(
+            '#lib/hooks/useReversibleActions.ts'
         )
     ).HISTORY_REQUEST,
     useUpdateAnnotationsMutation: () => ({ updateAnnotations }),

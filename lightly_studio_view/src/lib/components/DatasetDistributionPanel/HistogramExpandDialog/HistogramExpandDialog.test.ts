@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import HistogramExpandDialog from './HistogramExpandDialog.svelte';
-import type { HistogramData } from '$lib/components/Histogram';
+import type { HistogramData } from '#lib/components/Histogram/index.ts';
 
 const echartsMock = vi.hoisted(() => {
     const instance = {

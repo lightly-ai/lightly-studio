@@ -5,7 +5,7 @@ import type { PointBatch } from '../types';
 import type {
     CuboidAnnotation,
     CameraMode
-} from '$lib/components/PointCloudLabelingWorkspace/domain';
+} from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
 import type { SceneViewState } from '../sceneViewState';
 /** Point buffer appearance and camera synchronization inputs for the renderer. */
 export interface PointCloudPointsProps {

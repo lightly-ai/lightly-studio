@@ -1,7 +1,7 @@
 import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 import { toast } from 'svelte-sonner';
-import { setAnnotationLabelColorMutation } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import { getAnnotationClassId, useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
+import { setAnnotationLabelColorMutation } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import { getAnnotationClassId, useCustomLabelColors } from '#lib/hooks/useCustomLabelColors.ts';
 
 type CustomColor = NonNullable<
     ReturnType<ReturnType<typeof useCustomLabelColors>['getCustomColor']>

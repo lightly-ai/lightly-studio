@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import functools
+from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
@@ -15,6 +17,7 @@ from lightly_studio.evaluation.image_dataset_evaluate import (
     ObjectDetectionEvaluationConfig,
 )
 from lightly_studio.models.annotation.annotation_base import AnnotationType
+from lightly_studio.models.annotation.polygon import Polygons
 from lightly_studio.models.annotation_label import AnnotationLabelCreate
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.evaluation_class_metric import EvaluationClassMetricCreate
@@ -26,6 +29,7 @@ from lightly_studio.models.evaluation_run import EvaluationRunCreate, Evaluation
 from lightly_studio.models.evaluation_sample_metric import EvaluationSampleMetricView
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.resolvers import (
+    annotation_collection_coverage_resolver,
     annotation_label_resolver,
     collection_resolver,
     evaluation_annotation_metric_resolver,
@@ -33,12 +37,22 @@ from lightly_studio.resolvers import (
     evaluation_run_resolver,
     evaluation_sample_metric_resolver,
 )
+from lightly_studio.utils import batching
 from tests.helpers_resolvers import (
     create_annotation,
     create_annotation_label,
     create_collection,
     create_image,
 )
+
+# Polygons and masks on an image of width 4 and height 2.
+LEFT_SQUARE = [[(0.0, 0.0), (2.0, 0.0), (2.0, 2.0), (0.0, 2.0)]]
+MIDDLE_SQUARE = [[(1.0, 0.0), (3.0, 0.0), (3.0, 2.0), (1.0, 2.0)]]
+TOP_ROW_POLYGON = [[(0.0, 0.0), (4.0, 0.0), (4.0, 1.0), (0.0, 1.0)]]
+TRIANGLE = [[(0.0, 0.0), (4.0, 0.0), (0.0, 2.0)]]
+OFF_IMAGE_POLYGON = [[(10.0, 10.0), (12.0, 10.0), (12.0, 12.0), (10.0, 12.0)]]
+FULL_MASK = {"x": 0, "y": 0, "width": 4, "height": 2, "segmentation_mask": [0, 8]}
+TOP_ROW_MASK = {"x": 0, "y": 0, "width": 4, "height": 1, "segmentation_mask": [0, 4, 4]}
 
 # The cat prediction is 3 px to the right of its ground truth, so their IoU is 17/23 (about 0.74).
 # It matches at the IoU thresholds 0.50 to 0.70 and not at 0.75 to 0.95.
@@ -694,6 +708,84 @@ def test_segmentation_evaluation(
     assert metric.value == pytest.approx(1.0)
 
 
+@pytest.mark.usefixtures("patch_collection")
+def test_segmentation_evaluation__skips_samples_with_nothing_to_score(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Scores only the sample with masks and warns once about the covered empty samples."""
+    # One sample per batch catches a warning that is logged inside the batch loop.
+    monkeypatch.setattr(batching, "batched", functools.partial(batching.batched, batch_size=1))
+    dataset = ImageDataset.create(name="test_dataset")
+    session = db_manager.persistent_session()
+    dog_label = create_annotation_label(
+        session=session, root_collection_id=dataset.collection_id, label_name="dog"
+    )
+    image_a = create_image(session=session, collection_id=dataset.collection_id, width=4, height=3)
+    empty_images = [
+        create_image(
+            session=session,
+            collection_id=dataset.collection_id,
+            file_path_abs=f"/path/to/empty_{index}.png",
+            width=4,
+            height=3,
+        )
+        for index in range(2)
+    ]
+    _create_gt_and_pred_collections(session=session, collection_id=dataset.collection_id)
+    mask_data = {
+        "x": 0,
+        "y": 0,
+        "width": 4,
+        "height": 3,
+        "segmentation_mask": [0, 4, 4, 4],
+    }
+    for collection_name in ("gt", "pred"):
+        create_annotation(
+            session=session,
+            collection_id=dataset.collection_id,
+            sample_id=image_a.sample_id,
+            annotation_label_id=dog_label.annotation_label_id,
+            annotation_type=AnnotationType.SEGMENTATION_MASK,
+            annotation_data=mask_data,
+            annotation_collection_name=collection_name,
+        )
+        annotation_collection_id = collection_resolver.get_or_create_child_collection(
+            session=session,
+            collection_id=dataset.collection_id,
+            sample_type=SampleType.ANNOTATION,
+            name=collection_name,
+        )
+        annotation_collection_coverage_resolver.add_many(
+            session=session,
+            annotation_collection_id=annotation_collection_id,
+            parent_sample_ids=[image.sample_id for image in empty_images],
+        )
+
+    with caplog.at_level("WARNING"):
+        result = dataset.evaluate().semantic_segmentation(
+            name="seg-run-1",
+            gt_annotation_source="gt",
+            pred_annotation_source="pred",
+        )
+
+    assert result.sample_count == 3
+    evaluation_runs = evaluation_run_resolver.get_all_by_dataset_id(
+        session=session, dataset_id=dataset.dataset_id
+    )
+    sample_metrics = evaluation_sample_metric_resolver.get_all_by_evaluation_run_id(
+        session=session, evaluation_run_id=evaluation_runs[0].id
+    )
+    assert [(metric.sample_id, metric.metric_name) for metric in sample_metrics] == [
+        (image_a.sample_id, "miou")
+    ]
+    warnings = [record for record in caplog.records if record.levelname == "WARNING"]
+    assert len(warnings) == 1
+    assert warnings[0].getMessage() == (
+        "Semantic segmentation evaluation skipped 2 samples with nothing to score."
+    )
+
+
 def test_segmentation_evaluation__raises_on_wrong_annotation_type(
     patch_collection: None,  # noqa: ARG001
 ) -> None:
@@ -723,6 +815,86 @@ def test_segmentation_evaluation__raises_on_wrong_annotation_type(
             gt_annotation_source="gt",
             pred_annotation_source="pred",
         )
+
+
+@pytest.mark.usefixtures("patch_collection")
+def test_segmentation_evaluation__polygon_gt_mask_pred() -> None:
+    dataset, sample_id = _create_segmentation_dataset(width=4, height=2)
+    _add_polygon(
+        dataset=dataset, sample_id=sample_id, source="gt", label_name="dog", polygons=LEFT_SQUARE
+    )
+    _add_mask(dataset=dataset, sample_id=sample_id, source="pred", label_name="dog", mask=FULL_MASK)
+
+    assert _run_semantic_segmentation(dataset=dataset) == [pytest.approx(0.5)]
+
+
+@pytest.mark.usefixtures("patch_collection")
+def test_segmentation_evaluation__polygons_both_sides() -> None:
+    dataset, sample_id = _create_segmentation_dataset(width=4, height=2)
+    _add_polygon(
+        dataset=dataset, sample_id=sample_id, source="gt", label_name="dog", polygons=LEFT_SQUARE
+    )
+    _add_polygon(
+        dataset=dataset,
+        sample_id=sample_id,
+        source="pred",
+        label_name="dog",
+        polygons=MIDDLE_SQUARE,
+    )
+
+    assert _run_semantic_segmentation(dataset=dataset) == [pytest.approx(1 / 3)]
+
+
+@pytest.mark.usefixtures("patch_collection")
+def test_segmentation_evaluation__mixed_sources() -> None:
+    dataset, sample_id = _create_segmentation_dataset(width=4, height=2)
+    _add_polygon(
+        dataset=dataset, sample_id=sample_id, source="gt", label_name="dog", polygons=LEFT_SQUARE
+    )
+    _add_mask(
+        dataset=dataset, sample_id=sample_id, source="gt", label_name="cat", mask=TOP_ROW_MASK
+    )
+    _add_mask(dataset=dataset, sample_id=sample_id, source="pred", label_name="dog", mask=FULL_MASK)
+    _add_polygon(
+        dataset=dataset,
+        sample_id=sample_id,
+        source="pred",
+        label_name="cat",
+        polygons=TOP_ROW_POLYGON,
+    )
+
+    assert _run_semantic_segmentation(dataset=dataset) == [pytest.approx(0.75)]
+
+
+@pytest.mark.usefixtures("patch_collection")
+def test_segmentation_evaluation__skips_sample_with_only_empty_polygons(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    dataset, sample_id = _create_segmentation_dataset(width=4, height=2)
+    _add_polygon(
+        dataset=dataset,
+        sample_id=sample_id,
+        source="gt",
+        label_name="dog",
+        polygons=OFF_IMAGE_POLYGON,
+    )
+    _add_polygon(
+        dataset=dataset,
+        sample_id=sample_id,
+        source="pred",
+        label_name="dog",
+        polygons=OFF_IMAGE_POLYGON,
+    )
+
+    with caplog.at_level("WARNING"):
+        miou_values = _run_semantic_segmentation(dataset=dataset)
+
+    assert miou_values == []
+    warnings = [record for record in caplog.records if record.levelname == "WARNING"]
+    assert len(warnings) == 1
+    assert warnings[0].getMessage() == (
+        "Semantic segmentation evaluation skipped 1 samples with nothing to score."
+    )
 
 
 def test_list_runs(
@@ -1374,23 +1546,6 @@ def test_sample_metrics__run_from_another_dataset_raises(
         dataset.evaluate().sample_metrics(run_id=run.id)
 
 
-def _create_gt_and_pred_collections(session: Session, collection_id: UUID) -> None:
-    """Create child 'gt' and 'pred' annotation collections under the parent collection.
-
-    Args:
-        session: Database session used by resolver calls.
-        collection_id: ID of the parent collection under which the child collections
-            are created.
-    """
-    for name in ("gt", "pred"):
-        collection_resolver.get_or_create_child_collection(
-            session=session,
-            collection_id=collection_id,
-            sample_type=SampleType.ANNOTATION,
-            name=name,
-        )
-
-
 def test_instance_segmentation_evaluation(
     patch_collection: None,  # noqa: ARG001
 ) -> None:
@@ -1532,6 +1687,123 @@ def test_instance_segmentation_evaluation__raises_on_wrong_annotation_type(
         )
 
 
+@pytest.mark.usefixtures("patch_collection")
+def test_instance_segmentation_evaluation__polygon_gt_mask_pred() -> None:
+    dataset, sample_id = _create_segmentation_dataset(width=4, height=2)
+    _add_polygon(
+        dataset=dataset, sample_id=sample_id, source="gt", label_name="dog", polygons=LEFT_SQUARE
+    )
+    _add_mask(dataset=dataset, sample_id=sample_id, source="pred", label_name="dog", mask=FULL_MASK)
+
+    counts, ious = _run_instance_segmentation(
+        dataset=dataset, config=InstanceSegmentationEvaluationConfig(iou_threshold=0.4)
+    )
+
+    assert counts == {"tp": 1.0, "fp": 0.0, "fn": 0.0}
+    assert ious == [pytest.approx(0.5)]
+
+
+@pytest.mark.usefixtures("patch_collection")
+def test_instance_segmentation_evaluation__polygons_both_sides() -> None:
+    dataset, sample_id = _create_segmentation_dataset(width=4, height=2)
+    _add_polygon(
+        dataset=dataset, sample_id=sample_id, source="gt", label_name="dog", polygons=LEFT_SQUARE
+    )
+    _add_polygon(
+        dataset=dataset,
+        sample_id=sample_id,
+        source="pred",
+        label_name="dog",
+        polygons=MIDDLE_SQUARE,
+    )
+
+    counts, ious = _run_instance_segmentation(
+        dataset=dataset, config=InstanceSegmentationEvaluationConfig(iou_threshold=0.3)
+    )
+
+    assert counts == {"tp": 1.0, "fp": 0.0, "fn": 0.0}
+    assert ious == [pytest.approx(1 / 3)]
+
+
+@pytest.mark.usefixtures("patch_collection")
+def test_instance_segmentation_evaluation__mixed_sources() -> None:
+    dataset, sample_id = _create_segmentation_dataset(width=4, height=2)
+    _add_polygon(
+        dataset=dataset, sample_id=sample_id, source="gt", label_name="dog", polygons=LEFT_SQUARE
+    )
+    _add_mask(
+        dataset=dataset, sample_id=sample_id, source="gt", label_name="cat", mask=TOP_ROW_MASK
+    )
+    _add_mask(dataset=dataset, sample_id=sample_id, source="pred", label_name="dog", mask=FULL_MASK)
+    _add_polygon(
+        dataset=dataset,
+        sample_id=sample_id,
+        source="pred",
+        label_name="cat",
+        polygons=TOP_ROW_POLYGON,
+    )
+
+    counts, ious = _run_instance_segmentation(
+        dataset=dataset,
+        config=InstanceSegmentationEvaluationConfig(iou_threshold=0.4, classwise=True),
+    )
+
+    assert counts == {"tp": 2.0, "fp": 0.0, "fn": 0.0}
+    assert ious == [pytest.approx(0.5), pytest.approx(1.0)]
+
+
+@pytest.mark.usefixtures("patch_collection")
+def test_instance_segmentation_evaluation__triangle_gt_mask_pred() -> None:
+    dataset, sample_id = _create_segmentation_dataset(width=4, height=2)
+    _add_polygon(
+        dataset=dataset, sample_id=sample_id, source="gt", label_name="dog", polygons=TRIANGLE
+    )
+    _add_mask(dataset=dataset, sample_id=sample_id, source="pred", label_name="dog", mask=FULL_MASK)
+
+    counts, ious = _run_instance_segmentation(
+        dataset=dataset, config=InstanceSegmentationEvaluationConfig(iou_threshold=0.4)
+    )
+
+    assert counts == {"tp": 1.0, "fp": 0.0, "fn": 0.0}
+    assert ious == [pytest.approx(0.5)]
+
+
+@pytest.mark.usefixtures("patch_collection")
+def test_instance_segmentation_evaluation__off_image_polygon_is_fn() -> None:
+    dataset, sample_id = _create_segmentation_dataset(width=4, height=2)
+    _add_polygon(
+        dataset=dataset,
+        sample_id=sample_id,
+        source="gt",
+        label_name="dog",
+        polygons=OFF_IMAGE_POLYGON,
+    )
+    _add_mask(dataset=dataset, sample_id=sample_id, source="pred", label_name="dog", mask=FULL_MASK)
+
+    counts, _ = _run_instance_segmentation(
+        dataset=dataset, config=InstanceSegmentationEvaluationConfig(iou_threshold=0.5)
+    )
+
+    assert counts == {"tp": 0.0, "fp": 1.0, "fn": 1.0}
+
+
+def _create_gt_and_pred_collections(session: Session, collection_id: UUID) -> None:
+    """Create child 'gt' and 'pred' annotation collections under the parent collection.
+
+    Args:
+        session: Database session used by resolver calls.
+        collection_id: ID of the parent collection under which the child collections
+            are created.
+    """
+    for name in ("gt", "pred"):
+        collection_resolver.get_or_create_child_collection(
+            session=session,
+            collection_id=collection_id,
+            sample_type=SampleType.ANNOTATION,
+            name=name,
+        )
+
+
 def _create_run_with_average_precision(dataset: ImageDataset) -> UUID:
     """Create a detection run with average precision.
 
@@ -1584,3 +1856,97 @@ def _create_run_with_average_precision(dataset: ImageDataset) -> UUID:
         config=ObjectDetectionEvaluationConfig(compute_average_precision=True),
     )
     return result.evaluation_run_id
+
+
+def _create_segmentation_dataset(width: int, height: int) -> tuple[ImageDataset, UUID]:
+    """Create a dataset with one image and the 'gt' and 'pred' annotation sources."""
+    dataset = ImageDataset.create(name="test_dataset")
+    session = db_manager.persistent_session()
+    image = create_image(
+        session=session, collection_id=dataset.collection_id, width=width, height=height
+    )
+    _create_gt_and_pred_collections(session=session, collection_id=dataset.collection_id)
+    return dataset, image.sample_id
+
+
+def _add_polygon(
+    dataset: ImageDataset, sample_id: UUID, source: str, label_name: str, polygons: Polygons
+) -> None:
+    create_annotation(
+        session=db_manager.persistent_session(),
+        collection_id=dataset.collection_id,
+        sample_id=sample_id,
+        annotation_label_id=_get_or_create_label_id(dataset=dataset, label_name=label_name),
+        annotation_type=AnnotationType.POLYGON,
+        annotation_collection_name=source,
+        polygons=polygons,
+    )
+
+
+def _add_mask(
+    dataset: ImageDataset, sample_id: UUID, source: str, label_name: str, mask: dict[str, Any]
+) -> None:
+    create_annotation(
+        session=db_manager.persistent_session(),
+        collection_id=dataset.collection_id,
+        sample_id=sample_id,
+        annotation_label_id=_get_or_create_label_id(dataset=dataset, label_name=label_name),
+        annotation_type=AnnotationType.SEGMENTATION_MASK,
+        annotation_data=mask,
+        annotation_collection_name=source,
+    )
+
+
+def _get_or_create_label_id(dataset: ImageDataset, label_name: str) -> UUID:
+    return annotation_label_resolver.get_or_create_by_names(
+        session=db_manager.persistent_session(),
+        dataset_id=dataset.dataset_id,
+        label_names=[label_name],
+    )[0].annotation_label_id
+
+
+def _run_instance_segmentation(
+    dataset: ImageDataset, config: InstanceSegmentationEvaluationConfig
+) -> tuple[dict[str, float], list[float]]:
+    """Run the evaluation and return the sample counts and the match IoUs."""
+    dataset.evaluate().instance_segmentation(
+        name="run-1",
+        gt_annotation_source="gt",
+        pred_annotation_source="pred",
+        config=config,
+    )
+    session = db_manager.persistent_session()
+    run = evaluation_run_resolver.get_all_by_dataset_id(
+        session=session, dataset_id=dataset.dataset_id
+    )[0]
+    sample_metrics = evaluation_sample_metric_resolver.get_all_by_evaluation_run_id(
+        session=session, evaluation_run_id=run.id
+    )
+    annotation_metrics = evaluation_annotation_metric_resolver.get_all_by_evaluation_run_id(
+        session=session, evaluation_run_id=run.id
+    )
+    counts = {metric.metric_name: metric.value for metric in sample_metrics}
+    ious = sorted(
+        metric.value
+        for metric in annotation_metrics
+        if metric.metric_name == "iou" and metric.value is not None
+    )
+    return counts, ious
+
+
+def _run_semantic_segmentation(dataset: ImageDataset) -> list[float]:
+    """Run the evaluation and return the per-image miou values."""
+    dataset.evaluate().semantic_segmentation(
+        name="seg-run-1", gt_annotation_source="gt", pred_annotation_source="pred"
+    )
+    session = db_manager.persistent_session()
+    run = evaluation_run_resolver.get_all_by_dataset_id(
+        session=session, dataset_id=dataset.dataset_id
+    )[0]
+    return [
+        metric.value
+        for metric in evaluation_sample_metric_resolver.get_all_by_evaluation_run_id(
+            session=session, evaluation_run_id=run.id
+        )
+        if metric.metric_name == "miou"
+    ]

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/svelte';
 import { get, writable } from 'svelte/store';
 import { driver } from 'driver.js';
-import { useOnboarding, type OnboardingState } from '$lib/hooks';
+import { useOnboarding, type OnboardingState } from '#lib/hooks/index.ts';
 import Onboarding from './Onboarding.svelte';
 
 vi.mock('driver.js', async (importOriginal) => {
@@ -10,8 +10,8 @@ vi.mock('driver.js', async (importOriginal) => {
     return { ...actual, driver: vi.fn(actual.driver) };
 });
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
-vi.mock('$lib/hooks', async () => {
-    const onboardingModule = await import('$lib/hooks/useOnboarding/useOnboarding');
+vi.mock('#lib/hooks/index.ts', async () => {
+    const onboardingModule = await import('#lib/hooks/useOnboarding/useOnboarding.ts');
     return {
         ...onboardingModule,
         usePostHog: () => ({ ready: Promise.resolve(false), trackEvent: vi.fn() }),

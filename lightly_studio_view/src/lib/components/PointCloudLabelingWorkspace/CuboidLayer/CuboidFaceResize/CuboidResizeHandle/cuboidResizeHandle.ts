@@ -2,7 +2,7 @@
 export const HANDLE_SIZE = 0.5;
 
 /** Size factor for orthographic views, where handles need to be larger to grab. */
-export const ORTHOGRAPHIC_HANDLE_SIZE = 1;
+const ORTHOGRAPHIC_HANDLE_SIZE = 1;
 
 /**
  * Maps handle-local X and Y axes to the parent-space scale component that stretches them.

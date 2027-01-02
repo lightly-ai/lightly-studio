@@ -1,4 +1,4 @@
-import type { TickDetailView } from '$lib/api/lightly_studio_local/types.gen';
+import type { TickDetailView } from '#lib/api/lightly_studio_local/types.gen.ts';
 import { canonicalCoordinateFrame } from './domain';
 
 /** Maps cuboid annotations from a tick response into the point-cloud domain. */

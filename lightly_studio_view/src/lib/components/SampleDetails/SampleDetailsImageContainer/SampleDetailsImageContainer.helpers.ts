@@ -1,8 +1,8 @@
 import { isEqual } from 'lodash-es';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import type { AnnotationHighlight } from '$lib/components/SampleAnnotation/utils';
-import type { ToolbarStatus } from '$lib/contexts/SampleDetailsToolbar.svelte';
-import { isPolygonAnnotation } from '$lib/services/types';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import type { AnnotationHighlight } from '#lib/components/SampleAnnotation/utils.ts';
+import type { ToolbarStatus } from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
+import { isPolygonAnnotation } from '#lib/services/types.ts';
 
 /** The tools that show a crosshair at the pointer while editing. */
 export const CROSSHAIR_TOOLS: ToolbarStatus[] = ['brush', 'bounding-box', 'polygon', 'slic'];

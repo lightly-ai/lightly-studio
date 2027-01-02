@@ -2,12 +2,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { writable } from 'svelte/store';
-import { MCAP_TILE_FIELD_GRID } from '$lib/components/TileFieldsMenu';
-import { useTileFields } from '$lib/hooks';
-import { TILE_FIELD_FILENAME } from '$lib/utils';
+import { MCAP_TILE_FIELD_GRID } from '#lib/components/TileFieldsMenu/index.ts';
+import { GRID_PAGE_SIZE } from '#lib/constants.ts';
+import type { SlotRegistry } from '#lib/extensions/index.ts';
+import { registry } from '#lib/extensions/registry.ts';
+import FakeGridItem from '#lib/extensions/SampleGridItemSlot/FakeGridItem.test.svelte';
+import { useTileFields } from '#lib/hooks/index.ts';
+import { TILE_FIELD_FILENAME } from '#lib/utils/index.ts';
 import McapSequencesGridTestWrapper from './McapSequencesGridTestWrapper.test.svelte';
 
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/extensions/registry.ts', () => ({ registry: {} as SlotRegistry }));
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => ({ sampleSize: writable({ width: 6, height: 200 }) })
 }));
 
@@ -37,7 +42,10 @@ class MockIntersectionObserver {
     constructor(private callback: IntersectionObserverCallback) {}
 
     observe(target: Element) {
-        this.callback([{ isIntersecting: true, target } as IntersectionObserverEntry], this);
+        this.callback(
+            [{ isIntersecting: true, target } as IntersectionObserverEntry],
+            this as unknown as IntersectionObserver
+        );
     }
 
     unobserve() {}
@@ -130,5 +138,79 @@ describe('McapSequencesGrid', () => {
         await tick();
 
         expect(screen.getByTestId('mcap-sequence-file-name')).toHaveTextContent('recording.mcap');
+    });
+
+    it('renders no slot when nothing is registered', () => {
+        render(McapSequencesGridTestWrapper, { props: defaultProps });
+
+        expect(screen.getByTestId('mcap-sequence-grid-item')).toBeInTheDocument();
+        expect(screen.queryByTestId('sample-grid-item-slot')).not.toBeInTheDocument();
+    });
+
+    describe('with a component in the grid item slot', () => {
+        const createSequences = (count: number) =>
+            Array.from({ length: count }, (_, index) => ({
+                ...sequences[0],
+                sampleId: `sequence-${index}`
+            }));
+        const firstPage = createSequences(GRID_PAGE_SIZE);
+        const twoPages = createSequences(GRID_PAGE_SIZE * 2);
+        const joinIds = (page: typeof sequences) =>
+            page.map((sequence) => sequence.sampleId).join(',');
+
+        beforeEach(() => {
+            registry['sample.grid.item'] = [FakeGridItem];
+        });
+
+        afterEach(() => {
+            delete registry['sample.grid.item'];
+        });
+
+        it('renders the component on each card with the slot props', () => {
+            render(McapSequencesGridTestWrapper, {
+                props: { ...defaultProps, sequences: firstPage }
+            });
+
+            const items = screen.getAllByTestId('fake-grid-item');
+            expect(items).toHaveLength(screen.getAllByTestId('mcap-sequence-grid-item').length);
+            items.forEach((item, index) => {
+                expect(item.textContent?.trim()).toBe(firstPage[index].sampleId);
+                expect(item).toHaveAttribute('data-page-sample-ids', joinIds(firstPage));
+            });
+            const card = screen.getAllByTestId('mcap-sequence-grid-item')[0];
+            expect(card).toHaveStyle({ width: `${items[0].dataset.width}px` });
+        });
+
+        it('keeps the page sample ids of the first page when a second page loads', async () => {
+            // Tall enough to mount cards of the second page.
+            vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(3000);
+            const { rerender } = render(McapSequencesGridTestWrapper, {
+                props: { ...defaultProps, sequences: firstPage }
+            });
+
+            await rerender({ ...defaultProps, sequences: twoPages });
+
+            const items = screen.getAllByTestId('fake-grid-item');
+            expect(items[0]).toHaveAttribute('data-page-sample-ids', joinIds(firstPage));
+            expect(items[GRID_PAGE_SIZE]).toHaveAttribute(
+                'data-page-sample-ids',
+                joinIds(twoPages.slice(GRID_PAGE_SIZE))
+            );
+        });
+
+        it('selects a card on a click and opens it on a double click', async () => {
+            const onSequenceSelect = vi.fn();
+            const onSequenceOpen = vi.fn();
+            render(McapSequencesGridTestWrapper, {
+                props: { ...defaultProps, onSequenceSelect, onSequenceOpen }
+            });
+            const item = screen.getByTestId('fake-grid-item');
+
+            await fireEvent.click(item);
+            expect(onSequenceSelect).toHaveBeenCalledExactlyOnceWith('sequence-1', 0, false);
+
+            await fireEvent.dblClick(item);
+            expect(onSequenceOpen).toHaveBeenCalledExactlyOnceWith('sequence-1');
+        });
     });
 });

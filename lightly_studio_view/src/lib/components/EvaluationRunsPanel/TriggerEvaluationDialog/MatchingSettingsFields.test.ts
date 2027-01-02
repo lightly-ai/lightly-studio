@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import MatchingSettingsFields from './MatchingSettingsFieldsTestWrapper.svelte';
+import MatchingSettingsFields from './MatchingSettingsFieldsTestWrapper.test.svelte';
 
 describe('MatchingSettingsFields', () => {
     it('renders the IoU threshold value formatted to two decimals', () => {

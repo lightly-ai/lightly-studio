@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { get } from 'svelte/store';
 import { useImageFilters } from './useImageFilters';
-import type { QueryExpr, ImageSortFieldExpr } from '$lib/api/lightly_studio_local/types.gen';
-import { SortDirection } from '$lib/api/lightly_studio_local/types.gen';
-import { createMetadataFilters, EMPTY_PLOT_SELECTION } from '$lib/hooks';
+import type { QueryExpr, ImageSortFieldExpr } from '#lib/api/lightly_studio_local/types.gen.ts';
+import { SortDirection } from '#lib/api/lightly_studio_local/types.gen.ts';
+import { createMetadataFilters, EMPTY_PLOT_SELECTION } from '#lib/hooks/index.ts';
 
 const queryExpr = {
     match_expr: {
@@ -102,6 +102,25 @@ describe('useImageFilters', () => {
             expect(sampleFilter?.confusion_cell).toBeUndefined();
             expect(sampleFilter?.sample_ids).toEqual(['sample-1']);
         });
+    });
+
+    it('sets, replaces and removes the values of a named filter', () => {
+        const { imageFilter, updateFilterParams, updateNamedFilter } = useImageFilters();
+        const namedFilters = () => get(imageFilter)?.sample_filter?.named_filters;
+        updateNamedFilter('parity', ['even']);
+        expect(get(imageFilter)).toBeNull();
+
+        updateFilterParams(normalFilterParams);
+        updateNamedFilter('parity', ['even']);
+        updateNamedFilter('size', ['small']);
+        expect(namedFilters()).toEqual({ parity: ['even'], size: ['small'] });
+
+        updateNamedFilter('parity', ['even', 'odd']);
+        updateNamedFilter('size', []);
+        expect(namedFilters()).toEqual({ parity: ['even', 'odd'] });
+
+        updateNamedFilter('parity', []);
+        expect(namedFilters()).toBeUndefined();
     });
 
     describe('imageFilter output', () => {

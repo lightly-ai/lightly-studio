@@ -1,5 +1,5 @@
-import { getAnnotationSampleIds } from '$lib/api/lightly_studio_local/sdk.gen';
-import type { AnnotationsFilter } from '$lib/api/lightly_studio_local/types.gen';
+import { getAnnotationSampleIds } from '#lib/api/lightly_studio_local/sdk.gen.ts';
+import type { AnnotationsFilter } from '#lib/api/lightly_studio_local/types.gen.ts';
 
 export async function fetchSampleIdsForAnnotations(
     collectionId: string,

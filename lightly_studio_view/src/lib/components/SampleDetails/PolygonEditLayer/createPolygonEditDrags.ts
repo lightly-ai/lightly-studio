@@ -1,5 +1,5 @@
 import { drag, type DragBehavior } from 'd3-drag';
-import type { PolygonEditKind } from '$lib/hooks';
+import type { PolygonEditKind } from '#lib/hooks/index.ts';
 import {
     clampPoint,
     insertVertex,
@@ -9,7 +9,7 @@ import {
     type ImageBounds,
     type PolygonParts,
     type PolygonPoint
-} from '$lib/utils';
+} from '#lib/utils/index.ts';
 
 export interface PolygonDragCallbacks {
     getParts: () => PolygonParts;

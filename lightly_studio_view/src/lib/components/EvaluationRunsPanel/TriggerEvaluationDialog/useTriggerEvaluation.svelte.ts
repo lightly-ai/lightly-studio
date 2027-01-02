@@ -2,12 +2,12 @@ import {
     createEvaluationRunMutation,
     getEvaluationRunsQueryKey,
     getEvaluationSampleMetricsInfoQueryKey
-} from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import type { CreateEvaluationRunData } from '$lib/api/lightly_studio_local/types.gen';
+} from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import type { CreateEvaluationRunData } from '#lib/api/lightly_studio_local/types.gen.ts';
 import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 import { toast } from 'svelte-sonner';
-import { usePostHog } from '$lib/hooks';
-import { getErrorMessage } from '$lib/api/ApiError';
+import { usePostHog } from '#lib/hooks/index.ts';
+import { getErrorMessage } from '#lib/api/ApiError.ts';
 import { isMatchingRequest } from './TriggerEvaluationDialog.helpers';
 
 type EvaluationRunRequest = CreateEvaluationRunData['body'];

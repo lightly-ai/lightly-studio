@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import { describe, expect, it } from 'vitest';
-import { useTags } from '$lib/hooks';
+import { useTags } from '#lib/hooks/index.ts';
 import ClearAllFiltersButton from './ClearAllFiltersButton.svelte';
 
 describe('ClearAllFiltersButton', () => {

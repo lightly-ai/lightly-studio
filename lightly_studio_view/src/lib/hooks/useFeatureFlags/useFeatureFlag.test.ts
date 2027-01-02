@@ -1,7 +1,7 @@
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { get } from 'svelte/store';
 import { useFeatureFlags } from './useFeatureFlags';
-import * as sdkModule from '$lib/api/lightly_studio_local/sdk.gen';
+import * as sdkModule from '#lib/api/lightly_studio_local/sdk.gen.ts';
 
 describe('useFeatureFlags', () => {
     beforeEach(() => {

@@ -1,8 +1,8 @@
 <script lang="ts">
     import Lock from '@lucide/svelte/icons/lock';
     import Unlock from '@lucide/svelte/icons/unlock';
-    import { Tooltip } from '$lib/components/ui/tooltip';
-    import type { LockScope } from '$lib/utils';
+    import { Tooltip } from '#lib/components/ui/tooltip/index.ts';
+    import type { LockScope } from '#lib/utils/index.ts';
 
     interface Props {
         /** Whether every lockable annotation in the scope is locked. */

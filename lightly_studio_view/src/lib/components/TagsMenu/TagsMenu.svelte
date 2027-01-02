@@ -1,40 +1,53 @@
 <script lang="ts">
-    import type { GridType } from '$lib/types';
-    import Segment from '$lib/components/Segment/Segment.svelte';
-    import { FilterList } from '$lib/components/FilterList';
-    import type { TagView } from '$lib/services/types';
-    import { useTags } from '$lib/hooks/useTags/useTags.js';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+    import { useSidePanelTabs } from '#lib/components/SidePanelTabs/index.ts';
+    import type { GridType } from '#lib/types.ts';
+    import Segment from '#lib/components/Segment/Segment.svelte';
+    import { FilterList } from '#lib/components/FilterList/index.ts';
+    import type { TagView } from '#lib/services/types.ts';
+    import { useTags } from '#lib/hooks/useTags/useTags.js';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
     import {
         createTag,
+        createTagWithSamplesByFilter,
         addSampleIdsToTagId,
         addSamplesToTagByFilter,
         deleteTag,
         renameTag
-    } from '$lib/api/lightly_studio_local';
+    } from '#lib/api/lightly_studio_local/index.ts';
     import TagAssignInput from './TagAssignInput.svelte';
     import TagRenameInput from './TagRenameInput.svelte';
     import TagActionMenu from './TagActionMenu.svelte';
     import { toast } from 'svelte-sonner';
     import { get } from 'svelte/store';
-    import { useInvalidateAnnotationGridQueries, usePostHog } from '$lib/hooks';
-    import useAuth from '$lib/hooks/useAuth/useAuth';
-    import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
+    import { useInvalidateAnnotationGridQueries, usePostHog } from '#lib/hooks/index.ts';
+    import useAuth from '#lib/hooks/useAuth/useAuth.ts';
+    import { hasMinimumRole } from '#lib/hooks/useAuth/hasMinimumRole.ts';
 
     let {
         collection_id,
         gridType,
+        supportsSampling = false,
         allowAssign = true
-    }: Parameters<typeof useTags>[0] & {
+    }: {
+        collection_id: string;
         gridType: GridType;
+        supportsSampling?: boolean;
         /** Set to false for views without a selection to assign tags to, so they only filter. */
         allowAssign?: boolean;
     } = $props();
 
+    const { open } = useSidePanelTabs({ getCollectionId: () => collection_id });
     const isAnnotationGrid = $derived(gridType === 'annotations');
 
-    const { tags, tagsSelected, tagSelectionToggle, setTagsSelected, loadTags, clearTagSelected } =
-        $derived(useTags({ collection_id }));
+    const {
+        tags,
+        tagsSelected,
+        tagSelectionToggle,
+        setTagsSelected,
+        filterToTag,
+        loadTags,
+        clearTagSelected
+    } = useTags({ collection_id: () => collection_id });
 
     const tagById = $derived(new Map($tags.map((tag) => [tag.tag_id, tag])));
     const tagItems = $derived(
@@ -84,22 +97,38 @@
 
     // Tag by filter when the selection is still an unmodified select-all (do not send
     // a potentially large ID list), else fall back to the ID-list path.
-    function assignSelectionToTag(tag_id: string) {
+    function getSelectAllFilter() {
         const snapshot = get(
             isAnnotationGrid
                 ? getSelectAllAnnotationSnapshot(collection_id)
                 : getSelectAllSnapshot(collection_id)
         );
-        const isUnmodifiedSelectAll = snapshot != null && snapshot.size === selectedIds.size;
-        if (isUnmodifiedSelectAll) {
-            return addSamplesToTagByFilter({
-                path: { collection_id, tag_id },
-                body: { filter: snapshot.filter }
-            });
+        return snapshot?.size === selectedIds.size ? snapshot.filter : null;
+    }
+
+    function assignSelectionToTag(tag_id: string) {
+        const filter = getSelectAllFilter();
+        if (filter) {
+            return addSamplesToTagByFilter({ path: { collection_id, tag_id }, body: { filter } });
         }
         return addSampleIdsToTagId({
             path: { collection_id, tag_id },
             body: { sample_ids: [...selectedIds] }
+        });
+    }
+
+    // One request, so that a refused assignment does not leave an empty tag.
+    function createTagWithSelection(name: string) {
+        const filter = getSelectAllFilter();
+        if (filter) {
+            return createTagWithSamplesByFilter({
+                path: { collection_id },
+                body: { name, filter }
+            });
+        }
+        return createTag({
+            path: { collection_id },
+            body: { name, sample_ids: [...selectedIds] }
         });
     }
 
@@ -132,17 +161,9 @@
                 }
                 trackTagged(false);
             } else {
-                const createResponse = await createTag({
-                    path: { collection_id },
-                    body: { name }
-                });
-                if (createResponse.error || !createResponse.data?.tag_id) {
+                const response = await createTagWithSelection(name);
+                if (response.error) {
                     toast.error('Failed to create tag. Please try again.');
-                    return;
-                }
-                const assignResponse = await assignSelectionToTag(createResponse.data.tag_id);
-                if (assignResponse.error) {
-                    toast.error('Failed to assign tag. Please try again.');
                     return;
                 }
                 trackTagged(true);
@@ -182,6 +203,12 @@
         } finally {
             deletingTagId = null;
         }
+    }
+
+    function sampleTag(tagId: string) {
+        openActionsTagId = null;
+        filterToTag(tagId);
+        open('sampling', 'tag_menu');
     }
 
     async function openRename(tag: TagView, event: MouseEvent) {
@@ -262,6 +289,7 @@
                                 suppressCloseAutoFocusTagId = null;
                             }
                         }}
+                        onSample={supportsSampling ? sampleTag : undefined}
                         onRename={openRename}
                         onDelete={handleDeleteTag}
                     />

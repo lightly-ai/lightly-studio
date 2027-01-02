@@ -1,8 +1,8 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
     import X from '@lucide/svelte/icons/x';
-    import { Button } from '$lib/components';
-    import { cn } from '$lib/utils';
+    import { Button } from '#lib/components/index.ts';
+    import { cn } from '#lib/utils/index.ts';
 
     /**
      * One panel of the 3D workspace: a header with the title, actions and a close button.

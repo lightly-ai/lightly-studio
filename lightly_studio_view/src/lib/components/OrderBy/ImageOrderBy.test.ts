@@ -2,12 +2,12 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { readable } from 'svelte/store';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SortDirection } from '$lib/api/lightly_studio_local';
-import type { MetadataInfoView } from '$lib/api/lightly_studio_local';
-import type { EvaluationRunMetricsInfoView } from '$lib/api/lightly_studio_local/types.gen';
-import type { TextEmbedding } from '$lib/hooks/useGlobalStorage';
+import { SortDirection } from '#lib/api/lightly_studio_local/index.ts';
+import type { MetadataInfoView } from '#lib/api/lightly_studio_local/index.ts';
+import type { EvaluationRunMetricsInfoView } from '#lib/api/lightly_studio_local/types.gen.ts';
+import type { TextEmbedding } from '#lib/hooks/useGlobalStorage.ts';
 import ImageOrderBy from './ImageOrderBy.svelte';
-import type { ImageSortExpr } from '$lib/hooks/useImagesInfinite/types';
+import type { ImageSortExpr } from '#lib/hooks/useImagesInfinite/types.d.ts';
 
 const mocks = vi.hoisted(() => ({
     imageSortByValue: null as ImageSortExpr[] | null,
@@ -18,27 +18,27 @@ const mocks = vi.hoisted(() => ({
     capturedDatasetIdGetter: undefined as (() => string) | undefined
 }));
 
-vi.mock('$lib/hooks/useImageFilters/useImageFilters', () => ({
+vi.mock('#lib/hooks/useImageFilters/useImageFilters.ts', () => ({
     useImageFilters: () => ({
         imageSortBy: readable(mocks.imageSortByValue),
         updateSortBy: mocks.updateSortBy
     })
 }));
 
-vi.mock('$lib/hooks/useMetadataFilters/useMetadataFilters', () => ({
+vi.mock('#lib/hooks/useMetadataFilters/useMetadataFilters.ts', () => ({
     useMetadataFilters: () => ({
         metadataInfo: readable(mocks.metadataInfoValue)
     })
 }));
 
-vi.mock('$lib/hooks/useEvaluationSampleMetricsInfo/useEvaluationSampleMetricsInfo', () => ({
+vi.mock('#lib/hooks/useEvaluationSampleMetricsInfo/useEvaluationSampleMetricsInfo.ts', () => ({
     useEvaluationSampleMetricsInfo: ({ datasetId }: { datasetId: () => string }) => {
         mocks.capturedDatasetIdGetter = datasetId;
         return mocks.metricsProxy;
     }
 }));
 
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => ({
         textEmbedding: readable(mocks.textEmbeddingValue)
     })

@@ -1,7 +1,7 @@
 import { render } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import Harness from './UseMcapTickDetailsPrefetchHarness.svelte';
+import Harness from './UseMcapTickDetailsPrefetchHarness.test.svelte';
 import { useMcapTickDetailsPrefetch } from './useMcapTickDetailsPrefetch.svelte';
 
 const mocks = vi.hoisted(() => ({
@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@tanstack/svelte-query', () => ({
     useQueryClient: () => ({})
 }));
+vi.mock('./evictInvalidatedTicks', () => ({ evictInvalidatedTicks: () => () => undefined }));
 vi.mock('./createMcapTickPrefetchExecutor', () => ({
     createMcapTickPrefetchExecutor: mocks.createExecutor
 }));

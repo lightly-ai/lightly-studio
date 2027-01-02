@@ -14,6 +14,7 @@ from lightly_studio.embed import embedding_storage
 from lightly_studio.errors import NotFoundError
 from lightly_studio.models.sample_query import SampleQueryRequest
 from lightly_studio.resolvers import collection_resolver
+from lightly_studio.services import remote_embedder_service
 from lightly_studio.services.sample_services import sample_query_service
 
 
@@ -77,4 +78,13 @@ class LocalEmbeddingTransport:
             collection_id=collection_id,
             embedding_model_name=embedding_model_name,
             sample_ids=sample_ids,
+        )
+
+    def register_remote_embedder(self, dataset_id: UUID, url: str, api_key: str | None) -> None:
+        """Store a remote embedding server for the embedding space that it produces."""
+        remote_embedder_service.register_remote_embedder(
+            session=db_manager.persistent_session(),
+            dataset_id=dataset_id,
+            url=url,
+            api_key=api_key,
         )

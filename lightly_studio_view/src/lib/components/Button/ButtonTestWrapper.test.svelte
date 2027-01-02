@@ -2,7 +2,7 @@
     import type { Component } from 'svelte';
     import type { IconProps } from '@lucide/svelte';
     import Button from './Button.svelte';
-    import type { ButtonProps, ButtonVariant } from '$lib/components/ui/button';
+    import type { ButtonProps, ButtonVariant } from '#lib/components/ui/button/index.ts';
 
     type CollapseAt = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'never';
 

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/svelte';
 import VideoFrameDetails from './VideoFrameDetails.svelte';
-import type { FrameView } from '$lib/api/lightly_studio_local';
+import type { FrameView } from '#lib/api/lightly_studio_local/index.ts';
 
 describe('VideoFrameDetails', () => {
     const mockFrame: FrameView = {

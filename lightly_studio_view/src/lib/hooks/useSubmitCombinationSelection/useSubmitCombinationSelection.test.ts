@@ -1,10 +1,10 @@
-import { createSampling } from '$lib/api/lightly_studio_local/sdk.gen';
+import { createSampling } from '#lib/api/lightly_studio_local/sdk.gen.ts';
 import { get, writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSubmitCombinationSelection } from './useSubmitCombinationSelection';
-import { ApiError } from '$lib/api/ApiError';
+import { ApiError } from '#lib/api/ApiError.ts';
 
-vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({
+vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', () => ({
     createSampling: vi.fn()
 }));
 
@@ -13,7 +13,7 @@ vi.mock('svelte-sonner', () => ({
 }));
 
 const mockTrackEvent = vi.fn();
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     usePostHog: () => ({ trackEvent: mockTrackEvent })
 }));
 
@@ -40,7 +40,6 @@ describe('useSubmitCombinationSelection', () => {
 
     const defaultSubmitParams = {
         collectionId: 'col-1',
-        isVideoCollection: false,
         instances: [
             { id: 'inst-1', type: 'diversity' as const, params: { strength: 1 }, isExpanded: true }
         ],
@@ -54,74 +53,56 @@ describe('useSubmitCombinationSelection', () => {
         vi.mocked(createSampling).mockResolvedValue(samplingSuccess());
     });
 
-    it('submits metadata preparation and selection with separate source and example tags', async () => {
-        const { submit } = useSubmitCombinationSelection({ ...defaultHookParams });
-        const call = submit({
-            ...defaultSubmitParams,
-            selectionFilter: { filter_type: 'image', sample_filter: { tag_ids: ['source-tag'] } },
-            instances: [
-                { id: 'typ', type: 'typicality', params: { strength: 1 }, isExpanded: true },
-                {
-                    id: 'sim',
-                    type: 'similarity',
-                    params: { strength: 2, query_tag_id: 'example-tag' },
-                    isExpanded: true
-                }
-            ]
-        });
-        expect(createSampling).toHaveBeenCalledTimes(1);
-        expect(createSampling).toHaveBeenCalledWith(
-            expect.objectContaining({
-                body: expect.objectContaining({
-                    sampling_result_tag_name: 'my-tag',
-                    filter: { filter_type: 'image', sample_filter: { tag_ids: ['source-tag'] } },
-                    metadata_computations: [
-                        { kind: 'typicality', metadata_name: 'typicality-typ' },
-                        {
-                            kind: 'similarity',
-                            metadata_name: 'similarity-sim',
-                            query_tag_id: 'example-tag'
-                        }
-                    ],
-                    strategies: [
-                        { strategy_name: 'weights', metadata_key: 'typicality-typ', strength: 1 },
-                        { strategy_name: 'weights', metadata_key: 'similarity-sim', strength: 2 }
-                    ]
-                })
-            })
-        );
-        expect(await call).toBe(true);
-    });
-
-    it('rejects similarity for video collections before submitting', async () => {
-        const { submit } = useSubmitCombinationSelection({ ...defaultHookParams });
-        expect(
-            await submit({
+    it.each(['image', 'video'] as const)(
+        'submits separate source and example tags for %s',
+        async (filter_type) => {
+            const filter = { filter_type, sample_filter: { tag_ids: ['source-tag'] } };
+            const { submit } = useSubmitCombinationSelection({ ...defaultHookParams });
+            const call = submit({
                 ...defaultSubmitParams,
-                isVideoCollection: true,
+                selectionFilter: filter,
                 instances: [
+                    { id: 'typ', type: 'typicality', params: { strength: 1 }, isExpanded: true },
                     {
                         id: 'sim',
                         type: 'similarity',
-                        params: { strength: 1, query_tag_id: 'query' },
+                        params: { strength: 2, query_tag_id: 'example-tag' },
                         isExpanded: true
                     }
                 ]
-            })
-        ).toBe(false);
-        expect(createSampling).not.toHaveBeenCalled();
-        expect(mockTrackEvent).toHaveBeenCalledWith('sampling_triggered', {
-            collection_id: 'col-1',
-            strategies: ['similarity'],
-            n_samples: 10,
-            filtered_sample_count: 100,
-            success: false,
-            error_message: 'Similarity is only available for image collections.'
-        });
-        expect(toast.error).toHaveBeenCalledWith(
-            'Similarity is only available for image collections.'
-        );
-    });
+            });
+            expect(createSampling).toHaveBeenCalledTimes(1);
+            expect(createSampling).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    body: expect.objectContaining({
+                        sampling_result_tag_name: 'my-tag',
+                        filter,
+                        metadata_computations: [
+                            { kind: 'typicality', metadata_name: 'typicality-typ' },
+                            {
+                                kind: 'similarity',
+                                metadata_name: 'similarity-sim',
+                                query_tag_id: 'example-tag'
+                            }
+                        ],
+                        strategies: [
+                            {
+                                strategy_name: 'weights',
+                                metadata_key: 'typicality-typ',
+                                strength: 1
+                            },
+                            {
+                                strategy_name: 'weights',
+                                metadata_key: 'similarity-sim',
+                                strength: 2
+                            }
+                        ]
+                    })
+                })
+            );
+            expect(await call).toBe(true);
+        }
+    );
 
     it('calls createSampling with mapped strategies, count, tag name, and filter', async () => {
         const selectionFilter = {

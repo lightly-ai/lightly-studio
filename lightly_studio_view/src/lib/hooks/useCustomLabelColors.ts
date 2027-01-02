@@ -1,7 +1,7 @@
-import type { AnnotationLabelTable } from '$lib/api/lightly_studio_local/types.gen';
-import { createCustomColorStore } from '$lib/hooks/createCustomColorStore';
+import type { AnnotationLabelTable } from '#lib/api/lightly_studio_local/types.gen.ts';
+import { createCustomColorStore } from '#lib/hooks/createCustomColorStore/index.ts';
 
-export type { CustomColor } from '$lib/hooks/createCustomColorStore';
+export type { CustomColor } from '#lib/hooks/createCustomColorStore/index.ts';
 
 // Singleton instance
 const store = createCustomColorStore();

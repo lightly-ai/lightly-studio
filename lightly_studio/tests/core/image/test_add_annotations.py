@@ -83,6 +83,7 @@ def test_skip_and_warn_unreadable_image__reraises_other_error() -> None:
         add_annotations.skip_and_warn_unreadable_image(Path("x.jpg"), ValueError("boom"))
 
 
+@pytest.mark.usefixtures("both_transports")
 def test_add_annotations_from_labelformat__resolved_path_and_collection_name(
     persistent_session: Session,
 ) -> None:
@@ -118,6 +119,7 @@ def test_add_annotations_from_labelformat__resolved_path_and_collection_name(
     assert annotations[0].annotation_label.annotation_label_name == "dog"
 
 
+@pytest.mark.usefixtures("both_transports")
 def test_add_annotations_from_labelformat__missing_images(persistent_session: Session) -> None:
     collection = helpers_resolvers.create_collection(session=persistent_session)
     label_input = _get_labelformat_input_obj_det(filename="nonexistent.jpg")

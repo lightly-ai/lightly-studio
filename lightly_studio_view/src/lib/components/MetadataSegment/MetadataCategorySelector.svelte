@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { MultiSelectPopover } from '$lib/components/MultiSelectPopover';
+    import { MultiSelectPopover } from '#lib/components/MultiSelectPopover/index.ts';
 
     interface CategoryItem {
         value: string;

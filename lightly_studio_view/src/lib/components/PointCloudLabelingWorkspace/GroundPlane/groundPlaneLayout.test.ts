@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Bounds3 } from '$lib/components/PointCloudLabelingWorkspace/domain';
+import type { Bounds3 } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
 import { computeGroundPlaneLayout, getGridCellSize } from './groundPlaneLayout';
 
 describe('computeGroundPlaneLayout', () => {

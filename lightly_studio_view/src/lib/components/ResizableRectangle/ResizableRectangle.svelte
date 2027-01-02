@@ -4,7 +4,7 @@
 
     import { createResizeDrag } from './createResizeDrag';
     import { createMoveDrag } from './createMoveDrag';
-    import type { BoundingBox } from '$lib/types';
+    import type { BoundingBox } from '#lib/types.ts';
 
     const {
         bbox = $bindable(),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AnnotationType } from '$lib/api/lightly_studio_local';
+import { AnnotationType } from '#lib/api/lightly_studio_local/index.ts';
 import { previewToCreateInput } from './useSaveAnnotationPreviews.helpers';
 
 const preview = {

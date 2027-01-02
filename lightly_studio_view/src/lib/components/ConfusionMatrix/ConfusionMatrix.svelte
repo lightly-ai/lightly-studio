@@ -9,7 +9,7 @@
         VisualMapComponent
     } from 'echarts/components';
     import { CanvasRenderer } from 'echarts/renderers';
-    import { cn } from '$lib/utils';
+    import { cn } from '#lib/utils/index.ts';
     import { buildEchartsOption } from './buildEchartsOption';
     import ConfusionMatrixLegend from './ConfusionMatrixLegend.svelte';
     import { OTHER_LABEL } from './topNMatrix';

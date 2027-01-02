@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+from pytest_mock import MockerFixture
 
 from lightly_studio.core.image.image_dataset import ImageDataset
 from lightly_studio.core.lightly_train_helpers import generate_train_script
@@ -48,6 +49,30 @@ def test_create_train_object_detection_script__writes_file(tmp_path: Path) -> No
     assert output_script_path.exists()
     assert '"annotations": "/tmp/train_coco.json"' in output_script_path.read_text(encoding="utf-8")
     assert '"annotations": "/tmp/val_coco.json"' in output_script_path.read_text(encoding="utf-8")
+
+
+def test_lt_train_script(tmp_path: Path, mocker: MockerFixture) -> None:
+    dataset = mocker.MagicMock(spec=ImageDataset)
+    mock_export = mocker.patch.object(generate_train_script, "_export_coco_for_tag")
+    output_dir = tmp_path / "output"
+
+    script_path = generate_train_script.lt_train_script(
+        dataset=dataset,
+        output_dir=output_dir,
+        train_tag_name="my_train",
+        val_tag_name="my_val",
+    )
+
+    train_annotations_path = output_dir / "my_train_coco.json"
+    val_annotations_path = output_dir / "my_val_coco.json"
+    assert mock_export.call_args_list == [
+        mocker.call(dataset=dataset, tag_name="my_train", output_json_path=train_annotations_path),
+        mocker.call(dataset=dataset, tag_name="my_val", output_json_path=val_annotations_path),
+    ]
+    assert script_path == output_dir / "train_object_detection.py"
+    script = script_path.read_text(encoding="utf-8")
+    assert f'"annotations": "{train_annotations_path.as_posix()}"' in script
+    assert f'"annotations": "{val_annotations_path.as_posix()}"' in script
 
 
 @pytest.mark.usefixtures("patch_collection")

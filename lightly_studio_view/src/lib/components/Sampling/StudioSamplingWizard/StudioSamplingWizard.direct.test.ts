@@ -1,4 +1,4 @@
-import { ApiError } from '$lib/api/ApiError';
+import { ApiError } from '#lib/api/ApiError.ts';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import {
     StudioSamplingWizard,
@@ -9,14 +9,29 @@ import {
     previewTwo,
     saveButton,
     createSampling,
-    createTag,
-    addSampleIdsToTagId,
+    createTagWithSamples,
     loadTags,
     previewSampling,
     setAllSelectedSampleIds,
     trackEvent,
     publishCount
-} from './tests/setupTests';
+} from './tests/StudioSamplingWizard.testHelpers';
+
+it('discards an empty preview and keeps the tag name available for a direct save', async () => {
+    render(StudioSamplingWizard, props);
+    await nameTag('Retry');
+    previewSampling.mockResolvedValueOnce({ data: [] });
+    await fireEvent.click(preview());
+    await screen.findByText(/No images were selected/);
+    createSampling
+        .mockResolvedValueOnce({ data: { n_samples_selected: 0, n_samples_without_embedding: 4 } })
+        .mockResolvedValueOnce({ data: { n_samples_selected: 4, n_samples_without_embedding: 0 } });
+    await fireEvent.click(saveButton());
+    await screen.findByText('No images selected. No tag was created.');
+    await fireEvent.click(saveButton());
+    await screen.findByText('Saved 4 images to Retry.');
+    expect(createTagWithSamples).not.toHaveBeenCalled();
+});
 
 it('samples the new count directly when editing a completed preview', async () => {
     await previewTwo();
@@ -29,11 +44,10 @@ it('samples the new count directly when editing a completed preview', async () =
     await screen.findByText('Saved 3 images to Revised.');
     expect(screen.getByLabelText('Result tag')).toHaveValue('');
     await fireEvent.click(preview());
-    await screen.findByText('2 images selected in the grid.');
+    await screen.findByText('2 images in preview');
     expect(saveButton()).toBeDisabled();
     expect(createSampling.mock.calls[0][0].body.n_samples_to_select).toBe(3);
-    expect(createTag).not.toHaveBeenCalled();
-    expect(addSampleIdsToTagId).not.toHaveBeenCalled();
+    expect(createTagWithSamples).not.toHaveBeenCalled();
     expect(previewSampling).toHaveBeenCalledTimes(2);
 });
 
@@ -71,7 +85,7 @@ it('saves directly from the filtered view and reports actual selected and skippe
         })
     );
     expect(previewSampling).not.toHaveBeenCalled();
-    expect(createTag).not.toHaveBeenCalled();
+    expect(createTagWithSamples).not.toHaveBeenCalled();
     expect(setAllSelectedSampleIds).not.toHaveBeenCalled();
     expect(saveButton()).toBeDisabled();
     expect(loadTags).toHaveBeenCalledTimes(1);
