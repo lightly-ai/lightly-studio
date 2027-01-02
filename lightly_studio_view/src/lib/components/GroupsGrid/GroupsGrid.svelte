@@ -72,6 +72,7 @@
                             {height}
                             {style}
                             dataTestId={`group-grid-item-button-${groups[index].sample_id}`}
+                            dataIndex={index}
                             tag={false}
                             ondblclick={() => handleDblClick(groups[index])}
                             ariaLabel={`View group ${index + 1}`}

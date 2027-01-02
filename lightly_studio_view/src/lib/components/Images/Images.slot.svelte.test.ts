@@ -46,7 +46,8 @@ vi.mock('#lib/components/GridContainer/index.ts', async () => ({
     GridContainer: (await import('#lib/components/GridContainer/GridContainerMock.test.svelte'))
         .default
 }));
-vi.mock('#lib/components/Grid/index.ts', async () => ({
+vi.mock('#lib/components/Grid/index.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/components/Grid/index.ts')>()),
     Grid: (await import('#lib/components/Grid/GridMock.test.svelte')).default
 }));
 vi.mock('#lib/components/SampleImageGridItem/SampleImageGridItem.svelte', async () => ({
