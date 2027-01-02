@@ -20,7 +20,7 @@
     import GripVertical from '@lucide/svelte/icons/grip-vertical';
     import PanelLeftClose from '@lucide/svelte/icons/panel-left-close';
     import { onDestroy, onMount } from 'svelte';
-    import { afterNavigate } from '$app/navigation';
+    import { afterNavigate, goto } from '$app/navigation';
     import { get, toStore } from 'svelte/store';
     import { Header } from '#lib/components/index.ts';
     import MenuDialogHost from '#lib/components/Header/MenuDialogHost.svelte';
@@ -53,7 +53,8 @@
         isVideosRoute,
         isGroupsRoute,
         isGroupDetailsRoute,
-        isVideoDetailsRoute
+        isVideoDetailsRoute,
+        routeHelpers
     } from '#lib/routes.ts';
     import type { GridType } from '#lib/types.ts';
     import type { CategoricalMetadataValue } from '#lib/services/types.ts';
@@ -940,6 +941,15 @@
                                         error={evaluationRunsQuery.error?.message}
                                         datasetId={collection.dataset_id}
                                         {collectionId}
+                                        onCompare={(runIds) =>
+                                            goto(
+                                                routeHelpers.toEvaluationCompare(
+                                                    page.params.dataset_id!,
+                                                    page.params.collection_type!,
+                                                    collectionId,
+                                                    runIds
+                                                )
+                                            )}
                                     />
                                 {/await}
                             {:else if $activePanel === 'embeddingPlot' && hasMediaWithEmbeddings}

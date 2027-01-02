@@ -29,6 +29,17 @@ Evaluation results are accessible in the **Evaluation** panel of the GUI once a 
     - **Red off-diagonal cells** — the model is confusing those two classes.
     - Use the red cells to decide which samples to inspect next in the grid.
 
+### Compare evaluation runs
+
+Compare two or more runs side by side to select the best model:
+
+1. In the **Evaluation** panel, select the check box of each run to compare. All runs must have the same task type.
+2. Click **Compare**.
+
+The comparison page shows a **Leaderboard** with one row for each run, with the best run first. Object detection shows mAP, mAP@50, mAP@75, precision, recall, and F1. Instance segmentation shows precision, recall, and F1. Classification shows accuracy. The best value in each column is bold, and a stale run has a **Stale** badge.
+
+mAP is available only for object detection runs that you create in Python with `compute_average_precision=True`. Other runs show a dash.
+
 ## Model Evaluation in Python
 
 ### Creating an evaluation run

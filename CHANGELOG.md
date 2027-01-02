@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Compare evaluation runs side by side: select runs in the Evaluation panel and click **Compare** to see a leaderboard with mAP, precision, recall and F1.
 - In the 3D workspace, set the dimensions of a cuboid once and copy them to its whole track with **Apply dimensions to track**.
 - In the 3D workspace, lock a cuboid in the annotation list to prevent accidental edits. The lock covers its whole track in the same annotation source, until you unlock it or leave the sequence.
 - Servers with several users can limit which samples a user may annotate, caption, tag or sample from: replace `get_sample_write_check` in `create_app`.
